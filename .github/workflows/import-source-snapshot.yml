@@ -11,6 +11,8 @@ jobs:
         run: curl -fsSL "https://openchesscoach-yzytc4-preview.freebuff.site/occ-source.zip" -o /tmp/occ-source.zip
       - name: Unpack snapshot
         run: unzip -oq /tmp/occ-source.zip -d .
+      - name: Keep repository workflow files
+        run: git checkout -- .github/workflows
       - name: Remove probe file
         run: rm -f .github/workflow-push-probe.txt
       - name: Stage snapshot
@@ -26,3 +28,11 @@ jobs:
           fi
       - name: Push snapshot
         run: git push origin HEAD:main
+      - name: Disable this workflow
+        if: success()
+        run: |
+          mkdir -p .github/workflows
+          printf '%s\n' 'name: Import source snapshot' 'on: workflow_dispatch' 'permissions:' '  contents: write' 'jobs:' '  import:' '    runs-on: ubuntu-latest' '    steps:' '      - name: Snapshot already imported' '        run: echo "No action needed."' > .github/workflows/import-source-snapshot.yml
+          git add .github/workflows/import-source-snapshot.yml
+          git commit -m "Disable snapshot importer"
+          git push origin HEAD:main
