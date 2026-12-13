@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "prebuild": "node ../../scripts/sync-web-data.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",

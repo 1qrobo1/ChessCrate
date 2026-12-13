@@ -10,7 +10,7 @@ const {
 
 const BENCHMARK_PATH = path.resolve(
   __dirname,
-  '../../../OpenChessCoach/classifier-sync/chessigma-benchmark/chessigma_benchmark.json'
+  '../../../public/assets/aistudio/chessigma-brilliant-benchmark_1fa9f85e.json'
 );
 
 function recordAtPly(pgn, ply) {
@@ -556,3 +556,227 @@ test('Chessigma V3 FP guards: rejects repetitions, check-capture equal trades, R
     assert.notEqual(res.type, 'brilliant');
   }
 });
+
+test('Desperado vs True Brilliant anchor game: rejects 27... Bxb3, keeps 32... Ba3+, and tags 22. Nxe5 mate-refutation sacrifice', () => {
+  // Case 1 — Desperado (MUST NOT be tagged !!): 27... Bxb3 (trapped Ba2 cash-out in winning position)
+  {
+    const prevFen = '2kr1br1/2p5/p1qp4/1p6/3B4/1P4pP/bKPQ2P1/3RR3 b - - 5 27';
+    const fen = '2kr1br1/2p5/p1qp4/1p6/3B4/1b4pP/1KPQ2P1/3RR3 w - - 0 28';
+    const rec = { color: 'b', uci: 'a2b3', san: 'Bxb3', prevFen, fen, captured: true };
+    const res14 = classifyMoveWithProfile(
+      rec, 53, [rec],
+      {
+        rawCp: -299,
+        bestMoveUci: 'a2b3',
+        alternatives: [
+          { bestMoveUci: 'a2b3', rawCp: -299 },
+          { bestMoveUci: 'f8g7', rawCp: -273 },
+          { bestMoveUci: 'c8b8', rawCp: -100 }
+        ]
+      },
+      { rawCp: -326, bestMoveUci: 'c2b3', pv: ['c2b3', 'f8g7', 'd4g7', 'g8g7'] },
+      'chesscom',
+      { playerElo: 893 }
+    );
+    assert.notEqual(res14.type, 'brilliant', '27... Bxb3 trapped-piece desperado must NOT be brilliant (d14)');
+
+    const res18 = classifyMoveWithProfile(
+      rec, 53, [rec],
+      {
+        rawCp: -304,
+        bestMoveUci: 'f8g7',
+        alternatives: [
+          { bestMoveUci: 'f8g7', rawCp: -304 },
+          { bestMoveUci: 'a2b3', rawCp: -299 },
+          { bestMoveUci: 'c8b7', rawCp: -114 }
+        ]
+      },
+      { rawCp: -320, bestMoveUci: 'c2b3', pv: ['c2b3', 'f8g7', 'd4g7', 'g8g7'] },
+      'chesscom',
+      { playerElo: 893 }
+    );
+    assert.notEqual(res18.type, 'brilliant', '27... Bxb3 trapped-piece desperado must NOT be brilliant (d18)');
+  }
+
+  // Case 2 — True Brilliant (MUST stay !!): 32... Ba3+ (Bd6 is attacked by Re6 but defended, SEE=0; deflection + discovered attack)
+  {
+    const prevFen = '1k1r1r2/2p5/p1qbR3/1p1p2Q1/3B4/1P4pP/1K4P1/3R4 b - - 7 32';
+    const fen = '1k1r1r2/2p5/p1q1R3/1p1p2Q1/3B4/bP4pP/1K4P1/3R4 w - - 8 33';
+    const rec = { color: 'b', uci: 'd6a3', san: 'Ba3+', prevFen, fen, captured: false };
+    const res14 = classifyMoveWithProfile(
+      rec, 63, [rec],
+      {
+        rawCp: -513,
+        bestMoveUci: 'd6a3',
+        alternatives: [
+          { bestMoveUci: 'd6a3', rawCp: -513 },
+          { bestMoveUci: 'd8e8', rawCp: -423 },
+          { bestMoveUci: 'c6d7', rawCp: -386 }
+        ]
+      },
+      { rawCp: -491, bestMoveUci: 'b2a3', pv: ['b2a3', 'c6e6', 'g5g3', 'd8d6'] },
+      'chesscom',
+      { playerElo: 893 }
+    );
+    assert.equal(res14.type, 'brilliant', '32... Ba3+ deflection sacrifice MUST remain brilliant (d14)');
+
+    const res18 = classifyMoveWithProfile(
+      rec, 63, [rec],
+      {
+        rawCp: -503,
+        bestMoveUci: 'd6a3',
+        alternatives: [
+          { bestMoveUci: 'd6a3', rawCp: -503 },
+          { bestMoveUci: 'd8e8', rawCp: -470 },
+          { bestMoveUci: 'f8g8', rawCp: -361 }
+        ]
+      },
+      { rawCp: -491, bestMoveUci: 'b2a3', pv: ['b2a3', 'c6e6', 'g5g3', 'f8g8'] },
+      'chesscom',
+      { playerElo: 893 }
+    );
+    assert.equal(res18.type, 'brilliant', '32... Ba3+ deflection sacrifice MUST remain brilliant (d18)');
+  }
+
+  // Case 3 — Tactical Mate-Refutation Recapture (22. Nxe5 where 22... dxe5 23. Qxd7# is mate)
+  {
+    const prevRec = { color: 'b', uci: 'f6e5', san: 'fxe5', captured: true };
+    const prevFen = 'r3kb1r/2pq4/p2p4/1p2p3/8/4BNpP/bPPQ2P1/2KR3R w kq - 0 22';
+    const fen = 'r3kb1r/2pq4/p2p4/1p2N3/8/4B1pP/bPPQ2P1/2KR3R b kq - 0 22';
+    const rec = { color: 'w', uci: 'f3e5', san: 'Nxe5', prevFen, fen, captured: true };
+    const res18 = classifyMoveWithProfile(
+      rec, 1, [prevRec, rec],
+      {
+        rawCp: 174,
+        bestMoveUci: 'b2b3',
+        alternatives: [
+          { bestMoveUci: 'b2b3', rawCp: 174 },
+          { bestMoveUci: 'f3e5', rawCp: 172 },
+          { bestMoveUci: 'd2d3', rawCp: 116 }
+        ]
+      },
+      { rawCp: 187, bestMoveUci: 'd7e6', pv: ['d7e6', 'e5g4', 'f8g7'] },
+      'chesscom',
+      { playerElo: 876 }
+    );
+    assert.equal(res18.type, 'brilliant', '22. Nxe5 mate-refutation sacrifice should be tagged brilliant');
+  }
+});
+
+test('Desperado edge cases: mutual-hanging zwischenzug, mad-rook repeat draw-sac, missed-mate guard, doomed pawn cash-out, and doomed-piece decisive swing', () => {
+  // 1. Mutual-Hanging Zwischenzug (Nc5 hanging to b6 AND Bc4 hanging to Re4; Nxd7! nets +100 via Rxd7 Rxc4) -> NOT Brilliant
+  {
+    const prevFen = '3r2k1/3p1ppp/1p6/2N5/2b1R3/8/PPP2PPP/6K1 w - - 0 22';
+    const fen = '3r2k1/3N1ppp/1p6/8/2b1R3/8/PPP2PPP/6K1 b - - 0 22';
+    const rec = { color: 'w', uci: 'c5d7', san: 'Nxd7', prevFen, fen, captured: true };
+    const res = classifyMoveWithProfile(
+      rec, 42, [rec],
+      {
+        rawCp: 220,
+        bestMoveUci: 'c5d7',
+        alternatives: [
+          { bestMoveUci: 'c5d7', rawCp: 220 },
+          { bestMoveUci: 'e4c4', rawCp: 120 }
+        ]
+      },
+      { rawCp: 220, bestMoveUci: 'd8d7', pv: ['d8d7', 'e4c4', 'g7g6'] },
+      'chesscom',
+      { playerElo: 1400 }
+    );
+    assert.notEqual(res.type, 'brilliant', 'Mutual-hanging zwischenzug desperado must NOT be brilliant');
+  }
+
+  // 2. Mad-Rook consecutive draw-sacrifice (Rg8+ after Rg7+ in 0.00 stalemate draw) -> NOT Brilliant
+  {
+    const prevOwn = { color: 'w', uci: 'f7g7', san: 'Rg7+', classification: { type: 'brilliant', beforeCp: 0 } };
+    const oppReply = { color: 'b', uci: 'h7h8', san: 'Kh8' };
+    const prevFen = '7k/6R1/8/8/8/5q2/6P1/7K w - - 2 55';
+    const fen = '6Rk/8/8/8/8/5q2/6P1/7K b - - 3 55';
+    const rec = { color: 'w', uci: 'g7g8', san: 'Rg8+', prevFen, fen, captured: false };
+    const res = classifyMoveWithProfile(
+      rec, 2, [prevOwn, oppReply, rec],
+      {
+        rawCp: 0,
+        bestMoveUci: 'g7g8',
+        alternatives: [
+          { bestMoveUci: 'g7g8', rawCp: 0 },
+          { bestMoveUci: 'g2f3', rawCp: -900 }
+        ]
+      },
+      { rawCp: 0, bestMoveUci: 'h8h7', pv: ['h8h7', 'g8g7'] },
+      'chesscom',
+      { playerElo: 1400 }
+    );
+    assert.notEqual(res.type, 'brilliant', 'Consecutive Mad-Rook stalemate check-sac must NOT be brilliant');
+  }
+
+  // 3. Missed-Mate Guard (Chessigma g1 ply 35: 18. Nxe6+ drops forced Mate in 3 Rxf7+) -> NOT Brilliant
+  {
+    const prevFen = 'r1bq1r2/pp1n1pk1/2p1p1np/3pP1NQ/3P2P1/2PB4/P1P4P/R1B2RK1 w - - 0 18';
+    const fen = 'r1bq1r2/pp1n1pk1/2p1N1np/3pP2Q/3P2P1/2PB4/P1P4P/R1B2RK1 b - - 0 18';
+    const rec = { color: 'w', uci: 'g5e6', san: 'Nxe6+', prevFen, fen, captured: true };
+    const res = classifyMoveWithProfile(
+      rec, 34, [rec],
+      {
+        rawCp: 9700,
+        mate: 3,
+        bestMoveUci: 'f1f7',
+        alternatives: [
+          { bestMoveUci: 'f1f7', rawCp: 9700 },
+          { bestMoveUci: 'g5e6', rawCp: 1734 }
+        ]
+      },
+      { rawCp: 1734, bestMoveUci: 'f7e6', pv: ['f7e6', 'h5g6'] },
+      'chesscom',
+      { playerElo: 1779 }
+    );
+    assert.notEqual(res.type, 'brilliant', 'Dropping forced mate for a winning capture must NOT be brilliant');
+  }
+
+  // 4. Doomed endgame pawn promotion cash-out (M99 56d392 ply 114: 57... b1=Q+ in 0.00 draw) -> NOT Brilliant
+  {
+    const prevFen = '8/8/8/8/3k4/1R6/rpK5/8 b - - 3 57';
+    const fen = '8/8/8/8/3k4/1R6/r1K5/1q6 w - - 0 58';
+    const rec = { color: 'b', uci: 'b2b1q', san: 'b1=Q+', prevFen, fen, captured: false };
+    const res = classifyMoveWithProfile(
+      rec, 113, [rec],
+      {
+        rawCp: -4,
+        bestMoveUci: 'a2a5',
+        alternatives: [
+          { bestMoveUci: 'a2a5', rawCp: -4 },
+          { bestMoveUci: 'b2b1q', rawCp: 0 }
+        ]
+      },
+      { rawCp: -12, bestMoveUci: 'b3b1', pv: ['b3b1', 'a2a3'] },
+      'chesscom',
+      { playerElo: 1400 }
+    );
+    assert.notEqual(res.type, 'brilliant', 'Doomed endgame pawn promotion cash-out must NOT be brilliant');
+  }
+
+  // 5. Doomed-Piece Decisive Swing Exception: trapped Bh6 with zero safe retreats/defenses launching Bxg7! swinging from -220 to +320 -> STAYS Brilliant
+  {
+    const prevFen = '2k5/1pp3pp/1p1p1p1B/5np1/8/3Q4/PPP2PPP/4RRK1 w - - 0 18';
+    const fen = '2k5/1pp3Bp/1p1p1p2/5np1/8/3Q4/PPP2PPP/4RRK1 b - - 0 18';
+    const rec = { color: 'w', uci: 'h6g7', san: 'Bxg7', prevFen, fen, captured: true };
+    const res = classifyMoveWithProfile(
+      rec, 34, [rec],
+      {
+        rawCp: 320,
+        bestMoveUci: 'h6g7',
+        alternatives: [
+          { bestMoveUci: 'h6g7', rawCp: 320 },
+          { bestMoveUci: 'd3b3', rawCp: -220 }
+        ]
+      },
+      { rawCp: 320, bestMoveUci: 'f5g7', pv: ['f5g7', 'e1e7'] },
+      'chesscom',
+      { playerElo: 1400 }
+    );
+    assert.equal(res.type, 'brilliant', 'Trapped piece producing a decisive game-outcome swing should stay brilliant');
+  }
+});
+
+
+

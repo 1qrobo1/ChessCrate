@@ -21,6 +21,8 @@ import { buildPhase6aAdapterDataset } from './phase6b/phase6a-adapter.mjs';
 import { loadFrozenCandidateIdentity } from './phase6b/candidate-identity.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HAS_PHASE6A_SNAPSHOT = fs.existsSync(path.join(repoRoot, 'benchmarks', 'phase6a-evaluation', '2026-11-10T1320Z', 'snapshot'));
+const HAS_PHASE6A_C5 = fs.existsSync(path.join(repoRoot, 'scripts', 'phase6a', 'chessigma-optimize.mjs'));
 const adapterRequirements = {
   ...SYNTHETIC_TEST_REQUIREMENTS,
   minimumGames: 2,
@@ -43,7 +45,7 @@ function makeAdapterDataset() {
   }).dataset;
 }
 
-test('Phase 6A adapter preserves three observation identities and conflicting labels', () => {
+test('Phase 6A adapter preserves three observation identities and conflicting labels', { skip: !HAS_PHASE6A_SNAPSHOT && 'Phase 6A snapshot archive not present in checkout' }, () => {
   const dataset = makeAdapterDataset();
   assert.equal(dataset.phase6bEligible, false);
   assert.equal(dataset.scientificUse, false);
@@ -77,7 +79,7 @@ test('Phase 6A adapter preserves three observation identities and conflicting la
   assert.ok(labelsByPly.some((labels) => new Set(labels).size > 1));
 });
 
-test('Phase 6A adapter is deterministic and validates exact alignment', () => {
+test('Phase 6A adapter is deterministic and validates exact alignment', { skip: !HAS_PHASE6A_SNAPSHOT && 'Phase 6A snapshot archive not present in checkout' }, () => {
   const first = makeAdapterDataset();
   const second = makeAdapterDataset();
   assert.equal(JSON.stringify(first), JSON.stringify(second));
@@ -92,7 +94,7 @@ test('Phase 6A adapter is deterministic and validates exact alignment', () => {
   assert.ok(validation.report.validation.warnings.some((warning) => warning.code === 'ENGINE_BEST_MOVE_ILLEGAL') === false);
 });
 
-test('pilot and replication sizes are exact, not minima', () => {
+test('pilot and replication sizes are exact, not minima', { skip: !HAS_PHASE6A_SNAPSHOT && 'Phase 6A snapshot archive not present in checkout' }, () => {
   const dataset = makeAdapterDataset();
   const validation = validateDataset({
     dataset,
@@ -111,7 +113,7 @@ test('Wilson intervals are deterministic and bounded', () => {
   assert.equal(wilsonInterval(0, 0), null);
 });
 
-test('position-cluster bootstrap and all-observation diagnostics are separate from game inference', () => {
+test('position-cluster bootstrap and all-observation diagnostics are separate from game inference', { skip: !HAS_PHASE6A_SNAPSHOT && 'Phase 6A snapshot archive not present in checkout' }, () => {
   const validation = validateDataset({
     dataset: makeAdapterDataset(),
     requirements: adapterRequirements,
@@ -132,7 +134,7 @@ test('position-cluster bootstrap and all-observation diagnostics are separate fr
   }
 });
 
-test('C5 is loaded from the frozen source rather than a registry label', () => {
+test('C5 is loaded from the frozen source rather than a registry label', { skip: !HAS_PHASE6A_C5 && 'Phase 6A C5 archive not present in checkout' }, () => {
   const { identity, implementations } = loadFrozenCandidateIdentity({ repoRoot });
   assert.equal(identity.verified, true);
   assert.equal(identity.c5.extractedExecutable, true);
@@ -153,7 +155,7 @@ test('exact-size requirements remain 200 pilot and 1000 replication in the defau
   assert.equal(DEFAULT_REQUIREMENTS.ecoFamilyMax, 0.12);
 });
 
-test('compatibility data is rejected by default and cannot be sealed as a primary test', () => {
+test('compatibility data is rejected by default and cannot be sealed as a primary test', { skip: !HAS_PHASE6A_SNAPSHOT && 'Phase 6A snapshot archive not present in checkout' }, () => {
   const dataset = makeAdapterDataset();
   const implementations = loadFrozenCandidateIdentity({ repoRoot }).implementations;
   const strict = validateDataset({ dataset, requirements: adapterRequirements, implementations });
@@ -187,7 +189,7 @@ test('undefined F1 and missing observation predictions are not converted to nega
   assert.equal(diagnostic.denominator, 0);
 });
 
-test('candidate identity rejects an altered C5 source even when no expected hash is supplied', () => {
+test('candidate identity rejects an altered C5 source even when no expected hash is supplied', { skip: !HAS_PHASE6A_C5 && 'Phase 6A C5 archive not present in checkout' }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'phase6b-identity-audit-'));
   const altered = path.join(directory, 'chessigma-optimize.mjs');
   fs.writeFileSync(altered, `${fs.readFileSync(path.join(repoRoot, 'scripts/phase6a/chessigma-optimize.mjs'), 'utf8')}\n// adversarial mutation\n`);

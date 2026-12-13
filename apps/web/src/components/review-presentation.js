@@ -1,4 +1,4 @@
-import { OPENING_BOOK } from '@openchesscoach/core';
+import { OPENING_BOOK, identifyOpening } from '@openchesscoach/core';
 
 // Classification presentation: the accessible label plus the standard chess
 // notation kept for data consumers/tests. The UI draws that notation as vector
@@ -99,11 +99,14 @@ export function coachBubbleLine(record, openingName) {
   return predicates[type] ? `${san} ${predicates[type]}` : `${san} was played`;
 }
 
-// Opening names for book moves come only from the local opening data already
-// in the repo (chess-core's OPENING_BOOK — the same lines isBookMove matches).
-// The longest line the game has FULLY played wins; games that never complete
-// a known line get no name.
+// Opening names for book moves come from chess-core's full 3,865-entry CC0 ECO
+// catalog (with transposition support), falling back to OPENING_BOOK.
 export function bookOpeningName(records, index) {
+  if (!Array.isArray(records) || index < 0 || index >= records.length) return null;
+  const cached = records[index]?.classification?.openingName;
+  if (cached) return cached;
+  const ecoHit = identifyOpening(records, index);
+  if (ecoHit?.name) return ecoHit.name;
   const normalizeSan = (san) => String(san || '').replace(/[+#?!]+/g, '').trim();
   const played = records.slice(0, index + 1).map((record) => normalizeSan(record.san));
   let best = null;

@@ -317,4 +317,159 @@ test('reviewGameInClient supports non-blocking deferSyzygy with reactive onSyzyg
   assert.equal(offlinePatched.analysisSettings.syzygy.offlineFallback, true);
 });
 
+test('reviewGameInClient deduplicates Pass 2 verification positions and keeps 100% parity across concurrency levels', async () => {
+  const pgn = '[WhiteElo "1500"]\n[BlackElo "1500"]\n\n1. e4 e5 2. Nf3 Nc6 3. a3 a6 4. b4 h6 5. Bb2 g5 6. h3 f6 *';
+  const makeStub = () => {
+    const calls = [];
+    const fn = async (fen, depth, _onUpdate, _signal, multiPv, workerIndex) => {
+      calls.push({ fen, depth, multiPv, workerIndex });
+      // Trigger a clear blunder swing on move 4 (ply 6 -> 7) so Pass 2 rechecks consecutive plies.
+      const [, turn, , , , moveNumStr] = fen.split(/\s+/);
+      const moveNum = Number(moveNumStr) || 1;
+      const rawCp = moveNum < 4 ? 20 : (moveNum === 4 && turn === 'w' ? 360 : -360);
+      return {
+        rawCp,
+        score: `${rawCp >= 0 ? '+' : ''}${(rawCp / 100).toFixed(1)}`,
+        bestMove: 'f1c4',
+        bestMoveUci: 'f1c4',
+        pv: ['f1c4'],
+        alternatives: [
+          { rank: 1, rawCp, bestMoveUci: 'f1c4', depth, pv: ['f1c4'] },
+          { rank: 2, rawCp: rawCp - 90, bestMoveUci: 'd2d3', depth, pv: ['d2d3'] }
+        ],
+        depth,
+        engineName: 'Stub Stockfish',
+        runtime: 'browser-worker'
+      };
+    };
+    return { calls, fn };
+  };
+
+  const single = makeStub();
+  const multi = makeStub();
+
+  const review1 = await reviewGameInClient(pgn, 14, single.fn, {
+    concurrency: 1,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false
+  });
+  const review4 = await reviewGameInClient(pgn, 14, multi.fn, {
+    concurrency: 4,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false
+  });
+
+  // 100% identical move classifications and summaries regardless of worker concurrency.
+  assert.deepEqual(
+    review4.records.map((r) => ({ ply: r.ply, type: r.classification.type, loss: r.classification.loss })),
+    review1.records.map((r) => ({ ply: r.ply, type: r.classification.type, loss: r.classification.loss }))
+  );
+  assert.deepEqual(review4.summaries, review1.summaries);
+
+  // Every Pass 2 (depth > 14) FEN must be searched at most ONCE (no duplicate MultiPV=1 + MultiPV=2/3 search).
+  const pass2Calls = multi.calls.filter((c) => c.depth > 14);
+  assert.ok(pass2Calls.length > 0, 'Expected Pass 2 recheck calls at deeper depth');
+  const uniquePass2Fens = new Set(pass2Calls.map((c) => c.fen));
+  assert.equal(pass2Calls.length, uniquePass2Fens.size, 'Pass 2 must never search the same FEN twice at verification depth');
+
+  // Verify worker lanes 0..3 were assigned contiguously during Pass 1.
+  const usedLanes = new Set(multi.calls.filter((c) => c.depth === 14).map((c) => c.workerIndex));
+  assert.equal(usedLanes.size, 4);
+});
+
+test('reviewGameInClient emits live evaluating position FEN, move label, and best move in onProgress for Pass 1 and Pass 2', async () => {
+  const pgn = '[WhiteElo "1500"]\n[BlackElo "1500"]\n\n1. e4 e5 2. Nf3 Nc6 3. a3 a6 4. b4 h6 5. Bb2 g5 6. h3 f6 *';
+  const progressEvents = [];
+  const stubAnalyze = async (fen, depth) => {
+    const [, turn, , , , moveNumStr] = fen.split(/\s+/);
+    const moveNum = Number(moveNumStr) || 1;
+    const rawCp = moveNum < 4 ? 20 : (moveNum === 4 && turn === 'w' ? 360 : -360);
+    return {
+      rawCp,
+      score: `${rawCp >= 0 ? '+' : ''}${(rawCp / 100).toFixed(1)}`,
+      bestMove: 'f1c4',
+      bestMoveUci: 'f1c4',
+      pv: ['f1c4'],
+      alternatives: [
+        { rank: 1, rawCp, bestMoveUci: 'f1c4', depth, pv: ['f1c4'] },
+        { rank: 2, rawCp: rawCp - 90, bestMoveUci: 'd2d3', depth, pv: ['d2d3'] }
+      ],
+      depth,
+      engineName: 'Stub Stockfish',
+      runtime: 'browser-worker'
+    };
+  };
+
+  await reviewGameInClient(pgn, 14, stubAnalyze, {
+    concurrency: 2,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false,
+    onProgress: (ev) => progressEvents.push(ev)
+  });
+
+  const initialEvents = progressEvents.filter((e) => e.phase === 'initial');
+  const verifyEvents = progressEvents.filter((e) => e.phase === 'verify');
+  assert.ok(initialEvents.length >= 13, 'Expected initial progress events for every position');
+  assert.ok(verifyEvents.length > 0, 'Expected Pass 2 verify progress events');
+  assert.ok(initialEvents.every((e) => typeof e.fen === 'string' && e.fen.includes('/')));
+  assert.ok(initialEvents.some((e) => e.state === 'evaluating'));
+  assert.ok(initialEvents.some((e) => e.state === 'evaluated' && e.bestMoveUci === 'f1c4' && typeof e.score === 'string'));
+  assert.ok(verifyEvents.some((e) => e.depth >= 16 && typeof e.fen === 'string' && e.fen.includes('/')));
+});
+
+test('reviewGameInClient uses 3-stage pipeline: 1-PV Stage 1, targeted warm-Hash MultiPV Stage 2, and Pass 2 flip-to-best safety net', async () => {
+  const pgn = '[WhiteElo "1500"]\n[BlackElo "1500"]\n\n1. e4 e5 2. Nf3 Nc6 3. a3 a6 4. b4 h6 5. Bb2 g5 *';
+  const calls = [];
+  const stubAnalyze = async (fen, depth, _onUpdate, _signal, multiPv, workerIndex) => {
+    calls.push({ fen, depth, multiPv, workerIndex });
+    const [, turn, , , , moveNumStr] = fen.split(/\s+/);
+    const moveNum = Number(moveNumStr) || 1;
+    // Move 3. a3 matches bestMove=a2a3 -> triggers Stage 2 MultiPV upgrade on warm Hash!
+    // Move 4. b4 looks like a blunder at depth 14 (bestMove=f1c4), then at Pass 2 (depth >= 16)
+    // flips so bestMove becomes b2b4 (matching played move) -> triggers Pass 2 MultiPV safety net!
+    const isMove3Before = moveNum === 3 && turn === 'w';
+    const isMove4Before = moveNum === 4 && turn === 'w';
+    const rawCp = moveNum < 4 ? 20 : (isMove4Before ? 320 : -240);
+    const bestMoveUci = isMove3Before ? 'a2a3' : (isMove4Before && depth >= 16 ? 'b2b4' : 'f1c4');
+    return {
+      rawCp,
+      score: `${rawCp >= 0 ? '+' : ''}${(rawCp / 100).toFixed(1)}`,
+      bestMove: bestMoveUci,
+      bestMoveUci,
+      pv: [bestMoveUci],
+      alternatives: [
+        { rank: 1, rawCp, bestMoveUci, depth, pv: [bestMoveUci] },
+        ...(multiPv >= 2 ? [{ rank: 2, rawCp: rawCp - 120, bestMoveUci: 'd2d3', depth, pv: ['d2d3'] }] : [])
+      ],
+      depth,
+      engineName: 'Stub Stockfish',
+      runtime: 'browser-worker'
+    };
+  };
+
+  await reviewGameInClient(pgn, 14, stubAnalyze, {
+    concurrency: 2,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false
+  });
+
+  // Known opening book ply 0 (1. e4) stays 1-PV in Pass 1
+  const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const startCalls = calls.filter((c) => c.fen === startFen);
+  assert.ok(startCalls.every((c) => c.multiPv === 1), 'Known opening theory ply should stay 1-PV');
+
+  // Non-book best move (3. a3) gets upgraded to MultiPV>=2 in Stage 2 (depth 13 warm Hash)
+  const move3Calls = calls.filter((c) => c.depth <= 14 && c.fen.endsWith(' 3') && c.fen.includes(' w '));
+  assert.ok(move3Calls.some((c) => c.multiPv >= 2), 'Non-book best move should receive MultiPV in Stage 2');
+
+  // Safety net: Pass 2 flipped 4. b4 to bestMove='b2b4', so it must be upgraded to MultiPV>=2
+  const move4Pass1 = calls.find((c) => c.depth === 14 && c.fen.endsWith(' 4') && c.fen.includes(' w '));
+  const move4Pass2 = calls.filter((c) => c.depth >= 16 && c.fen === move4Pass1.fen);
+  assert.ok(move4Pass2.some((c) => c.multiPv >= 2), 'Expected Pass 2 safety net to upgrade FEN to MultiPV when deeper bestMove matches played move');
+});
+
 

@@ -45,13 +45,14 @@ export function BrandMark({ size = 24, className = '' }) {
   );
 }
 
-export function BrandLogo({ compact = false, size = 24, className = '' }) {
+export function BrandLogo({ compact = false, size = 24, className = '', showBeta = true }) {
   return (
     <span className={`occ-brand-lockup${compact ? ' is-compact' : ''}${className ? ` ${className}` : ''}`}>
       <BrandMark size={size} />
       {!compact && (
         <span className="occ-brand-word">
           OpenChess<span className="occ-brand-word-accent">Coach</span>
+          {showBeta && <span className="occ-beta-badge" data-testid="beta-badge">BETA</span>}
         </span>
       )}
     </span>

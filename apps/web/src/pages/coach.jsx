@@ -1,7 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { askCoach, listOllamaModels } from '../api/client.js';
 import { readAnalysisDepth, readCoachConfig, saveAnalysisDepth, saveCoachConfig } from '../state/library.js';
-import { readEngineMode, saveEngineMode } from '../engine/stockfish-worker-pool.js';
+import {
+  clientEnginePool,
+  readEngineMode,
+  saveEngineMode
+} from '../engine/stockfish-worker-pool.js';
+import {
+  ENGINE_PERF_MODE_EVENT,
+  detectBrowserComputeCapabilities,
+  readEngineMaxWorkers,
+  readEnginePerfMode,
+  readWakeLockBoostEnabled,
+  saveEngineMaxWorkers,
+  saveEnginePerfMode,
+  saveWakeLockBoostEnabled
+} from '../engine/browser-compute-boost.js';
 import { takeCoachHandoff } from '../state/coach-handoff.js';
 import {
   INTERACTION_PREFERENCES_EVENT, INTERACTION_PREFERENCES_KEY,
@@ -47,6 +61,30 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
 
   const [depth, setDepth] = useState(() => readAnalysisDepth());
   const [engineMode, setEngineMode] = useState(() => readEngineMode());
+  const [enginePerfMode, setEnginePerfMode] = useState(() => readEnginePerfMode());
+  const [engineMaxWorkers, setEngineMaxWorkers] = useState(() => readEngineMaxWorkers());
+  const [wakeLockBoost, setWakeLockBoost] = useState(() => readWakeLockBoostEnabled());
+  const computeCaps = useMemo(() => detectBrowserComputeCapabilities(), []);
+  const activeReviewWorkers = useMemo(
+    () => clientEnginePool.reviewConcurrency(),
+    // Recompute whenever performance mode or worker override changes.
+    [enginePerfMode, engineMaxWorkers]
+  );
+  const activeInteractiveThreads = useMemo(
+    () => clientEnginePool.interactiveThreads(),
+    [enginePerfMode, engineMaxWorkers]
+  );
+
+  useEffect(() => {
+    const syncPerf = () => {
+      setEnginePerfMode(readEnginePerfMode());
+      setEngineMaxWorkers(readEngineMaxWorkers());
+      setWakeLockBoost(readWakeLockBoostEnabled());
+    };
+    window.addEventListener(ENGINE_PERF_MODE_EVENT, syncPerf);
+    return () => window.removeEventListener(ENGINE_PERF_MODE_EVENT, syncPerf);
+  }, []);
+
   const [lichessToken, setLichessToken] = useState(() => localStorage.getItem('openchesscoach.lichessToken') || '');
   const [lichessUsername, setLichessUsername] = useState(() => localStorage.getItem('openchesscoach.lichessUsername') || '');
   const [lichessStatus, setLichessStatus] = useState('');
@@ -244,6 +282,81 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                   </select>
                 }
               />
+              {engineMode === 'client' && (
+                <>
+                  <SettingsRow
+                    title="CPU performance mode"
+                    hint={`${computeCaps.cores} CPU threads detected · ${activeReviewWorkers} parallel review worker${activeReviewWorkers === 1 ? '' : 's'}${computeCaps.threadedWasm ? ` · Multi-threaded WASM (${activeInteractiveThreads}T)` : ''}`}
+                    control={
+                      <div className="occ-seg" role="group" aria-label="CPU performance mode" data-testid="engine-perf-mode-toggle">
+                        <button
+                          type="button"
+                          data-testid="engine-perf-balanced"
+                          className={enginePerfMode === 'balanced' ? 'is-active' : ''}
+                          aria-pressed={enginePerfMode === 'balanced'}
+                          onClick={() => {
+                            const next = saveEnginePerfMode('balanced');
+                            setEnginePerfMode(next);
+                            clientEnginePool.reclaimIdle();
+                          }}
+                        >
+                          Balanced
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="engine-perf-turbo"
+                          className={enginePerfMode === 'turbo' ? 'is-active' : ''}
+                          aria-pressed={enginePerfMode === 'turbo'}
+                          onClick={() => {
+                            const next = saveEnginePerfMode('turbo');
+                            setEnginePerfMode(next);
+                            clientEnginePool.reclaimIdle();
+                          }}
+                        >
+                          Turbo Boost
+                        </button>
+                      </div>
+                    }
+                  />
+                  <SettingsRow
+                    title="Parallel review workers"
+                    hint="Concurrent Stockfish instances evaluating positions in parallel"
+                    control={
+                      <select
+                        className="occ-set-select"
+                        data-testid="engine-workers-select"
+                        aria-label="Parallel review workers"
+                        value={String(engineMaxWorkers)}
+                        onChange={(event) => {
+                          const next = saveEngineMaxWorkers(Number(event.target.value));
+                          setEngineMaxWorkers(next);
+                          clientEnginePool.reclaimIdle();
+                        }}
+                      >
+                        <option value="0">Auto ({activeReviewWorkers} workers)</option>
+                        {[1, 2, 4, 6, 8, 12, 16]
+                          .filter((n) => n <= Math.max(4, computeCaps.cores))
+                          .map((n) => (
+                            <option key={n} value={String(n)}>
+                              {n} worker{n === 1 ? '' : 's'}{n === computeCaps.cores ? ' (All cores)' : ''}
+                            </option>
+                          ))}
+                      </select>
+                    }
+                  />
+                  <SettingsToggle
+                    title="Keep CPU awake during reviews"
+                    hint={
+                      computeCaps.wakeLockSupported || computeCaps.webLocksSupported
+                        ? 'Uses browser Wake Lock & Web Locks so the OS does not throttle Stockfish mid-review'
+                        : 'Requests browser compute priority hints when supported on this device'
+                    }
+                    checked={wakeLockBoost}
+                    testId="engine-wake-lock-toggle"
+                    onChange={(checked) => setWakeLockBoost(saveWakeLockBoostEnabled(checked))}
+                  />
+                </>
+              )}
             </SettingsGroup>
             {currentSection === 'review' && <SyncComputeSettings depth={depth} />}
           </div>

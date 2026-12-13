@@ -12,9 +12,11 @@
     "packages/occ-contracts"
   ],
   "scripts": {
-    "dev": "([ -f apps/web/dist/index.html ] || npm run build --workspace @openchesscoach/web) && HOST=0.0.0.0 PORT=${PORT:-3000} node apps/api/src/server.js",
+    "dev": "HOST=0.0.0.0 PORT=${PORT:-3000} node apps/api/src/server.js",
     "dev:all": "concurrently \"npm run dev --workspace @openchesscoach/api\" \"npm run dev --workspace @openchesscoach/web\"",
     "build": "npm run build --workspace @openchesscoach/web",
+    "lint": "node scripts/lint.mjs",
+    "sync:web-data": "node scripts/sync-web-data.mjs",
     "test": "npm run test --workspaces --if-present",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "check:network": "node scripts/check-network-hosts.mjs",
@@ -27,6 +29,7 @@
     "calibrate:brilliant:audit": "npm run calibrate:brilliant:audit --workspace @openchesscoach/api",
     "calibrate:brilliant:counterfactual": "npm run calibrate:brilliant:counterfactual --workspace @openchesscoach/api",
     "calibrate:brilliant:depth22": "npm run calibrate:brilliant:depth22 --workspace @openchesscoach/api",
+    "demo:video": "node scripts/record-demo.mjs",
     "start": "HOST=0.0.0.0 PORT=${PORT:-3000} node apps/api/src/server.js"
   },
   "devDependencies": {
@@ -41,8 +44,9 @@
     "framer-motion": "^15.0.1",
     "fuse.js": "^7.5.0",
     "gsap": "^3.15.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "react-router-dom": "^7.18.7",
-    "stockfish": "^19.0.1",
     "three": "^0.187.0",
     "vite-plugin-pwa": "^2.0.0"
   }

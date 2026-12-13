@@ -24,20 +24,7 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.json" />
     <title>OpenChessCoach</title>
-    <script>
-      // This deployment alias serves the HTML but sends engine files to a
-      // different origin, which stops the browser Stockfish worker.
-      // The primary address serves the same build with every file in place.
-      (function () {
-        if (window.location.hostname === 'openchesscoach-yzytc4.freebuff.site') {
-          window.location.replace(
-            'https://occ.freebuff.site' + window.location.pathname + window.location.search + window.location.hash
-          );
-        }
-      })();
-    </script>
   </head>
   <body>
     <div id="root"></div>

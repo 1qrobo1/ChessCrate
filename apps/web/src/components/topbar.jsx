@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, Clock, Compass, Cpu, Database,
-  ExternalLink, Eye, FileText, Folder, GraduationCap, Home, MoreHorizontal, Palette, Pin, PinOff,
+  ExternalLink, Eye, FileText, Folder, GraduationCap, Home, MessageSquare, MoreHorizontal, Palette, Pin, PinOff,
   Plus, Search, Settings, Shield, Target, Trophy, UserRound, Wrench, Zap
 } from 'lucide-react';
 import {
@@ -53,7 +53,7 @@ function useLabelMeasurer() {
 }
 
 export function TopBar({
-  layout, section, rating, ratingView, onNavigate, onTogglePin, onOpenSearch, onOpenSettings, onCreateFolder,
+  layout, section, rating, ratingView, onNavigate, onTogglePin, onOpenSearch, onOpenSettings, onOpenFeedback, onCreateFolder,
   editing, selectedKey, announcement,
   onCustomise, onDone, onSelectItem, onRemoveItem, onResizeItem, onMoveItem, onToggleIconOnly,
   onReset, onRestore, onReplaceLayout, onGridLock, onGridSize
@@ -418,6 +418,19 @@ export function TopBar({
       </div>}
 
       {!editing && <div className="occ-bar-end">
+        {onOpenFeedback && (
+          <button
+            type="button"
+            className="occ-pill occ-feedback-nav-btn"
+            data-testid="feedback-trigger"
+            onClick={onOpenFeedback}
+            aria-label="Send beta feedback"
+            title="Send beta feedback"
+          >
+            <MessageSquare size={15} aria-hidden="true" />
+            <span className="occ-pill-label">Feedback</span>
+          </button>
+        )}
         {endItems.map(renderSingles)}
       </div>}
 

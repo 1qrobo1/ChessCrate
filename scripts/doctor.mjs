@@ -114,12 +114,24 @@ async function main() {
       'point STOCKFISH_PATH at the Stockfish binary, or unset it and place stockfish.exe at the repository root'
     );
   } else {
-    const found = fs.existsSync(path.join(root, 'stockfish.exe'));
+    const nativePath = path.join(root, 'stockfish.exe');
+    let npmStockfish = false;
+    try {
+      require.resolve('stockfish/package.json');
+      npmStockfish = true;
+    } catch {
+      npmStockfish = false;
+    }
+    const found = fs.existsSync(nativePath) || npmStockfish;
     check(
       found,
       'Stockfish engine',
-      found ? 'found at the repository root (stockfish.exe)' : 'not found (no STOCKFISH_PATH override and no stockfish.exe at the repository root)',
-      'download a Stockfish release from https://stockfishchess.org/download/ and place the binary as stockfish.exe at the repository root, or set STOCKFISH_PATH to its full path (Stockfish is GPL-3.0 and is not bundled with this repository)'
+      fs.existsSync(nativePath)
+        ? 'found at the repository root (stockfish.exe)'
+        : npmStockfish
+          ? 'found via installed stockfish npm package (WASM)'
+          : 'not found (no STOCKFISH_PATH override, no stockfish.exe, and no stockfish npm package)',
+      'download a Stockfish release from https://stockfishchess.org/download/ and place the binary as stockfish.exe at the repository root, or set STOCKFISH_PATH to its full path'
     );
   }
 

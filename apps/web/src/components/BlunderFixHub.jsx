@@ -2,9 +2,32 @@ import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ArrowRight, CheckCircle2, Grid, RefreshCw, Search, Wrench } from 'lucide-react';
 import { Board } from './Board.jsx';
+import { STARTER_BLUNDER_FIX } from '../data/training-presets.js';
 import { extractBlunderGridEntries } from '../utils/drill-engines.js';
 import { analyzePosition, importPublicGames } from '../api/client.js';
+import { classifyBlunderFixMove, isBlunderFixAccepted } from '../state/training.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
+
+function normalizeStarterBlunders() {
+  return STARTER_BLUNDER_FIX.map((b, idx) => ({
+    id: b.puzzleKey || `starter-${idx}`,
+    puzzleKey: b.puzzleKey || `starter-${idx}`,
+    title: b.source || 'Starter Blunder',
+    source: b.source || 'Starter Blunder',
+    platform: 'starter',
+    fen: b.prevFen,
+    prevFen: b.prevFen,
+    color: b.color === 'b' ? 'b' : 'w',
+    moveNumber: b.moveNumber || 18,
+    playedSan: b.san || '?',
+    playedUci: b.uci || '',
+    bestSan: b.classification?.bestMove || b.answerUci,
+    bestUci: b.answerUci,
+    answerUci: b.answerUci,
+    type: b.classification?.type || 'blunder',
+    evalDrop: Number(b.classification?.winDrop || 28)
+  }));
+}
 
 export function BlunderFixHub({ library = [], onNavigate }) {
   const [platform, setPlatform] = useState('lichess'); // 'lichess' | 'chesscom'
@@ -15,14 +38,17 @@ export function BlunderFixHub({ library = [], onNavigate }) {
   const [activeId, setActiveId] = useState(null);
   const [fixedMap, setFixedMap] = useState({});
   const [attemptMsg, setAttemptMsg] = useState('');
+  const [checkingMove, setCheckingMove] = useState(false);
   const [boardRev, setBoardRev] = useState(0);
 
   const localEntries = useMemo(() => extractBlunderGridEntries(library), [library]);
+  const starterEntries = useMemo(() => normalizeStarterBlunders(), []);
 
   const gridItems = useMemo(() => {
     if (fetchedEntries.length) return fetchedEntries;
-    return localEntries;
-  }, [fetchedEntries, localEntries]);
+    if (localEntries.length) return localEntries;
+    return starterEntries;
+  }, [fetchedEntries, localEntries, starterEntries]);
 
   const activeItem = useMemo(
     () => gridItems.find((item) => item.id === activeId) || null,
@@ -108,26 +134,59 @@ export function BlunderFixHub({ library = [], onNavigate }) {
         setStatusMsg(`Scanned ${games.length} games for ${trimmed} — no major blunders exceeded threshold; showing your ready fix grid.`);
       }
     } catch (error) {
-      setStatusMsg(error.message || 'Could not fetch games right now — showing your local blunder grid.');
+      setStatusMsg(error.message || 'Could not fetch games right now — showing local & starter blunder grid.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFixMove = (move, nextFen) => {
-    if (!activeItem) return;
+  const handleFixMove = async (move, nextFen) => {
+    if (!activeItem || checkingMove) return;
     const uci = `${move.from}${move.to}${move.promotion || ''}`.toLowerCase();
     let isMate = false;
     try { isMate = new Chess(nextFen).isCheckmate(); } catch (_err) { /* ignore */ }
-    const ok = uci === String(activeItem.bestUci || '').toLowerCase() || move.san === activeItem.bestSan || isMate;
+    const exactMatch = uci === String(activeItem.bestUci || '').toLowerCase() || move.san === activeItem.bestSan || isMate;
 
-    playPuzzleResultFeedback(ok);
-    if (ok) {
+    if (exactMatch) {
+      playPuzzleResultFeedback(true);
       setFixedMap((prev) => ({ ...prev, [activeItem.id]: true }));
-      setAttemptMsg(`Fixed! ${activeItem.bestSan} avoids the ${activeItem.playedSan} blunder.`);
-    } else {
+      setAttemptMsg(`Fixed! ${move.san} avoids the ${activeItem.playedSan} blunder.`);
+      return;
+    }
+
+    setCheckingMove(true);
+    setAttemptMsg(`Checking ${move.san}…`);
+    try {
+      const [before, after] = await Promise.all([
+        analyzePosition(activeItem.fen, { depth: 10 }),
+        analyzePosition(nextFen, { depth: 10 })
+      ]);
+      const attemptRecord = {
+        ply: activeItem.ply || (activeItem.moveNumber || 1) * 2 - (activeItem.color === 'w' ? 1 : 0),
+        moveNumber: activeItem.moveNumber || 1,
+        color: activeItem.color === 'b' ? 'b' : 'w',
+        san: move.san,
+        uci,
+        captured: move.captured,
+        prevFen: activeItem.fen,
+        fen: nextFen
+      };
+      const classified = classifyBlunderFixMove(attemptRecord, before, after);
+      if (isBlunderFixAccepted(classified)) {
+        playPuzzleResultFeedback(true);
+        setFixedMap((prev) => ({ ...prev, [activeItem.id]: true }));
+        setAttemptMsg(`Fixed! ${move.san} is ${classified.type} and avoids the ${activeItem.playedSan} blunder (engine top: ${activeItem.bestSan}).`);
+      } else {
+        playPuzzleResultFeedback(false);
+        setAttemptMsg(`${move.san} is rated ${classified?.type || 'inaccurate'} — find a good or better move for ${activeItem.color === 'w' ? 'White' : 'Black'}.`);
+        setBoardRev((r) => r + 1);
+      }
+    } catch (_err) {
+      playPuzzleResultFeedback(false);
       setAttemptMsg(`${move.san} doesn’t fix the blunder cleanly — find ${activeItem.color === 'w' ? 'White' : 'Black'}’s strongest move.`);
       setBoardRev((r) => r + 1);
+    } finally {
+      setCheckingMove(false);
     }
   };
 
@@ -197,7 +256,7 @@ export function BlunderFixHub({ library = [], onNavigate }) {
                   key={`${activeItem.id}-${boardRev}`}
                   fen={activeItem.fen}
                   orientation={activeItem.color}
-                  interactive={!fixedMap[activeItem.id]}
+                  interactive={!fixedMap[activeItem.id] && !checkingMove}
                   onMove={handleFixMove}
                   bestMove={fixedMap[activeItem.id] ? activeItem.bestUci : undefined}
                 />
@@ -239,12 +298,6 @@ export function BlunderFixHub({ library = [], onNavigate }) {
       )}
 
       <div className="occ-blunder-visual-grid" data-testid="blunder-visual-grid">
-        {gridItems.length === 0 && (
-          <div className="empty-state">
-            <h3>No blunders to fix yet</h3>
-            <p>Review or import your games, or scan a Lichess or Chess.com username above.</p>
-          </div>
-        )}
         {gridItems.map((item) => {
           const isFixed = Boolean(fixedMap[item.id]);
           return (

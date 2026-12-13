@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import core from '@openchesscoach/core';
 import {
   AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, BarChart3, Check, ChevronLeft, ChevronRight,
-  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Upload, WifiOff, X
+  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Upload, WifiOff, X
 } from 'lucide-react';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MoveQualityIcon } from './MoveQualityIcon.jsx';
@@ -37,6 +37,18 @@ import {
   ORIENTATION_LANDSCAPE_QUERY,
   readCurrentViewportState
 } from '../state/immersive-layout.js';
+
+import { createDemoGameEntry } from '../data/demo-game.js';
+import {
+  canUseClientWorkerEngine,
+  clientEnginePool,
+  estimateReviewDurationSeconds
+} from '../engine/stockfish-worker-pool.js';
+import {
+  ENGINE_PERF_MODE_EVENT,
+  readEnginePerfMode,
+  saveEnginePerfMode
+} from '../engine/browser-compute-boost.js';
 
 const { replayPgn } = core;
 const ROW_HEIGHT = 80;
@@ -190,6 +202,28 @@ export function GameReviewHome({
       window.removeEventListener(REVIEW_SPEED_EVENT, syncSpeed);
       window.removeEventListener(SYNC_PREFERENCES_EVENT, syncPreferences);
       window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !canUseClientWorkerEngine()) return undefined;
+    let cancelled = false;
+    const warm = () => {
+      if (!cancelled && document.visibilityState !== 'hidden') {
+        void clientEnginePool.prewarmReview();
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 900 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -480,15 +514,18 @@ export function GameReviewHome({
   const activate = (game, options = {}) => {
     if (!game) return;
     const saved = reviewFor(game);
-    // A saved review in the other mode must not hide the mode the user picked.
-    const savedFast = saved?.review?.analysisSettings?.fastMode;
-    const modeChanged = Boolean(saved)
-      && typeof options.fastMode === 'boolean'
-      && typeof savedFast === 'boolean'
-      && savedFast !== options.fastMode;
-    if (saved && !options.force && !modeChanged) onOpenReview?.(saved);
-    else void startReview(game, { ...options, force: Boolean(options.force || modeChanged) });
+    if (saved && !options.force) onOpenReview?.(saved);
+    else void startReview(game, options);
   };
+
+  const handleTryDemoGame = useCallback(() => {
+    const demo = createDemoGameEntry();
+    if (!demo) return;
+    onAddGames?.([demo]);
+    setSelectedKey(demo.key);
+    setDialog(null);
+    void startReview(demo, { fastMode: true });
+  }, [onAddGames, startReview]);
 
   const syncText = (() => {
     if (gameImport.syncing) return 'syncing…';
@@ -517,6 +554,17 @@ export function GameReviewHome({
         <div className="gr-games-count" aria-live="polite">{countLabel}</div>
       </div>
       <div className="gr-games-heading-actions">
+        <button
+          type="button"
+          className="gr-sync"
+          data-testid="try-demo-game-header"
+          disabled={busy || submitting}
+          onClick={handleTryDemoGame}
+          title="Load a bundled 32-move tactical demo game into analysis"
+        >
+          <Sparkles size={15} aria-hidden="true" />
+          Demo
+        </button>
         <button
           className="gr-sync"
           type="button"
@@ -629,10 +677,19 @@ export function GameReviewHome({
       {showNoAccounts && !games.length
         ? <div className="gr-empty" data-testid="games-empty-no-accounts">
           <h2>Bring in your first game</h2>
-          <p>Connect a Chess.com or Lichess account, or add a PGN. Everything stays in this browser.</p>
+          <p>Connect a Chess.com or Lichess account, add a PGN, or try a bundled demo game. Everything stays in this browser.</p>
           <div className="gr-empty-actions">
             <button className="gr-secondary" type="button" onClick={() => onOpenAccountSettings?.()}>Connect an account</button>
             <button className="gr-primary gr-compact" type="button" onClick={(event) => openAddGames('', event.currentTarget)}>Add games</button>
+            <button
+              className="gr-secondary"
+              type="button"
+              data-testid="try-demo-game"
+              disabled={busy || submitting}
+              onClick={handleTryDemoGame}
+            >
+              <Sparkles size={15} aria-hidden="true" /> Try a Demo Game
+            </button>
           </div>
         </div>
         : showImportingEmpty
@@ -655,9 +712,9 @@ export function GameReviewHome({
                 accounts={accounts}
                 onSelect={(game) => {
                   setSelectedKey(game.key);
-                  if (isPhone) activate(game, { fastMode: reviewSpeed === 'fast' });
+                  if (isPhone) activate(game, { fastMode: true });
                 }}
-                onActivate={(game) => activate(game, { fastMode: reviewSpeed === 'fast' })}
+                onActivate={(game) => activate(game, { fastMode: true })}
               />
               : <div className="gr-empty" data-testid="games-empty">
                 <h2>No games here yet</h2>
@@ -771,7 +828,8 @@ export function GameReviewHome({
       cancel={gameImport.cancel}
       retry={gameImport.retry}
       onAddGames={onAddGames}
-      onReviewGame={(game) => startReview(game, { fastMode: reviewSpeed === 'fast' })}
+      onReviewGame={(game) => startReview(game, { fastMode: true })}
+      onTryDemoGame={handleTryDemoGame}
       onOpenAccountSettings={onOpenAccountSettings}
       onClose={closeAddGames}
     />}
@@ -896,6 +954,13 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
 }
 
 function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, reviewSpeed = 'standard', onChangeReviewSpeed, onReview, onOpenReview, onOpenAccountSettings }) {
+  const [perfMode, setPerfMode] = useState(() => readEnginePerfMode());
+  useEffect(() => {
+    const sync = () => setPerfMode(readEnginePerfMode());
+    window.addEventListener(ENGINE_PERF_MODE_EVENT, sync);
+    return () => window.removeEventListener(ENGINE_PERF_MODE_EVENT, sync);
+  }, []);
+  const activeWorkers = useMemo(() => clientEnginePool.reviewConcurrency(), [perfMode]);
   const outcome = outcomePresentation(game.outcome);
   const title = game.outcome === 'loss'
     ? `Lost to ${game.opponent}`
@@ -903,16 +968,38 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
       : game.outcome === 'draw' ? `Drew with ${game.opponent}` : `Playing ${game.opponent}`;
   const engineReady = engine.available === true;
   const hostLocked = Boolean(engine.hostLocked || engine.requiresPin || engine.adminLocked);
+  useEffect(() => {
+    if (reviewItem || !engineReady || hostLocked || busy || !canUseClientWorkerEngine()) return undefined;
+    const timer = window.setTimeout(() => {
+      void clientEnginePool.prewarmReview(clientEnginePool.reviewConcurrency(), { initialMultiPv: 1 });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [reviewItem, engineReady, hostLocked, busy, perfMode]);
   const actionLabel = reviewItem ? 'Open review' : hostLocked ? 'Unlock host features' : engine.available === null ? 'Checking engine…' : engine.warmingUp ? 'Engine is warming up' : engineReady ? 'Review game' : 'Engine unavailable';
   const disabled = !reviewItem && (busy || !engineReady || hostLocked);
   const engineReason = engine.error || (engine.warmingUp ? 'Stockfish is starting.' : 'No ready Stockfish worker was found.');
   const engineFix = engine.hint || 'Start the local API and Stockfish, then reload this page.';
   const isFast = reviewSpeed === 'fast';
+  const isTurbo = perfMode === 'turbo';
+  const estSeconds = estimateReviewDurationSeconds({
+    plies: Number(game?.plies || 64),
+    concurrency: activeWorkers,
+    fastMode: isFast
+  });
   const note = reviewItem
     ? 'Saved on this device — opens immediately.'
     : engineReady
-      ? `${isFast ? 'Fast 1-PV review (~15s).' : 'Standard MultiPV=3 review (~40s).'}${engine.busyWorkers > 0 || engine.queueLength > 0 ? ' The engine is busy; this review will wait its turn.' : ''} Reviews are saved on this device.`
+      ? `${isFast ? `Fast 1-PV (~${estSeconds}s` : `Standard MultiPV=3 (~${estSeconds}s`} · ${activeWorkers} worker${activeWorkers === 1 ? '' : 's'}).${engine.busyWorkers > 0 || engine.queueLength > 0 ? ' The engine is busy; this review will wait its turn.' : ''} Saved locally.`
       : `${engineReason} ${engineFix}`;
+  const handleTogglePerfMode = (nextMode) => {
+    const saved = saveEnginePerfMode(nextMode);
+    setPerfMode(saved);
+    if (canUseClientWorkerEngine()) {
+      void clientEnginePool.prewarmReview(clientEnginePool.reviewConcurrency(), {
+        initialMultiPv: 1
+      });
+    }
+  };
   return <div className="gr-summary-card">
     <span className="gr-eyebrow">Selected game</span>
     <h2>{title}</h2>
@@ -974,6 +1061,27 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
         >Fast (1-PV)</button>
       </div>
     </div>}
+    {!reviewItem && canUseClientWorkerEngine() && <div className="gr-speed-row">
+      <span className="gr-speed-label">CPU power</span>
+      <div className="gr-speed-toggle" role="group" aria-label="CPU performance mode" data-testid="review-cpu-boost-toggle">
+        <button
+          type="button"
+          className={!isTurbo ? 'is-active' : ''}
+          aria-pressed={!isTurbo}
+          data-testid="review-cpu-balanced"
+          title="Balanced multi-worker Stockfish"
+          onClick={() => handleTogglePerfMode('balanced')}
+        >Balanced</button>
+        <button
+          type="button"
+          className={isTurbo ? 'is-active' : ''}
+          aria-pressed={isTurbo}
+          data-testid="review-cpu-turbo"
+          title="Use all available CPU threads with browser Wake Lock boost"
+          onClick={() => handleTogglePerfMode('turbo')}
+        >Turbo</button>
+      </div>
+    </div>}
     <button
       type="button"
       className="gr-primary gr-review-primary"
@@ -995,7 +1103,7 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
 
 function AddGamesDialog({
   initialText = '', origin, games, accounts, statuses, syncing, online, lastSyncAt,
-  syncAll, cancel, retry, onAddGames, onReviewGame, onOpenAccountSettings, onClose
+  syncAll, cancel, retry, onAddGames, onReviewGame, onTryDemoGame, onOpenAccountSettings, onClose
 }) {
   const [text, setText] = useState(initialText || '');
   const [fileErrors, setFileErrors] = useState([]);
@@ -1170,6 +1278,11 @@ function AddGamesDialog({
               ? <button type="button" className="gr-secondary" onClick={cancel}>Cancel import</button>
               : <button type="button" className="gr-secondary" onClick={() => syncAll?.({ force: true })} disabled={!accounts.length || !online}>Sync accounts</button>}
             <button type="button" className="gr-secondary" onClick={() => { onClose(); onOpenAccountSettings?.(); }}>Manage accounts</button>
+            {onTryDemoGame && (
+              <button type="button" className="gr-secondary" data-testid="dialog-try-demo-game" onClick={() => onTryDemoGame()}>
+                <Sparkles size={14} aria-hidden="true" /> Try a Demo Game
+              </button>
+            )}
           </div>
         </section>
       </div>

@@ -22,6 +22,16 @@ import { AppShellNav } from './components/AppShellNav.jsx';
 import { CodebaseExportToast } from './components/CodebaseExportToast.jsx';
 import { CommandPalette } from './components/command-menu.jsx';
 import { PWAInstallTip } from './components/PWAInstallTip.jsx';
+import { AccountOnboarding } from './components/AccountOnboarding.jsx';
+import { BetaBanner } from './components/BetaBanner.jsx';
+import { FeedbackModal } from './components/FeedbackModal.jsx';
+import { PageErrorBoundary } from './components/PageErrorBoundary.jsx';
+import { createDemoGameEntry } from './data/demo-game.js';
+import {
+  readAccountOnboarding,
+  saveAccountOnboarding,
+  shouldShowAccountOnboarding
+} from './state/account-onboarding.js';
 import { registerSW } from 'virtual:pwa-register';
 import { pathToSection, sectionToPath, titleForSection } from './routes/flat-routes.js';
 import {
@@ -104,7 +114,29 @@ migrateReportPracticeStorage();
 hydrateUiAppearance();
 syncViewportModeDocumentAttributes();
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({ immediate: true });
+  let isEmbeddedPreview = false;
+  try {
+    isEmbeddedPreview = window.self !== window.top;
+  } catch (_err) {
+    isEmbeddedPreview = true;
+  }
+  const hostname = String(window.location?.hostname || '');
+  const isPreviewHost = isEmbeddedPreview
+    || /(^|\.)ais-(?:dev|pre)-.+\.run\.app$/i.test(hostname)
+    || hostname === 'localhost'
+    || hostname === '127.0.0.1';
+  if (isPreviewHost) {
+    navigator.serviceWorker.getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+      .catch(() => {});
+    if (typeof window.caches?.keys === 'function') {
+      window.caches.keys()
+        .then((keys) => Promise.all(keys.filter((key) => /workbox|precache|vite-pwa/i.test(key)).map((key) => window.caches.delete(key))))
+        .catch(() => {});
+    }
+  } else {
+    registerSW({ immediate: true });
+  }
 }
 
 class AppErrorBoundary extends React.Component {
@@ -192,6 +224,9 @@ function App() {
   );
   const [aiSettings, setAISettings] = useState(readAISettings);
   const [aiOnboardingOpen, setAIOnboardingOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [accountOnboarding, setAccountOnboarding] = useState(readAccountOnboarding);
+  const [onboardingSessionActive, setOnboardingSessionActive] = useState(false);
   useEffect(() => {
     document.title = titleForSection(section);
   }, [section]);
@@ -531,6 +566,21 @@ function App() {
     return runReview(sourcePgn, metadata, options);
   };
 
+  const handleTryDemoGame = () => {
+    const demo = createDemoGameEntry();
+    if (!demo) return;
+    addImportedGames([demo]);
+    setReview(null);
+    setReviewImmersive(false);
+    routerNavigate('/review');
+    void runHomeReview(demo.pgn, {
+      importSource: demo.provider,
+      username: demo.username,
+      id: demo.externalId,
+      accountLabel: demo.accountLabel
+    }, { fastMode: true });
+  };
+
   const reReviewStandard = async (targetReview) => {
     const sourcePgn = targetReview?.pgn;
     if (!sourcePgn) return { ok: false, error: 'The game has no PGN to re-review.' };
@@ -562,14 +612,20 @@ function App() {
       if (key) seenKeys.add(key);
       queue.push(game);
     }
-    if (!queue.length) return;
-    const source = options.source === 'sync' ? 'sync' : 'manual';
+    if (!queue.length) {
+      options.onProgress?.({ source: options.source || 'manual', total: 0, done: 0, skipped: 0, failed: 0, active: 0, current: '', complete: true, cancelled: false });
+      return;
+    }
+    const source = options.source === 'sync' ? 'sync' : options.source === 'onboarding' ? 'onboarding' : 'manual';
+    const batchFastMode = options.fastMode !== undefined ? Boolean(options.fastMode) : undefined;
     batchBusyRef.current = true;
     cancelBatchRef.current = false;
     const controller = new AbortController();
     batchAbortRef.current = controller;
     setBatchBusy(true);
-    setBatchStatus({ source, total: queue.length, done: 0, skipped: 0, failed: 0, active: 0, current: '', complete: false, cancelled: false });
+    const initialSnapshot = { source, total: queue.length, done: 0, skipped: 0, failed: 0, active: 0, current: '', complete: false, cancelled: false };
+    setBatchStatus(initialSnapshot);
+    options.onProgress?.(initialSnapshot);
     let skipped = 0;
     let failed = 0;
     let done = 0;
@@ -596,10 +652,12 @@ function App() {
       const now = Date.now();
       if (!force && now - lastPublishRef.current < 150) return;
       lastPublishRef.current = now;
-      setBatchStatus({
+      const snapshot = {
         source, total: queue.length, done, skipped, failed, active: activeGames.size,
         current: [...activeGames.values()].slice(0, 3).join(', '), complete: false, cancelled: false
-      });
+      };
+      setBatchStatus(snapshot);
+      options.onProgress?.(snapshot);
     };
     const reviewNextGame = async () => {
       while (!cancelBatchRef.current && !controller.signal.aborted) {
@@ -618,7 +676,10 @@ function App() {
             url: game.url,
             accountId: game.accountId,
             accountLabel: game.accountLabel
-          }, 'batch', { signal: controller.signal });
+          }, 'batch', {
+            signal: controller.signal,
+            ...(batchFastMode !== undefined ? { fastMode: batchFastMode } : {})
+          });
           if (result.cached) skipped += 1;
           done += 1;
         } catch (error) {
@@ -627,7 +688,7 @@ function App() {
           done += 1;
         } finally {
           activeGames.delete(gameIndex);
-          if (!cancelBatchRef.current && !controller.signal.aborted) publishProgress();
+          if (!cancelBatchRef.current && !controller.signal.aborted) publishProgress(true);
         }
         if (concurrency === 1 && !cancelBatchRef.current && !controller.signal.aborted) {
           await new Promise((resolve) => {
@@ -644,7 +705,9 @@ function App() {
     try {
       await Promise.all(Array.from({ length: concurrency }, () => reviewNextGame()));
       const cancelled = cancelBatchRef.current || controller.signal.aborted;
-      setBatchStatus({ source, total: queue.length, done, skipped, failed, active: 0, current: '', complete: true, cancelled });
+      const finalSnapshot = { source, total: queue.length, done, skipped, failed, active: 0, current: '', complete: true, cancelled };
+      setBatchStatus(finalSnapshot);
+      options.onProgress?.(finalSnapshot);
     } finally {
       batchAbortRef.current = null;
       batchBusyRef.current = false;
@@ -793,6 +856,38 @@ function App() {
     );
   }
 
+  const showAccountOnboarding = libraryReady && shouldShowAccountOnboarding({
+    pathname: location.pathname,
+    libraryCount: library.length,
+    state: accountOnboarding,
+    activeSession: onboardingSessionActive
+  });
+
+  const handleOnboardingBatch = async (batchGames, options = {}) => {
+    setOnboardingSessionActive(true);
+    return runReviewBatch(batchGames, options);
+  };
+
+  const handleOnboardingComplete = (summary = {}) => {
+    const next = saveAccountOnboarding({
+      completed: true,
+      skipped: false,
+      provider: summary.provider || accountOnboarding.provider,
+      username: summary.username || accountOnboarding.username,
+      importedCount: summary.importedCount || 0,
+      reviewedCount: summary.reviewedCount || 0
+    });
+    setAccountOnboarding(next);
+    setOnboardingSessionActive(false);
+    navigate('training');
+  };
+
+  const handleOnboardingSkip = () => {
+    const next = saveAccountOnboarding({ skipped: true });
+    setAccountOnboarding(next);
+    setOnboardingSessionActive(false);
+  };
+
   return <div className={'app-shell occ ' + (section === 'review' && review ? 'review-app' : '')}>
     <a href="#main-content" className="occ-skip-link">Skip to main content</a>
     {mountGlobalNav && (
@@ -808,6 +903,7 @@ function App() {
         onCreateFolder={(name) => setNavLayout((current) => addFolder(current, name))}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => navigate('settings', 'review')}
+        onOpenFeedback={() => setFeedbackOpen(true)}
         onCustomise={startBarEditing}
         editing={editingBar}
         selectedKey={selectedBarKey}
@@ -826,11 +922,25 @@ function App() {
       />
     )}
     <main id="main-content" className="main" tabIndex={-1}>
+      <BetaBanner onOpenFeedback={() => setFeedbackOpen(true)} />
       {storageWarning && <div className="error storage-warning">{storageWarning}</div>}
       <div className="workspace-screen" key={`${section}-${section === 'review' ? review ? 'reviewed' : 'draft' : ''}`}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage library={trainingLibrary} games={games} progress={trainingProgress} ratingView={accountSync.view} accountSync={accountSync} aiSettings={aiSettings} onNavigate={navigate} onOpenGame={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onAttempt={recordTrainingAttempt} isMobileViewport={isMobileViewport} onOpenSearch={() => setSearchOpen(true)} onOpenSettings={() => navigate('settings', 'review')} />} />
+        <PageErrorBoundary resetKey={location.pathname} onGoHome={() => navigate('dashboard')}>
+          {showAccountOnboarding ? (
+            <AccountOnboarding
+              library={library}
+              initialProvider={accountOnboarding.provider}
+              initialUsername={accountOnboarding.username}
+              onAddGames={addImportedGames}
+              onRunBatch={handleOnboardingBatch}
+              onCancelBatch={cancelReviewBatch}
+              onComplete={handleOnboardingComplete}
+              onSkip={handleOnboardingSkip}
+            />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<DashboardPage library={trainingLibrary} games={games} progress={trainingProgress} ratingView={accountSync.view} accountSync={accountSync} aiSettings={aiSettings} onNavigate={navigate} onOpenGame={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onAttempt={recordTrainingAttempt} onTryDemoGame={handleTryDemoGame} isMobileViewport={isMobileViewport} onOpenSearch={() => setSearchOpen(true)} onOpenSettings={() => navigate('settings', 'review')} />} />
 
           {/* Flagship Flat Command-Driven Routes (non-nested top-level paths) */}
           <Route path="/telemetry" element={<GrandmasterTelemetryPage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
@@ -872,7 +982,9 @@ function App() {
           <Route path="/settings" element={<SettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} navigation={navigationSettings} />} />
           <Route path="/settings/:tab" element={<SettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} navigation={navigationSettings} />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+            </Routes>
+          )}
+        </PageErrorBoundary>
       </div>
     </main>
     {aiOnboardingOpen && (
@@ -934,8 +1046,15 @@ function App() {
       onClose={() => setSearchOpen(false)}
       onNavigate={navigate}
       onOpenSettings={() => navigate('settings', 'review')}
+      onOpenFeedback={() => setFeedbackOpen(true)}
       ratingView={accountSync.view}
       currentPath={location.pathname}
+    />
+    <FeedbackModal
+      open={feedbackOpen}
+      onClose={() => setFeedbackOpen(false)}
+      currentPath={location.pathname}
+      currentPgn={pgn || review?.pgn || ''}
     />
     <PWAInstallTip />
     {section === 'settings' && <CodebaseExportToast />}

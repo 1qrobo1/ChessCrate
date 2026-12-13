@@ -100,7 +100,7 @@ function extractMultiPvMetrics(record, before, beforeCp) {
 /**
  * Assesses position sharpness (tactical volatility, forced check sequences,
  * capture/attack tension, MultiPV cliff) and game state (already-decided winning
- * or lost evaluations). Returns an effectiveDropMultiplier in [0.62, 1.0] so
+ * or lost evaluations). Returns an effectiveDropMultiplier in [0.78, 1.0] so
  * moves that stay completely winning or lose a tiny sliver in razor-sharp
  * tactical lines are not over-penalized as inaccuracies or mistakes.
  */
@@ -185,15 +185,13 @@ function assessPositionSharpness(record, before, after, beforeCp, afterCp, multi
 
   if (decidedState === 'winning') {
     // Already decisively won and stays decisively won (+6.0 -> +4.5 etc.):
-    // damp error severity so practical conversions aren't tagged as inaccuracies.
-    effectiveDropMultiplier = 0.65;
-  } else if (decidedState === 'lost') {
-    effectiveDropMultiplier = 0.70;
+    // gently damp error severity so practical conversions aren't over-penalized.
+    effectiveDropMultiplier = 0.78;
   } else if (level === 'razor' && winDrop < 10) {
     // Ultra-sharp forcing line where only a sliver of eval was ceded.
-    effectiveDropMultiplier = 0.78;
-  } else if (level === 'sharp' && winDrop < 7.5) {
     effectiveDropMultiplier = 0.88;
+  } else if (level === 'sharp' && winDrop < 7.5) {
+    effectiveDropMultiplier = 0.90;
   }
 
   return {

@@ -744,6 +744,148 @@ test('chesscom V2 Game-Outcome Turning Point awards Great when #1 crosses equal<
   assert.equal(lostToEqual.type, 'great');
 });
 
+test('chesscom V2 non-brilliant accuracy fixes: ECO book, Great gating, Best horizon demotion, 0.022 Excellent split, Miss precision, and still-winning Blunder guard', () => {
+  // 1. Expanded ECO book recognizes Lichess ECO lines (e.g., Benko Gambit).
+  const ecoLine = replayPgn('1. d4 Nf6 2. c4 c5 3. d5 b5 4. cxb5 a6 5. bxa6 Bxa6 *').records;
+  const lastEco = ecoLine.length - 1;
+  assert.equal(
+    classifyMoveWithProfile(
+      ecoLine[lastEco],
+      lastEco,
+      ecoLine,
+      { rawCp: 40, bestMoveUci: ecoLine[lastEco].uci, alternatives: [] },
+      { rawCp: 40, bestMoveUci: 'b1c3' },
+      'chesscom'
+    ).type,
+    'book'
+  );
+
+  // 2. Great: 15pp gap at ply >= 10 earns Great, while ply < 10 stays Best,
+  // and a non-checking free capture stays Best.
+  const midMove = {
+    color: 'w', uci: 'e2e4', san: 'e4', captured: false,
+    prevFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
+  };
+  const gap15Before = {
+    rawCp: 0,
+    bestMoveUci: 'e2e4',
+    alternatives: [{ bestMoveUci: 'e2e4', rawCp: 0 }, { bestMoveUci: 'd2d4', rawCp: -175 }]
+  };
+  assert.equal(classifyMoveWithProfile(midMove, 14, [midMove], gap15Before, { rawCp: 0, bestMoveUci: 'e7e5' }, 'chesscom').type, 'great');
+  assert.equal(classifyMoveWithProfile(midMove, 6, [midMove], gap15Before, { rawCp: 0, bestMoveUci: 'e7e5' }, 'chesscom').type, 'best');
+
+  // Non-checking free capture of an undefended knight on e5 -> Best, NOT Great.
+  const FREE_CAP_BEFORE = '4k3/8/8/4n3/8/8/8/4R1K1 w - - 0 20';
+  const FREE_CAP_AFTER = '4k3/8/8/4R3/8/8/8/6K1 b - - 0 20';
+  const freeCap = { color: 'w', uci: 'e1e5', san: 'Rxe5', prevFen: FREE_CAP_BEFORE, fen: FREE_CAP_AFTER, captured: true };
+  assert.equal(
+    classifyMoveWithProfile(
+      freeCap,
+      20,
+      [freeCap],
+      { rawCp: 220, bestMoveUci: 'e1e5', alternatives: [{ bestMoveUci: 'e1e5', rawCp: 220 }, { bestMoveUci: 'e1f1', rawCp: -50 }] },
+      { rawCp: 220, bestMoveUci: 'e8f7' },
+      'chesscom'
+    ).type,
+    'best'
+  );
+
+  // 3. Best horizon-drop near-tie demotion: top move with near-tied #2 (gapCp <= 15) and winDrop >= 0.5 -> Excellent;
+  // when #1 is clearly ahead (gapCp > 15), stays Best.
+  const nearTieBefore = {
+    rawCp: 40,
+    bestMoveUci: 'e2e4',
+    alternatives: [{ bestMoveUci: 'e2e4', rawCp: 40 }, { bestMoveUci: 'd2d4', rawCp: 32 }]
+  };
+  assert.equal(
+    classifyMoveWithProfile(midMove, 14, [midMove], nearTieBefore, { rawCp: 25, bestMoveUci: 'e7e5' }, 'chesscom').type,
+    'excellent'
+  );
+  const clearTopBefore = {
+    rawCp: 40,
+    bestMoveUci: 'e2e4',
+    alternatives: [{ bestMoveUci: 'e2e4', rawCp: 40 }, { bestMoveUci: 'd2d4', rawCp: 10 }]
+  };
+  assert.equal(
+    classifyMoveWithProfile(midMove, 14, [midMove], clearTopBefore, { rawCp: 25, bestMoveUci: 'e7e5' }, 'chesscom').type,
+    'best'
+  );
+
+  // 4. Excellent vs Good split at 0.022 EP: ~0.025 EP loss (0 -> -29 cp) is Good, ~0.014 EP loss (0 -> -16 cp) is Excellent.
+  const nonTop = {
+    color: 'w', uci: 'd2d4', san: 'd4', captured: false,
+    prevFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1'
+  };
+  assert.equal(
+    classifyMoveWithProfile(nonTop, 14, [nonTop], { rawCp: 0, bestMoveUci: 'e2e4', alternatives: [] }, { rawCp: -29, bestMoveUci: 'd7d5' }, 'chesscom').type,
+    'good'
+  );
+  assert.equal(
+    classifyMoveWithProfile(nonTop, 14, [nonTop], { rawCp: 0, bestMoveUci: 'e2e4', alternatives: [] }, { rawCp: -16, bestMoveUci: 'd7d5' }, 'chesscom').type,
+    'excellent'
+  );
+
+  // 5. Miss overhaul:
+  // (a) No opponent error -> Mistake, NOT Miss.
+  const prevFen = '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1';
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/4RK2 b - - 1 1';
+  const quietDrop = { color: 'w', uci: 'g1f1', san: 'Kf1', prevFen, fen, captured: false };
+  const afterBestRecords = [{ color: 'b', classification: { type: 'best' } }, quietDrop];
+  assert.equal(
+    classifyMoveWithProfile(
+      quietDrop,
+      1,
+      afterBestRecords,
+      { rawCp: 420, bestMoveUci: 'e1e8', alternatives: [] },
+      { rawCp: 120, bestMoveUci: 'g8f8' },
+      'chesscom'
+    ).type,
+    'mistake'
+  );
+  // (b) Missing forced mate even when remaining evaluation is still +7.8 -> Miss.
+  assert.equal(
+    classifyMoveWithProfile(
+      quietDrop,
+      1,
+      afterBestRecords,
+      { rawCp: 9800, bestMoveUci: 'e1e8', alternatives: [] },
+      { rawCp: 780, bestMoveUci: 'g8f8' },
+      'chesscom'
+    ).type,
+    'miss'
+  );
+
+  // 6. Blunder still-winning guard: dropping >25 win% while still clearly winning (winAfter > 0.62) -> Mistake.
+  const stillWinDrop = classifyMoveWithProfile(
+    quietDrop,
+    1,
+    afterBestRecords,
+    { rawCp: 700, bestMoveUci: 'e1e8', alternatives: [] },
+    { rawCp: 150, bestMoveUci: 'g8f8' },
+    'chesscom'
+  );
+  assert.equal(stillWinDrop.type, 'mistake');
+});
+
+test('chesscom V2 promotes preserving long forced mates (mate in 12+) cleanly instead of falling through to good', () => {
+  const prevFen = '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1';
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/4RK2 b - - 1 1';
+  const rec = { color: 'w', uci: 'g1f1', san: 'Kf1', prevFen, fen, captured: false };
+  // Mate in 12 before (rawCp = 8800, mate = 12), mate in 11 after (rawCp = 8900, mate = 11),
+  // even when played move differs from engine #1 (mate in 10): should be best/excellent, never good.
+  const preservedLongMate = classifyMoveWithProfile(
+    rec,
+    30,
+    [rec],
+    { rawCp: 8800, mate: 12, bestMoveUci: 'e1e8', alternatives: [] },
+    { rawCp: 8900, mate: 11, bestMoveUci: 'g8f8' },
+    'chesscom'
+  );
+  assert.ok(['best', 'excellent'].includes(preservedLongMate.type), `expected best/excellent, got ${preservedLongMate.type}`);
+});
+
 
 
 

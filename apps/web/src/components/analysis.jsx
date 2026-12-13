@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowRight, ChevronLeft, ChevronRight, Cpu, Download, Eye, EyeOff, Flag, Keyboard, List, Loader2, Pause, Play, Repeat,
   RotateCcw, Scale, ShieldCheck, SkipBack, SkipForward, Sparkles, Target, Trophy, Users, X
@@ -31,11 +30,11 @@ import {
   getThreatArrowUci,
   isProgressiveDisclosureMove
 } from '../utils/tactical-threat.js';
-import { SWIPE_SPRING_TRANSITION, resolveTimelineSwipe } from '../utils/swipe-physics.js';
 import { useGlobalBoardShortcuts } from '../utils/board-shortcuts.js';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MoveQualityIcon, moveQualityIcon } from './MoveQualityIcon.jsx';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
+import { MobilePgnTimeline } from './MobilePgnTimeline.jsx';
 import {
   MOVE_QUALITY_PRESENTATION, NOTABLE_BADGE_TYPES, RETRYABLE_TYPES,
   bookOpeningName, coachBubbleLine, describeEvaluationFor
@@ -847,7 +846,6 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [drawerDragY, setDrawerDragY] = useState(0);
   const [drawerDragging, setDrawerDragging] = useState(false);
-  const deckTouchStartYRef = useRef(null);
   const sheetTouchStartYRef = useRef(null);
   const deepCacheRef = useRef(new Map());
   const maiaCacheRef = useRef(new Map());
@@ -1322,17 +1320,6 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const mobileCanShowBest = Boolean(selectedRecord && bestUci(selectedRecord));
   const mobileMatchTitle = `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
 
-  const handleDeckTouchStart = (event) => {
-    deckTouchStartYRef.current = event.touches?.[0]?.clientY ?? null;
-  };
-  const handleDeckTouchEnd = (event) => {
-    const startY = deckTouchStartYRef.current;
-    deckTouchStartYRef.current = null;
-    const endY = event.changedTouches?.[0]?.clientY;
-    if (startY != null && endY != null && endY - startY < -32) {
-      setMobileSheetOpen(true);
-    }
-  };
   const handleSheetTouchStart = (event) => {
     sheetTouchStartYRef.current = event.touches?.[0]?.clientY ?? null;
     setDrawerDragging(true);
@@ -1587,29 +1574,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
             <button type="button" className="secondary compact" data-testid="analysis-back-to-line" onClick={() => { clearVariation({ reset: true }); setBestArrow(false); }}>Back to game line</button>
           </div>}
           {bestArrow && <p className="analysis-best-note" data-testid="analysis-best-note" role="status">Showing the engine&apos;s best move from before {moveLabel(selectedRecord)}.</p>}
-          <motion.div
-            className="analysis-mobile-deck analysis-swipe-rail"
-            data-testid="analysis-mobile-deck"
-            drag={practice ? false : 'x'}
-            dragDirectionLock
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.22}
-            transition={SWIPE_SPRING_TRANSITION}
-            onDragEnd={(_, info) => {
-              if (practice) return;
-              const delta = resolveTimelineSwipe({
-                offsetX: info.offset.x,
-                offsetY: info.offset.y,
-                velocityX: info.velocity.x
-              });
-              if (delta !== 0) {
-                const target = Math.max(-1, Math.min(records.length - 1, selectedIndex + delta));
-                if (target !== selectedIndex) selectPosition(target);
-              }
-            }}
-            onTouchStart={handleDeckTouchStart}
-            onTouchEnd={handleDeckTouchEnd}
-          >
+          <div className="analysis-mobile-deck" data-testid="analysis-mobile-deck">
             <button
               type="button"
               className="analysis-mobile-deck-handle"
@@ -1621,9 +1586,12 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
               <span className="analysis-mobile-grabber" aria-hidden="true" />
               <span className="analysis-mobile-deck-handle-label">Engine &amp; Moves</span>
             </button>
-            <div className="analysis-swipe-hint" aria-hidden="true">
-              <span>← Swipe to scrub timeline →</span>
-            </div>
+            <MobilePgnTimeline
+              records={records}
+              selectedIndex={selectedIndex}
+              onSelect={selectPosition}
+              keyMoments={keyMoments}
+            />
             <div className="analysis-mobile-transport" role="toolbar" aria-label="Playback controls">
               <button type="button" className="analysis-tool" data-testid="mobile-first" onClick={() => selectPosition(-1)} disabled={selectedIndex <= -1} aria-label="Go to the starting position"><SkipBack size={16} /></button>
               <button type="button" className="analysis-tool" data-testid="mobile-prev" onClick={() => selectPosition(Math.max(-1, selectedIndex - 1))} disabled={selectedIndex <= -1} aria-label="Previous move"><ChevronLeft size={16} /></button>
@@ -1685,7 +1653,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
                 </div>
               </div>
             )}
-          </motion.div>
+          </div>
         </div>
       </section>
 

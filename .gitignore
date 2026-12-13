@@ -19,3 +19,4 @@ chessigma-analysis/*.log
 
 # Local screenshot audit
 /audit/
+demo-output/

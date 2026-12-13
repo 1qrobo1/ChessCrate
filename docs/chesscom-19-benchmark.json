@@ -1,0 +1,559 @@
+{
+  "generated": "2026-12-12T03:55:51.236Z",
+  "corpus": "OpenChessCoach/classifier-sync/chesscom-1qschool1",
+  "engine": "Stockfish 19 WASM, depth 14, 1 PV",
+  "games": 19,
+  "plies": 1404,
+  "labelledPlies": 61,
+  "statedNotable": 314,
+  "coverage": [
+    {
+      "game": 1,
+      "notableExpected": 7,
+      "notableFound": 4,
+      "complete": false
+    },
+    {
+      "game": 2,
+      "notableExpected": 28,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 3,
+      "notableExpected": 22,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 4,
+      "notableExpected": 15,
+      "notableFound": 1,
+      "complete": false
+    },
+    {
+      "game": 5,
+      "notableExpected": 17,
+      "notableFound": 9,
+      "complete": false
+    },
+    {
+      "game": 6,
+      "notableExpected": 11,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 7,
+      "notableExpected": 19,
+      "notableFound": 3,
+      "complete": false
+    },
+    {
+      "game": 8,
+      "notableExpected": 10,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 9,
+      "notableExpected": 29,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 10,
+      "notableExpected": 20,
+      "notableFound": 1,
+      "complete": false
+    },
+    {
+      "game": 11,
+      "notableExpected": 6,
+      "notableFound": 2,
+      "complete": false
+    },
+    {
+      "game": 12,
+      "notableExpected": 11,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 13,
+      "notableExpected": 12,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 14,
+      "notableExpected": 14,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 15,
+      "notableExpected": 24,
+      "notableFound": 23,
+      "complete": false
+    },
+    {
+      "game": 16,
+      "notableExpected": 12,
+      "notableFound": 0,
+      "complete": false
+    },
+    {
+      "game": 17,
+      "notableExpected": 11,
+      "notableFound": 4,
+      "complete": false
+    },
+    {
+      "game": 18,
+      "notableExpected": 19,
+      "notableFound": 13,
+      "complete": false
+    },
+    {
+      "game": 19,
+      "notableExpected": 27,
+      "notableFound": 1,
+      "complete": false
+    }
+  ],
+  "results": [
+    {
+      "name": "MiraBellierr (win points 2/4/8/16)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 126,
+          "mae": 1.763157894736842,
+          "r": 0.3999430343781122
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 88,
+          "mae": 1.5263157894736843,
+          "r": 0.48658931418568957
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 62,
+          "mae": 1,
+          "r": 0.38775356603084316
+        }
+      },
+      "errorMae": 2.1842105263157894,
+      "errorR": 0.7539798814481632,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.7692307692307693,
+        "severityExact": 0.4090909090909091,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 236
+      }
+    },
+    {
+      "name": "DeveloperAssist (EP loss .02/.05/.10/.20)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 119,
+          "mae": 1.631578947368421,
+          "r": 0.4342706268534556
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 72,
+          "mae": 1.4736842105263157,
+          "r": 0.4948433886555083
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 43,
+          "mae": 0.6052631578947368,
+          "r": 0.4637857456468507
+        }
+      },
+      "errorMae": 1.9210526315789473,
+      "errorR": 0.6960757428792897,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6730769230769231,
+        "severityExact": 0.38636363636363635,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 199
+      }
+    },
+    {
+      "name": "OCC chesscom profile",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 108,
+          "mae": 1.4473684210526316,
+          "r": 0.49425662391033504
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 63,
+          "mae": 1.5,
+          "r": 0.5146257154425418
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 34,
+          "mae": 0.47368421052631576,
+          "r": 0.5001715560180866
+        }
+      },
+      "errorMae": 1.894736842105263,
+      "errorR": 0.6878863859041112,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.5961538461538461,
+        "severityExact": 0.3409090909090909,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 174
+      }
+    },
+    {
+      "name": "whatsthisposition",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 116,
+          "mae": 1.5,
+          "r": 0.43360592264972647
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 73,
+          "mae": 1.394736842105263,
+          "r": 0.5347914421954056
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 45,
+          "mae": 0.6578947368421053,
+          "r": 0.5176527906508689
+        }
+      },
+      "errorMae": 1.9736842105263157,
+      "errorR": 0.6876484243789659,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6346153846153846,
+        "severityExact": 0.38636363636363635,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 201
+      }
+    },
+    {
+      "name": "chess-review (imrajyavardhan12)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 114,
+          "mae": 1.4473684210526316,
+          "r": 0.41375021977030546
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 73,
+          "mae": 1.394736842105263,
+          "r": 0.5347914421954056
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 45,
+          "mae": 0.6578947368421053,
+          "r": 0.5176527906508689
+        }
+      },
+      "errorMae": 1.9210526315789473,
+      "errorR": 0.6859864933639975,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6346153846153846,
+        "severityExact": 0.38636363636363635,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 199
+      }
+    },
+    {
+      "name": "Chesskit",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 114,
+          "mae": 1.4473684210526316,
+          "r": 0.41375021977030546
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 73,
+          "mae": 1.394736842105263,
+          "r": 0.5347914421954056
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 45,
+          "mae": 0.6578947368421053,
+          "r": 0.5176527906508689
+        }
+      },
+      "errorMae": 1.9210526315789473,
+      "errorR": 0.6859864933639975,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6346153846153846,
+        "severityExact": 0.38636363636363635,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 199
+      }
+    },
+    {
+      "name": "Lichess (5/10/15)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 114,
+          "mae": 1.4473684210526316,
+          "r": 0.41375021977030546
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 47,
+          "mae": 1.6578947368421053,
+          "r": 0.4389543100902683
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 71,
+          "mae": 1.236842105263158,
+          "r": 0.2500937221674222
+        }
+      },
+      "errorMae": 1.9210526315789473,
+      "errorR": 0.6859864933639975,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6346153846153846,
+        "severityExact": 0.3181818181818182,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 199
+      }
+    },
+    {
+      "name": "round win% cuts (2/5/10/20)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 114,
+          "mae": 1.4473684210526316,
+          "r": 0.41375021977030546
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 73,
+          "mae": 1.394736842105263,
+          "r": 0.5347914421954056
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 45,
+          "mae": 0.6578947368421053,
+          "r": 0.5176527906508689
+        }
+      },
+      "errorMae": 1.9210526315789473,
+      "errorR": 0.6859864933639975,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.6346153846153846,
+        "severityExact": 0.38636363636363635,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 199
+      }
+    },
+    {
+      "name": "patzer (win% + CP guard)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 175,
+          "mae": 2.6842105263157894,
+          "r": 0.41543277425326364
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 73,
+          "mae": 1.394736842105263,
+          "r": 0.5347914421954056
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 45,
+          "mae": 0.6578947368421053,
+          "r": 0.5176527906508689
+        }
+      },
+      "errorMae": 2.526315789473684,
+      "errorR": 0.67925253386033,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.75,
+        "severityExact": 0.4090909090909091,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 254
+      }
+    },
+    {
+      "name": "OCC chessigma profile",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 106,
+          "mae": 1.3421052631578947,
+          "r": 0.39144356795984225
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 50,
+          "mae": 1.736842105263158,
+          "r": 0.5318067298135833
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 21,
+          "mae": 0.39473684210526316,
+          "r": 0.4068722311372028
+        }
+      },
+      "errorMae": 2.1052631578947367,
+      "errorR": 0.6414862997877323,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.5384615384615384,
+        "severityExact": 0.29545454545454547,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 149
+      }
+    },
+    {
+      "name": "ksysoev (CP 10/25/100/300)",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 263,
+          "mae": 4.631578947368421,
+          "r": 0.4931091555653782
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 123,
+          "mae": 1.5,
+          "r": 0.6541042775426589
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 95,
+          "mae": 1.868421052631579,
+          "r": 0.5587427867531066
+        }
+      },
+      "errorMae": 6.894736842105263,
+      "errorR": 0.635676741145548,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.9038461538461539,
+        "severityExact": 0.5681818181818182,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 434
+      }
+    },
+    {
+      "name": "WintrChess",
+      "perClass": {
+        "inaccuracy": {
+          "actual": 91,
+          "predicted": 51,
+          "mae": 1.263157894736842,
+          "r": 0.5253018280211763
+        },
+        "mistake": {
+          "actual": 104,
+          "predicted": 57,
+          "mae": 1.605263157894737,
+          "r": 0.4454563912961906
+        },
+        "blunder": {
+          "actual": 24,
+          "predicted": 40,
+          "mae": 0.5789473684210527,
+          "r": 0.4293837445770996
+        }
+      },
+      "errorMae": 2.5,
+      "errorR": 0.5553437158214598,
+      "labelled": {
+        "errors": 52,
+        "errorRecall": 0.46153846153846156,
+        "severityExact": 0.29545454545454547,
+        "severityLabelCount": 44,
+        "missRecall": 0.875,
+        "missLabelCount": 8,
+        "specialErrors": 0,
+        "specialTotal": 9,
+        "unlabelledFlagged": 124
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Folder, PanelLeftClose, PanelLeftOpen, Search, Settings, SlidersHorizontal, Trophy
+  Folder, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, SlidersHorizontal, Trophy
 } from 'lucide-react';
 import { pageById, shortcutLabel } from '../state/navigation.js';
 import {
@@ -62,7 +62,7 @@ function useFallbackMobileViewport(controlled) {
 
 export function AppShellNav(props) {
   const {
-    layout, section, rating, ratingView, onNavigate, onOpenSearch, onOpenSettings,
+    layout, section, rating, ratingView, onNavigate, onOpenSearch, onOpenSettings, onOpenFeedback,
     editing, onCustomise, onDone, onReset, onGridLock, onGridSize, onReplaceLayout,
     onRestore, announcement, isMobileViewport: controlledMobileViewport
   } = props;
@@ -260,6 +260,18 @@ export function AppShellNav(props) {
             >
               <Settings size={17} aria-hidden="true" />
             </button>
+            {onOpenFeedback && (
+              <button
+                type="button"
+                className="occ-dock-item"
+                data-testid="feedback-trigger"
+                onClick={onOpenFeedback}
+                title="Send feedback"
+                aria-label="Send feedback"
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="occ-dock-item"
@@ -372,6 +384,18 @@ export function AppShellNav(props) {
           </nav>
 
           <div className="occ-rail-foot">
+            {onOpenFeedback && (
+              <button
+                type="button"
+                className="occ-rail-btn"
+                data-testid="feedback-trigger"
+                onClick={onOpenFeedback}
+                title="Send feedback"
+                aria-label="Send feedback"
+              >
+                <MessageSquare size={17} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="occ-rail-btn"
@@ -480,6 +504,17 @@ export function AppShellNav(props) {
         </nav>
 
         <div className="occ-sidebar-foot">
+          {onOpenFeedback && (
+            <button
+              type="button"
+              className="occ-sidebar-link occ-feedback-nav-btn"
+              data-testid="feedback-trigger"
+              onClick={onOpenFeedback}
+            >
+              <MessageSquare size={15} aria-hidden="true" />
+              <span>Feedback</span>
+            </button>
+          )}
           <button type="button" className="occ-sidebar-rating" onClick={openAccountOrSettings} title={view.title}>
             <Trophy size={15} aria-hidden="true" />
             <span>{view.label}</span>

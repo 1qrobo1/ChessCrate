@@ -82,9 +82,10 @@ function resolveRatingAdjustedPolicy(playerElo, profile) {
   const highFactor = clampedElo > ANCHOR_ELO ? (clampedElo - ANCHOR_ELO) / ELO_SPAN : 0;
   const tier = ratingTierForElo(parsedElo);
 
-  // Expected Points sigmoid slope: flatter for beginners (0.82 at 400 Elo),
-  // exact 1.00 at 1500 Elo, steeper for Masters/GMs (1.18 at 2600 Elo).
-  const expectedPointsSlopeMultiplier = round(1 - 0.18 * lowFactor + 0.18 * highFactor, 4);
+  // Expected Points sigmoid slope: flatter for beginners (0.84x at 400 Elo)
+  // and steeper for masters (1.18x at 2600 Elo), anchored at 1.00x (1500 Elo)
+  // to pair cleanly with profiles.js's 5.9 / 12 / 25 win%-drop edges.
+  const expectedPointsSlopeMultiplier = round(1 - 0.16 * lowFactor + 0.18 * highFactor, 4);
 
   const brilliant = baseBrilliant ? {
     ...baseBrilliant,
@@ -135,16 +136,20 @@ function resolveRatingAdjustedPolicy(playerElo, profile) {
   const great = baseGreat ? {
     ...baseGreat,
     onlyGoodWinGap: round(clamp(
-      (baseGreat.onlyGoodWinGap ?? 18) - 3.5 * lowFactor + 4.0 * highFactor,
-      14,
-      23
+      (baseGreat.onlyGoodWinGap ?? 14) - 3.0 * lowFactor + 4.0 * highFactor,
+      10,
+      20
     ), 2),
     secondLineExpectedPointsLoss: round(clamp(
-      (baseGreat.secondLineExpectedPointsLoss ?? 0.18) - 0.035 * lowFactor + 0.04 * highFactor,
-      0.14,
-      0.23
+      (baseGreat.secondLineExpectedPointsLoss ?? 0.14) - 0.03 * lowFactor + 0.04 * highFactor,
+      0.10,
+      0.20
     )),
-    turningPointWinGap: round(clamp(13.5 - 2.0 * lowFactor + 3.0 * highFactor, 11, 17), 2)
+    turningPointWinGap: round(clamp(
+      (baseGreat.turningPointWinGap ?? 11) - 2.0 * lowFactor + 3.0 * highFactor,
+      8.5,
+      15
+    ), 2)
   } : null;
 
   return {

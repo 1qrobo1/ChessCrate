@@ -41,6 +41,12 @@ const {
   computeGameAccuracy,
   computeGameRating
 } = require('./rating');
+const {
+  ECO_CATALOG,
+  isExtendedBookMove,
+  identifyOpening,
+  identifyOpeningFromFen
+} = require('./opening-book');
 
 const WIN_COEFFICIENT = 0.00368208;
 const MAX_CLASSIFICATION_CPL = 1000;
@@ -156,131 +162,6 @@ const OPENING_BOOK = [
   ['Pirc Defence', 'e4 d6 d4 Nf6 Nc3 g6', 'Pirc Defence'],
   ['Modern Defence', 'e4 g6 d4 Bg7', 'Modern Defence'],
   ['Benoni Defence', 'd4 Nf6 c4 c5 d5', 'Benoni Defence']
-];
-
-// Extended ECO opening theory used by profile-based theory-aware Book detection
-// (kept separate from BOOK_LINES/OPENING_BOOK so default classifyMove remains frozen).
-const EXTENDED_BOOK_LINES = [
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3', 'd6', 'O-O', 'O-O'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O', 'Nf6', 'd3', 'd6', 'c3', 'O-O'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bc5', 'c3', 'd6', 'O-O', 'O-O'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Na5', 'Bb5', 'c6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'O-O', 'Nxe4', 'd4', 'Nd6', 'Bxc6', 'dxc6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Nf6', 'Nc3', 'Bb4', 'Nxc6', 'bxc6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Bc5', 'Be3', 'Qf6', 'c3', 'Nge7'],
-  ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3', 'Nxe4', 'd4', 'd5', 'Bd3', 'Nc6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'Bb5', 'Bb4', 'O-O', 'O-O', 'd3', 'd6'],
-  ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5', 'fxe5', 'Nxe4', 'Nf3', 'Bc5', 'd4', 'Bb4'],
-  ['e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nxe4', 'Qh5', 'Nd6', 'Bb3', 'Nc6'],
-  ['e4', 'e5', 'f4', 'exf4', 'Nf3', 'g5', 'h4', 'g4', 'Ne5', 'Nf6'],
-  ['e4', 'e5', 'Nf3', 'd6', 'd4', 'exd4', 'Nxd4', 'Nf6', 'Nc3', 'Be7'],
-  ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6', 'Be3', 'e5'],
-  ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'g6', 'Be3', 'Bg7'],
-  ['e4', 'c5', 'Nf3', 'Nc6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'e5', 'Ndb5', 'd6'],
-  ['e4', 'c5', 'Nf3', 'Nc6', 'Bb5', 'g6', 'O-O', 'Bg7', 'Re1', 'Nf6', 'c3', 'O-O'],
-  ['e4', 'c5', 'Nf3', 'e6', 'd4', 'cxd4', 'Nxd4', 'a6', 'Nc3', 'Qc7', 'Bd3', 'Nf6'],
-  ['e4', 'c5', 'c3', 'Nf6', 'e5', 'Nd5', 'd4', 'cxd4', 'Nf3', 'Nc6', 'cxd4', 'd6'],
-  ['e4', 'c5', 'Nc3', 'Nc6', 'g3', 'g6', 'Bg2', 'Bg7', 'd3', 'd6', 'Be3', 'e5'],
-  ['e4', 'e6', 'd4', 'd5', 'Nc3', 'Bb4', 'e5', 'c5', 'a3', 'Bxc3', 'bxc3', 'Ne7'],
-  ['e4', 'e6', 'd4', 'd5', 'Nd2', 'Nf6', 'e5', 'Nfd7', 'Bd3', 'c5', 'c3', 'Nc6'],
-  ['e4', 'e6', 'd4', 'd5', 'e5', 'c5', 'c3', 'Nc6', 'Nf3', 'Qb6', 'a3', 'c4'],
-  ['e4', 'e6', 'd4', 'd5', 'exd5', 'exd5', 'Nf3', 'Nf6', 'Bd3', 'Bd6', 'O-O', 'O-O'],
-  ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Bf5', 'Ng3', 'Bg6', 'h4', 'h6'],
-  ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6', 'Be2', 'c5', 'Be3', 'Qb6'],
-  ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'Bd3', 'Nc6', 'c3', 'Nf6', 'Bf4', 'Bg4'],
-  ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'Bd3', 'Nc6', 'c3', 'Nf6', 'h3', 'g6', 'Nf3', 'Bg7', 'O-O', 'O-O'],
-  ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'c4', 'Nf6', 'cxd5', 'Nxd5'],
-  ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'c4', 'Nf6', 'Nc3', 'e6', 'Nf3', 'Be7'],
-  ['e4', 'c6', 'Nf3', 'd5', 'exd5', 'cxd5', 'd4', 'Nc6'],
-  ['e4', 'c6', 'Nf3', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Bf5'],
-  ['e4', 'c6', 'Nc3', 'd5', 'Nf3', 'Bg4', 'h3', 'Bxf3', 'Qxf3', 'e6'],
-  ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qa5', 'd4', 'Nf6', 'Nf3', 'Bf5', 'Bc4', 'e6'],
-  ['e4', 'Nf6', 'e5', 'Nd5', 'd4', 'd6', 'Nf3', 'Bg4', 'Be2', 'e6', 'O-O', 'Be7'],
-  ['e4', 'd6', 'd4', 'Nf6', 'Nc3', 'g6', 'Nf3', 'Bg7', 'Be2', 'O-O', 'O-O', 'c6'],
-  ['e4', 'g6', 'd4', 'Bg7', 'Nc3', 'd6', 'Nf3', 'a6', 'Be2', 'b5', 'O-O', 'Bb7'],
-  ['d4', 'e5', 'dxe5', 'Nc6', 'Nf3', 'Qe7', 'Bf4', 'Qb4'],
-  ['d4', 'g6', 'c4', 'Bg7', 'Nc3', 'd6', 'e4', 'Nf6'],
-  ['d4', 'd5', 'e3', 'Nf6', 'Bd3', 'e6', 'Nd2', 'c5', 'c3', 'Nc6'],
-  ['d4', 'd5', 'Nf3', 'Nf6', 'e3', 'e6', 'Bd3', 'c5', 'c3', 'Nc6'],
-  ['d4', 'Nf6', 'e3', 'd5', 'Bd3', 'e6', 'Nd2', 'c5', 'c3', 'Nc6'],
-  ['d4', 'Nf6', 'Nf3', 'c5', 'c3', 'cxd4', 'cxd4', 'd5'],
-  ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3', 'O-O', 'Nf3', 'h6'],
-  ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'cxd5', 'exd5', 'Bg5', 'Be7', 'e3', 'c6'],
-  ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'e6', 'Bxc4', 'c5', 'O-O', 'a6'],
-  ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'dxc4', 'a4', 'Bf5', 'e3', 'e6'],
-  ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3', 'Nbd7', 'Bd3', 'dxc4'],
-  ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'Nf3', 'O-O', 'Be2', 'e5'],
-  ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'd5', 'cxd5', 'Nxd5', 'e4', 'Nxc3', 'bxc3', 'Bg7'],
-  ['d4', 'Nf6', 'c4', 'e6', 'Nc3', 'Bb4', 'e3', 'O-O', 'Bd3', 'd5', 'Nf3', 'c5'],
-  ['d4', 'Nf6', 'c4', 'e6', 'Nc3', 'Bb4', 'Qc2', 'O-O', 'a3', 'Bxc3', 'Qxc3', 'b6'],
-  ['d4', 'Nf6', 'c4', 'e6', 'g3', 'd5', 'Bg2', 'Be7', 'Nf3', 'O-O', 'O-O', 'dxc4'],
-  ['d4', 'Nf6', 'c4', 'e6', 'Nf3', 'b6', 'g3', 'Ba6', 'b3', 'Bb4', 'Bd2', 'Be7'],
-  ['d4', 'Nf6', 'c4', 'c5', 'd5', 'e6', 'Nc3', 'exd5', 'cxd5', 'd6', 'e4', 'g6'],
-  ['d4', 'd5', 'Nf3', 'Nf6', 'Bf4', 'c5', 'e3', 'Nc6', 'c3', 'Qb6', 'Qb3', 'c4'],
-  ['d4', 'Nf6', 'Bg5', 'Ne4', 'Bf4', 'd5', 'e3', 'c5', 'Bd3', 'Nf6', 'c3', 'Nc6'],
-  ['d4', 'f5', 'g3', 'Nf6', 'Bg2', 'e6', 'Nf3', 'Be7', 'O-O', 'O-O', 'c4', 'd6'],
-  ['c4', 'e5', 'Nc3', 'Nf6', 'Nf3', 'Nc6', 'g3', 'Bb4', 'Bg2', 'O-O', 'O-O', 'e4'],
-  ['c4', 'c5', 'Nc3', 'Nc6', 'g3', 'g6', 'Bg2', 'Bg7', 'Nf3', 'Nf6', 'O-O', 'O-O'],
-  ['Nf3', 'd5', 'g3', 'Nf6', 'Bg2', 'c6', 'O-O', 'Bf5', 'd3', 'e6', 'Nbd2', 'h6'],
-  ['Nf3', 'c6', 'g3', 'd5', 'Bg2', 'Bf5', 'O-O', 'e6', 'd3', 'Nf6'],
-  ['b3', 'e5', 'Bb2', 'Nc6', 'e3', 'Nf6', 'Bb5', 'Bd6', 'Na3', 'a6'],
-  ['e4', 'e5', 'Bc4', 'Nf6', 'd3', 'Nc6', 'Nf3', 'Bc5', 'O-O', 'd6'],
-  ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'c3', 'Nf6', 'd3', 'd6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4', 'c3', 'Ba5', 'd4', 'exd4'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Be7', 'd4', 'd6', 'O-O', 'Nf6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd4', 'exd4', 'O-O', 'Nxe4'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Bc5', 'Nxc6', 'Qf6', 'Qd2', 'dxc6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'd4', 'exd4', 'Nxd4', 'Bb4', 'Nxc6', 'bxc6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'c3', 'Nf6', 'd4', 'Nxe4', 'd5', 'Ne7'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'c3', 'd5', 'Qa4', 'Nf6', 'Nxe5', 'Bd6'],
-  ['e4', 'e5', 'd4', 'exd4', 'Qxd4', 'Nc6', 'Qe3', 'Nf6', 'Nc3', 'Bb4'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6', 'dxc6', 'O-O', 'f6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Bc5', 'c3', 'Nf6', 'O-O', 'O-O'],
-  ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Nd7', 'Bc4', 'c6', 'O-O', 'Be7'],
-  ['e4', 'c5', 'Bc4', 'e6', 'Nc3', 'Nc6', 'Nf3', 'Nf6', 'O-O', 'd5'],
-  ['e4', 'c5', 'd4', 'cxd4', 'c3', 'dxc3', 'Nxc3', 'Nc6', 'Nf3', 'd6', 'Bc4', 'e6'],
-  ['e4', 'c5', 'Nf3', 'd6', 'Bb5', 'Bd7', 'Bxd7', 'Qxd7', 'O-O', 'Nc6'],
-  ['e4', 'c5', 'c3', 'd5', 'exd5', 'Qxd5', 'd4', 'Nf6', 'Nf3', 'e6'],
-  ['e4', 'c5', 'Nf3', 'e6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'Nc6'],
-  ['e4', 'c6', 'd4', 'd5', 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4'],
-  ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Nd7', 'Nf3', 'Ngf6'],
-  ['e4', 'c6', 'd4', 'd5', 'f3', 'dxe4', 'fxe4', 'e5', 'Nf3', 'exd4'],
-  ['e4', 'd5', 'exd5', 'Nf6', 'd4', 'Nxd5', 'Nf3', 'Bg4', 'Be2', 'e6'],
-  ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qd6', 'd4', 'Nf6', 'Nf3', 'c6'],
-  ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qd8', 'd4', 'Nf6', 'Nf3', 'Bg4'],
-  ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6', 'Nf3', 'c5', 'c3', 'Nc6', 'Nbd2', 'Bd6'],
-  ['d4', 'd5', 'Bf4', 'Bf5', 'e3', 'e6', 'Nf3', 'Nf6', 'c4', 'c6'],
-  ['d4', 'd5', 'Nc3', 'Nf6', 'Bf4', 'e6', 'e3', 'c5', 'Nb5', 'Na6'],
-  ['d4', 'Nf6', 'Bf4', 'd5', 'e3', 'c5', 'c3', 'Nc6', 'Nd2', 'e6', 'Ngf3', 'Bd6'],
-  ['d4', 'd5', 'c4', 'c6', 'Nc3', 'Nf6', 'Nf3', 'dxc4', 'a4', 'Bf5'],
-  ['d4', 'd5', 'c4', 'e6', 'Nf3', 'Nf6', 'Nc3', 'Be7', 'Bf4', 'O-O'],
-  // Additional ECO mainlines & common move-order transpositions
-  ['d4', 'c6', 'c4', 'd5', 'Nf3', 'Nf6', 'Nc3', 'dxc4'],
-  ['d4', 'c6', 'Nf3', 'd5', 'Bf4', 'Nf6', 'e3', 'Bf5'],
-  ['d4', 'c5', 'd5', 'e5', 'e4', 'd6', 'Nc3', 'Be7'],
-  ['d4', 'c5', 'dxc5', 'e6', 'Nc3', 'Bxc5', 'Nf3', 'Nf6'],
-  ['d4', 'c5', 'c3', 'cxd4', 'cxd4', 'd5', 'Nc3', 'Nf6'],
-  ['d4', 'c5', 'e3', 'cxd4', 'exd4', 'd5', 'Nf3', 'Nc6'],
-  ['d4', 'e6', 'c4', 'd5', 'Nc3', 'Nf6', 'Nf3', 'Be7'],
-  ['d4', 'e6', 'e4', 'd5', 'Nc3', 'Nf6', 'e5', 'Nfd7'],
-  ['d4', 'e6', 'Nf3', 'd5', 'Bf4', 'Nf6', 'e3', 'c5'],
-  ['d4', 'e6', 'c4', 'Bb4', 'Bd2', 'Bxd2', 'Qxd2', 'Nf6'],
-  ['e3', 'e5', 'd4', 'exd4', 'exd4', 'd5', 'Nf3', 'Nf6'],
-  ['e3', 'd5', 'd4', 'Nf6', 'Nf3', 'e6', 'Bd3', 'c5'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'Bc4', 'Bc5', 'O-O', 'd6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Bc5', 'Nxe5', 'Nxe5', 'd4', 'Bd6'],
-  ['e4', 'e5', 'Nf3', 'Nf6', 'Nc3', 'Nc6', 'Bb5', 'Bb4', 'O-O', 'O-O'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'd6', 'd4', 'Bd7', 'Nc3', 'Nf6'],
-  ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'f5', 'Nc3', 'fxe4', 'Nxe4', 'd5'],
-  ['e4', 'e5', 'd3', 'Nf6', 'Nf3', 'Nc6', 'Be2', 'd5', 'Nbd2', 'Bc5'],
-  ['e4', 'd5', 'e5', 'c5', 'Nf3', 'Nc6', 'c3', 'Bg4'],
-  ['e4', 'c6', 'd3', 'd5', 'Nd2', 'e5', 'Ngf3', 'Bd6'],
-  ['e4', 'b6', 'd4', 'Bb7', 'Nc3', 'e6', 'Nf3', 'Bb4'],
-  ['f4', 'd5', 'Nf3', 'Nf6', 'e3', 'g6', 'Be2', 'Bg7'],
-  ['g3', 'd5', 'Bg2', 'Nf6', 'Nf3', 'c6', 'O-O', 'Bf5'],
-  ['c4', 'Nf6', 'Nc3', 'e6', 'e4', 'd5', 'e5', 'd4'],
-  ['c4', 'e6', 'Nc3', 'd5', 'd4', 'Nf6', 'Nf3', 'Be7']
 ];
 
 const normalizeSan = (san) => String(san || '').replace(/[+#?!]+/g, '').trim();
@@ -549,41 +430,6 @@ function chesscomEstimateGameRating(accuracy, _opponentAccuracy, playerRating, o
   }, options);
 }
 
-let extendedBookPositionKeysCache = null;
-
-function positionBookKey(plyIndex, fen) {
-  if (typeof fen !== 'string' || !fen) return '';
-  const parts = fen.split(' ');
-  if (parts.length < 3) return '';
-  return `${plyIndex}:${parts[0]} ${parts[1]} ${parts[2]}`;
-}
-
-function getExtendedBookPositionKeys() {
-  if (extendedBookPositionKeysCache) return extendedBookPositionKeysCache;
-  const keys = new Set();
-  const lines = [
-    ...BOOK_LINES,
-    ...OPENING_BOOK.map(([, moves]) => moves.split(/\s+/)),
-    ...EXTENDED_BOOK_LINES
-  ];
-  for (const line of lines) {
-    const board = new Chess();
-    for (let ply = 0; ply < line.length; ply += 1) {
-      let played = null;
-      try {
-        played = board.move(line[ply]);
-      } catch (_error) {
-        played = null;
-      }
-      if (!played) break;
-      const key = positionBookKey(ply, board.fen());
-      if (key) keys.add(key);
-    }
-  }
-  extendedBookPositionKeysCache = keys;
-  return keys;
-}
-
 function isBookMove(records, index, centipawnLoss, bookConfig = null) {
   const san = records[index]?.san || '';
   const normalized = normalizeSan(san);
@@ -591,19 +437,18 @@ function isBookMove(records, index, centipawnLoss, bookConfig = null) {
   const maxCpl = bookConfig ? (bookConfig.theoryMaxCentipawnLoss ?? bookConfig.maxCentipawnLoss) : CLASSIFICATION_THRESHOLDS.bookMaxCentipawnLoss;
   if (!normalized || index >= maxPly || centipawnLoss > maxCpl) return false;
 
+  if (bookConfig?.useExtendedBook) {
+    return isExtendedBookMove(records, index, centipawnLoss, bookConfig);
+  }
+
   const played = records.slice(0, index + 1).map((record) => normalizeSan(record.san));
   const knownTheory = [
     ...BOOK_LINES,
-    ...OPENING_BOOK.map(([, moves]) => moves.split(/\s+/)),
-    ...(bookConfig?.useExtendedBook ? EXTENDED_BOOK_LINES : [])
+    ...OPENING_BOOK.map(([, moves]) => moves.split(/\s+/))
   ];
   if (knownTheory.some((line) => line.length >= played.length &&
     line.slice(0, played.length).every((move, moveIndex) => move === played[moveIndex]))) {
     return true;
-  }
-  if (bookConfig?.useExtendedBook && records[index]?.fen) {
-    const key = positionBookKey(index, records[index].fen);
-    if (key && getExtendedBookPositionKeys().has(key)) return true;
   }
   return false;
 }
@@ -612,12 +457,12 @@ function isBookMove(records, index, centipawnLoss, bookConfig = null) {
 // - Type is 'miss', 'mistake', 'blunder', 'great', 'only-move', or 'brilliant'
 // - loss >= 0.05
 // - centipawnLoss >= 150
-// - loss near calibrated chesscom classification boundaries (0.028, 0.059, 0.12, 0.25) within ±0.015
+// - loss near calibrated chesscom classification boundaries (0.022, 0.045, 0.059, 0.12, 0.25) within ±0.015
 function shouldRecheckMove(classification) {
   const type = classification?.type;
   const loss = Number(classification?.loss || 0);
   const centipawnLoss = Number(classification?.centipawnLoss || 0);
-  const nearBoundary = loss > 0.01 && [0.028, 0.059, 0.12, 0.25].some((boundary) => Math.abs(loss - boundary) <= 0.015);
+  const nearBoundary = loss > 0.01 && [0.022, 0.045, 0.059, 0.12, 0.25].some((boundary) => Math.abs(loss - boundary) <= 0.015);
   return ['miss', 'mistake', 'blunder', 'great', 'only-move', 'brilliant'].includes(type) || loss >= 0.05 || centipawnLoss >= 150 || nearBoundary;
 }
 
@@ -804,48 +649,81 @@ function moverMaterialAdvantageCp(fen, moverColor) {
   return moverColor === 'w' ? whiteBal : -whiteBal;
 }
 
-// Checks whether a friendly piece on `square` was already hanging BEFORE the
-// played move (by flipping the side to move on prevFen) and whether moving that
-// piece away offered any retreat square that reduced its SEE loss. Used to
-// distinguish genuine indirect sacrifices from already-trapped/doomed pieces.
-function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
-  const beforeBalance = materialBalanceCp(prevFen);
-  if (beforeBalance === null || !square) return { prevHangCp: 0, hadSafeRetreat: true, hadForkSafeRetreat: true };
+// Exact SEE loss for `moverColor` on `square`. When `flipTurn` is true, flips
+// the side to move to the opponent (used on `prevFen` before the move); when
+// false, assumes `board.turn()` is already the opponent (after a candidate move)
+// so checking moves are evaluated legally instead of skipping on `inCheck()`.
+function seeLossOnSquare(board, square, moverColor, beforeBalance, flipTurn = false) {
+  if (!board || !square || beforeBalance === null) return 0;
   const oppColor = moverColor === 'w' ? 'b' : 'w';
   const sign = moverColor === 'w' ? 1 : -1;
-  let prevHangCp = 0;
-  try {
-    const parts = String(prevFen).split(' ');
-    if (parts.length >= 4) {
-      parts[1] = oppColor;
-      parts[3] = '-';
-      const flipped = new Chess(parts.join(' '));
-      if (!flipped.inCheck()) {
-        const oppCaps = flipped.moves({ verbose: true }).filter((move) => move.to === square && move.captured);
-        for (const capture of oppCaps) {
-          const next = new Chess(flipped.fen());
-          next.move(capture);
-          const afterBal = optimalCaptureBalance(next, square, moverColor, 0);
-          if (afterBal === null) continue;
-          const loss = -sign * (afterBal - beforeBalance);
-          if (loss > prevHangCp) prevHangCp = loss;
-        }
-      }
+  let bOpp = board;
+  if (flipTurn) {
+    const parts = String(board.fen()).split(' ');
+    if (parts.length < 4) return 0;
+    parts[1] = oppColor;
+    parts[3] = '-';
+    try {
+      bOpp = new Chess(parts.join(' '));
+    } catch (_error) {
+      return 0;
     }
-  } catch (_error) {
-    return { prevHangCp: 0, hadSafeRetreat: true, hadForkSafeRetreat: true };
+    if (bOpp.inCheck()) return 0;
   }
-  if (prevHangCp < 100) return { prevHangCp: 0, hadSafeRetreat: true, hadForkSafeRetreat: true };
+  const oppCaps = bOpp.moves({ verbose: true }).filter((move) => move.to === square && move.captured);
+  if (!oppCaps.length) return 0;
+  let worst = 0;
+  for (const capture of oppCaps) {
+    let next;
+    try {
+      next = new Chess(bOpp.fen());
+      next.move(capture);
+    } catch (_error) { continue; }
+    const afterBal = optimalCaptureBalance(next, square, moverColor, 0);
+    if (afterBal === null) continue;
+    const loss = -sign * (afterBal - beforeBalance);
+    if (loss > worst) worst = loss;
+  }
+  return worst;
+}
+
+// Checks whether a friendly piece on `square` was already hanging BEFORE the
+// played move (by flipping the side to move on prevFen), whether moving it
+// offered a safe retreat (strict SEE(dest) >= 0 as well as legacy reduced-loss
+// retreat), and whether another piece could cleanly defend it without hanging.
+// Distinguishes genuine voluntary sacrifices from trapped/doomed desperados.
+function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
+  const beforeBalance = materialBalanceCp(prevFen);
+  const safeDefault = {
+    prevHangCp: 0,
+    hadSafeRetreat: true,
+    hadForkSafeRetreat: true,
+    safeRetreatCount: 1,
+    cleanDefenseCount: 1,
+    isDoomedStrict: false
+  };
+  if (beforeBalance === null || !square) return safeDefault;
+  const sign = moverColor === 'w' ? 1 : -1;
+  let prevBoard;
+  try {
+    prevBoard = new Chess(prevFen);
+  } catch (_error) {
+    return safeDefault;
+  }
+  const prevHangCp = seeLossOnSquare(prevBoard, square, moverColor, beforeBalance, true);
+  if (prevHangCp < 100) return safeDefault;
 
   let hadSafeRetreat = false;
   let hadForkSafeRetreat = false;
+  let safeRetreatCount = 0;
+  let cleanDefenseCount = 0;
   try {
-    const prevBoard = new Chess(prevFen);
-    const retreats = prevBoard.moves({ verbose: true }).filter((move) => move.from === square);
-    for (const retreat of retreats) {
+    const allMoves = prevBoard.moves({ verbose: true });
+    for (const move of allMoves) {
+      if (move.from !== square) continue;
       const next = new Chess(prevFen);
-      next.move(retreat);
-      const allOppCaps = next.moves({ verbose: true }).filter((move) => move.captured);
+      next.move(move);
+      const allOppCaps = next.moves({ verbose: true }).filter((cap) => cap.captured);
       let worstRetreatLoss = 0;
       let worstAnyLoss = 0;
       for (const capture of allOppCaps) {
@@ -854,18 +732,157 @@ function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
         const afterBal = optimalCaptureBalance(afterCap, capture.to, moverColor, 0);
         if (afterBal === null) continue;
         const loss = -sign * (afterBal - beforeBalance);
-        if (capture.to === retreat.to && loss > worstRetreatLoss) worstRetreatLoss = loss;
+        if (capture.to === move.to && loss > worstRetreatLoss) worstRetreatLoss = loss;
         if (loss > worstAnyLoss) worstAnyLoss = loss;
       }
+      if (worstRetreatLoss < 100) safeRetreatCount += 1;
       if (worstRetreatLoss < prevHangCp) hadSafeRetreat = true;
       if (worstAnyLoss < prevHangCp) hadForkSafeRetreat = true;
-      if (hadSafeRetreat && hadForkSafeRetreat) break;
+      if (safeRetreatCount > 0 && hadSafeRetreat && hadForkSafeRetreat) break;
+    }
+
+    // Only scan non-piece defensive moves when the piece itself has zero strict safe retreats.
+    if (safeRetreatCount === 0) {
+      for (const move of allMoves) {
+        if (move.from === square) continue;
+        const next = new Chess(prevFen);
+        next.move(move);
+        const lossOnMoveTo = seeLossOnSquare(next, move.to, moverColor, beforeBalance, false);
+        if (lossOnMoveTo >= 100) continue;
+        let lossOnSq = 0;
+        if (next.inCheck()) {
+          // A checking move by another piece only counts as a clean defense if
+          // `square` is no longer losing >= 100 after opponent's legal replies.
+          const replies = next.moves({ verbose: true });
+          let oppStillWins = false;
+          for (const reply of replies.slice(0, 6)) {
+            const afterReply = new Chess(next.fen());
+            afterReply.move(reply);
+            const afterReplyBal = materialBalanceCp(afterReply.fen());
+            const immediateLoss = afterReplyBal !== null ? sign * (beforeBalance - afterReplyBal) : 0;
+            const stillHang = seeLossOnSquare(afterReply, square, moverColor, beforeBalance, true);
+            if (immediateLoss >= 100 || stillHang >= 100) {
+              oppStillWins = true;
+              break;
+            }
+          }
+          lossOnSq = oppStillWins ? prevHangCp : 0;
+        } else {
+          lossOnSq = seeLossOnSquare(next, square, moverColor, beforeBalance, false);
+        }
+        if (lossOnSq < 100) {
+          cleanDefenseCount += 1;
+          break;
+        }
+      }
     }
   } catch (_error) {
-    hadSafeRetreat = true;
-    hadForkSafeRetreat = true;
+    return {
+      prevHangCp,
+      hadSafeRetreat: true,
+      hadForkSafeRetreat: true,
+      safeRetreatCount: 1,
+      cleanDefenseCount: 1,
+      isDoomedStrict: false
+    };
   }
-  return { prevHangCp, hadSafeRetreat, hadForkSafeRetreat };
+  return {
+    prevHangCp,
+    hadSafeRetreat,
+    hadForkSafeRetreat,
+    safeRetreatCount,
+    cleanDefenseCount,
+    isDoomedStrict: safeRetreatCount === 0 && cleanDefenseCount === 0
+  };
+}
+
+// Maximum immediate SEE capture gain available to `moverColor` in `prevFen`.
+// Used by the mutual-hanging zwischenzug filter to verify the opponent ALREADY
+// had an equally valuable piece hanging before the played move.
+function opponentMaxHangingBefore(prevFen, moverColor) {
+  const beforeBalance = materialBalanceCp(prevFen);
+  if (beforeBalance === null) return 0;
+  const sign = moverColor === 'w' ? 1 : -1;
+  let board;
+  try { board = new Chess(prevFen); } catch (_error) { return 0; }
+  const caps = board.moves({ verbose: true }).filter((move) => move.captured);
+  let maxGain = 0;
+  for (const cap of caps) {
+    let next;
+    try {
+      next = new Chess(prevFen);
+      next.move(cap);
+    } catch (_error) { continue; }
+    const endBal = optimalCaptureBalance(next, cap.to, moverColor, 0);
+    if (endBal === null) continue;
+    const gain = sign * (endBal - beforeBalance);
+    if (gain > maxGain) maxGain = gain;
+  }
+  return maxGain;
+}
+
+// Replays the played move and up to 6 plies of the opponent's PV until
+// quiescence (2 quiet non-check plies or checkmate), returning mover-perspective
+// net material change and whether the PV ends in checkmate.
+function pvQuiescenceNetMaterial(prevFen, playedUci, replyPv, moverColor) {
+  const startWhiteBal = materialBalanceCp(prevFen);
+  if (startWhiteBal === null || !playedUci) return null;
+  const sign = moverColor === 'w' ? 1 : -1;
+  let board;
+  try {
+    board = new Chess(prevFen);
+    if (!playUciMove(board, playedUci)) return null;
+  } catch (_error) {
+    return null;
+  }
+  const pv = Array.isArray(replyPv) ? replyPv : [];
+  let quietCount = 0;
+  let matesInPv = false;
+  for (let k = 0; k < Math.min(pv.length, 6); k += 1) {
+    const move = playUciMove(board, pv[k]);
+    if (!move) break;
+    if (board.isCheckmate()) {
+      matesInPv = true;
+      break;
+    }
+    if (move.captured || board.inCheck()) {
+      quietCount = 0;
+    } else {
+      quietCount += 1;
+      if (quietCount >= 2) break;
+    }
+  }
+  const endWhiteBal = materialBalanceCp(board.fen());
+  if (endWhiteBal === null) return null;
+  return { netMat: sign * (endWhiteBal - startWhiteBal), matesInPv };
+}
+
+// True when every legal opponent capture of the sacrificed piece on `sacSquare`
+// in `record.fen` is refuted by an immediate checkmate in 1 (e.g., 22. Nxe5
+// where 22... dxe5 23. Qxd7# is mate).
+function hasMateInOneOnSacrificeAccept(record, sacSquare) {
+  if (!record?.fen || !sacSquare) return false;
+  let board;
+  try { board = new Chess(record.fen); } catch (_error) { return false; }
+  const oppCaps = board.moves({ verbose: true }).filter((move) => move.to === sacSquare && move.captured);
+  if (!oppCaps.length) return false;
+  for (const cap of oppCaps) {
+    let afterCap;
+    try {
+      afterCap = new Chess(record.fen);
+      afterCap.move(cap);
+    } catch (_error) { return false; }
+    const replies = afterCap.moves({ verbose: true });
+    let hasMateIn1 = false;
+    for (const reply of replies) {
+      afterCap.move(reply);
+      if (afterCap.isCheckmate()) hasMateIn1 = true;
+      afterCap.undo();
+      if (hasMateIn1) break;
+    }
+    if (!hasMateIn1) return false;
+  }
+  return true;
 }
 
 // Finds the opponent's worst SEE capture on `sacSquare` after the played move,
@@ -1264,6 +1281,10 @@ function brilliantEligible({
   const effectiveElo = Number.isFinite(Number(playerElo)) ? Number(playerElo) : 1500;
   const matBeforeCp = record.prevFen ? moverMaterialAdvantageCp(record.prevFen, record.color) : null;
 
+  // Fix F1 (Missed-Mate Guard): dropping a forced mate is never Brilliant.
+  if (config.forbidMissedMateBrilliant === true && beforePlayerCp >= 9000 && afterPlayerCp < 9000) {
+    return false;
+  }
   const isMateSacrificeWindow = config.allowMateSacrifice === true
     && beforePlayerCp >= 9000
     && afterPlayerCp >= 9000;
@@ -1427,15 +1448,79 @@ function brilliantEligible({
       return false;
     }
 
-    // Doomed/trapped/forked indirect piece check: leaving an already-trapped
-    // piece (or quietly retreating the higher-value piece out of a fork while
-    // abandoning a forked piece that has no fork-safe retreat) is not a sacrifice.
+    // Fix D_ref (Consecutive Draw-Sacrifice / "Mad Rook" Suppression): in an
+    // already-drawn position (|eval| <= 35 cp), consecutive stalemate/perpetual
+    // check-sacrifices by the same side are not repeated Brilliant moves.
+    if (config.excludeConsecutiveDrawSac === true && Math.abs(beforePlayerCp) <= 35 && Math.abs(afterPlayerCp) <= 35 && index >= 2) {
+      const prevOwn = records?.[index - 2];
+      const prevOwnRawBefore = prevOwn?.classification?.beforeCp;
+      const prevOwnPlayerBefore = Number.isFinite(prevOwnRawBefore)
+        ? (record.color === 'w' ? prevOwnRawBefore : -prevOwnRawBefore)
+        : null;
+      const prevOwnWasDraw = prevOwnPlayerBefore !== null && Math.abs(prevOwnPlayerBefore) <= 35;
+      const prevOwnWasCheckOrBrill = Boolean(prevOwn && (/\+/.test(String(prevOwn.san || '')) || prevOwn.classification?.type === 'brilliant'));
+      if (prevOwnWasDraw && prevOwnWasCheckOrBrill) {
+        return false;
+      }
+    }
+
+    // Fix A1 + C2 (Doomed/Trapped-Piece Desperado Filter + Decisive Swing Exception):
+    // Checks BOTH direct sacrifices (moved piece trapped on `from`, e.g. 27... Bxb3)
+    // and indirect sacrifices (abandoned trapped/forked piece). A genuinely doomed
+    // piece (SEE(from) < 0, zero safe retreats, zero clean defenses) is a desperado
+    // unless it produces a decisive game-outcome swing over the best alternative.
     let prevHangCp = 0;
-    if (!sac.isMovedTo && config.excludeDoomedIndirect === true) {
-      const hangStatus = hangingPieceStatusBeforeMove(record.prevFen, sac.square, record.color);
+    const checkDirectDoomed = sac.isMovedTo && (config.excludeDoomedDirect === true || config.excludeMutualHangingZwischenzug === true);
+    const checkIndirectDoomed = !sac.isMovedTo && config.excludeDoomedIndirect === true;
+    let hangStatus = null;
+    if (checkDirectDoomed || checkIndirectDoomed) {
+      const checkSq = sac.isMovedTo ? String(record.uci || '').slice(0, 2) : sac.square;
+      hangStatus = hangingPieceStatusBeforeMove(record.prevFen, checkSq, record.color);
       prevHangCp = hangStatus.prevHangCp;
-      if (prevHangCp >= 100 && !hangStatus.hadSafeRetreat) return false;
-      if (upgradedPath && prevHangCp >= 100 && !hangStatus.hadForkSafeRetreat && !capturedOnTarget) return false;
+    }
+    if (hangStatus && prevHangCp >= 100) {
+      const doomedRejected = (!sac.isMovedTo && config.excludeDoomedIndirect === true && (
+        !hangStatus.hadSafeRetreat
+        || hangStatus.isDoomedStrict
+        || (upgradedPath && !hangStatus.hadForkSafeRetreat && !capturedOnTarget)
+      )) || (sac.isMovedTo && config.excludeDoomedDirect === true && hangStatus.isDoomedStrict);
+
+      if (doomedRejected) {
+        let swingRescued = false;
+        if (config.doomedSwingException === true && hangStatus.isDoomedStrict) {
+          const sign = record.color === 'w' ? 1 : -1;
+          const validAlts = (alternatives || []).filter((alt) =>
+            alt && alt.bestMoveUci && alt.bestMoveUci !== record.uci && Number.isFinite(alt.rawCp));
+          if (validAlts.length) {
+            const alt2PlayerCp = Math.max(...validAlts.map((alt) => sign * alt.rawCp));
+            const alt2Win = expectedScore(sign * alt2PlayerCp, record.color, 1);
+            const altNotWinning = alt2Win <= 0.55;
+            const playedCrushes = winAfterUnscaled >= 0.72 && (winAfterUnscaled - alt2Win) >= 0.25;
+            const savesLostToDraw = alt2Win <= 0.28 && winAfterUnscaled >= 0.48 && (winAfterUnscaled - alt2Win) >= 0.22;
+            if ((altNotWinning && playedCrushes) || savesLostToDraw) {
+              swingRescued = true;
+            }
+          }
+        }
+        if (!swingRescued) return false;
+      }
+
+      // Fix B1_ref (Strict Mutual-Hanging Zwischenzug): rejects direct non-check
+      // desperado zwischenzugs ONLY when the moved piece was ALREADY en prise
+      // (protecting 32... Ba3+ where Bd6 had SEE >= 0), the opponent ALREADY had
+      // an equally valuable hanging piece before the move, and PV quiescence
+      // recovers >= 0 net material without delivering checkmate.
+      if (sac.isMovedTo && config.excludeMutualHangingZwischenzug === true && !inCheckAfter) {
+        const oppHangBefore = opponentMaxHangingBefore(record.prevFen, record.color);
+        const sacCp = sac.sacrificedPieceCp ?? 300;
+        if (oppHangBefore >= sacCp) {
+          const replyPv = Array.isArray(after?.pv) && after.pv.length ? after.pv : (replyUci ? [replyUci] : []);
+          const pvQ = pvQuiescenceNetMaterial(record.prevFen, record.uci, replyPv, record.color);
+          if (pvQ && !pvQ.matesInPv && pvQ.netMat >= 0) {
+            return false;
+          }
+        }
+      }
     }
 
     // Cross-square counter-capture & pin/overload/discovered-check-capture filter.
@@ -1459,7 +1544,8 @@ function brilliantEligible({
         }
         // Declined recapture where capturing back immediately loses the opponent's
         // Queen for at most a minor piece (pinned defender, >= 600 cp net SEE gain)
-        // and the best reply doesn't capture any piece.
+        // and the best reply doesn't capture any piece (unless every capture of the
+        // sacrificed piece is refuted by checkmate in 1, e.g. 22. Nxe5 / Qxd7#).
         if (!accepted && counterCapCp >= 600) {
           const prevRec = records?.[index - 1];
           const prevWasCapture = Boolean(prevRec && (prevRec.captured || /x/.test(String(prevRec.san || ''))));
@@ -1474,7 +1560,9 @@ function brilliantEligible({
                 replyCapturesPiece = Boolean(targetPiece && (PIECE_VALUES[targetPiece.type] ?? 0) >= 300);
               }
             } catch (_error) { /* ignore malformed FEN */ }
-            if (!replyCapturesPiece) return false;
+            const mateRefutation = config.allowMateRefutationRecapture === true
+              && hasMateInOneOnSacrificeAccept(record, sac.square);
+            if (!replyCapturesPiece && !mateRefutation) return false;
           }
         }
         // Accepted direct Rook move that immediately wins an enemy Rook back is a Rook swap.
@@ -1593,7 +1681,9 @@ function greatEligible({
 }) {
   const cfg = greatConfig || resolved.great;
   if (!cfg || !top) return false;
+  if (cfg.minPly && index + 1 < cfg.minPly) return false;
   if (cfg.excludeRecapture && isRecapture(record, index, records)) return false;
+  if (cfg.excludeFreeCapture && isFreeCapture(record) && !/[+#]/.test(String(record.san || ''))) return false;
   if (isTrivialFreeGrab(record, index, records)) return false;
   if (cfg.excludeForcedSingleMove) {
     try {
@@ -1643,7 +1733,7 @@ function greatEligible({
   }
   // Chess.com Game-Outcome Turning Point: best move saves a lost position into
   // equality or converts an equal position into a clear win when #2 fails to.
-  const turningGap = cfg.turningPointWinGap ?? 13.5;
+  const turningGap = cfg.turningPointWinGap ?? 11;
   const savesLostToEqual = playerWinProb >= 0.42 && secondWinProb <= 0.28;
   const turnsEqualToWinning = playerWinProb >= 0.68 && secondWinProb <= 0.54;
   return Boolean(record.prevFen) && (savesLostToEqual || turnsEqualToWinning) && winGap >= turningGap;
@@ -1656,10 +1746,10 @@ function missEligible({ record, index, records, beforeCp, afterCp, winBefore, wi
   if (allowsMate(record, beforeCp, afterCp)) return false;
   const beforePlayerCp = record.color === 'w' ? beforeCp : -beforeCp;
   const afterPlayerCp = record.color === 'w' ? afterCp : -afterCp;
-  // Missed forced mate (mover had forced mate and lost it down to a non-crushing
-  // evaluation or lost >= 10 win% points, without getting mated in return).
+  // Missed forced mate (mover had forced mate and lost it without getting mated
+  // in return).
   if (beforePlayerCp >= 9000 && afterPlayerCp < 9000 && afterPlayerCp > -9000
-    && (afterPlayerCp < 600 || winDrop >= 10)) {
+    && ((resolved.miss.anyMissedMate === true && Boolean(record.prevFen)) || afterPlayerCp < 600 || winDrop >= 10)) {
     return true;
   }
   const materialLost = precomputedMaterialLost !== undefined
@@ -1679,6 +1769,16 @@ function missEligible({ record, index, records, beforeCp, afterCp, winBefore, wi
   const afterErrDrop = resolved.miss.afterErrorMinWinDrop ?? resolved.miss.minWinDrop;
   if (oppSevereError && winBefore >= resolved.miss.afterErrorMinWinPercentBefore && winDrop >= afterErrDrop) {
     return true;
+  }
+  if (prevType === 'inaccuracy'
+    && resolved.miss.afterInaccuracyMinWinPercentBefore !== undefined
+    && resolved.miss.afterInaccuracyMinWinDrop !== undefined
+    && winBefore >= resolved.miss.afterInaccuracyMinWinPercentBefore
+    && winDrop >= resolved.miss.afterInaccuracyMinWinDrop) {
+    return true;
+  }
+  if (resolved.miss.requireOpponentError === true) {
+    return false;
   }
   return winDrop >= resolved.miss.minWinDrop
     && winBefore >= resolved.miss.minWinPercentBefore
@@ -1763,7 +1863,11 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   if (base !== 'book' && !forcedSingleMove && resolved.errorGuards) {
     if (walkedIntoMate) {
       base = winBefore >= resolved.errorGuards.mateBlunderMinWinPercentBefore ? 'blunder' : 'mistake';
-    } else if (base === 'blunder' && winBefore < resolved.errorGuards.blunderMinWinPercentBefore) {
+    } else if (base === 'blunder' && (
+      winBefore < resolved.errorGuards.blunderMinWinPercentBefore
+      || (resolved.errorGuards.blunderMaxWinPercentAfter !== undefined
+        && winAfter > resolved.errorGuards.blunderMaxWinPercentAfter)
+    )) {
       base = 'mistake';
     }
   }
@@ -1778,14 +1882,20 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
     base = 'great';
   } else if (base === 'good') {
     const deliveredMate = mateWhiteCp !== null;
-    const isMate = isMateEvaluation(before, beforeCp) || isMateEvaluation(after, afterCp);
+    const mateBefore = isMateEvaluation(before, beforeCp);
+    const mateAfter = isMateEvaluation(after, afterCp);
+    const isMate = mateBefore || mateAfter;
+    const winningMateBefore = beforePlayerCp >= 9000 || (hasRealPosition && mateBefore && beforePlayerCp > 0);
+    const winningMateAfter = afterPlayerCp >= 9000 || (hasRealPosition && mateAfter && afterPlayerCp > 0);
+    const losingMateBefore = beforePlayerCp <= -9000 || (hasRealPosition && mateBefore && beforePlayerCp < 0);
+    const losingMateAfter = afterPlayerCp <= -9000 || (hasRealPosition && mateAfter && afterPlayerCp < 0);
     const playedAlt = hasRealPosition
       ? alternatives.find((alt) => alt && alt.bestMoveUci === record.uci && Number.isFinite(alt.rawCp))
       : null;
     const tiedTopInMultiPv = Boolean(playedAlt) && ((record.color === 'w' ? playedAlt.rawCp : -playedAlt.rawCp) >= beforePlayerCp);
     const preservesExactMateDistance = hasRealPosition && isMate && centipawnLoss === 0
-      && ((beforePlayerCp >= 9000 && afterPlayerCp >= beforePlayerCp)
-        || (beforePlayerCp <= -9000 && afterPlayerCp >= beforePlayerCp));
+      && ((winningMateBefore && winningMateAfter && afterPlayerCp >= beforePlayerCp)
+        || (losingMateBefore && losingMateAfter && afterPlayerCp >= beforePlayerCp));
     const promotesToBest = resolved.best && (
       (resolved.best.includeDeliveredMate === true && deliveredMate)
       || preservesExactMateDistance
@@ -1797,8 +1907,8 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
     if (promotesToBest) {
       base = 'best';
     } else if (resolved.excellent && resolved.excellent.enabled) {
-      if ((beforePlayerCp >= 9000 && afterPlayerCp >= 9000)
-        || (hasRealPosition && beforePlayerCp <= -9000 && afterPlayerCp <= -9000 && centipawnLoss <= 200)) {
+      if ((winningMateBefore && winningMateAfter)
+        || (hasRealPosition && losingMateBefore && losingMateAfter && centipawnLoss <= 200)) {
         base = 'excellent';
       } else if (!isMate) {
         const expectedPointsLoss = Math.max(
@@ -1809,6 +1919,18 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
         if (expectedPointsLoss < resolved.excellent.expectedPointsLoss) base = 'excellent';
       }
     }
+  }
+  if (base === 'best'
+    && resolved.best?.horizonDemoteMinWinDrop > 0
+    && top
+    && !forcedSingleMove
+    && mateWhiteCp === null
+    && !isMateEvaluation(before, beforeCp)
+    && !isMateEvaluation(after, afterCp)
+    && winDrop >= resolved.best.horizonDemoteMinWinDrop
+    && multiPv.gapCp !== null
+    && multiPv.gapCp <= (resolved.best.horizonDemoteMaxGapCp ?? 15)) {
+    base = 'excellent';
   }
   const brilliantConfig = ratingPolicy.brilliant || resolved.brilliant || BRILLIANT_CONFIG;
   const brilliantBaseEligible = base === 'best' || base === 'excellent' || base === 'good' || base === 'great'
@@ -1822,10 +1944,14 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
       slopeMultiplier,
       playerElo: ratingPolicy.playerElo
     });
+  const openingMatch = base === 'book' && resolved.book?.useExtendedBook
+    ? identifyOpening(records, index)
+    : null;
   return {
     type: brilliant ? 'brilliant' : base,
     baseType: base,
     profile: resolved.name,
+    ...(openingMatch ? { openingName: openingMatch.name, eco: openingMatch.eco } : {}),
     ...(ratingPolicy.active ? {
       ratingPolicy: {
         active: true,
@@ -2055,6 +2181,7 @@ function classifyGameHybrid(records, options = {}) {
     expectedScore,
     wintrchessPointLoss,
     isBookMove,
+    identifyOpening,
     materialLostThroughBestReply,
     materialSacrificedThroughBestReply,
     resolveRatingAdjustedPolicy
@@ -2069,6 +2196,7 @@ module.exports = {
   CLASSIFICATION_THRESHOLDS,
   DEFAULT_LINE_WIDTH,
   DEFAULT_SYZYGY_ENDPOINT,
+  ECO_CATALOG,
   MAX_SYZYGY_PIECES,
   ML_WEIGHTS_META,
   OPENING_BOOK,
@@ -2100,6 +2228,8 @@ module.exports = {
   extractMultiPvMetrics,
   extractPieceGraphFeatures,
   getGameLevelCalibration,
+  identifyOpening,
+  identifyOpeningFromFen,
   wintrchessExpectedPoints,
   wintrchessPointLoss,
   interpolateGameLevel,

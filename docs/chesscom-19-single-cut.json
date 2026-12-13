@@ -1,0 +1,58 @@
+{
+  "generated": "2026-12-12T04:56:13.126Z",
+  "corpus": "OpenChessCoach/classifier-sync/chesscom-1qschool1",
+  "engine": "Stockfish 19 WASM, depth 14, 1 PV",
+  "games": 19,
+  "playerGames": 38,
+  "limits": "Count level only. The corpus keeps 61 of 314 labelled plies, so these rules are scored on one label each, not on full classification.",
+  "results": [
+    {
+      "rule": "blunder >= 300 cp (imohib168)",
+      "target": "blunder",
+      "predicted": 97,
+      "actual": 24,
+      "mae": 1.9210526315789473,
+      "r": 0.5508049748283469
+    },
+    {
+      "rule": "blunder >= 200 cp (birbh, Coddiwompl3r, joor0x, ralegionc)",
+      "target": "blunder",
+      "predicted": 133,
+      "actual": 24,
+      "mae": 2.8684210526315788,
+      "r": 0.3415733829647172
+    },
+    {
+      "rule": "blunder >= 150 cp (BjornoWalker, 0x3bs)",
+      "target": "blunder",
+      "predicted": 174,
+      "actual": 24,
+      "mae": 3.9473684210526314,
+      "r": 0.3477799565806282
+    },
+    {
+      "rule": "blunder >= 100 cp (tanfeiyang)",
+      "target": "blunder",
+      "predicted": 236,
+      "actual": 24,
+      "mae": 5.578947368421052,
+      "r": 0.24599394017733728
+    },
+    {
+      "rule": "blunder >= 30 win% (vandyG)",
+      "target": "blunder",
+      "predicted": 24,
+      "actual": 24,
+      "mae": 0.42105263157894735,
+      "r": 0.39361702127659587
+    },
+    {
+      "rule": "inaccuracy >= 50 cp (Dheeraj-Baghel, Lucky57910)",
+      "target": "inaccuracy",
+      "predicted": 389,
+      "actual": 91,
+      "mae": 7.842105263157895,
+      "r": 0.44165639721159694
+    }
+  ]
+}

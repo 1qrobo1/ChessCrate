@@ -1,7 +1,7 @@
 import core from '@openchesscoach/core';
 import { pgnKeyFromParsed } from './library.js';
 
-const { OPENING_BOOK, replayPgn, toAnnotatedPgn } = core;
+const { OPENING_BOOK, identifyOpening, replayPgn, toAnnotatedPgn } = core;
 
 // Games are separate from completed reviews. A game can exist here before it
 // has ever been sent to the engine; a saved review stays in the existing
@@ -155,13 +155,18 @@ export function formatTimeControl(value) {
 }
 
 function openingFromRecords(records) {
+  if (!Array.isArray(records) || records.length === 0) return '';
+  if (typeof identifyOpening === 'function') {
+    const match = identifyOpening(records);
+    if (match?.name) return match.name;
+  }
   const played = records.map((record) => String(record.san || '').replace(/[+#?!]+/g, '').trim());
   let best = null;
   for (const entry of Array.isArray(OPENING_BOOK) ? OPENING_BOOK : []) {
     const line = String(entry?.[1] || '').split(/\s+/).filter(Boolean);
     if (!line.length || line.length > played.length) continue;
     if (!line.every((move, index) => move === played[index])) continue;
-    if (!best || line.length > best.length) best = { line, name: entry[0] };
+    if (!best || line.length > best.line.length) best = { line, name: entry[0] };
   }
   return best?.name || '';
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import {
-  ArrowRight, BookOpen, Check, Compass, Dna, Flame, Play, Search,
-  Settings, Sparkles, Target, Trophy, Wrench
+  Activity, ArrowRight, BookOpen, Check, Compass, Dna, Flame, Play, Search,
+  Settings, Sparkles, Swords, Target, Trophy, Wrench
 } from 'lucide-react';
 import { activityStreak, buildDailyPlan, dailyTaskEvidence } from '../state/insights.js';
 import { buildDnaEloProfile } from '../state/dna-elo.js';
@@ -13,6 +13,16 @@ import { DashboardPuzzleWidget } from '../components/DashboardPuzzleWidget.jsx';
 import { MoveQualityIcon } from '../components/MoveQualityIcon.jsx';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
 import { isAiExplainAvailable } from '../components/ai-explain-utils.js';
+
+const DESKTOP_SHORTCUTS = Object.freeze([
+  { id: 'review', label: 'Review Game', icon: Activity },
+  { id: 'puzzles', label: 'Puzzles', icon: Target },
+  { id: 'endgames', label: 'Endgames', icon: Trophy },
+  { id: 'openings', label: 'Openings', icon: BookOpen },
+  { id: 'telemetry', label: 'Guess GM', icon: Compass },
+  { id: 'training', label: 'Blunder Fix', icon: Wrench },
+  { id: 'analysis', label: 'Analysis Board', icon: Swords }
+]);
 
 const MOBILE_QUICK_TRAINERS = Object.freeze([
   { id: 'puzzles', title: 'Puzzles', meta: 'Offline + Lichess', icon: Target, accent: 'mint' },
@@ -97,7 +107,7 @@ function AccuracyTrendSparkline({ points }) {
 
 export function DashboardPage({
   library, games = [], progress, ratingView, accountSync, aiSettings = null,
-  onNavigate, onOpenGame, onAttempt,
+  onNavigate, onOpenGame, onAttempt, onTryDemoGame,
   isMobileViewport = false, onOpenSearch, onOpenSettings
 }) {
   const view = ratingView || {
@@ -310,10 +320,15 @@ export function DashboardPage({
                   </div>
                 </button>
               ) : (
-                <button type="button" className="dash-mobile-continue-row" onClick={() => onNavigate('review')}>
+                <button
+                  type="button"
+                  className="dash-mobile-continue-row"
+                  data-testid="dash-mobile-try-demo"
+                  onClick={() => (onTryDemoGame ? onTryDemoGame() : onNavigate('review'))}
+                >
                   <div className="dash-mobile-game-info">
-                    <strong>Review your first game</strong>
-                    <span>Unlock algorithmic stats & Chess DNA</span>
+                    <strong>Try a Demo Game</strong>
+                    <span>Instant Stockfish review · no account needed</span>
                   </div>
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
@@ -335,7 +350,45 @@ export function DashboardPage({
 
   return (
     <div className="dash dash-desktop" data-testid="dash-desktop-view">
-      {/* Row 1: Algorithmic KPI Telemetry Strip */}
+      {/* Row 1: Top Button Shortcuts + Honest AI Mode Indicator */}
+      <div className="dash-top-bar">
+        <nav className="dash-top-shortcuts" aria-label="Quick training shortcuts" data-testid="dash-top-shortcuts">
+          {DESKTOP_SHORTCUTS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="dash-shortcut-btn"
+                data-testid={`dash-shortcut-${item.id}`}
+                onClick={() => onNavigate(item.id)}
+              >
+                <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+          {aiEnabled && (
+            <button
+              type="button"
+              className="dash-shortcut-btn is-ai"
+              data-testid="dash-shortcut-coach"
+              onClick={() => onNavigate('coach')}
+            >
+              <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+              <span>Coach AI</span>
+            </button>
+          )}
+        </nav>
+
+        <div className="dash-mode-divider" data-testid="dash-ai-mode-status">
+          <span className={aiEnabled ? 'is-ai-on' : 'is-ai-off'}>
+            {aiEnabled ? 'AI Coach enabled' : 'Deterministic mode'}
+          </span>
+        </div>
+      </div>
+
+      {/* Row 2: Algorithmic KPI Telemetry Strip */}
       <section className="dash-kpi-strip" aria-label="Algorithmic performance summary" data-testid="dash-kpi-strip">
         <div className="dash-kpi-cell" title={view.title}>
           <span className="dash-kpi-label">{ratingLabel} Rating</span>
@@ -604,8 +657,13 @@ export function DashboardPage({
               </div>
             ) : (
               <div className="dash-recent-empty">
-                <p className="dash-muted">No reviewed games yet. Import a PGN or connect your account to populate accuracy, move quality, and phase splits.</p>
+                <p className="dash-muted">No reviewed games yet. Import a PGN, connect your account, or load a demo game to populate accuracy, move quality, and phase splits.</p>
                 <div className="dash-pickup-actions">
+                  {onTryDemoGame && (
+                    <button type="button" className="dash-ghost-sm" data-testid="dash-try-demo-game" onClick={onTryDemoGame}>
+                      Try a Demo Game
+                    </button>
+                  )}
                   <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('review')}>Review a game</button>
                   <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('sparring')}>Spar with Maia</button>
                 </div>

@@ -18,7 +18,7 @@ import {
   readPuzzleCursor, resolveInitialPuzzleIndex, savePuzzleCursor
 } from '../state/puzzle-cursor.js';
 import {
-
+  STARTER_BLUNDER_FIX, STARTER_BLUNDER_SHIELD, STARTER_WOODPECKER_SET
 } from '../data/training-presets.js';
 import {
   ENDGAME_CATEGORIES, ENDGAME_TRAINER_BANK, STARTER_CONVERSION_SET
@@ -230,7 +230,7 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
   const [publicPool, setPublicPool] = useState(() => {
     const saved = readWoodpeckerPool();
     if (saved.length) return saved;
-    return [];
+    return mode === 'woodpecker' ? [...STARTER_WOODPECKER_SET] : [];
   });
   const [puzzleSource, setPuzzleSource] = useState('offline'); // 'offline' (1,521 local Lichess DB) | 'online' (6.15M online Lichess DB)
   const [themedPools, setThemedPools] = useState({});
@@ -257,11 +257,13 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     mode === 'training' ? blunderRepeatSummary(personalBlunders, blunderRepeat) : null
   ), [blunderRepeat, mode, personalBlunders]);
 
+  const usingStarterBlunders = mode === 'training' && personalBlunders.length === 0;
   const personalShieldPositions = useMemo(() => {
     if (mode !== 'shield') return [];
     return trainingCandidates(library, 'critical', { playerOnly: true })
       .filter((candidate) => candidate.answerUci && candidate.uci !== candidate.answerUci);
   }, [library, mode]);
+  const usingStarterShield = mode === 'shield' && personalShieldPositions.length === 0;
 
   const personalConversionPositions = useMemo(() => (
     mode === 'conversion' ? trainingCandidates(library, 'conversion', { playerOnly: true }) : []
@@ -270,7 +272,7 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
 
   const candidates = useMemo(() => {
     if (mode === 'puzzles') {
-      return [...publicPool];
+      return publicPool.length ? [...publicPool] : [...STARTER_WOODPECKER_SET];
     }
     if (mode === 'woodpecker') {
       const poolKey = `${puzzleSource}:${activeLichessTheme}`;
@@ -295,18 +297,20 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
       const merged = dedupeByPuzzleKey([
         ...onlineThemed,
         ...publicPool,
+        ...STARTER_WOODPECKER_SET,
         ...ENDGAME_TRAINER_BANK,
         ...QUIET_MOVES_BANK
       ]);
       const filtered = merged.filter((item) => matchesWoodpeckerSubMode(item, woodpeckerSubMode));
-      return filtered;
+      return filtered.length ? filtered : STARTER_WOODPECKER_SET;
     }
     if (mode === 'training') {
-      if (personalBlunders.length === 0) return [];
+      if (personalBlunders.length === 0) return [...STARTER_BLUNDER_FIX];
       return orderBlunderRepeatCandidates(personalBlunders, blunderRepeatRef.current, { filter: repeatFilter });
     }
     if (mode === 'shield') {
-      return [...personalShieldPositions];
+      const choices = personalShieldPositions.length ? [...personalShieldPositions] : [...STARTER_BLUNDER_SHIELD];
+      return choices;
     }
     return personalConversionPositions.length ? [...personalConversionPositions] : [...STARTER_CONVERSION_SET];
   }, [
@@ -389,8 +393,8 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
           if (woodpeckerSubMode === 'endgames') {
             setPublicPoolStatus(`Curated Endgame Trainer ready (${ENDGAME_TRAINER_BANK.length} offline drills).`);
           } else if (!publicPool.length) {
-            setPublicPool([]);
-            setPublicPoolStatus('Could not load the offline Lichess puzzle bank. Check your connection and retry.');
+            setPublicPool([...STARTER_WOODPECKER_SET]);
+            setPublicPoolStatus(`Built-in starter bank loaded (${STARTER_WOODPECKER_SET.length} tactics).`);
           } else {
             setPublicPoolStatus(`Using active training set (${candidates.length} positions).`);
           }
@@ -1045,9 +1049,9 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
               : mode === 'puzzles'
                 ? 'Public Lichess positions'
                 : mode === 'training'
-                  ? 'Spaced blunder repetition'
+                  ? (usingStarterBlunders ? 'Starter blunder drills' : 'Spaced blunder repetition')
                   : mode === 'shield'
-                    ? 'Personalized from your games'
+                    ? (usingStarterShield ? 'Starter trap drills' : 'Personalized from your games')
                     : (usingStarterConversion ? 'Curated conversion drills' : 'Personalized from your games')}
           </span>
           <h1>{pageTitle}.</h1>

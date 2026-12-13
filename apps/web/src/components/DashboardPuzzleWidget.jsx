@@ -3,8 +3,8 @@ import { Chess } from 'chess.js';
 import { ArrowRight, Check, Lightbulb, RotateCcw, SkipForward } from 'lucide-react';
 import { Board } from './Board.jsx';
 import { readWoodpeckerPool } from '../state/library.js';
-import { normalizePublicWoodpeckerPuzzles, solutionLineForPuzzle } from '../state/training.js';
-import { fetchOfflinePuzzles } from '../api/client.js';
+import { solutionLineForPuzzle } from '../state/training.js';
+import { STARTER_WOODPECKER_SET } from '../data/training-presets.js';
 import {
   describePuzzleCorrectStep,
   describePuzzleOpeningCue,
@@ -18,22 +18,12 @@ function moveToUci(move) {
 }
 
 function normalizePool(pool) {
-  return (Array.isArray(pool) ? pool : []).filter((item) => item && item.prevFen && (item.answerUci || (Array.isArray(item.solution) && item.solution.length > 0)));
+  const source = Array.isArray(pool) && pool.length > 0 ? pool : STARTER_WOODPECKER_SET;
+  return source.filter((item) => item && item.prevFen && (item.answerUci || (Array.isArray(item.solution) && item.solution.length > 0)));
 }
 
 export function DashboardPuzzleWidget({ progress, onAttempt, onOpenPuzzles }) {
-  const [fetchedPool, setFetchedPool] = useState([]);
-  useEffect(() => {
-    let alive = true;
-    fetchOfflinePuzzles(12)
-      .then((data) => { if (alive) setFetchedPool(normalizePublicWoodpeckerPuzzles(data.puzzles)); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  const pool = useMemo(() => {
-    const saved = readWoodpeckerPool();
-    return normalizePool(saved.length ? saved : fetchedPool);
-  }, [progress?.attempts, progress?.rating, fetchedPool]);
+  const pool = useMemo(() => normalizePool(readWoodpeckerPool()), [progress?.attempts, progress?.rating]);
   const daySeed = useMemo(() => {
     const today = todayKey();
     return Math.abs(Math.floor(new Date(`${today}T00:00:00`).getTime() / 86_400_000));

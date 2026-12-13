@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const express = require('express');
 const cors = require('cors');
 const { Chess } = require('chess.js');
@@ -1506,14 +1507,235 @@ app.get('/api/export/codebase.zip', async (_req, res) => {
   }
 });
 
+const FEEDBACK_CATEGORIES = Object.freeze({
+  bug: { label: 'Bug', color: 0xef4444 },
+  'confusing-ux': { label: 'Confusing UX', color: 0xf59e0b },
+  'eval-move-label': { label: 'Eval / Move Label', color: 0x38bdf8 },
+  'feature-idea': { label: 'Feature Idea', color: 0x34d399 }
+});
+const FEEDBACK_WINDOW_MS = 10 * 60 * 1000;
+const FEEDBACK_MAX_PER_WINDOW = 5;
+const FEEDBACK_MAX_IP_ENTRIES = 1000;
+const feedbackRateBuckets = new Map();
+
+function resetFeedbackRateLimit() {
+  feedbackRateBuckets.clear();
+}
+
+function checkFeedbackRateLimit(ipKey, now = Date.now()) {
+  const key = String(ipKey || 'unknown').slice(0, 80);
+  const cutoff = now - FEEDBACK_WINDOW_MS;
+  const existing = feedbackRateBuckets.get(key) || [];
+  const recent = existing.filter((ts) => ts > cutoff);
+  if (recent.length >= FEEDBACK_MAX_PER_WINDOW) {
+    feedbackRateBuckets.set(key, recent);
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((recent[0] + FEEDBACK_WINDOW_MS - now) / 1000)) };
+  }
+  recent.push(now);
+  feedbackRateBuckets.delete(key);
+  feedbackRateBuckets.set(key, recent);
+  if (feedbackRateBuckets.size > FEEDBACK_MAX_IP_ENTRIES) {
+    const oldestKey = feedbackRateBuckets.keys().next().value;
+    if (oldestKey !== undefined) feedbackRateBuckets.delete(oldestKey);
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function sanitizeFeedbackMetadata(raw) {
+  const meta = raw && typeof raw === 'object' ? raw : {};
+  return {
+    route: String(meta.route || '/').trim().slice(0, 120) || '/',
+    viewport: String(meta.viewport || 'unknown').trim().slice(0, 40) || 'unknown',
+    pwaStandalone: meta.pwaStandalone === true,
+    appVersion: String(meta.appVersion || 'beta').trim().slice(0, 40) || 'beta'
+  };
+}
+
+app.post('/api/feedback', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : null;
+  if (!body) return res.status(400).json({ error: 'Invalid feedback payload.' });
+
+  // Hidden honeypot: silently acknowledge bot submissions without forwarding or logging.
+  if (typeof body.website === 'string' && body.website.trim().length > 0) {
+    return res.status(200).json({ ok: true });
+  }
+
+  const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+  const rate = checkFeedbackRateLimit(clientIp);
+  if (!rate.allowed) {
+    res.set('Retry-After', String(rate.retryAfterSec));
+    return res.status(429).json({ error: 'Too many feedback submissions. Please wait a few minutes before sending another.' });
+  }
+
+  const categoryKey = String(body.category || '').trim().toLowerCase();
+  const categoryInfo = FEEDBACK_CATEGORIES[categoryKey];
+  if (!categoryInfo) {
+    return res.status(400).json({ error: 'Choose a valid feedback category.' });
+  }
+
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  if (message.length < 5 || message.length > 2000) {
+    return res.status(400).json({ error: 'Feedback message must be between 5 and 2000 characters.' });
+  }
+
+  const contact = typeof body.contact === 'string' ? body.contact.trim().slice(0, 120) : '';
+  const rawPgn = typeof body.pgn === 'string' ? body.pgn.trim() : '';
+  if (rawPgn.length > 24_000) {
+    return res.status(413).json({ error: 'Attached game PGN is too large (max 24 KB).' });
+  }
+
+  const metadata = sanitizeFeedbackMetadata(body.metadata);
+  const fields = [
+    { name: 'Category', value: categoryInfo.label, inline: true },
+    { name: 'Route', value: `\`${metadata.route}\``, inline: true },
+    { name: 'Viewport', value: `\`${metadata.viewport}\``, inline: true },
+    { name: 'PWA Standalone', value: metadata.pwaStandalone ? 'Yes' : 'No', inline: true },
+    { name: 'Version', value: `\`${metadata.appVersion}\``, inline: true }
+  ];
+  if (contact) {
+    fields.push({ name: 'Contact', value: contact, inline: true });
+  }
+  if (rawPgn) {
+    const snippet = rawPgn.length > 900 ? `${rawPgn.slice(0, 900)}…` : rawPgn;
+    fields.push({ name: 'Attached PGN', value: `\`\`\`pgn\n${snippet.replace(/```/g, "'''")}\n\`\`\``, inline: false });
+  }
+
+  const discordPayload = {
+    username: 'OpenChessCoach Beta Feedback',
+    allowed_mentions: { parse: [] },
+    embeds: [
+      {
+        title: `[Beta Feedback] ${categoryInfo.label}`,
+        description: message,
+        color: categoryInfo.color,
+        fields,
+        timestamp: new Date().toISOString()
+      }
+    ]
+  };
+
+  const webhookUrl = String(process.env.DISCORD_WEBHOOK_URL || '').trim();
+  if (!webhookUrl) {
+    console.log('[feedback]', JSON.stringify({
+      category: categoryInfo.label,
+      message,
+      contact: contact || null,
+      hasPgn: Boolean(rawPgn),
+      metadata
+    }));
+    return res.status(200).json({ ok: true, mode: 'console' });
+  }
+
+  let parsedWebhook;
+  try {
+    parsedWebhook = new URL(webhookUrl);
+  } catch (_err) {
+    return res.status(500).json({ error: 'Feedback webhook is misconfigured on the server.' });
+  }
+  if (parsedWebhook.protocol !== 'https:') {
+    return res.status(500).json({ error: 'Feedback webhook must use HTTPS.' });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  timer.unref?.();
+  try {
+    const upstream = await fetch(parsedWebhook.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(discordPayload),
+      signal: controller.signal
+    });
+    if (!upstream.ok) {
+      return res.status(502).json({ error: 'Could not deliver feedback to Discord right now. Please try again.' });
+    }
+    return res.status(200).json({ ok: true, mode: 'discord' });
+  } catch (_err) {
+    return res.status(502).json({ error: 'Could not deliver feedback right now. Please try again.' });
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+const repoRootDir = path.resolve(__dirname, '..', '..', '..');
 const webDistDir = path.resolve(__dirname, '..', '..', 'web', 'dist');
-if (fs.existsSync(path.join(webDistDir, 'index.html'))) {
-  app.use(express.static(webDistDir));
-  app.get('*', (req, res, next) => {
-    if (req.path === '/api' || req.path.startsWith('/api/')) return next();
-    res.sendFile(path.join(webDistDir, 'index.html'));
+const webIndexHtml = path.join(webDistDir, 'index.html');
+let webBuildChild = null;
+let webBuildError = null;
+
+function ensureWebDistBuilt() {
+  if (fs.existsSync(webIndexHtml) || webBuildChild) return;
+  webBuildError = null;
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const child = spawn(npmCmd, ['run', 'build', '--workspace', '@openchesscoach/web'], {
+    cwd: repoRootDir,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  webBuildChild = child;
+  let stderrTail = '';
+  child.stderr?.on('data', (chunk) => {
+    stderrTail = `${stderrTail}${chunk.toString()}`.slice(-1200);
+  });
+  child.on('error', (error) => {
+    webBuildChild = null;
+    webBuildError = error?.message || 'Frontend build failed to start.';
+  });
+  child.on('exit', (code) => {
+    webBuildChild = null;
+    if (code !== 0 && !fs.existsSync(webIndexHtml)) {
+      webBuildError = stderrTail.trim() || `Frontend build exited with status ${code}.`;
+    }
   });
 }
+
+function applyCrossOriginIsolationHeaders(res) {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+}
+
+const staticDistMiddleware = express.static(webDistDir, {
+  index: false,
+  setHeaders(res, filePath) {
+    const normalized = String(filePath || '').replace(/\\/g, '/');
+    if (/\/stockfish\//.test(normalized)) {
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      applyCrossOriginIsolationHeaders(res);
+    }
+    if (/(?:^|\/)(?:index\.html|sw\.js|registerSW\.js|manifest\.(?:json|webmanifest))$/.test(normalized)) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      if (/(?:^|\/)index\.html$/.test(normalized)) {
+        applyCrossOriginIsolationHeaders(res);
+      }
+    } else if (/\/(?:assets|stockfish)\//.test(normalized)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  }
+});
+
+app.use((req, res, next) => {
+  if (isApiPath(req)) return next();
+  if (!fs.existsSync(webIndexHtml)) return next();
+  return staticDistMiddleware(req, res, next);
+});
+
+app.get('*', (req, res, next) => {
+  if (isApiPath(req)) return next();
+  if (fs.existsSync(webIndexHtml)) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    applyCrossOriginIsolationHeaders(res);
+    return res.sendFile(webIndexHtml);
+  }
+  ensureWebDistBuilt();
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  applyCrossOriginIsolationHeaders(res);
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  const statusCopy = webBuildError
+    ? `Initial build hit an error (${webBuildError.replace(/[<>&"]/g, '')}). Retrying automatically…`
+    : 'Preparing OpenChessCoach workspace…';
+  return res.status(200).send(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta http-equiv="refresh" content="2" /><title>OpenChessCoach</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0c10;color:#e8eaed;font:500 15px/1.5 system-ui,-apple-system,sans-serif}.card{text-align:center;padding:24px 28px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);max-width:420px}.spin{width:28px;height:28px;margin:0 auto 14px;border:3px solid rgba(255,255,255,.18);border-top-color:#7dd3fc;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}</style></head><body><div class="card"><div class="spin"></div><div>${statusCopy}</div></div></body></html>`
+  );
+});
 
 app.use((error, _req, res, next) => {
   if (res.headersSent) return next(error);
@@ -1546,4 +1768,4 @@ if (require.main === module) {
   process.once('SIGTERM', shutdownAndExit);
 }
 
-module.exports = { app };
+module.exports = { app, resetFeedbackRateLimit };

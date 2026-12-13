@@ -940,15 +940,14 @@ function classifyAlgorithmicMove({
   const winDrop = Math.max(0, Number((winBefore - winAfter).toFixed(1)));
   const accuracy = Number(lichessMoveAccuracy(winDrop).toFixed(1));
 
-  // Book move detection using @openchesscoach/core's extended ECO theory
+  // Book move detection using @openchesscoach/core's Polyglot ECO theory book
   if (
-    ply < 14 &&
-    centipawnLoss <= 45 &&
-    winDrop <= 4 &&
-    isBookMove(recordsSoFar, ply, Math.min(centipawnLoss, 20), {
+    ply < 16 &&
+    centipawnLoss <= 150 &&
+    isBookMove(recordsSoFar, ply, centipawnLoss, {
       useExtendedBook: true,
-      maxPly: 14,
-      maxCentipawnLoss: 45
+      theoryMaxPly: 16,
+      theoryMaxCentipawnLoss: 150
     })
   ) {
     return {

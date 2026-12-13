@@ -33,10 +33,102 @@ const BISHOP_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ROOK_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const QUEEN_DIRS = [...BISHOP_DIRS, ...ROOK_DIRS];
 
+const PIECE_VAL_BY_CODE = [0, 100, 300, 320, 500, 900, 0];
+
 const TRAJ_CHANNELS = [
-  'win_before', 'win_after', 'win_drop', 'log_cpl', 'mat_balance_before',
-  'clock_ratio', 'move_time', 'time_pct_spent', 'time_pressure_60', 'move_time_ratio'
+  'ep_max_before', 'ep_max_after', 'ep_max_drop', 'log_cpl', 'mat_balance_before'
 ];
+
+function sigClamp(x) {
+  const z = Math.max(-30, Math.min(30, x));
+  return 1 / (1 + Math.exp(-z));
+}
+
+function chesscomExpectedPointsK(elo) {
+  const e = Number(elo) || 1200;
+  return e <= 1000 ? 0.00225 : Math.min(0.0038, 0.00225 + 0.0028 * (e - 1000) / 1000);
+}
+
+function applyUciOnFastBoard(board, uci) {
+  if (!uci || uci.length < 4) return { capturedVal: 0, movedVal: 0 };
+  const f = sqFromAlg(uci.slice(0, 2));
+  const t = sqFromAlg(uci.slice(2, 4));
+  const p = board[f];
+  const side = p > 0 ? 1 : -1;
+  const cap = board[t];
+  let capturedVal = PIECE_VAL_BY_CODE[Math.abs(cap)] || 0;
+  if (Math.abs(p) === 1 && (f & 7) !== (t & 7) && cap === 0) {
+    const epSq = (f & 56) + (t & 7);
+    if (Math.abs(board[epSq]) === 1) {
+      board[epSq] = 0;
+      capturedVal = 100;
+    }
+  }
+  board[t] = p;
+  board[f] = 0;
+  if (uci.length >= 5) {
+    const promoMap = { q: 5, r: 4, b: 3, n: 2 };
+    board[t] = side * (promoMap[uci[4].toLowerCase()] || 5);
+  }
+  if (Math.abs(p) === 6 && Math.abs((t & 7) - (f & 7)) === 2) {
+    const row = f & 56;
+    if ((t & 7) === 6) { board[row + 5] = board[row + 7]; board[row + 7] = 0; }
+    else if ((t & 7) === 2) { board[row + 3] = board[row]; board[row] = 0; }
+  }
+  return { capturedVal, movedVal: PIECE_VAL_BY_CODE[Math.abs(p)] || 0 };
+}
+
+function simPvMaterialDelta(fenBefore, playedUci, replyPv) {
+  const { board } = parseFenBoard(fenBefore);
+  const myMove = applyUciOnFastBoard(board, playedUci);
+  const toSq = sqFromAlg(String(playedUci || '').slice(2, 4));
+  if (!Array.isArray(replyPv) || replyPv.length === 0) {
+    return {
+      pv1Loss: 0, pv2NetLoss: 0, pv4NetLoss: 0, movedHung: 0,
+      movedVal: myMove.movedVal, capVal: myMove.capturedVal
+    };
+  }
+  let netLoss = 0;
+  let pv1Loss = 0;
+  let pv2NetLoss = 0;
+  let pv4NetLoss = 0;
+  let movedHung = 0;
+  const maxSteps = Math.min(4, replyPv.length);
+  for (let s = 0; s < maxSteps; s += 1) {
+    const u = replyPv[s];
+    if (!u || u.length < 4) break;
+    const uTo = sqFromAlg(u.slice(2, 4));
+    const res = applyUciOnFastBoard(board, u);
+    if (s % 2 === 0) {
+      netLoss += res.capturedVal;
+      if (s === 0) {
+        pv1Loss = res.capturedVal;
+        if (uTo === toSq && res.capturedVal >= 100) movedHung = 1;
+      }
+    } else {
+      netLoss -= res.capturedVal;
+    }
+    if (s === 1) pv2NetLoss = netLoss;
+    if (s === maxSteps - 1) pv4NetLoss = netLoss;
+  }
+  if (maxSteps === 1) { pv2NetLoss = netLoss; pv4NetLoss = netLoss; }
+  else if (maxSteps < 4) { pv4NetLoss = netLoss; }
+  return {
+    pv1Loss, pv2NetLoss, pv4NetLoss, movedHung,
+    movedVal: myMove.movedVal, capVal: myMove.capturedVal
+  };
+}
+
+function simBestMovePv(fenBefore, bestUci, bestPv) {
+  const { board } = parseFenBoard(fenBefore);
+  const m0 = applyUciOnFastBoard(board, bestUci);
+  let netGain2 = m0.capturedVal;
+  if (Array.isArray(bestPv) && bestPv.length >= 2) {
+    const res = applyUciOnFastBoard(board, bestPv[1]);
+    netGain2 = m0.capturedVal - res.capturedVal;
+  }
+  return { bestCapVal: m0.capturedVal, bestNetGain2: netGain2 };
+}
 
 // ============================================================================
 // 1. 2-HOP TYPED PIECE-RELATION GRAPH EMBEDDINGS (#15c)
@@ -475,7 +567,6 @@ function applyHybridPhaseDecision(probs, {
   if (isEcoBook) return 'book';
   if (isForcedSingle) return 'best';
   if (isV2Brilliant) return 'brilliant';
-  if (walkedIntoMate) return winBeforeElo >= 0.25 ? 'blunder' : 'mistake';
   if (deliveredMate && !['best', 'great', 'brilliant'].includes(CLASSES[bestIdx])) return 'best';
   return CLASSES[bestIdx];
 }
@@ -561,190 +652,206 @@ function classifyGameHybrid(records, helpers, {
   const enriched = records.map((r) => ({ ...r }));
   const rowMaps = [];
   const metaRows = [];
-  let prevOppWinDrop = 0;
+  const maxGameElo = Math.max(Number(whiteElo) || 1200, Number(blackElo) || 1200);
+  const kMax = chesscomExpectedPointsK(maxGameElo);
+  let prevOppEpMaxDrop = 0;
+  let prevOppEpMaxBefore = 0.5;
+  let prevOppEpMaxAfter = 0.5;
   let prevOppCpl = 0;
-  let prevOppWinBefore = 0.5;
-  let prevOppWinAfter = 0.5;
-  let prevOppV2Type = null;
+  let prevOppHungMat = 0;
+  let prevEcoBook = 0;
 
   for (let i = 0; i < enriched.length; i += 1) {
     const rec = enriched[i];
     const before = beforeArr[i] || {};
     const after = afterArr[i] || {};
     const isWhite = rec.color === 'w';
+    const sign = isWhite ? 1 : -1;
     const playerElo = Number(rec.playerElo) || (isWhite ? (Number(whiteElo) || 1200) : (Number(blackElo) || 1200));
     const oppElo = isWhite ? (Number(blackElo) || 1200) : (Number(whiteElo) || 1200);
+    const maxElo = Math.max(playerElo, oppElo, maxGameElo);
+    const kMaxPly = maxElo === maxGameElo ? kMax : chesscomExpectedPointsK(maxElo);
+    const kPl = chesscomExpectedPointsK(playerElo);
 
     const v2 = helpers.classifyMoveWithProfile(rec, i, enriched, before, after, 'chesscom', { playerElo });
     rec.classification = v2;
 
-    const ratingPolicy = helpers.resolveRatingAdjustedPolicy(playerElo, profile);
-    const slope = ratingPolicy.expectedPointsSlopeMultiplier;
-    const beforeCp = v2.beforeCp;
-    const afterCp = v2.afterCp;
-    const beforePlayerCp = isWhite ? beforeCp : -beforeCp;
-    const afterPlayerCp = isWhite ? afterCp : -afterCp;
-    const cplRaw = Math.max(0, beforePlayerCp - afterPlayerCp);
-    const cplClamped = Math.min(1000, cplRaw);
-
-    const winBefore = helpers.expectedScore(beforeCp, rec.color, 1);
-    const winAfter = helpers.expectedScore(afterCp, rec.color, 1);
-    const winDrop = Math.max(0, winBefore - winAfter) * 100;
-    const winBeforeElo = helpers.expectedScore(beforeCp, rec.color, slope);
-    const winAfterElo = helpers.expectedScore(afterCp, rec.color, slope);
-    const winDropElo = Math.max(0, winBeforeElo - winAfterElo) * 100;
-    const epLoss = helpers.wintrchessPointLoss(beforePlayerCp, afterPlayerCp);
-
     let legalMoves = 20;
-    let movedPieceCp = 100;
-    let capturedPieceCp = 0;
-    let isCapturableAfter = 0;
-    let deliveredMate = 0;
+    let deliveredMate = /#/.test(rec.san || '') ? 1 : 0;
     try {
       const chBefore = new Chess(rec.prevFen);
       legalMoves = chBefore.moves().length;
-      const fromSq = String(rec.uci || '').slice(0, 2);
-      const toSq = String(rec.uci || '').slice(2, 4);
-      const pieceObj = chBefore.get(fromSq);
-      if (pieceObj) movedPieceCp = PIECE_CP[pieceObj.type] ?? 100;
-      const targetObj = chBefore.get(toSq);
-      if (targetObj) capturedPieceCp = PIECE_CP[targetObj.type] ?? 0;
-      else if (rec.captured) capturedPieceCp = 100;
-      const chAfter = new Chess(rec.fen);
-      if (chAfter.isCheckmate()) deliveredMate = 1;
-      const oppMoves = chAfter.moves({ verbose: true });
-      if (oppMoves.some((m) => m.to === toSq && m.captured)) isCapturableAfter = 1;
+      if (!deliveredMate && rec.fen) {
+        const chAfter = new Chess(rec.fen);
+        if (chAfter.isCheckmate()) deliveredMate = 1;
+      }
     } catch (_err) {
       // Keep safe defaults on malformed FENs.
     }
 
-    const isForcedSingle = legalMoves === 1 ? 1 : 0;
-    const isCapture = rec.captured || /x/.test(rec.san || '') ? 1 : 0;
-    const isCheck = /[+#]/.test(rec.san || '') ? 1 : 0;
-    const isPromotion = /=/.test(rec.san || '') || (rec.uci && rec.uci.length === 5) ? 1 : 0;
-    const isCastle = /^O-O/.test(rec.san || '') ? 1 : 0;
-    const isKingMove = (movedPieceCp === 0 && !isCastle) ? 1 : 0;
-    const pc = materialCountsFromFen(rec.prevFen);
-    const matBalanceBefore = isWhite ? (pc.wMat - pc.bMat) : (pc.bMat - pc.wMat);
-    const matLostRaw = helpers.materialLostThroughBestReply(rec, after);
-    const matLostBestReply = matLostRaw === null ? -1 : matLostRaw;
-    const matSacRaw = helpers.materialSacrificedThroughBestReply(rec, after);
-    const matSacBestReply = matSacRaw === null ? -1 : matSacRaw;
-    const prevRec = i > 0 ? enriched[i - 1] : null;
-    const isRecapture = (isCapture && prevRec && prevRec.captured && prevRec.uci && rec.uci
-      && prevRec.uci.slice(2, 4) === rec.uci.slice(2, 4)) ? 1 : 0;
+    const beforeCp = v2.beforeCp;
+    const afterCp = deliveredMate ? (isWhite ? 10000 : -10000) : v2.afterCp;
+    const beforePlayerCp = sign * beforeCp;
+    const afterPlayerCp = deliveredMate ? 10000 : (sign * afterCp);
+    const cplSigned = deliveredMate ? 0 : Math.max(-500, Math.min(2000, beforePlayerCp - afterPlayerCp));
+    const cplRaw = deliveredMate ? 0 : Math.max(0, Math.min(2000, beforePlayerCp - afterPlayerCp));
+    const cplClamped = Math.min(1000, cplRaw);
+
+    const epMaxB = sigClamp(kMaxPly * beforePlayerCp);
+    const epMaxA = deliveredMate ? 1 : sigClamp(kMaxPly * afterPlayerCp);
+    const epMaxDrop = Math.max(0, epMaxB - epMaxA) * 100;
+    const epPlB = sigClamp(kPl * beforePlayerCp);
+    const epPlA = deliveredMate ? 1 : sigClamp(kPl * afterPlayerCp);
+    const epPlDrop = Math.max(0, epPlB - epPlA) * 100;
+    const ep28B = sigClamp(0.0028 * beforePlayerCp);
+    const ep28A = deliveredMate ? 1 : sigClamp(0.0028 * afterPlayerCp);
+    const ep28Drop = Math.max(0, ep28B - ep28A) * 100;
+    const winBefore = sigClamp(0.00368208 * beforePlayerCp);
+    const winAfter = deliveredMate ? 1 : sigClamp(0.00368208 * afterPlayerCp);
+    const winDrop = Math.max(0, winBefore - winAfter) * 100;
+    const ep20Drop = Math.max(0, sigClamp(0.0020 * beforePlayerCp) - (deliveredMate ? 1 : sigClamp(0.0020 * afterPlayerCp))) * 100;
+
+    // Long-mate-aware mate signals (works for any mate distance, not only <= 10).
+    const inferMate = (ev, whiteCp) => {
+      if (ev && ev.mate !== undefined && ev.mate !== null && Number.isFinite(Number(ev.mate))) {
+        return Number(ev.mate);
+      }
+      if (Math.abs(whiteCp) >= 5000) {
+        const dist = Math.max(1, Math.round((10000 - Math.abs(whiteCp)) / 100));
+        return whiteCp > 0 ? dist : -dist;
+      }
+      return null;
+    };
+    const mBRaw = inferMate(before, beforeCp);
+    const mARaw = deliveredMate ? (isWhite ? 1 : -1) : inferMate(after, afterCp);
+    const mB = mBRaw != null ? sign * mBRaw : null;
+    const mA = mARaw != null ? sign * mARaw : null;
+    const mateBSign = mB == null ? 0 : (mB >= 0 ? 1 : -1);
+    const mateASign = mA == null ? 0 : (mA >= 0 ? 1 : -1);
+    const mateBInv = mB == null ? 0 : (mB === 0 ? 1 : 1 / mB);
+    const mateAInv = mA == null ? 0 : (mA === 0 ? 1 : 1 / mA);
+    const missedMate = (mateBSign > 0 && mateASign <= 0 && !deliveredMate) ? 1 : 0;
+    const walkedIntoMate = (mateBSign >= 0 && mateASign < 0) ? 1 : 0;
+    const preservedMate = (mateBSign > 0 && (mateASign > 0 || deliveredMate)) ? 1 : 0;
 
     const alts = Array.isArray(before.alternatives) ? before.alternatives : [];
-    const isTop1 = (rec.uci === before.bestMoveUci || isForcedSingle === 1) ? 1 : 0;
+    const bestUci = before.bestMoveUci || alts[0]?.bestMoveUci || '';
+    const bestPv = (Array.isArray(before.pv) && before.pv.length ? before.pv : alts[0]?.pv) || [];
+    const isForcedSingle = legalMoves === 1 ? 1 : 0;
+    const isTop1 = (rec.uci === bestUci || isForcedSingle === 1) ? 1 : 0;
     const isTop2 = (!isTop1 && alts[1] && alts[1].bestMoveUci === rec.uci) ? 1 : 0;
     const isTop3 = (!isTop1 && !isTop2 && alts[2] && alts[2].bestMoveUci === rec.uci) ? 1 : 0;
     const playedRank = isTop1 ? 1 : isTop2 ? 2 : isTop3 ? 3 : 4;
-    const alt2GapCp = Number.isFinite(v2.multiPv?.gapCp) ? Math.min(2000, v2.multiPv.gapCp) : -1;
-    const alt3GapCp = Number.isFinite(v2.multiPv?.thirdGapCp) ? Math.min(2000, v2.multiPv.thirdGapCp) : -1;
-    const alt2GapWin = Number.isFinite(v2.multiPv?.gapWin) ? v2.multiPv.gapWin * 100 : -1;
-    const alt2GapEp = Number.isFinite(v2.multiPv?.gapExpectedPoints) ? v2.multiPv.gapExpectedPoints : -1;
-    const secondWinProb = alt2GapWin >= 0 ? Math.max(0, winBefore - alt2GapWin / 100) : -1;
-    const alt3WinProb = (alts[2] && Number.isFinite(alts[2].rawCp)) ? helpers.expectedScore(alts[2].rawCp, rec.color, 1) : -1;
-    const alt3GapWin = alt3WinProb >= 0 ? Math.max(0, (winBefore - alt3WinProb) * 100) : -1;
-    const onlyGoodMove = v2.multiPv?.onlyGoodMove ? 1 : 0;
-    const savesLostToEqual = (secondWinProb >= 0 && winBefore >= 0.42 && secondWinProb <= 0.28) ? 1 : 0;
-    const turnsEqualToWin = (secondWinProb >= 0 && winBefore >= 0.68 && secondWinProb <= 0.54) ? 1 : 0;
 
-    const hasMateBefore = Math.abs(beforePlayerCp) >= 9000 ? (beforePlayerCp > 0 ? 1 : -1) : 0;
-    const hasMateAfter = Math.abs(afterPlayerCp) >= 9000 ? (afterPlayerCp > 0 ? 1 : -1) : 0;
-    const missedMate = (beforePlayerCp >= 9000 && afterPlayerCp < 9000) ? 1 : 0;
-    const walkedIntoMate = (beforePlayerCp > -9000 && afterPlayerCp <= -9000) ? 1 : 0;
-    const preservedMate = (beforePlayerCp >= 9000 && afterPlayerCp >= 9000) ? 1 : 0;
-    const isSacShape = (movedPieceCp >= 300 && (isCapturableAfter === 1 || matSacBestReply >= 100)
-      && winDrop <= 6 && winAfter >= 0.40) ? 1 : 0;
-    const sharpnessScore = Number(v2.sharpness?.score || 0);
-    const decidedStateNum = v2.decidedState === 'decided-win' ? 1 : v2.decidedState === 'decided-loss' ? -1 : 0;
-    const dropMultiplier = Number(v2.sharpness?.effectiveDropMultiplier ?? 1);
+    const alt2Cp = (alts[1] && Number.isFinite(alts[1].rawCp)) ? sign * alts[1].rawCp : null;
+    const alt3Cp = (alts[2] && Number.isFinite(alts[2].rawCp)) ? sign * alts[2].rawCp : null;
+    const alt2GapCp = alt2Cp != null ? Math.max(0, Math.min(2000, beforePlayerCp - alt2Cp)) : -1;
+    const alt2GapEpMax = alt2Cp != null ? Math.max(0, epMaxB - sigClamp(kMaxPly * alt2Cp)) * 100 : -1;
+    const alt3GapEpMax = alt3Cp != null ? Math.max(0, epMaxB - sigClamp(kMaxPly * alt3Cp)) * 100 : -1;
+    const secondEpMax = alt2Cp != null ? sigClamp(kMaxPly * alt2Cp) : -1;
+    const afterMinusAlt2Cp = alt2Cp != null ? Math.max(-1000, Math.min(1000, afterPlayerCp - alt2Cp)) : 0;
+    const afterMinusAlt2EpMax = alt2Cp != null ? (epMaxA - sigClamp(kMaxPly * alt2Cp)) * 100 : 0;
+
+    const replyPv = (Array.isArray(after.pv) && after.pv.length)
+      ? after.pv
+      : (after.bestMoveUci ? [after.bestMoveUci] : []);
+    const replyMatchesPv1 = (isTop1 && bestPv.length >= 2 && replyPv.length >= 1 && replyPv[0] === bestPv[1]) ? 1 : 0;
+    const cplOverAlt2Gap = alt2GapCp >= 0 ? Math.min(10, cplRaw / Math.max(5, alt2GapCp)) : 0;
+
+    const pvSim = simPvMaterialDelta(rec.prevFen, rec.uci, replyPv);
+    const bestSim = simBestMovePv(rec.prevFen, bestUci, bestPv);
+    const isCapture = rec.captured || /x/.test(rec.san || '') ? 1 : 0;
+    const isCheck = /[+#]/.test(rec.san || '') ? 1 : 0;
+    const isPromotion = /=/.test(rec.san || '') || (rec.uci && rec.uci.length === 5) ? 1 : 0;
+    const prevRec = i > 0 ? enriched[i - 1] : null;
+    const prevIsCapture = prevRec && (prevRec.captured || /x/.test(prevRec.san || ''));
+    const isRecapture = (isCapture && prevIsCapture && prevRec.uci && rec.uci
+      && prevRec.uci.slice(2, 4) === rec.uci.slice(2, 4)) ? 1 : 0;
+    const pc = materialCountsFromFen(rec.prevFen);
+    const matBalanceBefore = isWhite ? (pc.wMat - pc.bMat) : (pc.bMat - pc.wMat);
+
     const isEcoBook = helpers.isBookMove(enriched, i, cplClamped, profile.book) ? 1 : 0;
-    const prevOppInacPlus = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(prevOppV2Type) ? 1 : 0;
-    const prevOppMistakePlus = ['mistake', 'miss', 'blunder'].includes(prevOppV2Type) ? 1 : 0;
-    const prevOppBlunder = prevOppV2Type === 'blunder' ? 1 : 0;
+    const savesOrTurns = ((secondEpMax >= 0 && epMaxB >= 0.42 && secondEpMax <= 0.28)
+      || (secondEpMax >= 0 && epMaxB >= 0.68 && secondEpMax <= 0.54)) ? 1 : 0;
 
-    const cplRawCap = Math.min(2000, cplRaw);
     const map = {
-      ply: i,
-      ply_norm: Math.min(1, (i + 1) / 80),
-      legal_moves: legalMoves,
-      is_forced_single: isForcedSingle,
       before_player_cp: Math.max(-2000, Math.min(2000, beforePlayerCp)),
       after_player_cp: Math.max(-2000, Math.min(2000, afterPlayerCp)),
       abs_before_cp: Math.min(2000, Math.abs(beforePlayerCp)),
       abs_after_cp: Math.min(2000, Math.abs(afterPlayerCp)),
-      cpl_raw: cplRawCap,
-      cpl_clamped: cplClamped,
+      cpl_signed: cplSigned,
+      cpl_raw: cplRaw,
       log_cpl: Math.log1p(cplClamped),
+      ep_max_before: epMaxB,
+      ep_max_after: epMaxA,
+      ep_max_drop: epMaxDrop,
+      ep_max_drop_ratio: epMaxDrop / Math.max(5, epMaxB * 100),
+      ep_pl_drop: epPlDrop,
+      ep28_drop: ep28Drop,
       win_before: winBefore,
       win_after: winAfter,
       win_drop: winDrop,
-      win_before_elo: winBeforeElo,
-      win_after_elo: winAfterElo,
-      win_drop_elo: winDropElo,
-      ep_loss: epLoss,
-      graded_win_drop: Number(v2.gradedWinDrop ?? winDrop),
-      drop_multiplier: dropMultiplier,
+      ep20_drop: ep20Drop,
+      max_elo: maxElo,
+      spl_ep_gt2: sigClamp((epMaxDrop - 2.0) / 0.5),
+      spl_ep_gt5: sigClamp((epMaxDrop - 5.0) / 1.0),
+      spl_ep_gt10: sigClamp((epMaxDrop - 10.0) / 1.8),
+      spl_ep_gt20: sigClamp((epMaxDrop - 20.0) / 3.0),
+      mate_b_sign: mateBSign,
+      mate_a_sign: mateASign,
+      mate_b_inv: mateBInv,
+      mate_a_inv: mateAInv,
+      missed_mate: missedMate,
+      walked_into_mate: walkedIntoMate,
+      preserved_mate: preservedMate,
       is_top1: isTop1,
       is_top2: isTop2,
       is_top3: isTop3,
       played_rank: playedRank,
+      is_top1_cpl0: (isTop1 && cplSigned <= 0) ? 1 : 0,
+      not_top1_cpl0: (!isTop1 && cplSigned <= 0) ? 1 : 0,
+      top1_x_ep_max_drop: isTop1 ? epMaxDrop : 0,
+      top1_x_cpl: isTop1 ? cplSigned : 0,
       alt2_gap_cp: alt2GapCp,
-      alt2_gap_win: alt2GapWin,
-      alt2_gap_ep: alt2GapEp,
-      alt3_gap_cp: alt3GapCp,
-      alt3_gap_win: alt3GapWin,
-      second_win_prob: secondWinProb,
-      only_good_move: onlyGoodMove,
-      saves_lost_to_equal: savesLostToEqual,
-      turns_equal_to_win: turnsEqualToWin,
-      has_mate_before: hasMateBefore,
-      has_mate_after: hasMateAfter,
-      delivered_mate: deliveredMate,
-      missed_mate: missedMate,
-      walked_into_mate: walkedIntoMate,
-      preserved_mate: preservedMate,
-      moved_piece_cp: movedPieceCp,
+      alt2_gap_ep_max: alt2GapEpMax,
+      alt3_gap_ep_max: alt3GapEpMax,
+      after_minus_alt2_cp: afterMinusAlt2Cp,
+      after_minus_alt2_ep_max: afterMinusAlt2EpMax,
+      second_ep_max: secondEpMax,
+      reply_matches_pv1: replyMatchesPv1,
+      cpl_over_alt2_gap: cplOverAlt2Gap,
+      moved_piece_cp: pvSim.movedVal,
+      captured_piece_cp: pvSim.capVal,
       is_capture: isCapture,
-      captured_piece_cp: capturedPieceCp,
       is_check: isCheck,
       is_promotion: isPromotion,
-      is_castle: isCastle,
-      is_king_move: isKingMove,
+      is_recapture: isRecapture,
       mat_balance_before: matBalanceBefore,
       total_mat_before: pc.total,
-      mat_lost_best_reply: matLostBestReply,
-      mat_sac_best_reply: matSacBestReply,
-      is_recapture: isRecapture,
-      is_sac_shape: isSacShape,
-      is_capturable_after: isCapturableAfter,
-      sharpness_score: sharpnessScore,
-      decided_state_num: decidedStateNum,
+      pv1_loss: pvSim.pv1Loss,
+      pv2_net_loss: pvSim.pv2NetLoss,
+      pv4_net_loss: pvSim.pv4NetLoss,
+      moved_hung: pvSim.movedHung,
+      net_trade_loss_pv2: pvSim.pv2NetLoss - pvSim.capVal,
+      best_cap_val: bestSim.bestCapVal,
+      best_net_gain2: bestSim.bestNetGain2,
+      ply: i,
+      ply_norm: Math.min(1, (i + 1) / 80),
+      legal_moves: legalMoves,
+      is_forced_single: isForcedSingle,
       is_eco_book: isEcoBook,
-      prev_opp_win_drop: prevOppWinDrop,
-      prev_opp_cpl: prevOppCpl,
-      prev_opp_win_before: prevOppWinBefore,
-      prev_opp_win_after: prevOppWinAfter,
-      prev_opp_inac_plus: prevOppInacPlus,
-      prev_opp_mistake_plus: prevOppMistakePlus,
-      prev_opp_blunder: prevOppBlunder,
+      is_eco_prev: prevEcoBook,
       player_elo: playerElo,
       opp_elo: oppElo,
-      elo_diff: playerElo - oppElo,
-      // Engineered features
-      win_drop_ratio: winDrop / Math.max(5.0, winBefore * 100.0),
-      win_drop_elo_ratio: winDropElo / Math.max(5.0, winBeforeElo * 100.0),
-      cpl_minus_alt2: alt2GapCp >= 0 ? cplRawCap - alt2GapCp : 0.0,
-      better_than_alt2: (alt2GapCp >= 0 && cplRawCap < alt2GapCp) ? 1.0 : 0.0,
-      winning_collapse: (winBefore >= 0.70 && winAfter <= 0.55) ? 1.0 : 0.0,
-      losing_collapse: (winBefore >= 0.45 && winAfter <= 0.25) ? 1.0 : 0.0,
-      hung_material: matLostBestReply >= 100 ? 1.0 : 0.0,
-      opp_err_unpunished: (prevOppWinDrop >= 8.0 && winDrop >= 10.0 && matLostBestReply < 100) ? 1.0 : 0.0,
-      is_endgame: pc.total <= 2600 ? 1.0 : 0.0,
-      is_opening: i <= 16 ? 1.0 : 0.0,
-      sharp_x_drop: sharpnessScore * winDrop,
+      prev_opp_ep_max_drop: prevOppEpMaxDrop,
+      prev_opp_ep_max_before: prevOppEpMaxBefore,
+      prev_opp_ep_max_after: prevOppEpMaxAfter,
+      prev_opp_cpl: prevOppCpl,
+      prev_opp_hung_mat: prevOppHungMat,
+      opp_err_unpunished_max: (prevOppEpMaxDrop >= 7.0 && epMaxDrop >= 7.0) ? 1 : 0,
+      winning_collapse: (epMaxB >= 0.70 && epMaxA <= 0.55) ? 1 : 0,
+      losing_collapse: (epMaxB >= 0.45 && epMaxA <= 0.25) ? 1 : 0,
+      saves_or_turns: savesOrTurns,
       ...clockFeats[i]
     };
 
@@ -760,15 +867,16 @@ function classifyGameHybrid(records, helpers, {
       isForcedSingle: isForcedSingle === 1,
       deliveredMate: deliveredMate === 1,
       walkedIntoMate: walkedIntoMate === 1,
-      winBeforeElo,
+      winBeforeElo: epMaxB,
       isV2Brilliant: v2.type === 'brilliant'
     });
 
-    prevOppWinDrop = winDrop;
+    prevOppEpMaxDrop = epMaxDrop;
+    prevOppEpMaxBefore = epMaxB;
+    prevOppEpMaxAfter = epMaxA;
     prevOppCpl = cplClamped;
-    prevOppWinBefore = winBefore;
-    prevOppWinAfter = winAfter;
-    prevOppV2Type = v2.type;
+    prevOppHungMat = pvSim.pv2NetLoss >= 200 ? pvSim.pv2NetLoss : 0;
+    prevEcoBook = isEcoBook;
   }
 
   // Pass 2: Add [t-3..t+3] game trajectory window when running #17b Fast-Mode
@@ -783,15 +891,6 @@ function classifyGameHybrid(records, helpers, {
           m[`traj_${ch}_t${suffix}`] = (j >= 0 && j < n) ? (rowMaps[j][ch] ?? 0) : 0;
         }
       }
-      let sum3 = 0;
-      let cnt3 = 0;
-      for (let j = Math.max(0, i - 2); j <= i; j += 1) { sum3 += rowMaps[j].win_drop; cnt3 += 1; }
-      m.traj_rolling_wd_3 = cnt3 ? sum3 / cnt3 : 0;
-      let sum6 = 0;
-      let cnt6 = 0;
-      for (let j = Math.max(0, i - 5); j <= i; j += 1) { sum6 += rowMaps[j].win_drop; cnt6 += 1; }
-      m.traj_rolling_wd_6 = cnt6 ? sum6 / cnt6 : 0;
-      m.traj_eval_swing_2 = m.win_after - (i >= 2 ? rowMaps[i - 2].win_before : 0.5);
     }
   }
 
@@ -827,10 +926,14 @@ function classifyGameHybrid(records, helpers, {
     }
 
     const type = applyHybridPhaseDecision(probs, { ...meta, calibration });
+    const openingInfo = type === 'book' && !meta.v2.openingName && typeof helpers.identifyOpening === 'function'
+      ? helpers.identifyOpening(enriched, i)
+      : null;
     const cls = {
       ...meta.v2,
       type,
       baseType: meta.v2.baseType || type,
+      ...(openingInfo ? { openingName: openingInfo.name, eco: openingInfo.eco } : {}),
       profile: useFastMode ? 'chesscom-fast' : 'chesscom-hybrid',
       hybridMode: mode,
       phaseBucket: meta.ply0 < WEIGHTS.phaseSplitPly ? 'early' : 'main'

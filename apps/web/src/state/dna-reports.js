@@ -4,6 +4,7 @@
 // and the player's Elo profile.
 
 import { Chess } from 'chess.js';
+import { identifyOpening } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { scoreToElo } from './dna-elo.js';
 import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyzer.js';
@@ -161,13 +162,18 @@ function detectOpening(item) {
     name = withoutMoves.replace(/[-_]+/g, ' ').replace(/\.{2,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 42);
   }
   if (!name) {
-    let bestMatch = null;
-    for (const [label, seq] of KNOWN_OPENING_PREFIXES) {
-      if (seq.length <= playedSans.length && seq.every((mv, idx) => playedSans[idx] === mv)) {
-        if (!bestMatch || seq.length > bestMatch.len) bestMatch = { label, len: seq.length };
+    const ecoHit = identifyOpening(records);
+    if (ecoHit?.name) {
+      name = ecoHit.name;
+    } else {
+      let bestMatch = null;
+      for (const [label, seq] of KNOWN_OPENING_PREFIXES) {
+        if (seq.length <= playedSans.length && seq.every((mv, idx) => playedSans[idx] === mv)) {
+          if (!bestMatch || seq.length > bestMatch.len) bestMatch = { label, len: seq.length };
+        }
       }
+      name = bestMatch?.label || (playedSans[0] ? `${playedSans[0]} Opening` : 'Unclassified Opening');
     }
-    name = bestMatch?.label || (playedSans[0] ? `${playedSans[0]} Opening` : 'Unclassified Opening');
   }
   // Clean overly specific variation suffixes after colon if long
   if (name.length > 34 && name.includes(':')) name = name.split(':')[0].trim();

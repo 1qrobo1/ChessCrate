@@ -124,9 +124,11 @@ async function reviewGame(
   try {
     // Warm the caches for every position first; per-ply classification
     // then reuses them, and each interior position is searched once total.
-    await runWorkQueue(records, concurrency, (record) => memoAnalyze(record.prevFen, depth, searchMultiPv));
-    // The final position is nobody's prevFen — it needs its own single-line search.
-    await memoAnalyze(records[records.length - 1].fen, depth, 1);
+    const pass1Tasks = [
+      ...records.map((record) => ({ fen: record.prevFen, multiPv: searchMultiPv })),
+      { fen: records[records.length - 1].fen, multiPv: 1 }
+    ];
+    await runWorkQueue(pass1Tasks, concurrency, (task) => memoAnalyze(task.fen, depth, task.multiPv));
 
     // Sequential because Miss reads the opponent's previous label; every engine
     // search above is already warmed, so this pass adds no search latency.
@@ -146,12 +148,26 @@ async function reviewGame(
         || isSharpTactical
         || ['miss', 'mistake', 'blunder'].includes(initialResults[index - 1]?.classification.type);
     });
-    await runWorkQueue(recheckIndexes, concurrency, async (index) => {
-      const record = records[index];
-      const before = await memoAnalyze(record.prevFen, verificationDepth, searchMultiPv);
-      const after = await memoAnalyze(record.fen, verificationDepth, 1);
-      verificationResults.set(index, { before, after });
-    });
+    if (recheckIndexes.length > 0) {
+      const pass2Map = new Map();
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        pass2Map.set(record.prevFen, { fen: record.prevFen, multiPv: searchMultiPv });
+      }
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        if (!pass2Map.has(record.fen)) {
+          pass2Map.set(record.fen, { fen: record.fen, multiPv: 1 });
+        }
+      }
+      await runWorkQueue([...pass2Map.values()], concurrency, (task) => memoAnalyze(task.fen, verificationDepth, task.multiPv));
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        const before = await memoAnalyze(record.prevFen, verificationDepth, searchMultiPv);
+        const after = await memoAnalyze(record.fen, verificationDepth, 1);
+        verificationResults.set(index, { before, after });
+      }
+    }
 
     finalRecords = records.map((record) => ({ ...record }));
     for (let index = 0; index < finalRecords.length; index += 1) {

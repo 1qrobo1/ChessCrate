@@ -57,37 +57,46 @@ const REFERENCE_BANDS = Object.freeze({
 const PROFILES = Object.freeze({
   chesscom: Object.freeze({
     name: 'chesscom',
-    description: 'Chess.com Game Review 10-class model (Classification V2): rating-adaptive Expected Points, Brilliant, and Great thresholds anchored to official Game Reviews and regularized against 3-pass consensus games (5.9 / 12 / 25 win%-drop edges, 0.028 EP Excellent split, turning-point Great, Miss, Brilliant, mate guards, and transposition-aware ECO book).',
+    description: 'Chess.com Game Review 10-class model (Classification V2): rating-adaptive Expected Points, Brilliant, and Great thresholds anchored to official Game Reviews and regularized against 3-pass consensus games (5.9 / 12 / 25 win%-drop edges, 0.022 EP Excellent split, turning-point Great, Miss, Brilliant, mate guards, and full ECO book).',
     ratingAdaptive: true,
     edges: Object.freeze({ inaccuracy: 5.9, mistake: 12, blunder: 25 }),
     book: Object.freeze({
       maxPly: 10,
       maxCentipawnLoss: 20,
-      theoryMaxPly: 16,
-      theoryMaxCentipawnLoss: 220,
+      theoryMaxPly: 20,
+      theoryMaxCentipawnLoss: 150,
       requireTheory: true,
       useExtendedBook: true
     }),
     best: Object.freeze({
       zeroCplMinWinPercentBefore: 0.20,
       zeroCplMaxWinPercentBefore: 0.80,
-      includeDeliveredMate: true
+      includeDeliveredMate: true,
+      horizonDemoteMinWinDrop: 0.5,
+      horizonDemoteMaxGapCp: 15
     }),
-    excellent: Object.freeze({ enabled: true, expectedPointsLoss: 0.028 }),
+    excellent: Object.freeze({ enabled: true, expectedPointsLoss: 0.022 }),
     great: Object.freeze({
-      secondLineExpectedPointsLoss: 0.18,
-      onlyGoodWinGap: 18,
+      secondLineExpectedPointsLoss: 0.14,
+      onlyGoodWinGap: 14,
+      turningPointWinGap: 11,
+      minPly: 10,
       maxWinPercentBefore: 0.92,
       minWinPercentAfter: 0.35,
       allowMateFind: true,
       excludeRecapture: true,
+      excludeFreeCapture: true,
       excludeForcedSingleMove: true
     }),
     miss: Object.freeze({
       minWinPercentBefore: 0.78,
       afterErrorMinWinPercentBefore: 0.48,
-      afterErrorMinWinDrop: 13.5,
-      afterErrorIncludeInaccuracy: true,
+      afterErrorMinWinDrop: 11.5,
+      afterErrorIncludeInaccuracy: false,
+      afterInaccuracyMinWinPercentBefore: 0.72,
+      afterInaccuracyMinWinDrop: 18,
+      requireOpponentError: true,
+      anyMissedMate: true,
       minWinDrop: 15,
       minWinPercentAfter: 0.48
     }),
@@ -109,6 +118,12 @@ const PROFILES = Object.freeze({
       maxHeavyMaterialAdvantageCp: 500,
       maxHeavyMaterialAdvantageWinBefore: 0.80,
       excludeDoomedIndirect: true,
+      excludeDoomedDirect: true,
+      doomedSwingException: true,
+      excludeMutualHangingZwischenzug: true,
+      excludeConsecutiveDrawSac: true,
+      forbidMissedMateBrilliant: true,
+      allowMateRefutationRecapture: true,
       filterCounterCapture: true,
       filterThinDeclinedSacrifice: true,
       immediateCounterCaptureMinElo: 1000,
@@ -116,6 +131,7 @@ const PROFILES = Object.freeze({
     }),
     errorGuards: Object.freeze({
       blunderMinWinPercentBefore: 0.30,
+      blunderMaxWinPercentAfter: 0.62,
       mateBlunderMinWinPercentBefore: 0.25
     })
   }),
@@ -189,10 +205,18 @@ function validateProfile(candidate, label) {
       || (zeroCplMaxWinPercentBefore !== undefined && (!Number.isFinite(zeroCplMaxWinPercentBefore) || zeroCplMaxWinPercentBefore < 0 || zeroCplMaxWinPercentBefore > 1))) {
       throw new Error('Classifier profile ' + label + ' has an invalid best config');
     }
+    const horizonDemoteMinWinDrop = candidate.best.horizonDemoteMinWinDrop === undefined
+      ? undefined
+      : Number(candidate.best.horizonDemoteMinWinDrop);
+    const horizonDemoteMaxGapCp = candidate.best.horizonDemoteMaxGapCp === undefined
+      ? undefined
+      : Number(candidate.best.horizonDemoteMaxGapCp);
     best = {
       ...(zeroCplMinWinPercentBefore !== undefined ? { zeroCplMinWinPercentBefore } : {}),
       ...(zeroCplMaxWinPercentBefore !== undefined ? { zeroCplMaxWinPercentBefore } : {}),
-      ...(candidate.best.includeDeliveredMate === true ? { includeDeliveredMate: true } : {})
+      ...(candidate.best.includeDeliveredMate === true ? { includeDeliveredMate: true } : {}),
+      ...(horizonDemoteMinWinDrop !== undefined && Number.isFinite(horizonDemoteMinWinDrop) ? { horizonDemoteMinWinDrop } : {}),
+      ...(horizonDemoteMaxGapCp !== undefined && Number.isFinite(horizonDemoteMaxGapCp) ? { horizonDemoteMaxGapCp } : {})
     };
   }
   let excellent;
@@ -221,13 +245,22 @@ function validateProfile(candidate, label) {
     if (minWinPercentAfter !== undefined && (!Number.isFinite(minWinPercentAfter) || minWinPercentAfter < 0 || minWinPercentAfter > 1)) {
       throw new Error('Classifier profile ' + label + ' has an invalid great minWinPercentAfter');
     }
+    const turningPointWinGap = candidate.great.turningPointWinGap === undefined
+      ? undefined
+      : Number(candidate.great.turningPointWinGap);
+    const minPly = candidate.great.minPly === undefined
+      ? undefined
+      : Number(candidate.great.minPly);
     great = {
       secondLineExpectedPointsLoss,
       onlyGoodWinGap,
+      ...(turningPointWinGap !== undefined && Number.isFinite(turningPointWinGap) ? { turningPointWinGap } : {}),
+      ...(minPly !== undefined && Number.isFinite(minPly) ? { minPly } : {}),
       ...(maxWinPercentBefore !== undefined ? { maxWinPercentBefore } : {}),
       ...(minWinPercentAfter !== undefined ? { minWinPercentAfter } : {}),
       ...(candidate.great.allowMateFind === true ? { allowMateFind: true } : {}),
       ...(candidate.great.excludeRecapture === true ? { excludeRecapture: true } : {}),
+      ...(candidate.great.excludeFreeCapture === true ? { excludeFreeCapture: true } : {}),
       ...(candidate.great.excludeForcedSingleMove === true ? { excludeForcedSingleMove: true } : {})
     };
   }
@@ -242,13 +275,27 @@ function validateProfile(candidate, label) {
       || !Number.isFinite(minWinDrop) || !Number.isFinite(afterErrorMinWinDrop) || !Number.isFinite(minWinPercentAfter)) {
       throw new Error('Classifier profile ' + label + ' has an invalid miss gate');
     }
+    const afterInaccuracyMinWinPercentBefore = candidate.miss.afterInaccuracyMinWinPercentBefore === undefined
+      ? undefined
+      : Number(candidate.miss.afterInaccuracyMinWinPercentBefore);
+    const afterInaccuracyMinWinDrop = candidate.miss.afterInaccuracyMinWinDrop === undefined
+      ? undefined
+      : Number(candidate.miss.afterInaccuracyMinWinDrop);
     miss = {
       minWinPercentBefore,
       afterErrorMinWinPercentBefore,
       afterErrorMinWinDrop,
       minWinDrop,
       minWinPercentAfter,
-      ...(candidate.miss.afterErrorIncludeInaccuracy === true ? { afterErrorIncludeInaccuracy: true } : {})
+      ...(candidate.miss.afterErrorIncludeInaccuracy === true ? { afterErrorIncludeInaccuracy: true } : {}),
+      ...(afterInaccuracyMinWinPercentBefore !== undefined && Number.isFinite(afterInaccuracyMinWinPercentBefore)
+        ? { afterInaccuracyMinWinPercentBefore }
+        : {}),
+      ...(afterInaccuracyMinWinDrop !== undefined && Number.isFinite(afterInaccuracyMinWinDrop)
+        ? { afterInaccuracyMinWinDrop }
+        : {}),
+      ...(candidate.miss.requireOpponentError === true ? { requireOpponentError: true } : {}),
+      ...(candidate.miss.anyMissedMate === true ? { anyMissedMate: true } : {})
     };
   }
   let brilliant;
@@ -314,6 +361,12 @@ function validateProfile(candidate, label) {
       ...(candidate.brilliant.allowWinDropSoundness === true ? { allowWinDropSoundness: true } : {}),
       ...(candidate.brilliant.allowMateSacrifice === true ? { allowMateSacrifice: true } : {}),
       ...(candidate.brilliant.excludeDoomedIndirect === true ? { excludeDoomedIndirect: true } : {}),
+      ...(candidate.brilliant.excludeDoomedDirect === true ? { excludeDoomedDirect: true } : {}),
+      ...(candidate.brilliant.doomedSwingException === true ? { doomedSwingException: true } : {}),
+      ...(candidate.brilliant.excludeMutualHangingZwischenzug === true ? { excludeMutualHangingZwischenzug: true } : {}),
+      ...(candidate.brilliant.excludeConsecutiveDrawSac === true ? { excludeConsecutiveDrawSac: true } : {}),
+      ...(candidate.brilliant.forbidMissedMateBrilliant === true ? { forbidMissedMateBrilliant: true } : {}),
+      ...(candidate.brilliant.allowMateRefutationRecapture === true ? { allowMateRefutationRecapture: true } : {}),
       ...(candidate.brilliant.filterCounterCapture === true ? { filterCounterCapture: true } : {}),
       ...(candidate.brilliant.filterThinDeclinedSacrifice === true ? { filterThinDeclinedSacrifice: true } : {})
     };
@@ -322,7 +375,16 @@ function validateProfile(candidate, label) {
   if (candidate.errorGuards !== undefined) {
     const blunderMinWinPercentBefore = Number(candidate.errorGuards.blunderMinWinPercentBefore ?? 0);
     const mateBlunderMinWinPercentBefore = Number(candidate.errorGuards.mateBlunderMinWinPercentBefore ?? 0);
-    errorGuards = { blunderMinWinPercentBefore, mateBlunderMinWinPercentBefore };
+    const blunderMaxWinPercentAfter = candidate.errorGuards.blunderMaxWinPercentAfter === undefined
+      ? undefined
+      : Number(candidate.errorGuards.blunderMaxWinPercentAfter);
+    errorGuards = {
+      blunderMinWinPercentBefore,
+      mateBlunderMinWinPercentBefore,
+      ...(blunderMaxWinPercentAfter !== undefined && Number.isFinite(blunderMaxWinPercentAfter)
+        ? { blunderMaxWinPercentAfter }
+        : {})
+    };
   }
   const metric = candidate.metric === undefined ? 'winDrop' : String(candidate.metric);
   if (!['winDrop', 'expectedPoints'].includes(metric)) {

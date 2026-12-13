@@ -73,34 +73,103 @@ function ReviewLaunching({ game, progress = null }) {
     }
     return 'w';
   }, [game?.userColor, game?.username, headers.Black, headers.White]);
-  // Time-lapse: play the game back on the board while Stockfish analyses it.
-  // The pace is chosen so an average game lasts about 20 seconds, then the
-  // board holds the final position until the review replaces this screen.
-  const [ply, setPly] = useState(-1);
+
+  // Live position display: smoothly tracks the exact FEN currently being
+  // evaluated by Stockfish (with a short minimum dwell so rapid bursts stay
+  // readable rather than flickering). Falls back to gentle replay only if
+  // no live progress FEN has arrived (e.g. non-streaming server fallback).
+  const [liveSnapshot, setLiveSnapshot] = useState(null);
+  const lastLivePaintRef = useRef(0);
+  const pendingLiveRef = useRef(null);
+  const liveTimerRef = useRef(null);
+
   useEffect(() => {
+    setLiveSnapshot(null);
+    lastLivePaintRef.current = 0;
+    pendingLiveRef.current = null;
+    if (liveTimerRef.current) {
+      window.clearTimeout(liveTimerRef.current);
+      liveTimerRef.current = null;
+    }
+  }, [game.pgn]);
+
+  useEffect(() => {
+    if (!progress?.fen) return undefined;
+    const now = Date.now();
+    const minDwellMs = 130;
+    const elapsed = now - lastLivePaintRef.current;
+    const phaseChanged = Boolean(liveSnapshot && progress.phase && liveSnapshot.phase !== progress.phase);
+    if (!liveSnapshot || phaseChanged || elapsed >= minDwellMs) {
+      if (liveTimerRef.current) {
+        window.clearTimeout(liveTimerRef.current);
+        liveTimerRef.current = null;
+      }
+      pendingLiveRef.current = null;
+      lastLivePaintRef.current = now;
+      setLiveSnapshot(progress);
+      return undefined;
+    }
+    pendingLiveRef.current = progress;
+    if (!liveTimerRef.current) {
+      liveTimerRef.current = window.setTimeout(() => {
+        liveTimerRef.current = null;
+        if (pendingLiveRef.current) {
+          lastLivePaintRef.current = Date.now();
+          setLiveSnapshot(pendingLiveRef.current);
+          pendingLiveRef.current = null;
+        }
+      }, Math.max(24, minDwellMs - elapsed));
+    }
+    return undefined;
+  }, [progress, liveSnapshot]);
+
+  useEffect(() => () => {
+    if (liveTimerRef.current) {
+      window.clearTimeout(liveTimerRef.current);
+      liveTimerRef.current = null;
+    }
+  }, []);
+
+  const hasLivePosition = Boolean(liveSnapshot?.fen);
+  const [fallbackPly, setFallbackPly] = useState(-1);
+  useEffect(() => {
+    if (hasLivePosition) return undefined;
     const records = parsed.records || [];
-    setPly(-1);
+    setFallbackPly(-1);
     if (!records.length) return undefined;
     let reduceMotion = false;
     try { reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; }
     catch (_error) { reduceMotion = false; }
-    if (reduceMotion) { setPly(records.length - 1); return undefined; }
+    if (reduceMotion) { setFallbackPly(records.length - 1); return undefined; }
     const stepMs = Math.min(400, Math.max(200, Math.round(20_000 / records.length)));
     let next = -1;
     const timer = window.setInterval(() => {
       next += 1;
       if (next >= records.length) { window.clearInterval(timer); return; }
-      setPly(next);
+      setFallbackPly(next);
     }, stepMs);
     return () => window.clearInterval(timer);
-  }, [parsed]);
+  }, [parsed, hasLivePosition]);
+
   const launchRecords = parsed.records || [];
-  const activeLaunchRecord = ply >= 0 ? launchRecords[Math.min(ply, launchRecords.length - 1)] : null;
-  const launchFen = activeLaunchRecord?.fen || launchRecords[0]?.prevFen || parsed.finalFen || START_FEN;
-  const launchTimelineMove = activeLaunchRecord?.uci
-    ? { from: activeLaunchRecord.uci.slice(0, 2), to: activeLaunchRecord.uci.slice(2, 4), id: `${launchId}-${ply}` }
+  const activeFallbackRecord = fallbackPly >= 0 ? launchRecords[Math.min(fallbackPly, launchRecords.length - 1)] : null;
+  const launchFen = hasLivePosition
+    ? liveSnapshot.fen
+    : (activeFallbackRecord?.fen || launchRecords[0]?.prevFen || parsed.finalFen || START_FEN);
+  const activeUci = hasLivePosition ? liveSnapshot.uci : activeFallbackRecord?.uci;
+  const launchTimelineMove = activeUci && activeUci.length >= 4
+    ? {
+      from: activeUci.slice(0, 2),
+      to: activeUci.slice(2, 4),
+      id: `${launchId}-${hasLivePosition ? `${liveSnapshot.phase}-${liveSnapshot.ply}-${liveSnapshot.done}` : fallbackPly}`
+    }
     : null;
-  const isVerify = progress?.phase === 'verify';
+  const liveBestMove = hasLivePosition && /^[a-h][1-8][a-h][1-8]/.test(String(liveSnapshot.bestMoveUci || ''))
+    ? String(liveSnapshot.bestMoveUci).slice(0, 4)
+    : undefined;
+
+  const isVerifyPhase = progress?.phase === 'verify';
+  const isMultiPvPhase = progress?.phase === 'multipv';
   const donePlies = Number.isFinite(Number(progress?.done)) ? Number(progress.done) : null;
   const totalPlies = Number.isFinite(Number(progress?.total)) && Number(progress.total) > 0
     ? Number(progress.total)
@@ -108,26 +177,76 @@ function ReviewLaunching({ game, progress = null }) {
   const progressPct = donePlies !== null && totalPlies
     ? Math.max(2, Math.min(100, Math.round((donePlies / totalPlies) * 100)))
     : null;
+  const liveMoveLabel = useMemo(() => {
+    if (!hasLivePosition) return '';
+    const prefix = liveSnapshot.phase === 'verify'
+      ? 'Verifying'
+      : liveSnapshot.phase === 'multipv'
+        ? 'Comparing lines'
+        : 'Evaluating';
+    const moveText = liveSnapshot.san
+      ? `move ${liveSnapshot.moveNumber}${liveSnapshot.color === 'b' ? '…' : '.'} ${liveSnapshot.san}`
+      : (liveSnapshot.ply === 0 ? 'starting position' : `ply ${liveSnapshot.ply}`);
+    const depthText = liveSnapshot.depth ? ` · d${liveSnapshot.depth}` : '';
+    const scoreText = liveSnapshot.score ? ` · ${liveSnapshot.score}` : '';
+    return `${prefix} ${moveText}${depthText}${scoreText}`;
+  }, [hasLivePosition, liveSnapshot]);
+
   return <div className="review-screen gr-review-launching" data-testid="review-launching">
     <header className="review-screen-header">
       <div className="review-game-title">
-        <span className="eyebrow">Game review</span>
         <strong>{headers.White || 'White'} vs {headers.Black || 'Black'}</strong>
         <span>{parsed.records.length} plies · {headers.Result || '*'}</span>
       </div>
       <EngineStatus />
     </header>
     <div className="gr-launching-body">
-      <div className="gr-launching-board"><Board fen={launchFen} orientation={launchOrientation} timelineMove={launchTimelineMove} showAppearance={false} showFooter={false} /></div>
+      <div
+        className="gr-launching-board"
+        data-testid="review-launching-board"
+        data-eval-fen={launchFen}
+        data-eval-ply={hasLivePosition ? String(liveSnapshot.ply ?? '') : String(fallbackPly)}
+        data-eval-phase={hasLivePosition ? String(liveSnapshot.phase || 'initial') : 'fallback'}
+      >
+        <Board
+          fen={launchFen}
+          orientation={launchOrientation}
+          timelineMove={launchTimelineMove}
+          bestMove={liveBestMove}
+          showAppearance={false}
+          showFooter={false}
+        />
+      </div>
       <section className="gr-launching-copy" aria-live="polite" role="status">
-        <Loader2 className="gr-spin" size={24} aria-hidden="true" />
-        <span className="eyebrow">{game?.fastMode === true ? 'Fast 1-PV review' : game?.fastMode === false ? 'Standard MultiPV=3 review' : 'Analysis in progress'}</span>
-        <h1>{isVerify ? 'Checking the key moves.' : 'Stockfish is reviewing this game.'}</h1>
-        <p>{isVerify ? 'The first pass is done. This check makes the move scores more reliable.' : 'You will move straight into the review as soon as the analysis finishes.'}</p>
+        <div className="gr-launching-heading">
+          <Loader2 className="gr-spin" size={18} aria-hidden="true" />
+          <span className="eyebrow">
+            {isVerifyPhase
+              ? 'Deep-checking critical moves'
+              : isMultiPvPhase
+                ? 'Checking candidate lines'
+                : game?.fastMode === true
+                  ? 'Fast 1-PV review'
+                  : game?.fastMode === false
+                    ? 'Standard MultiPV=3 review'
+                    : 'Reviewing game'}
+          </span>
+        </div>
+        {liveMoveLabel && (
+          <div className="gr-launching-live-pos" data-testid="review-launching-live-pos">
+            {liveMoveLabel}
+          </div>
+        )}
         {progressPct !== null && (
           <div className="gr-launching-progress" data-testid="review-launching-progress">
             <div className="gr-launching-progress-head">
-              <span>{isVerify ? `Checking ${donePlies} / ${totalPlies} key moves` : `Analyzed ${donePlies} / ${totalPlies} positions`}</span>
+              <span>
+                {isVerifyPhase
+                  ? `Verified ${donePlies} / ${totalPlies} key positions`
+                  : isMultiPvPhase
+                    ? `Checked ${donePlies} / ${totalPlies} candidate positions`
+                    : `Analyzed ${donePlies} / ${totalPlies} positions`}
+              </span>
               <strong>{progressPct}%</strong>
             </div>
             <div className="gr-launching-progress-track" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
@@ -136,7 +255,13 @@ function ReviewLaunching({ game, progress = null }) {
           </div>
         )}
         {engine.available === false && <p className="gr-summary-error">{engine.error || 'The engine stopped.'} {engine.hint}</p>}
-        {engine.available === true && (engine.busyWorkers > 0 || engine.queueLength > 0) && <p className="gr-engine-note">{engine.busyWorkers} worker{engine.busyWorkers === 1 ? '' : 's'} busy{engine.queueLength ? ` · ${engine.queueLength} queued` : ''}.</p>}
+        {engine.available === true && (progress?.workers > 1 || engine.busyWorkers > 0 || engine.queueLength > 0) && (
+          <p className="gr-engine-note" data-testid="review-launching-workers">
+            {progress?.workers > 0
+              ? `${progress.workers} parallel Stockfish worker${progress.workers === 1 ? '' : 's'}${progress?.wakeLockActive ? ' · Wake Lock active' : ''}`
+              : `${engine.busyWorkers} worker${engine.busyWorkers === 1 ? '' : 's'} busy${engine.queueLength ? ` · ${engine.queueLength} queued` : ''}.`}
+          </p>
+        )}
       </section>
     </div>
   </div>;

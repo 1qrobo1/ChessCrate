@@ -658,62 +658,239 @@ html[data-viewport-mode="mobile"] {
   }
 }
 
-/* 3. Desktop density pass: page headings and library rows carried too much
-   height for the information they show. Keep them compact on wide screens so
-   real content sits higher on every page. Mobile keeps its own scale. */
-@media (min-width: 1001px) {
-  .occ.app-shell:not(.review-app) .page {
-    gap: 14px;
-  }
+/* 9. Compact Utility Headers & Live Game Review Evaluation Readout
+ *    Removes redundant giant display titles, verbose multi-line blurbs, and
+ *    oversized hero icons across workspaces since navigation tabs already
+ *    establish context — keeping boards and primary controls front and center. */
 
-  .occ.app-shell:not(.review-app) .page > .hero,
-  .occ.app-shell:not(.review-app) .page > .hero.training-hero,
-  .occ.app-shell:not(.review-app) .page > .hero.opening-hero,
-  .occ.app-shell:not(.review-app) .page > .hero.daily-hero {
-    min-height: 0;
-    padding: 6px 0 12px;
-    gap: 14px;
-  }
-
-  .occ.app-shell:not(.review-app) .page > .hero h1,
-  .occ.app-shell:not(.review-app) .page > .hero h2 {
-    max-width: 52ch;
-    margin: 2px 0 4px;
-    font-size: clamp(20px, 1.6vw, 25px);
-    line-height: 1.14;
-    letter-spacing: -.015em;
-  }
-
-  .occ.app-shell:not(.review-app) .page > .hero p {
-    max-width: 96ch;
-    font-size: 13px;
-    line-height: 1.45;
-  }
-
-  .occ.app-shell:not(.review-app) .page > .hero .eyebrow {
-    font-size: 10px;
-  }
-
-  /* Every workspace title, not only the .hero ones. Long display headings on
-     Review, Puzzles, Styles, Endgames and the drill pages ate the first screen. */
-  .occ.app-shell main h1 {
-    font-size: clamp(20px, 1.6vw, 25px);
-    line-height: 1.15;
-    letter-spacing: -.015em;
-  }
-
-  .occ.app-shell:not(.review-app) .page .library-row {
-    padding: 12px 18px;
-  }
-
-  .occ.app-shell:not(.review-app) .page .library-row strong {
-    font-size: 17px;
-    line-height: 1.25;
-  }
-
-  .occ.app-shell:not(.review-app) .page .library-row span {
-    margin-top: 3px;
-    font-size: 11px;
-  }
+/* Hide purely decorative hero banners on pages that already have top mode tabs */
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:not(:has(.puzzle-rating)):not(:has(button)),
+.occ.app-shell:not(.review-app) .opening-page > .hero.opening-hero,
+.occ .gm-page-head,
+.occ .settings-head:not(:has(button)) {
+  display: none !important;
 }
+
+/* Collapse remaining .hero sections into a whisper-quiet single-line utility bar */
+.occ.app-shell:not(.review-app) .page > .hero,
+.occ .page > .hero {
+  min-height: 0;
+  padding: 2px 0 8px !important;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--occ-line);
+}
+
+.occ.app-shell:not(.review-app) .page > .hero > svg,
+.occ .page > .hero > svg,
+.occ.app-shell:not(.review-app) .page > .hero .eyebrow,
+.occ .page > .hero .eyebrow,
+.occ.app-shell:not(.review-app) .page > .hero p,
+.occ .page > .hero p {
+  display: none !important;
+}
+
+.occ.app-shell:not(.review-app) .page > .hero h1,
+.occ.app-shell:not(.review-app) .page > .hero h2,
+.occ .page > .hero h1,
+.occ .page > .hero h2 {
+  max-width: none;
+  margin: 0 !important;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 13px !important;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--occ-muted);
+}
+
+.occ.app-shell:not(.review-app) .page > .hero .primary,
+.occ .page > .hero .primary {
+  margin-top: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* Puzzles desktop header: drop redundant left title, turn rating/source into a slim single-row bar */
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:has(.puzzle-rating) {
+  padding: 0 0 6px !important;
+  border-bottom: 0;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:has(.puzzle-rating) > div:first-child {
+  display: none !important;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  gap: 8px 14px;
+  border-radius: var(--occ-radius-control, 10px);
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating strong {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating .public-puzzle-status {
+  display: none;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating .puzzle-source-toggle {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+/* Drill & analytics modules (.occ-drill-header): remove big title + blurb, keep compact label or tabs */
+.occ .occ-drill-page {
+  padding-top: 10px;
+  gap: 12px;
+}
+
+.occ .occ-drill-header {
+  padding: 0 0 6px;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--occ-line);
+}
+
+.occ .occ-drill-header > div > .eyebrow,
+.occ .occ-drill-header .occ-drill-sub {
+  display: none !important;
+}
+
+.occ .occ-drill-header:has(.occ-drill-tabs) {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.occ .occ-drill-header:has(.occ-drill-tabs) > div:first-child {
+  display: none !important;
+}
+
+.occ .occ-drill-header h1 {
+  margin: 0 !important;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 13px !important;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--occ-muted);
+}
+
+/* Style Studio standalone header: compact bar keeping Pin + Light/Dark toggle */
+.occ .style-studio-head {
+  padding: 0 0 8px;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--occ-line);
+}
+
+.occ .style-studio-head .dash-eyebrow,
+.occ .style-studio-head p {
+  display: none !important;
+}
+
+.occ .style-studio-head h1 {
+  margin: 0 !important;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 13.5px !important;
+  font-weight: 600;
+  color: var(--occ-muted);
+}
+
+/* DNA, Dashboard, and Review headers: compact proportions without losing metadata */
+.occ .dna-v2-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+.occ .dna-v2-identity {
+  gap: 10px;
+}
+
+.occ .dna-v2-identity h1,
+.occ .dna-v2-identity h2 {
+  font-size: 16px;
+}
+
+.occ .dna-v2-subline {
+  margin-top: 1px;
+  font-size: 12px;
+}
+
+.occ .dash-hero-title {
+  font-size: 17px !important;
+  line-height: 1.25 !important;
+  margin-bottom: 6px !important;
+}
+
+.occ .gr-games-heading h1 {
+  font-size: 16px !important;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-weight: 600;
+}
+
+.occ .review-screen-header {
+  padding: 8px clamp(14px, 2.5vw, 24px);
+}
+
+.occ .review-game-title {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.occ .review-game-title .eyebrow {
+  display: none;
+}
+
+.occ .review-game-title strong {
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Live ReviewLaunching evaluation readout */
+.occ .gr-launching-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--occ-mint);
+}
+
+.occ .gr-launching-heading .eyebrow {
+  margin: 0;
+}
+
+.occ .gr-launching-live-pos {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control, 8px);
+  background: var(--occ-tile);
+  color: var(--occ-text);
+  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+
+
 

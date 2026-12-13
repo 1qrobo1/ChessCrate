@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
-import { Search, Settings, X } from 'lucide-react';
+import { MessageSquare, Search, Settings, X } from 'lucide-react';
 import { groupCommandPaletteResults } from '../state/command-palette.js';
 import {
   SHEET_SPRING_TRANSITION,
@@ -23,7 +23,7 @@ import { PageIcon } from './topbar.jsx';
  * - Mobile (portrait <= 768px): Native-grade Framer Motion pull-to-dismiss bottom sheet
  *   with spring physics and top drag handle.
  */
-export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, ratingView = null, currentPath = '' }) {
+export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOpenFeedback, ratingView = null, currentPath = '' }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const [isMobile, setIsMobile] = useState(
@@ -172,6 +172,18 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, rati
                     {ratingView?.label && <span className="occ-palette-mobile-meta">{ratingView.label}</span>}
                   </div>
                   <div className="occ-palette-mobile-actions">
+                    {onOpenFeedback && (
+                      <button
+                        type="button"
+                        className="occ-palette-mobile-btn"
+                        data-testid="mobile-feedback-trigger"
+                        aria-label="Send feedback"
+                        onClick={() => { onClose(); onOpenFeedback(); }}
+                      >
+                        <MessageSquare size={15} aria-hidden="true" />
+                        <span>Feedback</span>
+                      </button>
+                    )}
                     {onOpenSettings && (
                       <button
                         type="button"

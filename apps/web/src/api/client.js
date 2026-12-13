@@ -1,4 +1,3 @@
-import { Chess } from 'chess.js';
 import { readAnalysisDepth, readClassifierProfile, readReviewSpeed } from '../state/library.js';
 import {
   canUseClientWorkerEngine,
@@ -14,6 +13,14 @@ import {
   reviewGameInClient,
   selectClientBotMove
 } from '../engine/client-engine-logic.js';
+import { reviewPositionCache } from '../engine/review-position-cache.js';
+import {
+  acquireReviewComputeBoost,
+  readWakeLockBoostEnabled,
+  runHighPriorityTask
+} from '../engine/browser-compute-boost.js';
+
+const inFlightReviews = new Map();
 
 // A wedged or proxied backend can answer with an empty or non-JSON body
 // (for example a bare 500 from an offline dev proxy); surfacing the raw
@@ -98,87 +105,176 @@ export const fetchEngineHealth = async () => {
 
 // Full PGN game review: runs off the main thread in the browser Stockfish
 // WebWorker pool by default; falls back to /api/review if worker mode is off.
+// Identical concurrent reviews share a single underlying search; aborting one
+// caller only rejects that caller unless all attached callers abort.
 export const requestReview = async (
   pgn,
   queue = 'interactive',
   { signal, onProgress, fastMode, deferSyzygy = false, onSyzygyUpdate } = {}
 ) => {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
   const depth = Number(readAnalysisDepth());
   const classifierProfile = readClassifierProfile();
   const resolvedFastMode = fastMode !== undefined ? Boolean(fastMode) : readReviewSpeed() === 'fast';
+  const dedupKey = `${String(pgn || '').trim()}|d${depth}|${classifierProfile}|${resolvedFastMode ? 'fast' : 'std'}|${deferSyzygy ? 'defer' : 'sync'}`;
 
-  if (canUseClientWorkerEngine()) {
-    try {
-      const concurrency = clientEnginePool.reviewConcurrency();
-      const reviewAnalyze = (fen, searchDepth, onUpdate, sig, multiPv) =>
-        clientEnginePool.analyze(fen, searchDepth, onUpdate, sig, multiPv, 'review');
-      const data = await reviewGameInClient(pgn, depth, reviewAnalyze, {
-        concurrency,
-        signal,
-        classifierProfile,
-        fastMode: resolvedFastMode,
-        deferSyzygy: Boolean(deferSyzygy),
-        onSyzygyUpdate,
-        onProgress
-      });
-      if (!Array.isArray(data.records) || !data.records.length) {
-        throw new Error('Review returned no move records.');
+  let entry = inFlightReviews.get(dedupKey);
+  if (!entry) {
+    const sharedController = new AbortController();
+    const progressListeners = new Set();
+    const syzygyListeners = new Set();
+    const runUnderlying = async () => {
+      const sharedSignal = sharedController.signal;
+      if (canUseClientWorkerEngine()) {
+        const boost = await acquireReviewComputeBoost({
+          enabled: readWakeLockBoostEnabled(),
+          signal: sharedSignal
+        });
+        try {
+          const concurrency = clientEnginePool.reviewConcurrency();
+          void clientEnginePool.prewarmReview(concurrency, { initialMultiPv: 1 });
+          const reviewAnalyze = (fen, searchDepth, onUpdate, sig, multiPv, workerIndex) =>
+            clientEnginePool.analyze(fen, searchDepth, onUpdate, sig, multiPv, 'review', workerIndex);
+          const data = await runHighPriorityTask(() => reviewGameInClient(pgn, depth, reviewAnalyze, {
+            concurrency,
+            signal: sharedSignal,
+            classifierProfile,
+            fastMode: resolvedFastMode,
+            deferSyzygy: Boolean(deferSyzygy),
+            positionCache: reviewPositionCache,
+            onSyzygyUpdate: (patched, syzygy) => {
+              for (const fn of syzygyListeners) {
+                try { fn(patched, syzygy); } catch (_err) { /* ignore listener errors */ }
+              }
+            },
+            onProgress: (progress) => {
+              const enriched = {
+                ...progress,
+                workers: concurrency,
+                wakeLockActive: boost.wakeLockActive,
+                webLockActive: boost.webLockActive
+              };
+              for (const fn of progressListeners) {
+                try { fn(enriched); } catch (_err) { /* ignore listener errors */ }
+              }
+            }
+          }), { signal: sharedSignal });
+          if (!Array.isArray(data.records) || !data.records.length) {
+            throw new Error('Review returned no move records.');
+          }
+          return data;
+        } catch (error) {
+          if (!shouldFallbackToServer(error, sharedSignal, 'review')) throw error;
+        } finally {
+          await boost.release();
+        }
       }
+
+      const request = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pgn, depth, queue, classifierProfile, fastMode: resolvedFastMode }),
+        timeoutMs: REQUEST_TIMEOUTS.review,
+        signal: sharedSignal
+      };
+      const retryDelay = (ms) => new Promise((resolve, reject) => {
+        if (sharedSignal.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
+        let timer = null;
+        const onAbort = () => {
+          if (timer !== null) clearTimeout(timer);
+          reject(new DOMException('Aborted', 'AbortError'));
+        };
+        timer = window.setTimeout(() => {
+          timer = null;
+          sharedSignal.removeEventListener('abort', onAbort);
+          resolve();
+        }, ms);
+        sharedSignal.addEventListener('abort', onAbort, { once: true });
+      });
+      let response = await fetchWithTimeout('/api/review', request);
+      if (response.status === 503) {
+        const retryable = await response.clone().json()
+          .then((body) => body?.retryable !== false)
+          .catch(() => true);
+        if (retryable) {
+          await retryDelay(700);
+          response = await fetchWithTimeout('/api/review', request);
+        }
+      }
+      let responseText = await response.text();
+      if (!responseText && response.ok) {
+        await retryDelay(700);
+        const retry = await fetchWithTimeout('/api/review', request);
+        response = retry;
+        responseText = await retry.text();
+      }
+      let data;
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch (_error) {
+        throw new Error(`Review service returned an invalid response (${response.status}).`);
+      }
+      if (!response.ok) throw new Error(data.error || 'Review failed');
+      if (!Array.isArray(data.records) || !data.records.length) throw new Error('Review service returned no move records.');
       return data;
-    } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'review')) throw error;
-    }
+    };
+
+    entry = {
+      controller: sharedController,
+      waiters: 0,
+      progressListeners,
+      syzygyListeners,
+      promise: null
+    };
+    entry.promise = runUnderlying().finally(() => {
+      if (inFlightReviews.get(dedupKey) === entry) {
+        inFlightReviews.delete(dedupKey);
+      }
+    });
+    inFlightReviews.set(dedupKey, entry);
   }
 
-  const request = {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pgn, depth, queue, classifierProfile, fastMode: resolvedFastMode }),
-    timeoutMs: REQUEST_TIMEOUTS.review,
-    ...(signal ? { signal } : {})
-  };
-  const retryDelay = (ms) => new Promise((resolve, reject) => {
-    if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
-    let timer = null;
-    const onAbort = () => {
-      if (timer !== null) clearTimeout(timer);
+  entry.waiters += 1;
+  if (typeof onProgress === 'function') entry.progressListeners.add(onProgress);
+  if (typeof onSyzygyUpdate === 'function') entry.syzygyListeners.add(onSyzygyUpdate);
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const detach = () => {
+      if (typeof onProgress === 'function') entry.progressListeners.delete(onProgress);
+      if (signal) signal.removeEventListener('abort', onCallerAbort);
+    };
+    const onCallerAbort = () => {
+      if (settled) return;
+      settled = true;
+      detach();
+      entry.waiters = Math.max(0, entry.waiters - 1);
+      if (entry.waiters === 0) {
+        entry.controller.abort();
+      }
       reject(new DOMException('Aborted', 'AbortError'));
     };
-    timer = window.setTimeout(() => {
-      timer = null;
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-  let response = await fetchWithTimeout('/api/review', request);
-  if (response.status === 503) {
-    const retryable = await response.clone().json()
-      .then((body) => body?.retryable !== false)
-      .catch(() => true);
-    if (retryable) {
-      await retryDelay(700);
-      response = await fetchWithTimeout('/api/review', request);
+    if (signal) {
+      if (signal.aborted) { onCallerAbort(); return; }
+      signal.addEventListener('abort', onCallerAbort, { once: true });
     }
-  }
-  let responseText = await response.text();
-  if (!responseText && response.ok) {
-    await retryDelay(700);
-    const retry = await fetchWithTimeout('/api/review', request);
-    response = retry;
-    responseText = await retry.text();
-  }
-  let data;
-  try {
-    data = responseText ? JSON.parse(responseText) : {};
-  } catch (_error) {
-    throw new Error(['409', '501', '502', '503', '504'].includes(String(response.status))
-      ? 'The review engine is not reachable from this address. Open the site at its main address and try again.'
-      : `Review service returned an invalid response (${response.status}).`);
-  }
-  if (!response.ok) throw new Error(data.error || 'Review failed');
-  if (!Array.isArray(data.records) || !data.records.length) throw new Error('Review service returned no move records.');
-  return data;
+    entry.promise.then(
+      (data) => {
+        if (settled) return;
+        settled = true;
+        detach();
+        resolve(data);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        detach();
+        reject(error);
+      }
+    );
+  });
 };
 
 export const analyzePosition = async (fen, { depth = 10, signal, multiPv = 1, fallback = 'Stockfish could not analyze this position.' } = {}) => {
@@ -386,135 +482,7 @@ export const fetchPublicPuzzles = (
     .then(async (response) => parseJsonResponse(response, 'Could not fetch public puzzles'));
 };
 
-// The static build has no API server, so the same downloaded Lichess CC0
-// snapshot that backs /api/puzzles/offline ships as a public JSON asset. The
-// client converts rows exactly like the API does, which keeps the puzzle bank
-// 100% downloaded Lichess puzzles with no generated fallback positions.
-let offlinePuzzleDbPromise = null;
-
-function loadOfflinePuzzleDb() {
-  if (!offlinePuzzleDbPromise) {
-    offlinePuzzleDbPromise = fetchWithTimeout('/offline-puzzles.json', { timeoutMs: REQUEST_TIMEOUTS.puzzles })
-      .then((response) => {
-        if (!response.ok) throw new Error('Could not load the offline Lichess puzzle database.');
-        return response.json();
-      })
-      .then((raw) => ({
-        source: raw?.source || 'Lichess CC0 Puzzle Database',
-        rows: Array.isArray(raw?.puzzles) ? raw.puzzles : []
-      }))
-      .catch((error) => { offlinePuzzleDbPromise = null; throw error; });
-  }
-  return offlinePuzzleDbPromise;
-}
-
-function offlineThemeMatches(themes, requestedTheme) {
-  if (!requestedTheme || requestedTheme === 'mix') return true;
-  const lower = (Array.isArray(themes) ? themes : []).map((t) => String(t).toLowerCase());
-  const target = String(requestedTheme).toLowerCase();
-  if (target === 'minorendgame') return lower.some((t) => t.includes('bishopendgame') || t.includes('knightendgame'));
-  if (target === 'mate') return lower.some((t) => t.includes('mate'));
-  if (target === 'quietmove') return lower.some((t) => t.includes('quiet') || t.includes('zugzwang') || t.includes('defensive'));
-  if (target === 'fork') return lower.some((t) => t.includes('fork') || t.includes('pin') || t.includes('discovered') || t.includes('trapped') || t.includes('sacrifice'));
-  return lower.some((t) => t === target || t.includes(target));
-}
-
-function convertOfflinePuzzleRow(row) {
-  try {
-    let id;
-    let fenBefore;
-    let movesStr;
-    let rating;
-    let themes;
-    if (Array.isArray(row)) {
-      [id, fenBefore, movesStr, rating, themes] = row;
-    } else {
-      id = row?.PuzzleId || row?.id;
-      fenBefore = row?.FEN || row?.fen;
-      movesStr = row?.Moves || row?.moves;
-      rating = row?.Rating ?? row?.rating ?? 1500;
-      themes = Array.isArray(row?.Themes)
-        ? row.Themes
-        : typeof row?.Themes === 'string'
-          ? row.Themes.split(/\s+/).filter(Boolean)
-          : Array.isArray(row?.themes) ? row.themes : [];
-    }
-    if (!id || !fenBefore || !movesStr) return null;
-    const moves = String(movesStr).trim().split(/\s+/).filter(Boolean);
-    if (moves.length < 2) return null;
-    const chess = new Chess(fenBefore);
-    const setupUci = moves[0].toLowerCase();
-    const setupMove = chess.move({
-      from: setupUci.slice(0, 2),
-      to: setupUci.slice(2, 4),
-      ...(setupUci[4] ? { promotion: setupUci[4] } : {})
-    });
-    if (!setupMove) return null;
-    const prevFen = chess.fen();
-    const solution = moves.slice(1).map((m) => m.toLowerCase());
-    const verify = new Chess(prevFen);
-    for (const uci of solution) {
-      const move = verify.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        ...(uci[4] ? { promotion: uci[4] } : {})
-      });
-      if (!move) return null;
-    }
-    return {
-      puzzle: {
-        id: String(id),
-        fen: prevFen,
-        setupUci,
-        setupSan: setupMove.san,
-        rating: Number(rating) || 1500,
-        themes: Array.isArray(themes) ? themes : [],
-        solution
-      },
-      source: 'Offline Lichess CC0 Bank'
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-async function loadOfflinePuzzlesFromStatic(count, { theme = 'mix', minRating, maxRating, signal } = {}) {
-  const db = await loadOfflinePuzzleDb();
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  const limit = Math.max(1, Math.min(60, Number(count) || 24));
-  const minR = Number.isFinite(Number(minRating)) ? Number(minRating) : 0;
-  const maxR = Number.isFinite(Number(maxRating)) ? Number(maxRating) : 3500;
-  let matched = db.rows.filter((row) => {
-    const rating = Number(row[3]) || 1500;
-    if (rating < minR || rating > maxR) return false;
-    return offlineThemeMatches(row[4], theme);
-  });
-  if (matched.length < Math.min(6, limit)) {
-    matched = db.rows.filter((row) => offlineThemeMatches(row[4], theme));
-  }
-  if (!matched.length) matched = db.rows;
-  const pool = [...matched];
-  for (let i = pool.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const puzzles = [];
-  for (const row of pool) {
-    if (puzzles.length >= limit) break;
-    const converted = convertOfflinePuzzleRow(row);
-    if (converted) puzzles.push(converted);
-  }
-  return {
-    source: `Offline Lichess CC0 Database (${db.rows.length.toLocaleString()} puzzles)`,
-    mode: 'offline',
-    theme,
-    catalogSize: db.rows.length,
-    totalMatching: matched.length,
-    puzzles
-  };
-}
-
-export const fetchOfflinePuzzles = async (
+export const fetchOfflinePuzzles = (
   count = 24,
   { theme = 'mix', minRating, maxRating, signal } = {}
 ) => {
@@ -522,13 +490,8 @@ export const fetchOfflinePuzzles = async (
   if (theme && theme !== 'mix') params.set('theme', String(theme));
   if (Number.isFinite(Number(minRating)) && Number(minRating) > 0) params.set('minRating', String(minRating));
   if (Number.isFinite(Number(maxRating)) && Number(maxRating) > 0) params.set('maxRating', String(maxRating));
-  try {
-    const response = await fetchWithTimeout(`/api/puzzles/offline?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) });
-    return await parseJsonResponse(response, 'Could not load offline puzzle database');
-  } catch (error) {
-    if (isAbortError(error) || signal?.aborted) throw error;
-    return loadOfflinePuzzlesFromStatic(count, { theme, minRating, maxRating, signal });
-  }
+  return fetchWithTimeout(`/api/puzzles/offline?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
+    .then(async (response) => parseJsonResponse(response, 'Could not load offline puzzle database'));
 };
 
 export const fetchOnlineOpeningsDatabase = ({ query = '', eco = '', limit = 40, signal } = {}) => {
@@ -634,30 +597,9 @@ async function importChesscomDirect(username, max, { signal, fullAccount = false
   const lower = String(username || '').trim().toLowerCase();
   const cap = fullAccount ? 4000 : 1000;
   const limit = Math.max(1, Math.min(cap, Number(max) || (fullAccount ? 4000 : 20)));
-  // Read Chess.com directly when the browser allows it, and through the site
-  // Worker when it does not (CORS, proxy or network block).
-  const readChesscom = async (targetUrl, timeoutMs) => {
-    const options = { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs, signal };
-    let direct = null;
-    try {
-      direct = await fetchWithTimeout(targetUrl, options);
-    } catch (error) {
-      if (isAbortError(error) || signal?.aborted) throw error;
-    }
-    if (direct && (direct.ok || direct.status === 404 || direct.status === 429)) return direct;
-    try {
-      return await fetchWithTimeout(`/api/chesscom?url=${encodeURIComponent(targetUrl)}`, {
-        ...options,
-        credentials: 'same-origin'
-      });
-    } catch (proxyError) {
-      if (direct) return direct;
-      throw proxyError;
-    }
-  };
-  const archiveRes = await readChesscom(
+  const archiveRes = await fetchWithTimeout(
     `https://api.chess.com/pub/player/${encodeURIComponent(lower)}/games/archives`,
-    20_000
+    { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: 20_000, signal }
   );
   if (!archiveRes.ok) {
     const err = new Error(archiveRes.status === 404 ? `No Chess.com account named ${username}.` : `Chess.com archive list unavailable (HTTP ${archiveRes.status})`);
@@ -688,7 +630,9 @@ async function importChesscomDirect(username, max, { signal, fullAccount = false
     let origin;
     try { origin = new URL(archiveUrl).origin; } catch (_err) { continue; }
     if (origin !== 'https://api.chess.com') continue;
-    const res = await readChesscom(archiveUrl, 25_000);
+    const res = await fetchWithTimeout(archiveUrl, {
+      headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: 25_000, signal
+    });
     if (res.status === 429) {
       if (collected.length === 0) {
         const err = new Error('Chess.com is rate-limiting requests. Wait a minute, then retry.');
@@ -805,6 +749,10 @@ export const fetchReportCard = async ({ player, timeControl = 'all', period = 'a
   });
   return parseJsonResponse(response, 'Could not build the report card');
 };
+
+export const submitFeedback = async (payload, { signal } = {}) => (
+  postJson('/api/feedback', payload, 'Could not send feedback right now. Please try again.', 15_000, { signal })
+);
 
 async function postJson(path, body, fallbackMessage, timeoutMs = REQUEST_TIMEOUTS.analyze, { signal } = {}) {
   const response = await fetchWithTimeout(path, {

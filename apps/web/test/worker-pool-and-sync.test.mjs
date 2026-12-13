@@ -11,19 +11,25 @@ import { pgnKey, pgnKeyFromParsed } from '../src/state/library.js';
 
 const { replayPgn } = core;
 
-test('computeSafeReviewConcurrency caps WASM worker concurrency safely by hardware profile', () => {
-  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 16, isMobile: true }), 1);
-  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 4, deviceMemory: 8, isMobile: false }), 1);
-  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 4, isMobile: false }), 1);
-  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 6, deviceMemory: 8, isMobile: false }), 2);
-  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 16, deviceMemory: 32, isMobile: false }), 2);
+test('computeSafeReviewConcurrency scales Stockfish 19 Lite WASM workers safely by hardware profile', () => {
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 2, deviceMemory: 2, isMobile: true }), 1);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 16, isMobile: true }), 4);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 2, deviceMemory: 8, isMobile: false }), 2);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 4, isMobile: false }), 4);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 4, deviceMemory: 8, isMobile: false }), 4);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 6, deviceMemory: 8, isMobile: false }), 6);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 16, deviceMemory: 32, isMobile: false }), 12);
+  assert.equal(computeSafeReviewConcurrency({ hardwareConcurrency: 16, deviceMemory: 32, isMobile: false, perfMode: 'turbo' }), 16);
 });
 
-test('ClientEnginePool.health() is lazy and terminates idle WASM workers automatically', async () => {
+test('ClientEnginePool.health() is lazy, skips redundant isready handshakes, pins review lanes, and terminates idle workers', async () => {
   let spawned = 0;
   let terminated = 0;
+  const workerCommands = [];
   const fakeFactory = () => {
     spawned += 1;
+    const cmdLog = [];
+    workerCommands.push(cmdLog);
     const listeners = new Map();
     const instance = {
       onmessage: null,
@@ -36,6 +42,7 @@ test('ClientEnginePool.health() is lazy and terminates idle WASM workers automat
         listeners.get(type)?.delete(fn);
       },
       postMessage(msg) {
+        cmdLog.push(String(msg));
         const emit = (line) => {
           instance.onmessage?.({ data: line });
           for (const fn of listeners.get('message') || []) fn({ data: line });
@@ -69,13 +76,36 @@ test('ClientEnginePool.health() is lazy and terminates idle WASM workers automat
   assert.equal(healthBefore.engine.workers, 0);
   assert.equal(spawned, 0);
 
-  const result = await pool.analyze('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 10, undefined, undefined, 1);
+  const fen1 = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const fen2 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const result = await pool.analyze(fen1, 10, undefined, undefined, 1);
+  const result2 = await pool.analyze(fen2, 10, undefined, undefined, 1);
   assert.equal(result.bestMoveUci, 'e2e4');
+  assert.equal(result2.bestMoveUci, 'e2e4');
   assert.equal(spawned, 1);
   assert.equal(pool.activeWorkers().length, 1);
+  // Only the initial boot `isready` is sent when MultiPV stays 1 across consecutive searches.
+  assert.equal(workerCommands[0].filter((cmd) => cmd === 'isready').length, 1);
+  // Changing MultiPV triggers exactly one synchronization `isready`.
+  await pool.analyze(fen1, 10, undefined, undefined, 3);
+  assert.equal(workerCommands[0].filter((cmd) => cmd === 'isready').length, 2);
 
   await new Promise((resolve) => setTimeout(resolve, 75));
   assert.equal(terminated, 1);
+  assert.equal(pool.activeWorkers().length, 0);
+
+  // prewarmReview boots review workers in parallel and workerIndex pins tasks deterministically.
+  await pool.prewarmReview(2);
+  const reviewCount = Math.min(2, pool.reviewConcurrency());
+  assert.equal(pool.activeWorkers().length, reviewCount);
+  if (reviewCount >= 2) {
+    const startIdx = workerCommands.length - reviewCount;
+    await pool.analyze(fen1, 10, undefined, undefined, 1, 'review', 0);
+    await pool.analyze(fen2, 10, undefined, undefined, 1, 'review', 1);
+    assert.ok(workerCommands[startIdx].some((cmd) => cmd === `position fen ${fen1}`));
+    assert.ok(workerCommands[startIdx + 1].some((cmd) => cmd === `position fen ${fen2}`));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 75));
   assert.equal(pool.activeWorkers().length, 0);
 });
 

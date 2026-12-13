@@ -39,6 +39,8 @@ function moveNumberPrefix(stepIndex, move) {
   return move?.color === 'b' ? `${num}...` : `${num}.`;
 }
 
+const inFlightExplorerRequests = new Map();
+
 export function OpeningExplorerPanel({ fen, onMoveSelected }) {
   const [database, setDatabase] = useState('masters');
   const [data, setData] = useState(null);
@@ -71,21 +73,43 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
     }
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
+    const dedupKey = `${cacheKey}:${token ? 'auth' : 'anon'}`;
     try {
-      const response = await fetch(`https://explorer.lichess.org/${database}?${params}`, { headers, credentials: 'omit', signal: controller.signal });
-      const responseText = await response.text();
-      let result;
-      try { result = responseText ? JSON.parse(responseText) : {}; }
-      catch (_error) {
-        if (response.status === 401) throw new Error(token ? 'Lichess rejected this token. Check it in Settings and try again.' : 'Lichess Explorer now requires a free personal access token. Add one in Settings → Accounts.');
-        if (!response.ok) throw new Error(`Lichess Explorer returned ${response.status}.`);
-        throw new Error('Lichess returned an unexpected opening response.');
+      let pending = inFlightExplorerRequests.get(dedupKey);
+      if (!pending) {
+        pending = (async () => {
+          const response = await fetch(`https://explorer.lichess.org/${database}?${params}`, { headers, credentials: 'omit' });
+          const responseText = await response.text();
+          let parsed;
+          try { parsed = responseText ? JSON.parse(responseText) : {}; }
+          catch (_error) {
+            if (response.status === 401) throw new Error(token ? 'Lichess rejected this token. Check it in Settings and try again.' : 'Lichess Explorer now requires a free personal access token. Add one in Settings → Accounts.');
+            if (!response.ok) throw new Error(`Lichess Explorer returned ${response.status}.`);
+            throw new Error('Lichess returned an unexpected opening response.');
+          }
+          if (!response.ok) throw new Error(response.status === 401 ? (token ? 'Lichess rejected this token. Check it in Settings and try again.' : 'Lichess Explorer requires a free personal access token. Add one in Settings → Accounts.') : parsed.error || `Lichess Explorer returned ${response.status}.`);
+          if (!Array.isArray(parsed.moves)) throw new Error('Lichess returned an unexpected opening response.');
+          OPENING_EXPLORER_CACHE.set(cacheKey, parsed);
+          if (OPENING_EXPLORER_CACHE.size > 160) OPENING_EXPLORER_CACHE.delete(OPENING_EXPLORER_CACHE.keys().next().value);
+          return parsed;
+        })().finally(() => {
+          if (inFlightExplorerRequests.get(dedupKey) === pending) {
+            inFlightExplorerRequests.delete(dedupKey);
+          }
+        });
+        inFlightExplorerRequests.set(dedupKey, pending);
       }
-      if (!response.ok) throw new Error(response.status === 401 ? (token ? 'Lichess rejected this token. Check it in Settings and try again.' : 'Lichess Explorer requires a free personal access token. Add one in Settings → Accounts.') : result.error || `Lichess Explorer returned ${response.status}.`);
-      if (!Array.isArray(result.moves)) throw new Error('Lichess returned an unexpected opening response.');
-      OPENING_EXPLORER_CACHE.set(cacheKey, result);
-      if (OPENING_EXPLORER_CACHE.size > 160) OPENING_EXPLORER_CACHE.delete(OPENING_EXPLORER_CACHE.keys().next().value);
-      setData(result);
+
+      const result = await new Promise((resolve, reject) => {
+        const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+        if (controller.signal.aborted) { onAbort(); return; }
+        controller.signal.addEventListener('abort', onAbort, { once: true });
+        pending.then(
+          (value) => { controller.signal.removeEventListener('abort', onAbort); resolve(value); },
+          (err) => { controller.signal.removeEventListener('abort', onAbort); reject(err); }
+        );
+      });
+      if (requestController.current === controller) setData(result);
     } catch (requestError) {
       if (requestError.name !== 'AbortError') setError(requestError.message || 'Could not load Lichess suggestions.');
       else if (requestController.current === controller) setError('Lichess Explorer timed out. Try again later.');

@@ -519,6 +519,17 @@ html[data-viewport-mode="mobile"] {
     gap: 12px !important;
   }
 
+  /* Match mobile drill pages to the unified 8px side gutter so boards sit at full --occ-mobile-board-size */
+  .occ .occ-drill-page {
+    padding: 10px 8px 28px !important;
+  }
+  .occ .occ-drill-page > .puzzle-page {
+    padding: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   .occ .page .hero {
     padding: 10px 0 12px !important;
     border-left: 0 !important;
@@ -866,7 +877,9 @@ html[data-viewport-mode="mobile"] {
 
   .occ .gr-home.is-phone-view-games .gr-games-heading {
     min-height: 0 !important;
-    align-items: center !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
     padding-top: 4px;
   }
   .occ .gr-home.is-phone-view-games .gr-games-heading h1 {
@@ -877,8 +890,10 @@ html[data-viewport-mode="mobile"] {
     margin: 0 0 2px !important;
   }
   .occ .gr-home.is-phone-view-games .gr-games-heading-actions {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
+    width: 100%;
     gap: 8px;
   }
   .occ .gr-home.is-phone-view-games .gr-games-count {
@@ -891,14 +906,23 @@ html[data-viewport-mode="mobile"] {
   .occ .gr-home.is-phone-view-games .gr-sync {
     min-height: 38px !important;
     height: 38px !important;
-    padding: 0 12px !important;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 10px !important;
+    white-space: nowrap;
   }
   .occ .gr-home.is-phone-view-games .gr-phone-add-btn {
     min-height: 38px !important;
     height: 38px !important;
-    padding: 0 13px !important;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 10px !important;
+    border-radius: var(--occ-radius-control, 8px) !important;
     font-size: 12.5px !important;
     font-weight: 600 !important;
+    white-space: nowrap;
   }
   .occ .gr-home.is-phone-view-games .gr-filter-row {
     margin-top: 0 !important;
@@ -1916,7 +1940,7 @@ html[data-viewport-mode="mobile"] {
   .occ .puzzle-page:has(.woodpecker-v2) .training-board,
   .occ .puzzle-page:has(.endgame-cat-bar) .training-board {
     width: var(--occ-mobile-board-size, min(calc(100vw - 16px), 440px)) !important;
-    max-width: min(var(--occ-mobile-board-size, calc(100vw - 16px)), calc(100dvh - 300px)) !important;
+    max-width: min(100%, var(--occ-mobile-board-size, calc(100vw - 16px)), calc(100dvh - 300px)) !important;
     margin-inline: auto !important;
     align-self: center;
     flex: none;
@@ -2312,6 +2336,9 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .gm-trainer {
     gap: 8px !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
   .occ .gm-source-bar {
     padding: 8px 10px !important;
@@ -2331,7 +2358,7 @@ html[data-viewport-mode="mobile"] {
   .occ .gm-live-controls {
     width: 100%;
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 6px !important;
   }
   .occ .gm-live-controls select {
@@ -2339,16 +2366,10 @@ html[data-viewport-mode="mobile"] {
     min-height: 38px !important;
     height: 38px !important;
     width: 100%;
-  }
-  .occ .gm-live-controls button {
-    order: 2;
-    min-height: 38px !important;
-    height: 38px !important;
-    padding: 0 10px !important;
-    white-space: nowrap;
+    min-width: 0;
   }
   .occ .gm-live-controls .gm-search-wrap {
-    order: 3;
+    order: 2;
     grid-column: 1 / -1;
     width: 100%;
     min-width: 0;
@@ -2357,21 +2378,41 @@ html[data-viewport-mode="mobile"] {
     min-height: 38px !important;
     height: 38px !important;
   }
+  .occ .gm-live-controls button {
+    order: 3;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 12px !important;
+    justify-content: center !important;
+    white-space: nowrap;
+  }
   .occ .gm-workspace {
     display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
   .occ .gm-game-list {
     padding: 8px 10px !important;
     max-height: none !important;
     gap: 6px !important;
     border-radius: var(--occ-radius-tile, 12px) !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
   }
   .occ .gm-list-items {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow-x: auto !important;
     scroll-snap-type: x proximity;
     gap: 8px !important;
@@ -2729,6 +2770,21 @@ html[data-viewport-mode="mobile"] {
     white-space: nowrap !important;
     border-radius: var(--occ-radius-control, 10px) !important;
   }
+  .occ .dna-v2-seg {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    max-width: 100%;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .occ .dna-v2-seg::-webkit-scrollbar {
+    display: none;
+  }
+  .occ .dna-v2-seg button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
   .occ .dna-pillars-bars {
     gap: 6px !important;
   }
@@ -2934,5 +2990,130 @@ html.occ-landscape-desktop {
   .occ-mobile-quick-btn:active,
   .occ-mobile-sheet-item:active {
     transform: none;
+  }
+}
+
+/* Horizontal PGN timeline in the mobile analysis deck.
+   Drag the track to scrub; tap a move chip to jump. */
+html[data-viewport-mode="mobile"] {
+  .occ .analysis-pgn-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    max-width: 366px;
+    margin: 0 auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .occ .analysis-pgn-timeline-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--occ-muted);
+  }
+  .occ .analysis-pgn-timeline-move {
+    overflow: hidden;
+    color: var(--occ-text);
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .occ .analysis-pgn-timeline-count {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .occ .analysis-pgn-timeline-track {
+    position: relative;
+    height: 24px;
+    border: 1px solid var(--occ-line);
+    border-radius: var(--occ-radius-pill, 999px);
+    background: var(--occ-tile-2);
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+  }
+  .occ .analysis-pgn-timeline-track:focus-visible {
+    box-shadow: 0 0 0 2px var(--occ-mint);
+  }
+  .occ .analysis-pgn-timeline-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: inherit;
+    background: var(--occ-mint);
+    opacity: 0.22;
+    pointer-events: none;
+  }
+  .occ .analysis-pgn-timeline-tick {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 10px;
+    margin-top: -5px;
+    border-radius: 1px;
+    background: var(--occ-warn, #f59e0b);
+    opacity: 0.9;
+    pointer-events: none;
+    transform: translateX(-1px);
+  }
+  .occ .analysis-pgn-timeline-thumb {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: var(--occ-mint);
+    box-shadow: 0 0 0 2px var(--occ-tile), 0 1px 3px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+    transition: width 120ms var(--occ-ease-out), height 120ms var(--occ-ease-out), margin 120ms var(--occ-ease-out);
+  }
+  .occ .analysis-pgn-timeline.is-scrubbing .analysis-pgn-timeline-thumb {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+  }
+  .occ .analysis-pgn-timeline-strip {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 1px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .occ .analysis-pgn-timeline-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .occ .analysis-pgn-timeline-ply {
+    flex: 0 0 auto;
+    min-height: 26px;
+    padding: 0 9px;
+    border: 1px solid transparent;
+    border-radius: var(--occ-radius-pill, 999px);
+    background: transparent;
+    color: var(--occ-muted);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .occ .analysis-pgn-timeline-ply[data-active="true"] {
+    border-color: var(--occ-line-strong);
+    background: var(--occ-tile-2);
+    color: var(--occ-text);
+    font-weight: 700;
+  }
+  @media (max-height: 680px) {
+    .occ .analysis-pgn-timeline {
+      gap: 4px;
+    }
+    .occ .analysis-pgn-timeline-ply {
+      min-height: 22px;
+    }
   }
 }

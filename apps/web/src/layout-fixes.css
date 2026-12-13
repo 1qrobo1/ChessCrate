@@ -4760,8 +4760,8 @@
 
 .occ .ri-principles-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .occ .ri-principle-col {
@@ -5513,35 +5513,7 @@ body,
   border-radius: var(--occ-radius-pill, 999px);
 }
 
-/* Mobile horizontal timeline swipe container in AnalysisWorkspace */
-.occ .analysis-swipe-rail {
-  touch-action: pan-y;
-  cursor: grab;
-  will-change: transform;
-}
-
-.occ .analysis-swipe-rail:active {
-  cursor: grabbing;
-}
-
-.occ .analysis-swipe-hint {
-  display: none;
-}
-
 html[data-viewport-mode="mobile"] {
-  .occ .analysis-swipe-hint {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--occ-muted);
-    letter-spacing: 0.01em;
-    user-select: none;
-  }
-
   /* Command Palette & Secondary Modals transform into Pull-to-Dismiss Bottom Sheets on mobile */
   .occ-palette-backdrop {
     align-items: flex-end !important;

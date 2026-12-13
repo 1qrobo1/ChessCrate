@@ -53,7 +53,7 @@ test('classifyAnalysisMove classifies played moves and reflects rating-adaptive 
   assert.deepEqual(CLASSIFIER_OPTIONS.map((opt) => opt.value), ['chesscom']);
   const fenBefore = START_FEN;
   const fenAfter = 'rnbqkbnr/pppppppp/8/8/8/3P4/PPP1PPPP/RNBQKBNR b KQkq - 0 1';
-  const moves = Array.from({ length: 14 }, (_, idx) => ({
+  const moves = Array.from({ length: 22 }, (_, idx) => ({
     ply: idx + 1,
     moveNumber: Math.floor(idx / 2) + 1,
     color: idx % 2 === 0 ? 'w' : 'b',
@@ -71,7 +71,7 @@ test('classifyAnalysisMove classifies played moves and reflects rating-adaptive 
 
   const beginner = classifyAnalysisMove({
     moves,
-    moveIndex: 13,
+    moveIndex: 21,
     beforeEval,
     afterEval,
     profile: 'chesscom',
@@ -79,17 +79,17 @@ test('classifyAnalysisMove classifies played moves and reflects rating-adaptive 
   });
   const master = classifyAnalysisMove({
     moves,
-    moveIndex: 13,
+    moveIndex: 21,
     beforeEval,
     afterEval,
     profile: 'chesscom',
     playerElo: 2400
   });
 
-  // Move index 13 is Black; let's test index 12 (White) where -65 is a White drop.
+  // Move index 21 is Black; let's test index 20 (White) where -65 is a White drop.
   const whiteBeginner = classifyAnalysisMove({
     moves,
-    moveIndex: 12,
+    moveIndex: 20,
     beforeEval,
     afterEval,
     profile: 'chesscom',
@@ -97,7 +97,7 @@ test('classifyAnalysisMove classifies played moves and reflects rating-adaptive 
   });
   const whiteMaster = classifyAnalysisMove({
     moves,
-    moveIndex: 12,
+    moveIndex: 20,
     beforeEval,
     afterEval,
     profile: 'chesscom',

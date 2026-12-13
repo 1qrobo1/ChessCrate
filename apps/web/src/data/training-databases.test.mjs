@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { CURATED_OPENING_COURSES } from './training-presets.js';
+import {
+  CURATED_OPENING_COURSES,
+  STARTER_BLUNDER_FIX,
+  STARTER_BLUNDER_SHIELD,
+  STARTER_WOODPECKER_SET
+} from './training-presets.js';
 import { ENDGAME_CATEGORIES, ENDGAME_TRAINER_BANK, STARTER_CONVERSION_SET } from './endgame-bank.js';
 import { CURATED_GM_GAMES, LIVE_GM_ROSTER, parseGmGameForGuessing, scoreGmGuess } from './gm-games-bank.js';
 import { STARTER_LISTUDY_DECKS, listDeckCards } from '../state/listudy-srs.js';
@@ -57,9 +62,21 @@ test('all Endgame Trainer bank positions have valid FENs and 100% legal solution
   }
 });
 
-test('all Conversion starter positions are legal', () => {
+test('all Woodpecker, Blunder Shield, Blunder Fix, and Conversion starter positions are legal', () => {
+  assert.ok(STARTER_WOODPECKER_SET.length >= 18);
+  assert.ok(STARTER_BLUNDER_SHIELD.length >= 10);
+  assert.ok(STARTER_BLUNDER_FIX.length >= 10);
   assert.ok(STARTER_CONVERSION_SET.length >= 8);
-  for (const item of STARTER_CONVERSION_SET) {
+
+  for (const wp of STARTER_WOODPECKER_SET) {
+    const chess = new Chess(wp.prevFen);
+    assert.equal(chess.turn(), wp.color, `Woodpecker turn mismatch in ${wp.puzzleKey}`);
+    for (const uci of wp.solution) {
+      assert.ok(playUci(chess, uci), `Illegal Woodpecker UCI ${uci} in ${wp.puzzleKey}`);
+    }
+  }
+
+  for (const item of [...STARTER_BLUNDER_SHIELD, ...STARTER_BLUNDER_FIX, ...STARTER_CONVERSION_SET]) {
     const c1 = new Chess(item.prevFen);
     assert.ok(playUci(c1, item.uci), `Illegal played move ${item.uci} in ${item.puzzleKey}`);
     const c2 = new Chess(item.prevFen);

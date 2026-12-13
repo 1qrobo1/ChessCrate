@@ -148,10 +148,10 @@ function shouldFallbackFromChesscomProxy(error, signal) {
   if (!error || error?.name === 'AbortError' || signal?.aborted) return false;
   // Never mask genuine 404 (unknown username) or 429 (provider rate limit).
   if (error.status === 404 || error.status === 429) return false;
-  // Any other proxy failure means the proxy cannot answer: a network or CORS
-  // error, a server error, or this static build's 501 "no API" reply. Chess.com
-  // allows direct browser reads, so use them instead of failing the sync.
-  return true;
+  if (error.nonJson) return true;
+  const code = Number(error.status);
+  // 501 means this host has no rating route, so try Chess.com directly.
+  return code === 401 || code === 403 || code === 501;
 }
 
 function monthKeyNow(now = Date.now()) {
@@ -171,53 +171,6 @@ export function resolveChesscomUrl(rawUrl, useProxy = false) {
   return rawUrl;
 }
 
-// Same-origin Worker route that reads public Chess.com data for the browser
-// when the browser itself is blocked (CORS, corporate proxy, cloud network).
-export function chesscomWorkerProxyUrl(directUrl) {
-  return `/api/chesscom?url=${encodeURIComponent(directUrl)}`;
-}
-
-// Chess.com transport chain: hosted API proxy, then Chess.com directly, then
-// the site Worker. Each success fixes the transport for the rest of the sync,
-// so a whole history load makes one failed attempt at most.
-function createChesscomFetch(fetchImpl, signal, useProxyOverride) {
-  let transport = typeof useProxyOverride === 'boolean'
-    ? (useProxyOverride ? 'api' : 'direct')
-    : (shouldUseChesscomProxy(fetchImpl) ? 'api' : 'direct');
-  const canUseWorker = typeof window !== 'undefined' && fetchImpl === fetch;
-
-  return async (directUrl) => {
-    if (transport === 'direct') return fetchJSON(directUrl, signal, fetchImpl);
-    if (transport === 'worker') return fetchJSON(chesscomWorkerProxyUrl(directUrl), signal, fetchImpl);
-
-    const proxiedUrl = resolveChesscomUrl(directUrl, true);
-    if (proxiedUrl === directUrl) {
-      transport = 'direct';
-    } else {
-      try {
-        return await fetchJSON(proxiedUrl, signal, fetchImpl);
-      } catch (error) {
-        if (!shouldFallbackFromChesscomProxy(error, signal)) throw error;
-      }
-    }
-
-    try {
-      const direct = await fetchJSON(directUrl, signal, fetchImpl);
-      transport = 'direct';
-      return direct;
-    } catch (directError) {
-      if (!canUseWorker || directError?.status === 404 || directError?.status === 429) throw directError;
-      transport = 'worker';
-      try {
-        return await fetchJSON(chesscomWorkerProxyUrl(directUrl), signal, fetchImpl);
-      } catch (_workerError) {
-        transport = 'api';
-        throw directError;
-      }
-    }
-  };
-}
-
 function shouldUseChesscomProxy(fetchImpl) {
   return typeof window !== 'undefined' && fetchImpl === fetch;
 }
@@ -227,8 +180,26 @@ function shouldUseChesscomProxy(fetchImpl) {
 // strictly serial and yields between requests; a 429 stops the account and
 // backs off without discarding the cache.
 export async function syncChesscom(account, existing, signal, { fetchImpl = fetch, wait = sleep, monthsLimit = CHESSCOM_HISTORY_MONTHS, useProxy: useProxyOverride } = {}) {
+  let useProxy = typeof useProxyOverride === 'boolean' ? useProxyOverride : shouldUseChesscomProxy(fetchImpl);
   const lowerUsername = String(account.username || '').trim().toLowerCase();
-  const fetchChesscom = createChesscomFetch(fetchImpl, signal, useProxyOverride);
+  const fetchChesscom = async (directUrl) => {
+    if (!useProxy) return fetchJSON(directUrl, signal, fetchImpl);
+    const proxiedUrl = resolveChesscomUrl(directUrl, true);
+    try {
+      return await fetchJSON(proxiedUrl, signal, fetchImpl);
+    } catch (error) {
+      if (proxiedUrl !== directUrl && shouldFallbackFromChesscomProxy(error, signal)) {
+        try {
+          const direct = await fetchJSON(directUrl, signal, fetchImpl);
+          useProxy = false;
+          return direct;
+        } catch (_directError) {
+          throw error;
+        }
+      }
+      throw error;
+    }
+  };
   const statsRawUrl = `https://api.chess.com/pub/player/${encodeURIComponent(lowerUsername)}/stats`;
   const stats = parseChesscomStats(await fetchChesscom(statsRawUrl), account.username);
   await wait(250, signal);
@@ -293,8 +264,26 @@ export async function syncChesscomOlder(account, existing, signal, {
   fetchImpl = fetch, wait = sleep, limit = CHESSCOM_OLDER_HISTORY_MONTHS, onProgress, onMonth, useProxy: useProxyOverride
 } = {}) {
   if (!existing) throw new Error('Sync the account once before loading older history.');
+  let useProxy = typeof useProxyOverride === 'boolean' ? useProxyOverride : shouldUseChesscomProxy(fetchImpl);
   const lowerUsername = String(account.username || '').trim().toLowerCase();
-  const fetchChesscom = createChesscomFetch(fetchImpl, signal, useProxyOverride);
+  const fetchChesscom = async (directUrl) => {
+    if (!useProxy) return fetchJSON(directUrl, signal, fetchImpl);
+    const proxiedUrl = resolveChesscomUrl(directUrl, true);
+    try {
+      return await fetchJSON(proxiedUrl, signal, fetchImpl);
+    } catch (error) {
+      if (proxiedUrl !== directUrl && shouldFallbackFromChesscomProxy(error, signal)) {
+        try {
+          const direct = await fetchJSON(directUrl, signal, fetchImpl);
+          useProxy = false;
+          return direct;
+        } catch (_directError) {
+          throw error;
+        }
+      }
+      throw error;
+    }
+  };
   let archiveUrls = Array.isArray(existing.archiveUrls) ? existing.archiveUrls : [];
   if (!archiveUrls.length) {
     const archivesRawUrl = `https://api.chess.com/pub/player/${encodeURIComponent(lowerUsername)}/games/archives`;

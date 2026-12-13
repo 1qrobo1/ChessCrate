@@ -260,3 +260,79 @@ test('probeSyzygyPosition uses IndexedDB FEN cache and gracefully falls back whe
   assert.equal(offlineRes.overridden, 0);
   assert.equal(offlineRecords[0].classification.type, 'mistake');
 });
+
+test('Hybrid ML v2 exposes version 2 weights, handles recaptures without .captured, and preserves Anchor Game verdicts', () => {
+  assert.equal(ML_WEIGHTS_META.version, 2);
+
+  // Anchor Case 1: 27... Bxb3 (trapped-bishop desperado -> MUST NOT be brilliant)
+  const despRec = {
+    prevFen: '2kr1br1/2p5/p1qp4/1p6/3B4/1P4pP/bKPQ2P1/3RR3 b - - 5 27',
+    fen: '2kr1br1/2p5/p1qp4/1p6/3B4/1b4pP/1KPQ2P1/3RR3 w - - 0 28',
+    uci: 'a2b3', san: 'Bxb3', color: 'b'
+  };
+  const despBefore = {
+    rawCp: -420,
+    bestMoveUci: 'a2b3',
+    alternatives: [
+      { rank: 1, rawCp: -420, bestMoveUci: 'a2b3', pv: ['a2b3', 'c2b3'] },
+      { rank: 2, rawCp: -280, bestMoveUci: 'f8h6', pv: ['f8h6'] }
+    ]
+  };
+  const despAfter = { rawCp: -420, bestMoveUci: 'c2b3', pv: ['c2b3'] };
+  const despRes = classifyGameHybrid([despRec], {
+    evalsBefore: [despBefore],
+    evalsAfter: [despAfter],
+    whiteElo: 1400,
+    blackElo: 1400
+  });
+  assert.notEqual(despRes[0].type, 'brilliant', '27... Bxb3 trapped desperado must never be brilliant');
+
+  // Anchor Case 2: 32... Ba3+ (true deflection sacrifice -> MUST stay brilliant)
+  const brillRec = {
+    prevFen: '1k1r1r2/2p5/p1qbR3/1p1p2Q1/3B4/1P4pP/1K4P1/3R4 b - - 7 32',
+    fen: '1k1r1r2/2p5/p1q1R3/1p1p2Q1/3B4/bP4pP/1K4P1/3R4 w - - 8 33',
+    uci: 'd6a3', san: 'Ba3+', color: 'b'
+  };
+  const brillBefore = {
+    rawCp: -280,
+    bestMoveUci: 'd6a3',
+    alternatives: [
+      { rank: 1, rawCp: -280, bestMoveUci: 'd6a3', pv: ['d6a3', 'b2a3', 'c6e6'] },
+      { rank: 2, rawCp: 0, bestMoveUci: 'c6d7', pv: ['c6d7'] }
+    ]
+  };
+  const brillAfter = { rawCp: -280, bestMoveUci: 'b2a3', pv: ['b2a3', 'c6e6'] };
+  const brillRes = classifyGameHybrid([brillRec], {
+    evalsBefore: [brillBefore],
+    evalsAfter: [brillAfter],
+    whiteElo: 1400,
+    blackElo: 1400
+  });
+  assert.equal(brillRes[0].type, 'brilliant', '32... Ba3+ deflection sacrifice must remain brilliant');
+
+  // Routine rook recapture where replayPgn records omit `.captured` must stay `best`, not `great`
+  const r1 = {
+    prevFen: '5rk1/5ppp/8/8/8/8/5PPP/2R2RK1 b - - 0 20',
+    fen: '6k1/5ppp/8/8/8/8/5PPP/2R2rK1 w - - 0 21',
+    uci: 'f8f1', san: 'Rxf1+', color: 'b'
+  };
+  const r2 = {
+    prevFen: '6k1/5ppp/8/8/8/8/5PPP/2R2rK1 w - - 0 21',
+    fen: '6k1/5ppp/8/8/8/8/5PPP/5RK1 b - - 0 21',
+    uci: 'c1f1', san: 'Rxf1', color: 'w'
+  };
+  const recapOut = classifyGameHybrid([r1, r2], {
+    evalsBefore: [
+      { rawCp: 0, bestMoveUci: 'f8f1', alternatives: [{ rank: 1, rawCp: 0, bestMoveUci: 'f8f1', pv: ['f8f1', 'c1f1'] }, { rank: 2, rawCp: 10, bestMoveUci: 'f8e8', pv: ['f8e8'] }] },
+      { rawCp: 0, bestMoveUci: 'c1f1', alternatives: [{ rank: 1, rawCp: 0, bestMoveUci: 'c1f1', pv: ['c1f1'] }, { rank: 2, rawCp: -550, bestMoveUci: 'g1f1', pv: ['g1f1'] }] }
+    ],
+    evalsAfter: [
+      { rawCp: 0, bestMoveUci: 'c1f1', pv: ['c1f1'] },
+      { rawCp: 0, bestMoveUci: 'g8f8', pv: ['g8f8'] }
+    ],
+    whiteElo: 1200,
+    blackElo: 1200
+  });
+  assert.equal(recapOut[1].type, 'best', 'routine rook recapture without .captured field must classify as best, not great');
+});
+

@@ -48,9 +48,22 @@ For development with hot reload, use `npm run dev` (API on `127.0.0.1:5000`, Vit
 Other useful commands:
 
 ```sh
-npm test          # run all workspace tests
-npm run build     # production build of the web app
+npm test              # run all workspace tests
+npm run build         # production build of the web app
+npm run demo:video    # record desktop + mobile promo MP4s and preview GIF (requires Playwright + ffmpeg)
 ```
+
+## Onboarding, demo game, and review speed
+
+- **Account onboarding wizard:** Opening review-dependent routes (`/training`, `/shield`, `/conversion`, `/openings`, `/opening-weakness`, `/library`, `/dna`, `/audit`, `/pacing`, `/daily`) before any games are reviewed launches an onboarding wizard that imports up to 25 recent Chess.com or Lichess games, runs a fast Stockfish review with live progress and weakness counts, lets you solve a personal blunder puzzle while the batch runs, and ends with a weakness report and **Continue to Training**. `/puzzles` and `/` (Dashboard) remain open without onboarding.
+- **One-click Try a Demo Game:** The Game Review home screen and Dashboard include a **Try a Demo Game** button that loads a bundled 32-move tactical sample game directly into full Stockfish review with zero network dependency.
+- **Accepts any good move in blunder fixes:** Shield, Training, Onboarding personal puzzles, and the Blunder Fix Hub accept any alternative move the classifier rates `good` or better (`good`, `excellent`, `best`, `great`, `only-move`) — not only the single engine top move.
+- **Persistent exact position cache:** Browser reviews memoize full-depth engine evaluations in an in-memory LRU + IndexedDB store (`engineVersion|fen|depth|multiPv`) so repeated opening positions across games reuse exact cached results without classification drift.
+
+## Public beta feedback and promo video generator
+
+- **Beta notice & feedback modal:** The header displays a compact `BETA` badge, a slim dismissible beta notice (persisted via `occ_beta_notice_v1_dismissed`), and an in-app **Feedback** modal (`Bug`, `Confusing UX`, `Eval / Move Label`, `Feature Idea`, optional contact handle, and an opt-in checkbox to attach the current game PGN). Submissions post to `POST /api/feedback` with payload validation, a hidden honeypot field, and in-memory per-IP rate limiting (5 per 10 minutes). When `DISCORD_WEBHOOK_URL` is configured on the server, feedback forwards as a formatted Discord embed; otherwise it logs cleanly to the server console.
+- **Automated promo-video generator:** Run `npm run demo:video` (or `node scripts/record-demo.mjs --format=desktop|mobile|both`) to auto-start the built app, record a choreographed walkthrough with a recording-only visual cursor overlay, and export `demo-output/openchesscoach-desktop.mp4` (`1280x720`), `demo-output/openchesscoach-mobile.mp4` (`390x844` @2x), and `demo-output/openchesscoach-preview.gif` (`15fps`, `800px` wide). Adjust choreography timings in `scripts/record-demo.mjs` (`TIMING`) or swap the sample game in `apps/web/src/data/demo-game.js` (`DEMO_GAME_PGN`).
 
 ## Supported rating providers and rate limits
 
@@ -90,6 +103,7 @@ Optional, user-initiated exceptions are:
 - **Lichess Opening Explorer / study import:** requests go to `explorer.lichess.org` or `lichess.org` and include the configured Lichess token. Nothing is sent until you use those features.
 - **OpenCoach cloud provider:** only when enabled and you ask a question; the configured OpenAI-compatible endpoint receives the game/position details needed to answer. Ollama requests go to your configured local endpoint.
 - **YouTube:** an opening video embed or a link opens `youtube-nocookie.com` / `youtube.com`; nothing loads until you choose a video or follow the external link.
+- **In-app Beta Feedback (`POST /api/feedback`):** only sent when you explicitly submit the Feedback modal. Attaches lightweight diagnostics (route, viewport size, PWA mode, beta version) and includes the current game PGN only if you check the opt-in box. Forwarded server-side to `DISCORD_WEBHOOK_URL` when configured.
 
 ### Export, import, and clear account data
 
@@ -143,6 +157,7 @@ The Review summary evaluation graph shows move-number ticks at 12px with at leas
 | `STOCKFISH_WORKERS` | `min(cpus, 4)` | Engine pool size (1–10). Each worker uses at least `STOCKFISH_HASH_MB`. |
 | `STOCKFISH_HASH_MB` | `256` | Stockfish hash table per worker (256–512 MB). |
 | `RATING_MODEL_PATH` | user-app-data folder | Path to a RatingNet ONNX model for the experimental rating estimate (see below). |
+| `DISCORD_WEBHOOK_URL` | unset | Optional server-side Discord webhook URL for `POST /api/feedback` submissions. When unset, submissions are logged cleanly to the server console. |
 
 ## Experimental: game-level rating estimate
 

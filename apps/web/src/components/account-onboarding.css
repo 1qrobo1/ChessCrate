@@ -1,0 +1,239 @@
+/* Account Onboarding Wizard — strictly tokenized with var(--occ-radius-*) */
+
+.occ-onboarding-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2.5rem;
+}
+
+.occ-onboarding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border-radius: var(--occ-radius-card);
+}
+
+.occ-onboarding-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.occ-onboarding-head h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  line-height: 1.2;
+}
+
+.occ-onboarding-sub {
+  margin: 0;
+  color: var(--muted, var(--occ-muted));
+  max-width: 66ch;
+  line-height: 1.5;
+}
+
+.occ-onboarding-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.occ-onboarding-providers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.occ-onboarding-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: stretch;
+}
+
+.occ-onboarding-input-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  color: inherit;
+  font-size: 0.95rem;
+}
+
+.occ-onboarding-alt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding-top: 0.25rem;
+}
+
+.occ-onboarding-status {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1rem;
+  border-radius: var(--occ-radius-control);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.occ-onboarding-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.occ-onboarding-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.occ-onboarding-track {
+  width: 100%;
+  height: 8px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.08));
+  border-radius: var(--occ-radius-pill);
+  overflow: hidden;
+}
+
+.occ-onboarding-fill {
+  display: block;
+  height: 100%;
+  background: var(--occ-mint, #8fd6a8);
+  border-radius: var(--occ-radius-pill);
+  transition: width 0.25s ease;
+}
+
+.occ-onboarding-weakness-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.occ-onboarding-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: var(--surface-2, rgba(255, 255, 255, 0.03));
+}
+
+.occ-onboarding-metric span {
+  font-size: 0.78rem;
+  color: var(--muted, var(--occ-muted));
+}
+
+.occ-onboarding-metric strong {
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.occ-onboarding-metric.is-blunder strong { color: var(--clr-blunder, #f87171); }
+.occ-onboarding-metric.is-mistake strong { color: var(--clr-mistake, #fb923c); }
+.occ-onboarding-metric.is-miss strong { color: var(--clr-miss, #f472b6); }
+.occ-onboarding-metric.is-inaccuracy strong { color: var(--clr-inaccuracy, #fbbf24); }
+
+.occ-onboarding-report-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid color-mix(in srgb, var(--occ-mint, #8fd6a8) 38%, transparent);
+  background: color-mix(in srgb, var(--occ-mint, #8fd6a8) 9%, transparent);
+}
+
+.occ-onboarding-report-copy h2 {
+  margin: 0.25rem 0 0.3rem;
+  font-size: 1.15rem;
+}
+
+.occ-onboarding-report-copy p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted, var(--occ-muted));
+}
+
+.occ-onboarding-puzzle {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.occ-onboarding-puzzle-board {
+  width: 100%;
+  max-width: 340px;
+}
+
+.occ-onboarding-puzzle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.occ-onboarding-puzzle-info h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.occ-onboarding-puzzle-info p {
+  margin: 0;
+  color: var(--muted, var(--occ-muted));
+  font-size: 0.9rem;
+}
+
+.occ-onboarding-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--occ-radius-control);
+  font-size: 0.88rem;
+}
+
+.occ-onboarding-callout.is-ok {
+  background: color-mix(in srgb, var(--occ-mint, #8fd6a8) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--occ-mint, #8fd6a8) 42%, transparent);
+}
+
+.occ-onboarding-callout.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.occ-onboarding-live-controls {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .occ-onboarding-card {
+    padding: 1.1rem;
+  }
+
+  .occ-onboarding-weakness-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ-onboarding-puzzle {
+    grid-template-columns: 1fr;
+  }
+
+  .occ-onboarding-puzzle-board {
+    max-width: 100%;
+  }
+}

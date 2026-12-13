@@ -193,18 +193,63 @@ export function finalizeUciSearch({
     depth: reachedDepth || targetDepth || requestedDepth,
     engineName,
     runtime: 'browser-worker',
-    settings: { threads: 1, hashMb: 16, runtime: 'browser-worker' }
+    settings: { threads: 1, hashMb: 32, runtime: 'browser-worker' }
   };
 }
 
+function hasSingleLegalMove(fen) {
+  try {
+    const board = new Chess(fen);
+    return board.moves().length === 1;
+  } catch (_error) {
+    return false;
+  }
+}
+
 async function runWorkQueue(items, concurrency, workerFn, signal) {
-  const limit = Math.max(1, Math.min(concurrency || 1, items.length || 1));
-  let cursor = 0;
+  if (!items.length) return [];
+  const limit = Math.max(1, Math.min(concurrency || 1, items.length));
+  // Partition items into contiguous game-order chunks (one per worker lane) so
+  // each Stockfish worker evaluates adjacent plies sequentially (ply i -> i+1)
+  // and maximizes transposition-table (Hash) hit rate. When a worker finishes
+  // its chunk early, it steals from the tail of the largest remaining chunk.
+  const chunks = [];
+  const baseSize = Math.floor(items.length / limit);
+  const remainder = items.length % limit;
+  let offset = 0;
+  for (let lane = 0; lane < limit; lane += 1) {
+    const size = baseSize + (lane < remainder ? 1 : 0);
+    chunks.push({ next: offset, end: offset + size });
+    offset += size;
+  }
+
   let stopped = false;
   let firstError = null;
   const results = new Array(items.length);
-  const runners = Array.from({ length: limit }, async () => {
-    while (!stopped && cursor < items.length) {
+
+  const claimIndex = (lane) => {
+    const own = chunks[lane];
+    if (own.next < own.end) {
+      const idx = own.next;
+      own.next += 1;
+      return idx;
+    }
+    let donor = null;
+    let maxRemaining = 0;
+    for (let i = 0; i < chunks.length; i += 1) {
+      const remaining = chunks[i].end - chunks[i].next;
+      if (remaining > maxRemaining) {
+        maxRemaining = remaining;
+        donor = chunks[i];
+      }
+    }
+    if (!donor || maxRemaining <= 0) return -1;
+    donor.end -= 1;
+    return donor.end;
+  };
+
+  const runners = Array.from({ length: limit }, async (_, lane) => {
+    while (!stopped) {
       if (signal?.aborted) {
         const abortErr = new Error('Analysis cancelled');
         abortErr.name = 'AbortError';
@@ -214,9 +259,10 @@ async function runWorkQueue(items, concurrency, workerFn, signal) {
         }
         break;
       }
-      const idx = cursor++;
+      const idx = claimIndex(lane);
+      if (idx === -1) break;
       try {
-        results[idx] = await workerFn(items[idx], idx);
+        results[idx] = await workerFn(items[idx], idx, lane);
       } catch (error) {
         if (!stopped) {
           stopped = true;
@@ -229,6 +275,208 @@ async function runWorkQueue(items, concurrency, workerFn, signal) {
   await Promise.all(runners);
   if (stopped) throw firstError;
   return results;
+}
+
+// Transposition-table affinity queue for Pass 2: routes each verification
+// position back to the worker lane whose Hash table already contains its
+// depth-14 search tree from Pass 1, ordering heavier MultiPV=3 tasks first to
+// avoid straggler tails and minimize MultiPV option switches. Idle lanes steal
+// from the largest remaining donor lane so CPU saturation stays near 100%.
+async function runAffinityWorkQueue(items, concurrency, preferredLaneFn, workerFn, signal) {
+  if (!items.length) return [];
+  const limit = Math.max(1, Math.min(concurrency || 1, items.length));
+  const laneBuckets = Array.from({ length: limit }, () => []);
+  items.forEach((item, idx) => {
+    const rawLane = typeof preferredLaneFn === 'function' ? preferredLaneFn(item, idx) : null;
+    const lane = Number.isInteger(rawLane) && rawLane >= 0 ? (rawLane % limit) : (idx % limit);
+    laneBuckets[lane].push({ item, idx });
+  });
+  for (const bucket of laneBuckets) {
+    bucket.sort((a, b) => (Number(b.item.multiPv) || 1) - (Number(a.item.multiPv) || 1));
+  }
+  const cursors = laneBuckets.map((bucket) => ({ next: 0, end: bucket.length }));
+
+  let stopped = false;
+  let firstError = null;
+  const results = new Array(items.length);
+
+  const claimEntry = (lane) => {
+    const own = cursors[lane];
+    if (own.next < own.end) {
+      const entry = laneBuckets[lane][own.next];
+      own.next += 1;
+      return entry;
+    }
+    let donorLane = -1;
+    let maxRemaining = 0;
+    for (let i = 0; i < limit; i += 1) {
+      const remaining = cursors[i].end - cursors[i].next;
+      if (remaining > maxRemaining) {
+        maxRemaining = remaining;
+        donorLane = i;
+      }
+    }
+    if (donorLane === -1 || maxRemaining <= 0) return null;
+    cursors[donorLane].end -= 1;
+    return laneBuckets[donorLane][cursors[donorLane].end];
+  };
+
+  const runners = Array.from({ length: limit }, async (_, lane) => {
+    while (!stopped) {
+      if (signal?.aborted) {
+        const abortErr = new Error('Analysis cancelled');
+        abortErr.name = 'AbortError';
+        if (!stopped) {
+          stopped = true;
+          firstError = abortErr;
+        }
+        break;
+      }
+      const entry = claimEntry(lane);
+      if (!entry) break;
+      try {
+        results[entry.idx] = await workerFn(entry.item, entry.idx, lane);
+      } catch (error) {
+        if (!stopped) {
+          stopped = true;
+          firstError = error;
+        }
+        break;
+      }
+    }
+  });
+  await Promise.all(runners);
+  if (stopped) throw firstError;
+  return results;
+}
+
+function isLikelyRecapture(record, index, records) {
+  if (!record?.captured || index <= 0) return false;
+  const prev = records?.[index - 1];
+  if (!prev?.captured || !prev?.uci || !record?.uci) return false;
+  return prev.uci.slice(2, 4) === record.uci.slice(2, 4);
+}
+
+function isTruePieceSacrifice(record, after) {
+  if (!record?.prevFen || !record?.uci || !after) return false;
+  try {
+    return Boolean(classifySacrificeShape(record, after, { minMovedPieceCp: 300 })?.isSacrifice);
+  } catch (_error) {
+    return false;
+  }
+}
+
+function needsFullMultiPvInPass2(record, initialBefore, cls, targetDepth, verificationDepth) {
+  if (!cls) return 2;
+  if (cls.type === 'brilliant') return 3;
+  if (['great', 'only-move'].includes(cls.type)) return 2;
+  if (cls?.sharpness?.level === 'razor') return 2;
+  if (cls.type === 'best' && targetDepth >= verificationDepth) return 2;
+  return 1;
+}
+
+// Determines whether a non-book ply needs MultiPV (#2/#3 lines) in Stage 2
+// and returns the exact { multiPv, depthOffset } required:
+//  - True piece sacrifices (for Brilliant / safeAlt): full depth, MultiPV=3
+//  - Non-recapture, non-decided top moves (Great / Only-Move) and contested
+//    sharp non-best moves: depth - 1 (warm depth-14 Hash!), MultiPV=2.
+//    Depth-1 alternatives satisfy consistentDepth (>= topLine.depth - 1) while
+//    running ~4x faster than full depth MultiPV=3.
+function stage2MultiPvSpec(record, index, records, before1Pv, after1Pv, cls, searchMultiPv) {
+  if (!cls || cls.type === 'book') return null;
+  if (hasSingleLegalMove(record?.prevFen)) return null;
+  // Real piece sacrifices always get full depth MultiPV=3 for Brilliant / safeAlt checks.
+  if (Number(cls.loss || 0) <= 0.09 && isTruePieceSacrifice(record, after1Pv)) {
+    return { multiPv: searchMultiPv, depthOffset: 0 };
+  }
+  const isTop = ['brilliant', 'great', 'only-move', 'best'].includes(cls.type)
+    || Boolean(record?.uci && before1Pv?.bestMoveUci && record.uci === before1Pv.bestMoveUci);
+  if (isTop) {
+    // Recaptures and already-decided positions cannot qualify for Great/Only-Move.
+    if (isLikelyRecapture(record, index, records)) return null;
+    const winBefore = Number(cls.winBefore);
+    const winAfter = Number(cls.winAfter);
+    if (Number.isFinite(winBefore) && winBefore > 0.90) return null;
+    if (Number.isFinite(winAfter) && winAfter < 0.22) return null;
+    return { multiPv: Math.min(2, searchMultiPv), depthOffset: -1 };
+  }
+  // Sharpness damping only affects contested positions near the accuracy/inaccuracy boundary.
+  if (cls.decidedState === 'contested' && Number(cls.loss || 0) <= 0.08) {
+    const sharpnessScore = Number(cls.sharpness?.score || 0);
+    if (sharpnessScore >= 0.24) return { multiPv: Math.min(2, searchMultiPv), depthOffset: -1 };
+  }
+  return null;
+}
+
+// Tiered Pass 2 verification depth:
+//  - Tier 1 (depth + 4 = 18): true brilliant / piece-sacrifice candidates
+//  - Tier 2 (depth + 2 = 16): blunders, misses, mistakes, only-move,
+//    razor-sharp tactics, and major swings (loss >= 10% or >= 150 CPL)
+//  - Tier 3 (depth + 1 = 15): great confirmations (with MultiPV=2), inaccuracies,
+//    minor boundary checks, and post-error reply confirmations on warm depth-14 Hash
+function pass2DepthForMove(record, after, cls, baseDepth, verificationDepth, boundaryVerifyDepth) {
+  if (!cls) return boundaryVerifyDepth;
+  if (cls.type === 'brilliant') return verificationDepth;
+  if (Number(cls.loss || 0) <= 0.09 && isTruePieceSacrifice(record, after)) return verificationDepth;
+  if (
+    ['blunder', 'miss', 'mistake', 'only-move'].includes(cls.type)
+    || cls?.sharpness?.level === 'razor'
+    || Number(cls.loss || 0) >= 0.10
+    || Number(cls.centipawnLoss || 0) >= 150
+  ) {
+    return boundaryVerifyDepth;
+  }
+  return Math.min(boundaryVerifyDepth, baseDepth + 1);
+}
+
+function mergeStage2Alternatives(before1Pv, stage2Res) {
+  if (!before1Pv || !stage2Res) return stage2Res || before1Pv;
+  if (Number(stage2Res.depth || 0) >= Number(before1Pv.depth || 0)) return stage2Res;
+  const stage2Alts = Array.isArray(stage2Res.alternatives) ? stage2Res.alternatives : [];
+  if (stage2Alts.length < 2) return before1Pv;
+  const topAlt = before1Pv.alternatives?.[0] || {
+    rank: 1,
+    rawCp: before1Pv.rawCp,
+    bestMoveUci: before1Pv.bestMoveUci,
+    depth: before1Pv.depth,
+    ...(Array.isArray(before1Pv.pv) && before1Pv.pv.length ? { pv: before1Pv.pv } : {}),
+    ...(before1Pv.mate === undefined ? {} : { mate: before1Pv.mate })
+  };
+  const extra = stage2Alts.filter((alt) => alt?.bestMoveUci && alt.bestMoveUci !== topAlt.bestMoveUci);
+  if (!extra.length) return before1Pv;
+  return {
+    ...before1Pv,
+    alternatives: [topAlt, ...extra],
+    multiPvCount: 1 + extra.length
+  };
+}
+
+function mergePass1AlternativesIfConsistent(depthAfter, depthBefore) {
+  if (!depthAfter || !depthBefore) return depthAfter;
+  if (Array.isArray(depthAfter.alternatives) && depthAfter.alternatives.length >= 2) return depthAfter;
+  const prevAlts = Array.isArray(depthBefore.alternatives) ? depthBefore.alternatives : [];
+  if (prevAlts.length < 2) return depthAfter;
+  if (!depthAfter.bestMoveUci || depthAfter.bestMoveUci !== depthBefore.bestMoveUci) return depthAfter;
+  const afterDepth = Number(depthAfter.depth || 0);
+  const topAlt = depthAfter.alternatives?.[0] || {
+    rank: 1,
+    rawCp: depthAfter.rawCp,
+    bestMoveUci: depthAfter.bestMoveUci,
+    depth: depthAfter.depth,
+    ...(Array.isArray(depthAfter.pv) && depthAfter.pv.length ? { pv: depthAfter.pv } : {}),
+    ...(depthAfter.mate === undefined ? {} : { mate: depthAfter.mate })
+  };
+  const extra = prevAlts.filter((alt) =>
+    alt?.bestMoveUci
+    && alt.bestMoveUci !== topAlt.bestMoveUci
+    && (!Number.isFinite(alt.depth) || !afterDepth || alt.depth >= afterDepth - 1)
+  );
+  if (!extra.length) return depthAfter;
+  return {
+    ...depthAfter,
+    alternatives: [topAlt, ...extra],
+    multiPvCount: 1 + extra.length
+  };
 }
 
 export function applyClientBrilliantCap(records, maxPerGame = CLASSIFICATION_THRESHOLDS.brilliant.maxPerGame) {
@@ -357,7 +605,9 @@ export async function reviewGameInClient(
     enableSyzygy = true,
     deferSyzygy = false,
     onSyzygyUpdate = null,
-    syzygyOptions = null
+    syzygyOptions = null,
+    positionCache = null,
+    engineVersion = 'sf19-wasm-v1'
   } = {}
 ) {
   if (typeof analyzeFn !== 'function') throw new TypeError('An analysis function is required');
@@ -380,7 +630,7 @@ export async function reviewGameInClient(
 
   const searchCache = new Map();
   const cacheKey = (fen, searchDepth, multiPv) => `${fen}|${searchDepth}|${multiPv}`;
-  const memoAnalyze = (fen, searchDepth, multiPv = 1) => {
+  const memoAnalyze = (fen, searchDepth, multiPv = 1, workerIndex = null) => {
     const key = cacheKey(fen, searchDepth, multiPv);
     if (searchCache.has(key)) return searchCache.get(key);
     const terminal = terminalPositionEvaluation(fen, searchDepth);
@@ -389,22 +639,36 @@ export async function reviewGameInClient(
       searchCache.set(key, resolved);
       return resolved;
     }
-    const widerKey = multiPv === 1 ? cacheKey(fen, searchDepth, 3) : null;
-    if (widerKey && searchCache.has(widerKey)) {
-      const projected = searchCache.get(widerKey).then((result) => ({ ...result }));
-      searchCache.set(key, projected);
-      return projected;
+    if (multiPv < 3) {
+      for (let widerPv = 3; widerPv > multiPv; widerPv -= 1) {
+        const widerKey = cacheKey(fen, searchDepth, widerPv);
+        if (searchCache.has(widerKey)) {
+          const projected = searchCache.get(widerKey).then((result) => ({ ...result }));
+          searchCache.set(key, projected);
+          return projected;
+        }
+      }
     }
-    const search = Promise.resolve().then(() => analyzeFn(fen, searchDepth, undefined, signal, multiPv));
+    const search = Promise.resolve().then(async () => {
+      if (positionCache && typeof positionCache.get === 'function') {
+        const cached = await positionCache.get({ fen, depth: searchDepth, multiPv, engineVersion });
+        if (cached) return cached;
+      }
+      const effectiveMultiPv = multiPv > 1 && hasSingleLegalMove(fen) ? 1 : multiPv;
+      const result = await analyzeFn(fen, searchDepth, undefined, signal, effectiveMultiPv, workerIndex);
+      if (positionCache && typeof positionCache.set === 'function' && !signal?.aborted) {
+        await positionCache.set({ fen, depth: searchDepth, multiPv, engineVersion }, result);
+      }
+      return result;
+    });
     searchCache.set(key, search);
     return search;
   };
 
   const verificationResults = new Map();
-  const verificationDepth = isFast ? depth : Math.min(18, depth + 2);
-  // Long games can flag most plies for a second look. Verify the costliest
-  // ones only, so a Standard review still finishes in a few minutes.
-  const MAX_VERIFICATION_MOVES = 40;
+  const verificationDepth = isFast ? depth : Math.min(20, depth + 4);
+  const boundaryVerifyDepth = isFast ? depth : Math.min(verificationDepth, depth + 2);
+  const fenToLane = new Map();
   let finalRecords;
   let recheckedMoves = 0;
   let uncertainMoves = 0;
@@ -412,45 +676,319 @@ export async function reviewGameInClient(
 
   try {
     let completedPositions = 0;
-    const totalPositions = records.length + 1;
-    await runWorkQueue(records, concurrency, async (record) => {
-      const res = await memoAnalyze(record.prevFen, depth, searchMultiPv);
+    // Stage 1: Fast 1-PV full-game scan across all parallel workers.
+    // Every position gets exact depth-14 rank-1 rawCp and bestMoveUci while
+    // warming each worker's Hash table for its contiguous slice of the game.
+    const pass1Tasks = [
+      ...records.map((record, idx) => {
+        const prev = idx > 0 ? records[idx - 1] : null;
+        return {
+          fen: record.prevFen,
+          multiPv: 1,
+          ply: idx,
+          moveNumber: prev ? Math.floor((idx - 1) / 2) + 1 : 1,
+          color: prev ? prev.color : 'w',
+          san: prev?.san || '',
+          uci: prev?.uci || ''
+        };
+      }),
+      {
+        fen: records[records.length - 1].fen,
+        multiPv: 1,
+        ply: records.length,
+        moveNumber: Math.floor((records.length - 1) / 2) + 1,
+        color: records[records.length - 1]?.color || 'b',
+        san: records[records.length - 1]?.san || '',
+        uci: records[records.length - 1]?.uci || ''
+      }
+    ];
+    const totalPositions = pass1Tasks.length;
+    await runWorkQueue(pass1Tasks, concurrency, async (task, _idx, lane) => {
+      fenToLane.set(task.fen, lane);
+      onProgress?.({
+        phase: 'initial',
+        state: 'evaluating',
+        done: completedPositions,
+        total: totalPositions,
+        fen: task.fen,
+        ply: task.ply,
+        moveNumber: task.moveNumber,
+        color: task.color,
+        san: task.san,
+        uci: task.uci,
+        depth
+      });
+      const res = await memoAnalyze(task.fen, depth, task.multiPv, lane);
       completedPositions += 1;
-      onProgress?.({ phase: 'initial', done: completedPositions, total: totalPositions });
+      onProgress?.({
+        phase: 'initial',
+        state: 'evaluated',
+        done: completedPositions,
+        total: totalPositions,
+        fen: task.fen,
+        ply: task.ply,
+        moveNumber: task.moveNumber,
+        color: task.color,
+        san: task.san,
+        uci: task.uci,
+        score: res?.score || '',
+        bestMoveUci: res?.bestMoveUci || res?.bestMove || '',
+        depth: res?.depth || depth
+      });
       return res;
     }, signal);
-    await memoAnalyze(records[records.length - 1].fen, depth, 1);
-    completedPositions += 1;
-    onProgress?.({ phase: 'initial', done: completedPositions, total: totalPositions });
 
+    // Preliminary classification from Stage 1 1-PV results.
     for (let index = 0; index < records.length; index += 1) {
       const record = records[index];
-      const before = await memoAnalyze(record.prevFen, depth, searchMultiPv);
+      const before = await memoAnalyze(record.prevFen, depth, 1);
       const after = await memoAnalyze(record.fen, depth, 1);
       const classification = classifyMove(record, index, records, before, after, profile);
       initialResults[index] = { before, after, classification };
       records[index] = { ...record, engineBefore: before, engineAfter: after, classification };
     }
 
-    const recheckCandidates = isFast ? [] : records.map((_, index) => index).filter((index) => {
+    // Stage 2 (Standard MultiPV): run targeted MultiPV on the same worker lane
+    // (warm depth-14 Hash!) ONLY for plies where #2/#3 lines can affect
+    // great / only-move / brilliant / sharpness / hybrid Tri-Blend.
+    const multiPvUpgradedFens = new Map();
+    if (!isFast && searchMultiPv > 1) {
+      const multiPvMap = new Map();
+      const scheduleStage2 = (record, index, spec) => {
+        const targetDepth = Math.max(8, depth + (spec.depthOffset || 0));
+        const existing = multiPvMap.get(record.prevFen);
+        const resolvedPv = Math.max(existing?.multiPv || 0, spec.multiPv);
+        const resolvedDepth = Math.max(existing?.targetDepth || 0, targetDepth);
+        const prev = index > 0 ? records[index - 1] : null;
+        multiPvMap.set(record.prevFen, {
+          fen: record.prevFen,
+          multiPv: resolvedPv,
+          targetDepth: resolvedDepth,
+          ply: index,
+          moveNumber: prev ? Math.floor((index - 1) / 2) + 1 : 1,
+          color: prev ? prev.color : 'w',
+          san: prev?.san || '',
+          uci: prev?.uci || ''
+        });
+      };
+      for (let index = 0; index < records.length; index += 1) {
+        const record = records[index];
+        const init = initialResults[index];
+        const spec = stage2MultiPvSpec(record, index, records, init?.before, init?.after, init?.classification, searchMultiPv);
+        if (!spec) continue;
+        scheduleStage2(record, index, spec);
+      }
+      // Guarantee enough MultiPV plies for hybrid Tri-Blend auto-detection on short games.
+      const minMultiPvPlies = Math.min(2, records.length);
+      if (multiPvMap.size < minMultiPvPlies) {
+        for (let index = 0; index < records.length && multiPvMap.size < minMultiPvPlies; index += 1) {
+          const record = records[index];
+          if (initialResults[index]?.classification?.type === 'book') continue;
+          if (!multiPvMap.has(record.prevFen)) {
+            scheduleStage2(record, index, { multiPv: Math.min(2, searchMultiPv), depthOffset: -1 });
+          }
+        }
+      }
+      const multiPvTasks = [...multiPvMap.values()];
+      if (multiPvTasks.length > 0) {
+        let multiPvDone = 0;
+        await runAffinityWorkQueue(
+          multiPvTasks,
+          concurrency,
+          (task) => fenToLane.get(task.fen),
+          async (task, _idx, lane) => {
+            onProgress?.({
+              phase: 'multipv',
+              state: 'evaluating',
+              done: multiPvDone,
+              total: multiPvTasks.length,
+              fen: task.fen,
+              ply: task.ply,
+              moveNumber: task.moveNumber,
+              color: task.color,
+              san: task.san,
+              uci: task.uci,
+              depth: task.targetDepth
+            });
+            const res = await memoAnalyze(task.fen, task.targetDepth, task.multiPv, lane);
+            multiPvUpgradedFens.set(task.fen, { depth: task.targetDepth, multiPv: task.multiPv });
+            multiPvDone += 1;
+            onProgress?.({
+              phase: 'multipv',
+              state: 'evaluated',
+              done: multiPvDone,
+              total: multiPvTasks.length,
+              fen: task.fen,
+              ply: task.ply,
+              moveNumber: task.moveNumber,
+              color: task.color,
+              san: task.san,
+              uci: task.uci,
+              score: res?.score || '',
+              bestMoveUci: res?.bestMoveUci || res?.bestMove || '',
+              depth: res?.depth || task.targetDepth
+            });
+            return res;
+          },
+          signal
+        );
+        for (let index = 0; index < records.length; index += 1) {
+          const record = records[index];
+          const upgraded = multiPvUpgradedFens.get(record.prevFen);
+          if (!upgraded) continue;
+          const stage2Res = await memoAnalyze(record.prevFen, upgraded.depth, upgraded.multiPv);
+          const before = mergeStage2Alternatives(initialResults[index].before, stage2Res);
+          const after = initialResults[index].after;
+          const classification = classifyMove(record, index, records, before, after, profile);
+          initialResults[index] = { before, after, classification };
+          records[index] = { ...record, engineBefore: before, engineAfter: after, classification };
+        }
+      }
+    }
+
+    const recheckIndexes = isFast ? [] : records.map((_, index) => index).filter((index) => {
       const cls = initialResults[index].classification;
       const isSharpTactical = cls?.sharpness?.level === 'razor' && ['inaccuracy', 'mistake', 'best'].includes(cls.type);
-      return shouldRecheckMove(cls) || isSharpTactical;
+      return shouldRecheckMove(cls)
+        || isSharpTactical
+        || ['miss', 'mistake', 'blunder'].includes(initialResults[index - 1]?.classification.type);
     });
-    const recheckIndexes = recheckCandidates
-      .sort((a, b) => Number(initialResults[b].classification?.loss || 0) - Number(initialResults[a].classification?.loss || 0))
-      .slice(0, MAX_VERIFICATION_MOVES);
-    let verifiedMoves = 0;
-    if (recheckIndexes.length) onProgress?.({ phase: 'verify', done: 0, total: recheckIndexes.length });
 
-    await runWorkQueue(recheckIndexes, concurrency, async (index) => {
-      const record = records[index];
-      const before = await memoAnalyze(record.prevFen, verificationDepth, searchMultiPv);
-      const after = await memoAnalyze(record.fen, verificationDepth, 1);
-      verificationResults.set(index, { before, after });
-      verifiedMoves += 1;
-      onProgress?.({ phase: 'verify', done: verifiedMoves, total: recheckIndexes.length });
-    }, signal);
+    if (recheckIndexes.length > 0) {
+      // Stage 3 — Tiered Pass 2 Verification with TT Worker Affinity:
+      // - Critical turning points (brilliant, great, only-move, blunder, miss,
+      //   mistake, razor-sharp, >=150 CPL) verify at full verificationDepth (depth+4=18).
+      // - Minor boundary / quiet reply checks verify at depth+2 (16) at MultiPV=1
+      //   on warm depth-14 Hash (~5x faster), escalating to depth+4 automatically
+      //   if depth+2 reveals a critical move.
+      const pass2Map = new Map();
+      const pass2DepthByIndex = new Map();
+      const pass2BeforeMultiPv = new Map();
+
+      const schedulePass2Fen = (fen, targetDepth, desiredPv, meta) => {
+        const key = `${fen}|${targetDepth}`;
+        const existing = pass2Map.get(key);
+        const resolvedPv = Math.max(existing?.multiPv || 0, desiredPv);
+        pass2Map.set(key, {
+          ...(existing || meta),
+          fen,
+          targetDepth,
+          multiPv: resolvedPv
+        });
+        return resolvedPv;
+      };
+
+      // Choose the deepest tier needed per FEN (so if a FEN is shared between a
+      // Tier-1 critical ply and a Tier-2 boundary ply, it is searched ONLY ONCE
+      // at verificationDepth!).
+      const fenMaxDepth = new Map();
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        const init = initialResults[index];
+        const targetDepth = pass2DepthForMove(record, init?.after, init?.classification, depth, verificationDepth, boundaryVerifyDepth);
+        pass2DepthByIndex.set(index, targetDepth);
+        fenMaxDepth.set(record.prevFen, Math.max(fenMaxDepth.get(record.prevFen) || 0, targetDepth));
+        fenMaxDepth.set(record.fen, Math.max(fenMaxDepth.get(record.fen) || 0, targetDepth));
+      }
+
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        const prev = index > 0 ? records[index - 1] : null;
+        const init = initialResults[index];
+        const targetDepth = fenMaxDepth.get(record.prevFen) || pass2DepthByIndex.get(index) || verificationDepth;
+        pass2DepthByIndex.set(index, targetDepth);
+        const desiredPv = Math.min(
+          searchMultiPv,
+          needsFullMultiPvInPass2(record, init?.before, init?.classification, targetDepth, verificationDepth)
+        );
+        const resolvedPv = schedulePass2Fen(record.prevFen, targetDepth, desiredPv, {
+          ply: index,
+          moveNumber: prev ? Math.floor((index - 1) / 2) + 1 : 1,
+          color: prev ? prev.color : 'w',
+          san: prev?.san || '',
+          uci: prev?.uci || ''
+        });
+        pass2BeforeMultiPv.set(index, resolvedPv);
+      }
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        const targetDepth = fenMaxDepth.get(record.fen) || pass2DepthByIndex.get(index) || verificationDepth;
+        const key = `${record.fen}|${targetDepth}`;
+        if (!pass2Map.has(key)) {
+          schedulePass2Fen(record.fen, targetDepth, 1, {
+            ply: index + 1,
+            moveNumber: Math.floor(index / 2) + 1,
+            color: record.color || (index % 2 === 0 ? 'w' : 'b'),
+            san: record.san || '',
+            uci: record.uci || ''
+          });
+        }
+      }
+
+      // Sort heavier depth+4 MultiPV=3 tasks first within each lane.
+      const pass2Tasks = [...pass2Map.values()].sort(
+        (a, b) => ((b.targetDepth * 10 + b.multiPv) - (a.targetDepth * 10 + a.multiPv))
+      );
+      let verifiedPositions = 0;
+      await runAffinityWorkQueue(
+        pass2Tasks,
+        concurrency,
+        (task) => fenToLane.get(task.fen),
+        async (task, _idx, lane) => {
+          onProgress?.({
+            phase: 'verify',
+            state: 'evaluating',
+            done: verifiedPositions,
+            total: pass2Tasks.length,
+            fen: task.fen,
+            ply: task.ply,
+            moveNumber: task.moveNumber,
+            color: task.color,
+            san: task.san,
+            uci: task.uci,
+            depth: task.targetDepth
+          });
+          const res = await memoAnalyze(task.fen, task.targetDepth, task.multiPv, lane);
+          verifiedPositions += 1;
+          onProgress?.({
+            phase: 'verify',
+            state: 'evaluated',
+            done: verifiedPositions,
+            total: pass2Tasks.length,
+            fen: task.fen,
+            ply: task.ply,
+            moveNumber: task.moveNumber,
+            color: task.color,
+            san: task.san,
+            uci: task.uci,
+            score: res?.score || '',
+            bestMoveUci: res?.bestMoveUci || res?.bestMove || '',
+            depth: res?.depth || task.targetDepth
+          });
+          return res;
+        },
+        signal
+      );
+
+      for (const index of recheckIndexes) {
+        const record = records[index];
+        const beforeDepth = fenMaxDepth.get(record.prevFen) || verificationDepth;
+        const afterDepth = fenMaxDepth.get(record.fen) || beforeDepth;
+        const scheduledPv = pass2Map.get(`${record.prevFen}|${beforeDepth}`)?.multiPv || pass2BeforeMultiPv.get(index) || 1;
+        let before = await memoAnalyze(record.prevFen, beforeDepth, scheduledPv);
+        // Safety net: if deeper MultiPV=1 unexpectedly promoted a non-best move
+        // to #1 best move, upgrade this single FEN to MultiPV=2 so great /
+        // only-move / brilliant detection sees consistent-depth alternatives.
+        const upgradePv = Math.min(2, searchMultiPv);
+        if (scheduledPv < upgradePv && before?.bestMoveUci && before.bestMoveUci === record.uci) {
+          before = await memoAnalyze(record.prevFen, beforeDepth, upgradePv, fenToLane.get(record.prevFen));
+        } else if (scheduledPv < searchMultiPv) {
+          before = mergePass1AlternativesIfConsistent(before, initialResults[index]?.before);
+        }
+        const after = await memoAnalyze(record.fen, afterDepth, 1);
+        verificationResults.set(index, { before, after, depth: Math.max(beforeDepth, afterDepth) });
+      }
+    }
 
     finalRecords = records.map((record) => ({ ...record }));
     for (let index = 0; index < finalRecords.length; index += 1) {
@@ -491,7 +1029,7 @@ export async function reviewGameInClient(
             confirmedType: classification.type,
             initialLoss: initialResults[index].classification.loss,
             confirmedLoss: classification.loss,
-            ...(verification ? { depth: verificationDepth } : { reason: 'classification changed after a preceding move was reclassified' })
+            ...(verification ? { depth: verification.depth || verificationDepth } : { reason: 'classification changed after a preceding move was reclassified' })
           }
         } : {})
       };

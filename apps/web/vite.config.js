@@ -53,7 +53,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         globIgnores: ['**/stockfish/**'],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//]
       }
@@ -67,12 +67,36 @@ export default defineConfig({
   build: {
     commonjsOptions: {
       include: [/chess-core/, /node_modules/]
+    },
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (
+            id.includes('eco-catalog.json') ||
+            id.includes('book-edges.json') ||
+            id.includes('ml-weights')
+          ) {
+            return 'chess-core-data';
+          }
+          return undefined;
+        }
+      }
+    }
+  },
+  preview: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless'
     }
   },
   server: {
     port: webPort,
     // Fail clearly when the port is busy instead of silently picking the next one.
     strictPort: true,
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless'
+    },
     // The API only accepts loopback browser origins. When the dev server is
     // opened through a LAN address the browser sends that LAN origin, so this
     // server-side proxy hop rewrites it to the loopback dev origin instead of

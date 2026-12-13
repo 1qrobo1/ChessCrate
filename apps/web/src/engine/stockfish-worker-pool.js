@@ -4,33 +4,115 @@ import {
   parseUciInfoLine,
   terminalPositionEvaluation
 } from './client-engine-logic.js';
+import {
+  detectBrowserComputeCapabilities,
+  readEngineMaxWorkers,
+  readEnginePerfMode
+} from './browser-compute-boost.js';
 
 export const ENGINE_MODE_KEY = 'openchesscoach.engineMode';
 export const ENGINE_MODE_EVENT = 'occ:engine-mode';
-const STOCKFISH_WORKER_URL = '/stockfish/stockfish-19-lite-single.js';
+export const STOCKFISH_SINGLE_WORKER_URL = '/stockfish/stockfish-19-lite-single.js';
+export const STOCKFISH_THREADED_WORKER_URL = '/stockfish/stockfish-19-lite.js';
 const WORKER_INIT_TIMEOUT_MS = 18_000;
 const WORKER_SEARCH_TIMEOUT_MS = 90_000;
-const STOCKFISH_HASH_MB = 16;
+const STOCKFISH_HASH_MB = 32;
 const MAX_WORKER_QUEUE = 128;
-const BACKGROUND_IDLE_MS = 20_000;
+const BACKGROUND_IDLE_MS = 25_000;
 export const ON_UPDATE_THROTTLE_MS = 120;
-export const MAX_SEARCHES_BEFORE_RECYCLE = 150;
-export const IDLE_INTERACTIVE_MS = 45_000;
-export const IDLE_REVIEW_MS = 8_000;
+export const MAX_SEARCHES_BEFORE_RECYCLE = 350;
+export const IDLE_INTERACTIVE_MS = 60_000;
+export const IDLE_REVIEW_MS = 60_000;
+
+export function canUseThreadedStockfishWasm(env = globalThis) {
+  return detectBrowserComputeCapabilities(env).threadedWasm;
+}
 
 export function computeSafeReviewConcurrency({
   hardwareConcurrency = 4,
   deviceMemory = 4,
+  isMobile = false,
+  perfMode = 'balanced',
+  maxWorkersOverride = 0
+} = {}) {
+  const cores = Math.max(1, Number(hardwareConcurrency) || 4);
+  const override = Number(maxWorkersOverride);
+  if (Number.isFinite(override) && override > 0) {
+    return Math.max(1, Math.min(16, Math.floor(override)));
+  }
+  const mem = Number(deviceMemory);
+  const knownMem = Number.isFinite(mem) && mem > 0;
+  const turbo = perfMode === 'turbo';
+
+  // Stockfish 19 Lite single-threaded WASM (~1.8 MB binary; ~26-48 MB linear memory
+  // with dynamic 16-32 MB Hash). Position-level parallelism scales nearly linearly
+  // across CPU cores, so we scale cleanly up to core count while keeping memory safe.
+  if (turbo) {
+    if (isMobile) {
+      if (knownMem && mem < 3) return Math.min(2, cores);
+      return Math.max(2, Math.min(6, cores));
+    }
+    if (knownMem && mem <= 2) return Math.min(4, cores);
+    return Math.max(1, Math.min(16, cores));
+  }
+
+  if (isMobile) {
+    if (knownMem && mem < 3) return 1;
+    if (cores >= 6 && (!knownMem || mem >= 4)) return 4;
+    if (cores >= 4 && (!knownMem || mem >= 4)) return 3;
+    if (cores >= 4) return 2;
+    return 1;
+  }
+  if (cores <= 2) return cores;
+  if (knownMem && mem <= 2) return Math.min(2, cores);
+  if (knownMem && mem <= 4) return Math.min(4, cores);
+  return Math.min(12, Math.max(4, cores));
+}
+
+export function computeWorkerHashMb({
+  workerCount = 4,
+  deviceMemory = 8,
   isMobile = false
 } = {}) {
-  if (isMobile) return 1;
-  const cores = Number(hardwareConcurrency) || 4;
+  const workers = Math.max(1, Number(workerCount) || 1);
   const mem = Number(deviceMemory);
-  // Each Stockfish 19 NNUE WASM worker allocates ~150-220 MB of linear memory.
-  // Keep review to 1 worker on <=4-core or <=4GB devices and cap at 2 on high-RAM desktops.
-  if (Number.isFinite(mem) && mem > 0 && mem <= 4) return 1;
-  if (cores >= 6 && (!Number.isFinite(mem) || mem >= 8)) return 2;
-  return 1;
+  const knownMem = Number.isFinite(mem) && mem > 0;
+  if (isMobile || (knownMem && mem <= 4)) {
+    return workers >= 4 ? 12 : 16;
+  }
+  if (workers >= 8) return 16;
+  if (workers >= 5) return 24;
+  return STOCKFISH_HASH_MB;
+}
+
+export function computeInteractiveThreads({
+  hardwareConcurrency = 4,
+  isMobile = false,
+  perfMode = 'balanced',
+  threadedWasm = false
+} = {}) {
+  if (!threadedWasm) return 1;
+  const cores = Math.max(1, Number(hardwareConcurrency) || 4);
+  if (cores <= 1) return 1;
+  if (isMobile) return Math.min(2, cores);
+  if (perfMode === 'turbo') return Math.min(8, cores);
+  return Math.min(4, Math.max(2, Math.ceil(cores / 2)));
+}
+
+export function estimateReviewDurationSeconds({
+  plies = 64,
+  concurrency = 4,
+  fastMode = false,
+  depth = 14
+} = {}) {
+  const workers = Math.max(1, Number(concurrency) || 1);
+  const depthScale = Math.pow(1.45, Math.max(-4, Math.min(6, (Number(depth) || 14) - 14)));
+  // Calibrated from Stockfish 19 Lite WASM benchmarks (64-ply game):
+  // - Fast 1-PV @ d14: ~22 worker-seconds total
+  // - Standard 3-stage MultiPV + tiered Pass 2 @ d14/d16/d18: ~44 worker-seconds total
+  const plyScale = Math.max(0.35, Number(plies || 64) / 64);
+  const workerSeconds = (fastMode ? 22 : 44) * plyScale * depthScale;
+  return Math.max(3, Math.round(workerSeconds / workers + 1));
 }
 
 export function readEngineMode() {
@@ -69,7 +151,11 @@ export class StockfishWebWorker {
     idleTimeoutMs = IDLE_INTERACTIVE_MS,
     createWorker = null,
     onUpdateThrottleMs = ON_UPDATE_THROTTLE_MS,
-    maxSearchesBeforeRecycle = MAX_SEARCHES_BEFORE_RECYCLE
+    maxSearchesBeforeRecycle = MAX_SEARCHES_BEFORE_RECYCLE,
+    threads = 1,
+    hashMb = STOCKFISH_HASH_MB,
+    initialMultiPv = 1,
+    useThreadedWasm = false
   } = {}) {
     this.name = name;
     this.idleTimeoutMs = idleTimeoutMs;
@@ -78,16 +164,36 @@ export class StockfishWebWorker {
     this.maxSearchesBeforeRecycle = Number.isFinite(Number(maxSearchesBeforeRecycle)) && Number(maxSearchesBeforeRecycle) > 0
       ? Math.floor(Number(maxSearchesBeforeRecycle))
       : MAX_SEARCHES_BEFORE_RECYCLE;
+    this.threads = Math.max(1, Math.min(16, Math.floor(Number(threads) || 1)));
+    this.hashMb = Math.max(8, Math.min(128, Math.floor(Number(hashMb) || STOCKFISH_HASH_MB)));
+    this.initialMultiPv = Math.max(1, Math.min(3, Math.floor(Number(initialMultiPv) || 1)));
+    this.useThreadedWasm = Boolean(useThreadedWasm && canUseThreadedStockfishWasm());
+    this.threadedBootFailed = false;
     this.worker = null;
     this.ready = false;
     this.initPromise = null;
     this.engineName = 'Stockfish 19 WASM (WebWorker)';
-    this.currentMultiPv = 1;
+    this.currentMultiPv = this.initialMultiPv;
+    this.needsReadySync = false;
     this.queue = [];
     this.active = null;
     this.sequence = 0;
     this.completedSearches = 0;
     this.idleTimer = null;
+  }
+
+  workerScriptUrl() {
+    if (this.useThreadedWasm && !this.threadedBootFailed && canUseThreadedStockfishWasm()) {
+      return STOCKFISH_THREADED_WORKER_URL;
+    }
+    return STOCKFISH_SINGLE_WORKER_URL;
+  }
+
+  effectiveThreads() {
+    if (this.workerScriptUrl() === STOCKFISH_THREADED_WORKER_URL) {
+      return this.threads;
+    }
+    return 1;
   }
 
   clearIdleTimer() {
@@ -120,7 +226,8 @@ export class StockfishWebWorker {
     }
     this.ready = false;
     this.initPromise = null;
-    this.currentMultiPv = 1;
+    this.currentMultiPv = this.initialMultiPv;
+    this.needsReadySync = false;
     this.completedSearches = 0;
     return true;
   }
@@ -130,21 +237,20 @@ export class StockfishWebWorker {
     if (this.worker && this.ready) return true;
     if (this.initPromise) return this.initPromise;
 
-    this.initPromise = new Promise((resolve, reject) => {
+    const bootOnce = (scriptUrl, activeThreads) => new Promise((resolve, reject) => {
       let worker;
       try {
         worker = typeof this.createWorker === 'function'
-          ? this.createWorker(STOCKFISH_WORKER_URL)
-          : new Worker(STOCKFISH_WORKER_URL);
+          ? this.createWorker(scriptUrl)
+          : new Worker(scriptUrl);
       } catch (error) {
-        this.initPromise = null;
         reject(makeWorkerUnavailableError(error?.message || 'Stockfish WebWorker could not start.', error));
         return;
       }
 
       this.worker = worker;
       this.ready = false;
-      this.currentMultiPv = 1;
+      this.currentMultiPv = this.initialMultiPv;
       let phase = 'uci';
       const timer = setTimeout(() => {
         const bootTimeout = makeWorkerUnavailableError('Stockfish WebWorker initialization timed out.');
@@ -160,13 +266,17 @@ export class StockfishWebWorker {
           const trimmed = line.trim();
           if (!trimmed) continue;
           if (trimmed.startsWith('id name ')) {
-            this.engineName = `${trimmed.slice(8).trim()} (WebWorker)`;
+            const suffix = activeThreads > 1 ? ` (WebWorker ${activeThreads}T)` : ' (WebWorker)';
+            this.engineName = `${trimmed.slice(8).trim()}${suffix}`;
             continue;
           }
           if (phase === 'uci' && trimmed === 'uciok') {
             phase = 'ready';
-            worker.postMessage(`setoption name Hash value ${STOCKFISH_HASH_MB}`);
-            worker.postMessage('setoption name MultiPV value 1');
+            if (activeThreads > 1) {
+              worker.postMessage(`setoption name Threads value ${activeThreads}`);
+            }
+            worker.postMessage(`setoption name Hash value ${this.hashMb}`);
+            worker.postMessage(`setoption name MultiPV value ${this.initialMultiPv}`);
             worker.postMessage('isready');
             continue;
           }
@@ -174,6 +284,7 @@ export class StockfishWebWorker {
             clearTimeout(timer);
             phase = 'idle';
             this.ready = true;
+            this.needsReadySync = false;
             this.initPromise = null;
             resolve(true);
             this.pump();
@@ -188,11 +299,36 @@ export class StockfishWebWorker {
         clearTimeout(timer);
         const message = event?.message || 'Stockfish WebWorker encountered an error.';
         const err = phase !== 'idle' ? makeWorkerUnavailableError(message) : new Error(message);
-        this.failAll(err);
-        if (phase !== 'idle') reject(err);
+        if (phase === 'idle') {
+          this.failAll(err);
+        } else {
+          if (this.worker === worker) {
+            this.worker = null;
+            try { worker.onmessage = null; worker.onerror = null; worker.terminate(); } catch (_err) { /* noop */ }
+          }
+          reject(err);
+        }
       };
 
       worker.postMessage('uci');
+    });
+
+    const primaryUrl = this.workerScriptUrl();
+    const primaryThreads = primaryUrl === STOCKFISH_THREADED_WORKER_URL ? this.threads : 1;
+
+    this.initPromise = bootOnce(primaryUrl, primaryThreads).catch((error) => {
+      if (primaryUrl === STOCKFISH_THREADED_WORKER_URL) {
+        // Gracefully fall back to single-threaded WASM if pthread worker fails to boot.
+        this.threadedBootFailed = true;
+        return bootOnce(STOCKFISH_SINGLE_WORKER_URL, 1).catch((fallbackError) => {
+          this.initPromise = null;
+          this.failAll(fallbackError);
+          throw fallbackError;
+        });
+      }
+      this.initPromise = null;
+      this.failAll(error);
+      throw error;
     });
 
     return this.initPromise;
@@ -304,6 +440,11 @@ export class StockfishWebWorker {
         requestedDepth: completed.depth,
         engineName: this.engineName
       });
+      result.settings = {
+        threads: this.effectiveThreads(),
+        hashMb: this.hashMb,
+        runtime: 'browser-worker'
+      };
       completed.linesByPv?.clear();
       completed.resolve(result);
       this.pump();
@@ -355,7 +496,6 @@ export class StockfishWebWorker {
     }
 
     this.active = next;
-    next.phase = 'syncing';
     next.timer = setTimeout(() => {
       if (this.active !== next) return;
       this.failAll(new Error(`Stockfish WebWorker search timed out at depth ${next.depth}.`));
@@ -364,8 +504,19 @@ export class StockfishWebWorker {
     if (this.currentMultiPv !== next.multiPv) {
       this.currentMultiPv = next.multiPv;
       this.worker.postMessage(`setoption name MultiPV value ${next.multiPv}`);
+      this.needsReadySync = true;
     }
-    this.worker.postMessage('isready');
+
+    if (this.needsReadySync) {
+      this.needsReadySync = false;
+      next.phase = 'syncing';
+      this.worker.postMessage('isready');
+      return;
+    }
+
+    next.phase = 'searching';
+    this.worker.postMessage(`position fen ${next.fen}`);
+    this.worker.postMessage(`go depth ${next.depth}`);
   }
 
   analyze(fen, depth = 14, onUpdate = undefined, signal = undefined, multiPv = 1) {
@@ -423,6 +574,7 @@ export class StockfishWebWorker {
           task.onUpdate = null;
           if (this.active === task) {
             if (task.phase === 'searching' && this.worker) {
+              this.needsReadySync = true;
               this.worker.postMessage('stop');
             }
             return;
@@ -453,7 +605,8 @@ export class StockfishWebWorker {
     }
     this.ready = false;
     this.initPromise = null;
-    this.currentMultiPv = 1;
+    this.currentMultiPv = this.initialMultiPv;
+    this.needsReadySync = false;
     this.completedSearches = 0;
     if (this.active) {
       const active = this.active;
@@ -501,58 +654,131 @@ export class ClientEnginePool {
     this.reviewCursor = 0;
   }
 
+  detectHostHardware() {
+    const caps = detectBrowserComputeCapabilities();
+    const isMobile = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 768px)').matches
+      : false;
+    const perfMode = readEnginePerfMode();
+    const maxWorkersOverride = readEngineMaxWorkers();
+    return {
+      ...caps,
+      isMobile,
+      perfMode,
+      maxWorkersOverride
+    };
+  }
+
+  interactiveThreads() {
+    const host = this.detectHostHardware();
+    return computeInteractiveThreads({
+      hardwareConcurrency: host.cores,
+      isMobile: host.isMobile,
+      perfMode: host.perfMode,
+      threadedWasm: host.threadedWasm
+    });
+  }
+
   getInteractiveWorker() {
     // Reclaim idle review workers when switching back to interactive analysis so
-    // ~200 MB review WASM heaps do not stay resident alongside the interactive worker.
+    // parallel review WASM heaps do not stay resident alongside the interactive worker.
     for (const reviewWorker of this.reviewWorkers) {
       if (reviewWorker && !reviewWorker.active && !reviewWorker.queue.length) {
         reviewWorker.terminateIdle();
       }
     }
+    const desiredThreads = this.interactiveThreads();
+    if (this.interactiveWorker && !this.interactiveWorker.active && !this.interactiveWorker.queue.length) {
+      if (this.interactiveWorker.threads !== desiredThreads) {
+        this.interactiveWorker.terminateIdle();
+        this.interactiveWorker = null;
+      }
+    }
     if (!this.interactiveWorker) {
       this.interactiveWorker = new StockfishWebWorker('interactive', {
         createWorker: this.createWorker,
-        idleTimeoutMs: this.idleInteractiveMs
+        idleTimeoutMs: this.idleInteractiveMs,
+        threads: desiredThreads,
+        hashMb: desiredThreads > 1 ? 48 : STOCKFISH_HASH_MB,
+        useThreadedWasm: desiredThreads > 1
       });
     }
     return this.interactiveWorker;
   }
 
   reviewConcurrency() {
-    const nav = typeof navigator !== 'undefined' ? navigator : {};
-    const isMobile = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(max-width: 768px)').matches
-      : false;
+    const host = this.detectHostHardware();
     return computeSafeReviewConcurrency({
-      hardwareConcurrency: nav.hardwareConcurrency,
-      deviceMemory: nav.deviceMemory,
-      isMobile
+      hardwareConcurrency: host.cores,
+      deviceMemory: host.memoryGb,
+      isMobile: host.isMobile,
+      perfMode: host.perfMode,
+      maxWorkersOverride: host.maxWorkersOverride
     });
   }
 
-  getReviewWorker() {
-    const desired = this.reviewConcurrency();
-    // When safe concurrency is 1, share the single interactive worker instead of
-    // keeping a second ~200 MB Stockfish WASM instance resident in RAM.
-    if (desired <= 1) {
-      return this.getInteractiveWorker();
+  ensureReviewWorkers(desired = this.reviewConcurrency(), { initialMultiPv = 3 } = {}) {
+    const count = Math.max(1, Number(desired) || 1);
+    const host = this.detectHostHardware();
+    const hashMb = computeWorkerHashMb({
+      workerCount: count,
+      deviceMemory: host.memoryGb,
+      isMobile: host.isMobile
+    });
+    if (count <= 1) {
+      return [this.getInteractiveWorker()];
     }
-    // Reclaim idle interactive worker when scaling up to 2 dedicated review workers
-    // so peak resident WASM workers never exceeds 2.
     if (this.interactiveWorker && !this.interactiveWorker.active && !this.interactiveWorker.queue.length) {
       this.interactiveWorker.terminateIdle();
     }
-    while (this.reviewWorkers.length < desired) {
+    // Trim extra idle workers if user lowered concurrency in settings.
+    while (this.reviewWorkers.length > count) {
+      const last = this.reviewWorkers[this.reviewWorkers.length - 1];
+      if (!last || (!last.active && !last.queue.length)) {
+        last?.terminateIdle();
+        this.reviewWorkers.pop();
+      } else {
+        break;
+      }
+    }
+    const useFastThreadedBuild = Boolean(
+      host.threadedWasm
+      && !host.isMobile
+      && count <= 8
+      && (!host.memoryGb || host.memoryGb >= 4)
+    );
+    while (this.reviewWorkers.length < count) {
       this.reviewWorkers.push(new StockfishWebWorker(`review-${this.reviewWorkers.length + 1}`, {
         createWorker: this.createWorker,
-        idleTimeoutMs: this.idleReviewMs
+        idleTimeoutMs: this.idleReviewMs,
+        threads: 1,
+        hashMb,
+        initialMultiPv,
+        useThreadedWasm: useFastThreadedBuild
       }));
     }
+    return this.reviewWorkers.slice(0, count);
+  }
+
+  prewarmReview(count = null, { initialMultiPv = 3 } = {}) {
+    if (!this.isSupported()) return Promise.resolve([]);
+    const desired = Math.max(1, Math.min(this.reviewConcurrency(), Number(count) || this.reviewConcurrency()));
+    const workers = this.ensureReviewWorkers(desired, { initialMultiPv });
+    return Promise.all(workers.map((worker) => worker.ensureReady().catch(() => false)));
+  }
+
+  getReviewWorker(workerIndex = null) {
+    const desired = this.reviewConcurrency();
+    const workers = this.ensureReviewWorkers(desired);
+    if (workers.length === 1) return workers[0];
+    if (Number.isInteger(workerIndex) && workerIndex >= 0) {
+      return workers[workerIndex % workers.length];
+    }
     // Pick the least loaded worker to keep multi-ply review balanced.
-    let best = this.reviewWorkers[0];
+    let best = workers[0];
     let bestLoad = (best.active ? 1 : 0) + best.queue.length;
-    for (let i = 1; i < this.reviewWorkers.length; i += 1) {
-      const candidate = this.reviewWorkers[i];
+    for (let i = 1; i < workers.length; i += 1) {
+      const candidate = workers[i];
       const load = (candidate.active ? 1 : 0) + candidate.queue.length;
       if (load < bestLoad) {
         best = candidate;
@@ -562,8 +788,8 @@ export class ClientEnginePool {
     return best;
   }
 
-  analyze(fen, depth = 14, onUpdate = undefined, signal = undefined, multiPv = 1, lane = 'interactive') {
-    const worker = lane === 'review' ? this.getReviewWorker() : this.getInteractiveWorker();
+  analyze(fen, depth = 14, onUpdate = undefined, signal = undefined, multiPv = 1, lane = 'interactive', workerIndex = null) {
+    const worker = lane === 'review' ? this.getReviewWorker(workerIndex) : this.getInteractiveWorker();
     return worker.analyze(fen, depth, onUpdate, signal, multiPv);
   }
 
@@ -574,8 +800,8 @@ export class ClientEnginePool {
     ];
   }
 
-  // Report browser-worker capability lazily without spawning a ~200 MB Stockfish
-  // WASM worker just for periodic health checks.
+  // Report browser-worker capability lazily without spawning WASM workers
+  // just for periodic health checks.
   async health() {
     if (!this.isSupported()) {
       throw makeWorkerUnavailableError('Browser WebWorker Stockfish is disabled or unsupported.');
@@ -585,6 +811,9 @@ export class ClientEnginePool {
     const busyWorkers = allWorkers.filter((item) => Boolean(item.active)).length;
     const queueLength = allWorkers.reduce((sum, item) => sum + item.queue.length, 0);
     const engineName = allWorkers[0]?.engineName || 'Stockfish 19 WASM (WebWorker)';
+    const host = this.detectHostHardware();
+    const maxReviewWorkers = this.reviewConcurrency();
+    const interactiveThreads = this.interactiveThreads();
     return {
       ok: true,
       service: 'openchesscoach-client-worker',
@@ -595,6 +824,11 @@ export class ClientEnginePool {
         name: engineName,
         binaryExists: true,
         workers: allWorkers.length,
+        maxWorkers: maxReviewWorkers,
+        interactiveThreads,
+        threadedWasm: host.threadedWasm,
+        perfMode: host.perfMode,
+        cores: host.cores,
         readyWorkers,
         busyWorkers,
         queueLength

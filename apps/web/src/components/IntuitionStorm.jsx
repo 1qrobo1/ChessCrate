@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Flame, Play, RotateCcw, Timer, Trophy } from 'lucide-react';
 import { Board } from './Board.jsx';
-import { fetchOfflinePuzzles } from '../api/client.js';
-import { normalizePublicWoodpeckerPuzzles } from '../state/training.js';
+import { STARTER_WOODPECKER_SET } from '../data/training-presets.js';
+import { ENDGAME_TRAINER_BANK } from '../data/endgame-bank.js';
+import { QUIET_MOVES_BANK } from '../data/advanced-drills-bank.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 
 const STORM_SECONDS = 180;
@@ -19,16 +20,10 @@ function formatClock(sec) {
 }
 
 export function IntuitionStorm() {
-  const [pool, setPool] = useState([]);
-  const [poolLoading, setPoolLoading] = useState(true);
-  useEffect(() => {
-    let alive = true;
-    fetchOfflinePuzzles(40)
-      .then((data) => { if (alive) setPool(normalizePublicWoodpeckerPuzzles(data.puzzles)); })
-      .catch(() => {})
-      .finally(() => { if (alive) setPoolLoading(false); });
-    return () => { alive = false; };
-  }, []);
+  const pool = useMemo(
+    () => [...STARTER_WOODPECKER_SET, ...ENDGAME_TRAINER_BANK, ...QUIET_MOVES_BANK].filter((p) => p?.prevFen && p?.answerUci),
+    []
+  );
 
   const [phase, setPhase] = useState('ready'); // 'ready' | 'running' | 'finished'
   const [secondsLeft, setSecondsLeft] = useState(STORM_SECONDS);
@@ -42,7 +37,7 @@ export function IntuitionStorm() {
   const [boardRev, setBoardRev] = useState(0);
   const advanceTimerRef = useRef(null);
 
-  const current = pool.length ? pool[cursor % pool.length] : null;
+  const current = pool[cursor % pool.length];
 
   useEffect(() => () => { window.clearTimeout(advanceTimerRef.current); }, []);
 
@@ -68,7 +63,6 @@ export function IntuitionStorm() {
   }, [phase, goodMoves, bestScore]);
 
   const startStorm = () => {
-    if (!pool.length) return;
     window.clearTimeout(advanceTimerRef.current);
     setPhase('running');
     setSecondsLeft(STORM_SECONDS);
@@ -111,26 +105,6 @@ export function IntuitionStorm() {
   };
 
   const accuracy = attempts ? Math.round((goodMoves / attempts) * 100) : 0;
-
-  if (poolLoading || !pool.length) {
-    return (
-      <section className="page occ-drill-page" data-testid="intuition-storm-page">
-        <header className="occ-drill-head panel">
-          <div className="occ-drill-head-top">
-            <div>
-              <span className="eyebrow"><Flame size={13} aria-hidden="true" /> Intuition Storm · 3-Minute Blitz</span>
-              <h1>Trust your instincts against the clock.</h1>
-              <p className="occ-drill-sub">Find as many strong moves across random Lichess tactics as you can in 3 minutes.</p>
-            </div>
-          </div>
-        </header>
-        <section className="panel empty-state">
-          <h3>{poolLoading ? 'Loading Lichess puzzles…' : 'Puzzle bank unavailable'}</h3>
-          <p>{poolLoading ? 'Fetching the downloaded Lichess CC0 puzzle bank.' : 'Could not load the offline Lichess puzzle bank. Check your connection and retry.'}</p>
-        </section>
-      </section>
-    );
-  }
 
   return (
     <section className="page occ-drill-page" data-testid="intuition-storm-page">

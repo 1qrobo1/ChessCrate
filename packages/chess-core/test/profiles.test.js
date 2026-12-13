@@ -204,13 +204,13 @@ test('chesscom reproduces the calibrated held-out error rate (12.74 overall) and
   assert.equal(playerPlies, 292);
   assert.equal(Number(((errors / rows.length) * 100).toFixed(2)), 12.74);
   assert.equal(Number(((playerErrors / playerPlies) * 100).toFixed(2)), 10.96);
-  // With the calibrated 5.9 inaccuracy edge & 0.028 EP threshold, player Excellent (~33.90%)
-  // and Good (~8.22%) align closely with Chess.com Game Review while trimming false inaccuracies.
+  // With the calibrated 5.9 inaccuracy edge & 0.022 EP threshold, player Excellent (~31.16%)
+  // and Good (~10.96%) align closely with Chess.com Game Review while trimming false inaccuracies.
   assert.ok(excellent > 150 && good > 45, `expected balanced excellent (${excellent}) and good (${good}) split`);
   const playerExcRate = (playerExcellent / playerPlies) * 100;
   const playerGoodRate = (playerGood / playerPlies) * 100;
   assert.ok(playerExcRate >= 28 && playerExcRate <= 36, `expected player Excellent near 31-35%, got ${playerExcRate.toFixed(2)}%`);
-  assert.ok(playerGoodRate >= 6.5 && playerGoodRate <= 12, `expected player Good near 7-10%, got ${playerGoodRate.toFixed(2)}%`);
+  assert.ok(playerGoodRate >= 6.5 && playerGoodRate <= 12, `expected player Good near 7-11%, got ${playerGoodRate.toFixed(2)}%`);
 });
 
 test('explicit 0.045 excellent opt-in reproduces the calibrated held-out Excellent/Good split', () => {
@@ -251,12 +251,13 @@ test('profiles expose the opt-in flags and both are valid configs', () => {
   assert.deepEqual(CLASSIFICATION_PROFILES.chessigma.edges, { inaccuracy: 7, mistake: 15, blunder: 31 });
   assert.equal(CLASSIFICATION_PROFILES.chesscom.book.maxPly, 10);
   assert.equal(CLASSIFICATION_PROFILES.chesscom.book.maxCentipawnLoss, 20);
-  assert.equal(CLASSIFICATION_PROFILES.chesscom.book.theoryMaxPly, 16);
+  assert.equal(CLASSIFICATION_PROFILES.chesscom.book.theoryMaxPly, 20);
+  assert.equal(CLASSIFICATION_PROFILES.chesscom.book.theoryMaxCentipawnLoss, 150);
   assert.equal(CLASSIFICATION_PROFILES.chesscom.book.requireTheory, true);
   assert.equal(CLASSIFICATION_PROFILES.chesscom.book.useExtendedBook, true);
-  assert.equal(CLASSIFICATION_PROFILES.chesscom.great.secondLineExpectedPointsLoss, 0.18);
-  assert.equal(CLASSIFICATION_PROFILES.chesscom.great.onlyGoodWinGap, 18);
-  assert.deepEqual({ ...CLASSIFICATION_PROFILES.chesscom.excellent }, { enabled: true, expectedPointsLoss: 0.028 });
+  assert.equal(CLASSIFICATION_PROFILES.chesscom.great.secondLineExpectedPointsLoss, 0.14);
+  assert.equal(CLASSIFICATION_PROFILES.chesscom.great.onlyGoodWinGap, 14);
+  assert.deepEqual({ ...CLASSIFICATION_PROFILES.chesscom.excellent }, { enabled: true, expectedPointsLoss: 0.022 });
   assert.ok(CLASSIFICATION_PROFILES.chesscom.miss);
   assert.ok(CLASSIFICATION_PROFILES.chesscom.brilliant);
   assert.ok(CLASSIFICATION_PROFILES.chesscom.errorGuards);
@@ -338,7 +339,7 @@ test('chesscom Great requires a top move with a decisive second line', () => {
   assert.equal(classifyMoveWithProfile(sacrifice, 12, [sacrifice], sacrificeBefore, sacrificeAfter, 'chesscom').type, 'brilliant');
 });
 
-test('chesscom splits Excellent (< 0.028 EP) from Good (>= 0.028 EP) below the inaccuracy edge', () => {
+test('chesscom splits Excellent (< 0.022 EP) from Good (>= 0.022 EP) below the inaccuracy edge', () => {
   const record = { color: 'w', uci: 'd2d4', san: 'd4', prevFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1', captured: false };
   const before = { rawCp: 0, bestMoveUci: 'e2e4', alternatives: [] };
   const smallLossAfter = { rawCp: -20, bestMoveUci: 'd7d5' };
