@@ -72,6 +72,22 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
       'Stay concrete move by move — every check keeps the forced mate on track.'
     ]
   },
+  forcedMateSacrifice: {
+    headlines: [
+      'Sacrifice! {san} gives up the {piece} on {to} to force mate in {mate}.',
+      'Brilliant sacrifice — {san} parts with the {piece} on {to} and forces mate in {mate}.',
+      'Forced mate! {san} throws the {piece} onto {to}; checkmate follows in {mate}.'
+    ],
+    lineFollowups: [
+      'After {replyRef}, {mateRef} is checkmate — the sacrifice leaves no defense.',
+      '{opponent} must accept the {piece}; after {replyRef}, {mateRef} ends the game on the spot.',
+      'Count it out: {replyRef} is forced, and {mateRef} delivers checkmate.'
+    ],
+    followups: [
+      'Every follow-up is forcing — the sacrificed {piece} has left the enemy king with no real defense.',
+      'Material does not matter here: keep the checks coming and the mate cannot be stopped.'
+    ]
+  },
   missedMate: {
     headlines: [
       '{san} lets a forced checkmate slip through your fingers.',
@@ -1084,6 +1100,35 @@ function nonPawnMaterialPoints(chess, color = null) {
   return total;
 }
 
+// A target only counts as forked when it cannot simply capture the forking
+// piece. Simulate the capture legally (chess.js rejects pinned defenders) and
+// value the exchange: if the defender breaks even or wins material, the fork is
+// not real (e.g. a rook on a8 capturing a queen that "forked" it on f8).
+function targetCanNeutralizeFork(chess, attackerSq, targetSq, target, attackerPiece) {
+  if (!chess || !attackerSq || !targetSq || !target || !attackerPiece) return false;
+  if (!attackedSquaresFrom(chess, targetSq, target).includes(attackerSq)) return false;
+  let sim;
+  try {
+    sim = new Chess(chess.fen());
+  } catch (_error) {
+    return false;
+  }
+  let capture = null;
+  try {
+    capture = sim.move({ from: targetSq, to: attackerSq, promotion: 'q' });
+  } catch (_error) {
+    capture = null;
+  }
+  if (!capture) return false; // Illegal capture (e.g. pinned defender): the fork still holds.
+  if (sim.isCheckmate()) return true;
+  const targetVal = PIECE_VALUES[target.type] || 1;
+  const forkerVal = PIECE_VALUES[attackerPiece.type] || 1;
+  const recapturers = getAttackers(sim, attackerSq, attackerPiece.color);
+  if (!recapturers.length) return true; // The target wins the forking piece for free.
+  const cheapestRecapture = Math.min(...recapturers.map((a) => PIECE_VALUES[a.piece.type] || 1));
+  return forkerVal + cheapestRecapture - targetVal >= 0;
+}
+
 function forkKindLabel(fork) {
   if (!fork) return 'fork';
   if (fork.isFamily) return 'family fork';
@@ -1104,6 +1149,7 @@ function detectForkAtSquare(chess, sq, piece) {
   for (const targetSq of attacked) {
     const target = chess.get(targetSq);
     if (!target || target.color !== enemyColor) continue;
+    if (targetCanNeutralizeFork(chess, sq, targetSq, target, piece)) continue;
     const targetVal = PIECE_VALUES[target.type] || 1;
     const defenders = getAttackers(chess, targetSq, enemyColor);
     const isUndefended = defenders.length === 0;
@@ -1193,8 +1239,17 @@ function detectForkSetup(chessAfter, move) {
     let sim;
     try {
       sim = new Chess(probe.fen());
+      const destPiece = sim.get(cand.to);
+      if (destPiece && destPiece.color === moverColor) continue; // never target a friendly piece
       const played = sim.move({ from: cand.from, to: cand.to, promotion: cand.promotion || 'q' });
       if (!played) continue;
+      // The follow-up must be a real legal move, and an "x" in its SAN must be an enemy capture.
+      const enemyOnDest = Boolean(destPiece && destPiece.color === enemyColor);
+      const isEnPassant = String(played.flags || '').includes('e');
+      const capturesEnemy = Boolean(played.captured) && (enemyOnDest || isEnPassant);
+      if (played.san.includes('x') && !capturesEnemy) continue;
+      const threatUci = `${cand.from}${cand.to}${cand.promotion || ''}`;
+      if (sanForUci(probe.fen(), threatUci) !== played.san) continue;
       const fork = detectForkOnMove(sim, played);
       if (!fork) continue;
       // Only flag genuinely dangerous fork setups (royal, family, or hitting Q/R).
@@ -1213,6 +1268,7 @@ function detectForkSetup(chessAfter, move) {
         bestThreat = {
           score,
           threatMove: played.san,
+          threatUci,
           forkSquare: cand.to,
           fork
         };
@@ -1518,10 +1574,15 @@ function extractMateDistance(engine) {
   if (engine.mate !== undefined && engine.mate !== null && Number.isFinite(Number(engine.mate))) {
     return Number(engine.mate);
   }
-  const match = String(engine.score || '').match(/^#?(-?)M(-?\d+)/i);
+  const match = String(engine.score || '').match(/^[#+]?(-?)M(-?\d+)/i);
   if (match) {
-    const sign = match[1] === '-' ? -1 : 1;
-    return sign * Math.abs(Number(match[2]));
+    const raw = Number(match[2]);
+    const sign = match[1] === '-' || raw < 0 ? -1 : 1;
+    return sign * Math.abs(raw);
+  }
+  const altMate = engine.alternatives?.[0]?.mate;
+  if (altMate !== undefined && altMate !== null && Number.isFinite(Number(altMate))) {
+    return Number(altMate);
   }
   return null;
 }
@@ -1529,6 +1590,93 @@ function extractMateDistance(engine) {
 function moverPerspectiveMate(mate, color) {
   if (mate === null || !Number.isFinite(mate) || mate === 0) return null;
   return color === 'b' ? -mate : mate;
+}
+
+// Converts a UCI PV into SAN plus whether each move delivers checkmate. Stops
+// at the first illegal or non-UCI token so claims are only ever built from
+// moves that are legal on the real board.
+function pvToSanLine(fen, pvUci, maxPlies = 8) {
+  const line = [];
+  if (!fen || !Array.isArray(pvUci) || !pvUci.length) return line;
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch (_error) {
+    return line;
+  }
+  for (const uci of pvUci.slice(0, maxPlies)) {
+    const token = String(uci || '');
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(token)) break;
+    try {
+      const played = chess.move({ from: token.slice(0, 2), to: token.slice(2, 4), promotion: token[4] || 'q' });
+      if (!played) break;
+      line.push({ san: played.san, isMate: chess.isCheckmate() });
+      if (played.san.includes('#')) break;
+    } catch (_error) {
+      break;
+    }
+  }
+  return line;
+}
+
+const MATE_CP_FLOOR = 9900;
+
+// Returns the forced-mate distance from the mover's perspective after the move.
+// Some stored evaluations (forced-move derived lines) keep a mate-level rawCp
+// but drop the numeric mate field, so read the PV or carry the distance over
+// from the engine's pre-move mating line instead of treating them as quiet.
+function resolveMateAfter(record, color, { mateBefore, playedBest }) {
+  const reported = moverPerspectiveMate(extractMateDistance(record?.engineAfter), color);
+  if (reported !== null) return reported;
+  const rawAfter = Number(record?.engineAfter?.rawCp);
+  const mateForMover = Number.isFinite(rawAfter)
+    && Math.abs(rawAfter) >= MATE_CP_FLOOR
+    && (color === 'b' ? rawAfter < 0 : rawAfter > 0);
+  if (!mateForMover) return null;
+  const line = pvToSanLine(record?.fen, record?.engineAfter?.pv);
+  if (line.length >= 2 && line.length % 2 === 0 && line[line.length - 1].isMate) {
+    return line.length / 2; // The mover delivers mate on an even ply after their move.
+  }
+  if (playedBest && mateBefore !== null && mateBefore >= 2) return mateBefore - 1;
+  return null;
+}
+
+// Builds a verified forced-mate summary: distance, and (when the engine PV or
+// the actual game continuation proves a two-ply mate) the forced reply and the
+// mating move with move-number references like "19... Nxg8" and "20. fxg8=Q#".
+function buildForcedMateDetail(record, color, { isPositive, isCheckmate, mateAfter, records, index }) {
+  if (!isPositive || isCheckmate || mateAfter === null || mateAfter <= 0 || mateAfter > 8) return null;
+  let line = pvToSanLine(record?.fen, record?.engineAfter?.pv);
+  let verified = line.length >= 2 && line.length % 2 === 0 && line[line.length - 1].isMate;
+  if (!verified && mateAfter === 1 && Array.isArray(records) && index >= 0) {
+    const replyRec = records[index + 1];
+    const mateRec = records[index + 2];
+    if (
+      replyRec?.san && mateRec?.san && /#$/.test(String(mateRec.san))
+      && replyRec.color !== color && mateRec.color === color
+    ) {
+      line = [{ san: replyRec.san, isMate: false }, { san: mateRec.san, isMate: true }];
+      verified = true;
+    }
+  }
+  if (!verified) line = [];
+  const mate = verified ? line.length / 2 : mateAfter;
+  const shortLine = verified && line.length === 2;
+  const replySan = shortLine ? line[0].san : '';
+  const mateSan = shortLine ? line[1].san : '';
+  const moveNumber = Number(record?.moveNumber) || Math.ceil((Number(record?.ply) || 0) / 2);
+  const replyRef = shortLine && moveNumber ? (color === 'w' ? `${moveNumber}... ${replySan}` : `${moveNumber}. ${replySan}`) : replySan;
+  const mateRef = shortLine && moveNumber ? (color === 'w' ? `${moveNumber + 1}. ${mateSan}` : `${moveNumber + 1}... ${mateSan}`) : mateSan;
+  return {
+    mate,
+    verified,
+    shortLine,
+    replySan,
+    mateSan,
+    replyRef,
+    mateRef,
+    lineSan: verified ? line.map((item) => item.san).join(' ') : ''
+  };
 }
 
 function moverCp(engine, fallbackCp, color) {
@@ -1560,6 +1708,11 @@ export function detectMoveMotifs(record, context = {}) {
   const bestSan = context.bestSan || (bestUci && record.prevFen ? sanForUci(record.prevFen, bestUci) : '') || record.classification?.bestMove || record.engineBefore?.bestMove || '';
   const replyUci = record.engineAfter?.bestMoveUci || records[index + 1]?.uci || '';
   const replySan = (replyUci && record.fen ? sanForUci(record.fen, replyUci) : '') || record.engineAfter?.bestMove || records[index + 1]?.san || '';
+  const pvBestUci = record.engineBefore?.pv?.[0] || record.engineBefore?.alternatives?.[0]?.pv?.[0] || record.engineBefore?.alternatives?.[0]?.bestMoveUci || '';
+  const sameAsBest = Boolean(record.uci && (
+    (bestUci && bestUci.slice(0, 4) === record.uci.slice(0, 4))
+    || (pvBestUci && pvBestUci.slice(0, 4) === record.uci.slice(0, 4))
+  ));
 
   let chessBefore = null;
   let played = null;
@@ -1578,7 +1731,7 @@ export function detectMoveMotifs(record, context = {}) {
 
   const isCheckmate = Boolean(chessAfter?.isCheckmate() || /#$/.test(String(record.san || '')));
   const mateBefore = moverPerspectiveMate(extractMateDistance(record.engineBefore), color);
-  const mateAfter = moverPerspectiveMate(extractMateDistance(record.engineAfter), color);
+  const mateAfter = resolveMateAfter(record, color, { mateBefore, playedBest: sameAsBest });
   const beforeCp = moverCp(record.engineBefore, record.classification?.beforeCp, color);
   const afterCp = moverCp(record.engineAfter, record.classification?.afterCp, color);
 
@@ -1716,6 +1869,13 @@ export function detectMoveMotifs(record, context = {}) {
 
   const hungMovedPiece = played ? detectHangingMovedPiece(chessAfter, move) : false;
   const hungOtherPiece = played ? detectHangingOtherPiece(chessAfter, move) : null;
+  const forcedMate = buildForcedMateDetail(record, color, {
+    isPositive: ['brilliant', 'great', 'only-move', 'best', 'excellent', 'good'].includes(type),
+    isCheckmate,
+    mateAfter,
+    records,
+    index
+  });
 
   // Analyze missed best move when the player did not play it (covers full Lichess tactic taxonomy!)
   let missedFork = null;
@@ -1724,7 +1884,6 @@ export function detectMoveMotifs(record, context = {}) {
   let missedRemovingDefender = null;
   let missedBackRank = null;
   let missedFreePiece = null;
-  const sameAsBest = Boolean(bestUci && record.uci && bestUci.slice(0, 4) === record.uci.slice(0, 4));
   if (!sameAsBest && bestUci && record.prevFen && chessBefore) {
     const bestPlay = tryPlayUci(record.prevFen, bestUci);
     if (bestPlay) {
@@ -1814,6 +1973,7 @@ export function detectMoveMotifs(record, context = {}) {
     isCheckmate,
     mateBefore,
     mateAfter,
+    forcedMate,
     fork,
     forkSetup,
     forkConversion,
@@ -1891,6 +2051,7 @@ function generateCoachFeedbackRaw(record, context = {}) {
   const replyNote = m.replySan ? ` with ${m.replySan}` : '';
   const vars = {
     san: m.san,
+    opponent: m.color === 'w' ? 'Black' : 'White',
     prevSan: m.prevSan || 'the last move',
     prev2San: m.prev2San || 'your previous move',
     best: m.bestSan || 'the engine\'s top choice',
@@ -1973,7 +2134,41 @@ function generateCoachFeedbackRaw(record, context = {}) {
     );
   }
 
-  // 2. Brilliant moves get bespoke brilliant headline + brilliant follow-up
+  // 2. Forced mate / sacrifice priority: when a positive move forces mate
+  // (M1/M2/...) and is Brilliant or leaves the moved piece hanging as a
+  // sacrifice, lead with the mate + sacrifice instead of a generic fork,
+  // brilliant, or "passive defense" fallback.
+  if (isPositive && m.forcedMate && (m.type === 'brilliant' || m.hungMovedPiece)) {
+    const mate = m.forcedMate.mate;
+    if (m.hungMovedPiece) {
+      const set = COACH_FEEDBACK_DATASET.forcedMateSacrifice;
+      const shortLine = m.forcedMate.verified && m.forcedMate.shortLine;
+      return build(
+        'forced-mate-sacrifice',
+        `Mate in ${mate}`,
+        pick(set.headlines, seed),
+        pick(shortLine ? set.lineFollowups : set.followups, seed2),
+        {
+          mate,
+          ...(shortLine ? {
+            replyRef: m.forcedMate.replyRef,
+            mateRef: m.forcedMate.mateRef,
+            replySan: m.forcedMate.replySan,
+            mateSan: m.forcedMate.mateSan
+          } : {})
+        }
+      );
+    }
+    return build(
+      'forced-mate',
+      `Mate in ${mate}`,
+      pick(COACH_FEEDBACK_DATASET.forcedMate.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.forcedMate.followups, seed2),
+      { mate }
+    );
+  }
+
+  // 2b. Brilliant moves get bespoke brilliant headline + brilliant follow-up
   if (m.type === 'brilliant') {
     if (m.fork) {
       const bucket = selectForkBucket(m.fork);

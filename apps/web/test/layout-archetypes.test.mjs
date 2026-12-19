@@ -101,10 +101,10 @@ test('PageShell is retired from live pages and onboarding, settings, review toas
   assert.equal(fs.existsSync(path.join(SRC_DIR, 'pages/report-card.jsx')), false, 'unreachable report-card legacy page must stay removed');
 });
 
-test('main.jsx keeps the expected route table shape: 39 Route entries including 2 redirects and a catch-all', () => {
+test('main.jsx keeps the expected route table shape: 40 Route entries including 2 redirects and a catch-all', () => {
   const mainSource = fs.readFileSync(path.join(SRC_DIR, 'main.jsx'), 'utf8');
   const paths = [...mainSource.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(paths.length, 39, `Expected 39 <Route> entries, found ${paths.length}`);
+  assert.equal(paths.length, 40, `Expected 40 <Route> entries, found ${paths.length}`);
   assert.ok(paths.includes('/'), 'Missing root redirect');
   assert.ok(paths.includes('/opening'), 'Missing /opening redirect');
   assert.ok(paths.includes('*'), 'Missing catch-all redirect');
