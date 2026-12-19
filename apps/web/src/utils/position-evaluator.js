@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { computeBoardFacts, oppositeColor, sideName } from './grounded-commentary.js';
+import { computeBoardFacts, oppositeColor } from './grounded-commentary.js';
 import {
   PIECE_LABELS,
   PIECE_VALUES,
@@ -362,13 +362,32 @@ function detectBlocksOpenFile(chessBefore, chessAfter, move, factsBefore) {
 
 function formatPawnDelta(cpDelta) {
   const pawns = (Math.abs(cpDelta) / 100).toFixed(1);
-  return `${pawns} ${Math.abs(cpDelta) === 100 ? 'pawn' : 'pawns'}`;
+  return `${pawns} ${pawns === '1.0' ? 'pawn' : 'pawns'}`;
 }
+
+const MATE_PROXY_FLOOR = 9000;
 
 export function classifyEvalShift({ beforeCp = null, afterCp = null, type = '' } = {}) {
   if (!Number.isFinite(beforeCp) || !Number.isFinite(afterCp)) return null;
   const drop = beforeCp - afterCp;
   const gain = afterCp - beforeCp;
+  const beforeMateWin = beforeCp >= MATE_PROXY_FLOOR;
+  const afterMateWin = afterCp >= MATE_PROXY_FLOOR;
+  const beforeMateLoss = beforeCp <= -MATE_PROXY_FLOOR;
+  const afterMateLoss = afterCp <= -MATE_PROXY_FLOOR;
+  if (beforeMateWin && afterMateWin) return { code: 'keep-mate', label: 'keeps a forced checkmate', drop, gain };
+  if (beforeMateWin && !afterMateWin) {
+    if (afterCp >= 250) return { code: 'mate-to-winning', label: 'gives up a forced checkmate but stays ahead', drop, gain };
+    if (afterCp <= -150) return { code: 'winning-to-lost', label: 'flips a forced win into a lost game', drop, gain };
+    return { code: 'winning-to-equal', label: 'gives up a forced checkmate', drop, gain };
+  }
+  if (!beforeMateWin && afterMateWin) return { code: 'found-mate', label: 'finds a forced checkmate', drop, gain };
+  if (beforeMateLoss && !afterMateLoss) {
+    if (afterCp >= -50) return { code: 'saved-game', label: 'escapes a forced checkmate back to balance', drop, gain };
+    if (afterCp <= -150) return { code: 'mate-to-losing', label: 'escapes the forced checkmate but remains under pressure', drop, gain };
+    return { code: 'saved-game', label: 'escapes a forced checkmate', drop, gain };
+  }
+  if (!beforeMateLoss && afterMateLoss) return { code: 'allows-mate', label: 'walks into a forced checkmate', drop, gain };
   if (beforeCp >= 250 && afterCp >= 250) return { code: 'stay-winning', label: 'keeps a winning edge', drop, gain };
   if (beforeCp >= 250 && Math.abs(afterCp) < 100) return { code: 'winning-to-equal', label: 'gives back a winning advantage', drop, gain };
   if (beforeCp >= 250 && afterCp <= -150) return { code: 'winning-to-lost', label: 'flips a winning game into a lost one', drop, gain };
@@ -377,6 +396,8 @@ export function classifyEvalShift({ beforeCp = null, afterCp = null, type = '' }
   if (Math.abs(beforeCp) < 80 && afterCp <= -150) return { code: 'equal-to-losing', label: 'tips a balanced position against you', drop, gain };
   if (beforeCp <= -150 && afterCp >= -50) return { code: 'saved-game', label: 'drags a tough position back toward equality', drop, gain };
   if (beforeCp <= -250 && afterCp <= -250 && type === 'best') return { code: 'best-defense', label: 'puts up the toughest resistance available', drop, gain };
+  if (drop >= 1500) return { code: 'eval-drop', label: 'drops a decisive advantage', drop, gain };
+  if (gain >= 1500) return { code: 'eval-gain', label: 'gains a decisive advantage', drop, gain };
   if (drop >= 100) return { code: 'eval-drop', label: `drops ${formatPawnDelta(drop)}`, drop, gain };
   if (gain >= 100) return { code: 'eval-gain', label: `gains ${formatPawnDelta(gain)}`, drop, gain };
   return { code: 'steady', label: 'keeps the balance steady', drop, gain };
@@ -442,7 +463,8 @@ export function comparePositions({
   records = [],
   index = -1,
   bestUci = '',
-  replyMove = null
+  replyMove = null,
+  mateBefore = null
 } = {}) {
   if (!chessBefore || !chessAfter || !move) {
     return {
@@ -513,13 +535,14 @@ export function comparePositions({
     : null;
 
   const isRimFile = move.to && (move.to[0] === 'a' || move.to[0] === 'h');
-  const knightOnRim = Boolean(move.piece === 'n' && isRimFile && !move.captured && !chessAfter.isCheck());
+  const knightOnRim = Boolean(move.piece === 'n' && isRimFile && !knightOutpost && !move.captured && !chessAfter.isCheck());
 
-  const rookOpenFile = move.piece === 'r' && factsAfter.openFiles.includes(move.to[0]) && move.from[0] !== move.to[0]
+  const rookOpenFile = move.piece === 'r' && move.from && move.to && factsAfter.openFiles.includes(move.to[0]) && move.from[0] !== move.to[0]
     ? { file: move.to[0] }
     : null;
 
   const rookHalfOpenFile = move.piece === 'r'
+    && move.from && move.to
     && !rookOpenFile
     && (factsAfter.halfOpenFiles[color] || []).includes(move.to[0])
     && move.from[0] !== move.to[0]
@@ -691,7 +714,7 @@ export function comparePositions({
 
   const stalemateTrap = Boolean(
     chessAfter.isStalemate()
-    && (beforeCp !== null && beforeCp >= 250)
+    && ((beforeCp !== null && beforeCp >= 250) || (Number.isFinite(mateBefore) && mateBefore > 0))
   );
 
   const drawByRepetition = Boolean(chessAfter.isDraw() && !chessAfter.isStalemate() && !chessAfter.isCheckmate());
@@ -725,6 +748,7 @@ export function comparePositions({
   const pawnMajority = move.piece === 'p' ? detectPawnMajority(factsAfter, color) : null;
   const enemyChecksBefore = (() => {
     try {
+      if (chessBefore.inCheck()) return 0;
       const parts = chessBefore.fen().split(' ');
       parts[1] = enemy;
       parts[3] = '-';
@@ -742,7 +766,8 @@ export function comparePositions({
     }
   })();
   const prophylaxis = Boolean(
-    !move.captured
+    !chessBefore.inCheck()
+    && !move.captured
     && !chessAfter.isCheck()
     && ['best', 'great', 'only-move'].includes(type)
     && enemyChecksBefore >= 2
@@ -802,7 +827,7 @@ export function comparePositions({
   // coach follow-ups (strictly grounded in real counts and squares).
   const summaryNotes = [];
   if (bishopPairGained && factsAfter.bishopPair[color]) {
-    summaryNotes.push(`${sideName(color)} now holds the bishop pair.`);
+    summaryNotes.push('You now hold the bishop pair.');
   }
   if (createsPassedPawn) {
     summaryNotes.push(`Creates a passed pawn on ${createsPassedPawn.square}.`);
@@ -819,7 +844,7 @@ export function comparePositions({
     summaryNotes.push('Connects both rooks cleanly.');
   }
   if (damagesKingShield) {
-    summaryNotes.push(`Weakens the pawn shield around the ${sideName(color).toLowerCase()} king.`);
+    summaryNotes.push('Weakens the pawn shield around your king.');
   }
   if (doublesOwnPawns) {
     summaryNotes.push(`Doubles your pawns on the ${doublesOwnPawns.file}-file.`);

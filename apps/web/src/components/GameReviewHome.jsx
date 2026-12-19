@@ -146,7 +146,7 @@ function reviewAccuracy(review, color) {
 }
 
 export function GameReviewHome({
-  pgn = '', library = [], games = [], accounts = [], accountSync = null, gameImport: sharedGameImport = null, initialGameKey = '',
+  pgn = '', library = [], games = [], accounts = [], accountSync = null, connectedProfile = null, onLoadOlderGames = null, gameImport: sharedGameImport = null, initialGameKey = '',
   message = '', busy = false, batchBusy = false, batchStatus = null, onReview, onReviewBatch, onCancelBatch,
   onOpenReview, onAddGames, onRemoveGame, onOpenAccountSettings
 }) {
@@ -185,6 +185,7 @@ export function GameReviewHome({
   const [dropOverlay, setDropOverlay] = useState(false);
   const [notice, setNotice] = useState('');
   const [syncFeedback, setSyncFeedback] = useState('');
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [pendingRemoveGame, setPendingRemoveGame] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -585,6 +586,30 @@ export function GameReviewHome({
     if (games.length) return 'saved on this device';
     return accounts.length ? 'waiting to sync' : 'add a PGN or connect an account';
   })();
+  const canLoadOlder = Boolean(
+    onLoadOlderGames
+    && ((connectedProfile && !connectedProfile.isDemo && ['chesscom', 'lichess'].includes(String(connectedProfile.provider || '').toLowerCase()) && connectedProfile.username)
+      || accounts.length > 0)
+  );
+  const handleLoadOlderGames = async () => {
+    if (!canLoadOlder || loadingOlder) return;
+    setLoadingOlder(true);
+    setSyncFeedback('Loading older games…');
+    try {
+      const result = await onLoadOlderGames();
+      if (result?.ok && result.added > 0) {
+        setSyncFeedback(`Loaded ${result.added} older game${result.added === 1 ? '' : 's'}.`);
+      } else if (result?.ok) {
+        setSyncFeedback('No older games found.');
+      } else {
+        setSyncFeedback(result?.error || 'Could not load older games right now.');
+      }
+    } catch (err) {
+      setSyncFeedback(friendlyErrorMessage(err, 'Could not load older games right now.'));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
   const countLabel = `${games.length} game${games.length === 1 ? '' : 's'} · ${syncText}`;
 
   const showNoAccounts = accounts.length === 0;
@@ -649,6 +674,19 @@ export function GameReviewHome({
                 Full resync
               </button>
             </>
+          )}
+          {canLoadOlder && (
+            <button
+              className="gr-sync gr-sync-secondary"
+              type="button"
+              data-testid="gr-load-older"
+              onClick={() => { void handleLoadOlderGames(); }}
+              disabled={loadingOlder || gameImport.syncing || !gameImport.online}
+              title={!gameImport.online ? 'You are offline.' : 'Load older games from your account archive'}
+            >
+              {loadingOlder ? <Loader2 className="gr-spin" size={14} aria-hidden="true" /> : null}
+              Load older
+            </button>
           )}
           {isPhone && (
             <button
@@ -1017,7 +1055,7 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
             <small>
               <span className="gr-game-opening" title={game.opening}>{game.opening}</span>
               <span className="gr-game-meta" title={`${game.timeControlLabel} · ${game.dateLabel} · ${account}`}>
-                {game.opponentRating || 'Unrated'} · {game.dateLabel}
+                {game.opponentRating || 'Unrated'} · {game.dateLabel}{saved ? '' : ' · Unreviewed'}
               </span>
             </small>
           </span>

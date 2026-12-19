@@ -51,7 +51,7 @@ function safeFen(candidate, fallback = START_FEN) {
 // icons (sparkles for brilliant, flame for great, star for best, and so on).
 // Each renders as an SVG inside a circular badge colored by the existing
 // --clr-* move-quality tokens; one map feeds the summary, move list and board.
-export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
+export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, connectedProfile = null, onLoadOlderGames = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
   if (busy && reviewingGame?.pgn) return <ReviewWorkspaceLayout><ReviewLaunching game={reviewingGame} progress={reviewProgress} onCancel={onCancelReview} /></ReviewWorkspaceLayout>;
   if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onImmersivePlyChange={onImmersivePlyChange} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
   return <ReviewWorkspaceLayout><GameReviewHome
@@ -60,6 +60,8 @@ export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersi
     games={games}
     accounts={ratingAccounts}
     accountSync={accountSync}
+    connectedProfile={connectedProfile}
+    onLoadOlderGames={onLoadOlderGames}
     gameImport={gameImport}
     busy={busy}
     batchBusy={batchBusy}

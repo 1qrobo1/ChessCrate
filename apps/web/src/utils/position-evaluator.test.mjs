@@ -24,7 +24,8 @@ function evalMove(fen, san, extra = {}) {
     records: extra.records ?? [],
     index: extra.index ?? -1,
     bestUci: extra.bestUci ?? '',
-    replyMove: extra.replyMove ?? null
+    replyMove: extra.replyMove ?? null,
+    mateBefore: extra.mateBefore ?? null
   });
 }
 
@@ -111,3 +112,42 @@ test('classifyEvalShift translates score swings into plain player-friendly phras
   }, 'Great move on the d-file!', 1);
   assert.equal(note, 'Claims the open d-file.');
 });
+
+test('adversarial edge cases: same-color bishops, rim outpost, in-check prophylaxis, mate-proxy shifts, and pluralization', () => {
+  // Two dark-squared bishops (b2 and c3) must NOT count as the bishop pair
+  const sameColorBishops = evaluatePositionSnapshot('4k3/8/8/8/8/2B5/1B6/4K3 w - - 0 40');
+  assert.equal(sameColorBishops.facts.bishopPair.w, false);
+
+  // Protected knight landing on a5/h5 outpost must NOT also be flagged knightOnRim
+  const rimOutpost = evalMove('4k3/8/8/8/1P6/1N6/8/4K3 w - - 0 30', 'Na5', { type: 'good' });
+  assert.deepEqual(rimOutpost.signals.knightOutpost, { square: 'a5' });
+  assert.equal(rimOutpost.signals.knightOnRim, false);
+
+  // Escaping check must NOT trigger prophylaxis or an illegal FEN probe
+  const escapeCheck = evalMove('4k3/8/8/8/8/8/4r3/4K3 w - - 0 30', 'Kd1', { type: 'best', beforeCp: -500, afterCp: -500 });
+  assert.equal(escapeCheck.signals.prophylaxis, false);
+
+  // Stalemate blunder with only mateBefore (null beforeCp) still flags stalemateTrap
+  const mateStalemate = evalMove('7k/5Q2/8/6K1/8/8/8/8 w - - 0 60', 'Kg6', { beforeCp: null, afterCp: 0, mateBefore: 1, type: 'blunder' });
+  assert.equal(mateStalemate.signals.stalemateTrap, true);
+
+  // Mate-proxy shifts never report misleading "keeps a winning edge" or absurd pawn deltas
+  const mateDrop = classifyEvalShift({ beforeCp: 10000, afterCp: 300, type: 'blunder' });
+  assert.equal(mateDrop.code, 'mate-to-winning');
+  assert.match(mateDrop.label, /forced checkmate/i);
+  const mateGain = classifyEvalShift({ beforeCp: 300, afterCp: 10000, type: 'brilliant' });
+  assert.equal(mateGain.code, 'found-mate');
+  const hugeDrop = classifyEvalShift({ beforeCp: 1800, afterCp: 200, type: 'blunder' });
+  assert.doesNotMatch(hugeDrop.label, /\d+\.\d+ pawns/);
+
+  // Singular "pawn" when rounded delta is 1.0 (e.g. 102cp)
+  const onePawnDrop = classifyEvalShift({ beforeCp: 242, afterCp: 140, type: 'inaccuracy' });
+  assert.equal(onePawnDrop.label, 'drops 1.0 pawn');
+
+  // summaryNotes stay consistently 2nd-person (no White/Black third-person clash)
+  const pairGain = evalMove('4k3/1b6/8/8/3b4/8/2B2B2/3RK3 w - - 0 25', 'Rxd4');
+  assert.ok(pairGain.summaryNotes.includes('You now hold the bishop pair.'));
+  const shield = evalMove('r4rk1/ppp2ppp/8/8/8/8/PPP2PPP/R4RK1 w - - 0 15', 'g4', { type: 'inaccuracy' });
+  assert.ok(shield.summaryNotes.includes('Weakens the pawn shield around your king.'));
+});
+

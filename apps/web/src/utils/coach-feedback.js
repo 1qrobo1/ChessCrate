@@ -1498,7 +1498,11 @@ function pick(list, seed) {
 }
 
 function fillTemplate(template, vars) {
-  return String(template || '').replace(/\{(\w+)\}/g, (_, key) => (vars[key] !== undefined && vars[key] !== null ? String(vars[key]) : ''));
+  const filled = String(template || '').replace(/\{(\w+)\}/g, (_, key) => (vars[key] !== undefined && vars[key] !== null ? String(vars[key]) : ''));
+  return filled
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(^|[.!?]\s+)(the (?:engine's top choice|opponent's reply|last move)|this move|your previous move)\b/g, (_, prefix, phrase) => `${prefix}${phrase[0].toUpperCase()}${phrase.slice(1)}`);
 }
 
 function coordsOf(square) {
@@ -2179,7 +2183,9 @@ function buildForcedMateDetail(record, color, { isPositive, isCheckmate, mateAft
 }
 
 function moverCp(engine, fallbackCp, color) {
-  const raw = Number(engine?.rawCp ?? fallbackCp);
+  const candidate = engine?.rawCp ?? fallbackCp;
+  if (candidate === null || candidate === undefined || candidate === '') return null;
+  const raw = Number(candidate);
   if (!Number.isFinite(raw)) return null;
   return color === 'b' ? -raw : raw;
 }
@@ -2272,7 +2278,8 @@ export function detectMoveMotifs(record, context = {}) {
     records,
     index,
     bestUci,
-    replyMove: replyPlay?.move || null
+    replyMove: replyPlay?.move || null,
+    mateBefore
   });
 
   // Fork conversion sequence: mover's prior move (`prev2Rec`) landed a fork and
@@ -2474,7 +2481,7 @@ export function detectMoveMotifs(record, context = {}) {
   return {
     type,
     color,
-    san: record.san || '',
+    san: record.san || move?.san || '',
     prevSan: prevRec?.san || '',
     prev2San: prev2Rec?.san || '',
     bestSan: sameAsBest ? '' : bestSan,
@@ -2565,7 +2572,7 @@ function generateCoachFeedbackRaw(record, context = {}) {
   const pvNote = formatPvHint(record, context.records, context.index);
   const replyNote = m.replySan ? ` with ${m.replySan}` : '';
   const vars = {
-    san: m.san,
+    san: m.san || 'this move',
     opponent: m.color === 'w' ? 'Black' : 'White',
     prevSan: m.prevSan || 'the last move',
     prev2San: m.prev2San || 'your previous move',
@@ -3697,7 +3704,7 @@ function generateCoachFeedbackRaw(record, context = {}) {
     return enrich('blunder', '', pick(COACH_FEEDBACK_DATASET.blunder.headlines, seed), pick(COACH_FEEDBACK_DATASET.blunder.followups, seed2));
   }
 
-  return build('played', '', `${m.san} was played.`, m.bestSan ? `Compare this with ${m.bestSan}.` : '');
+  return build('played', '', `${m.san || 'This move'} was played.`, m.bestSan ? `Compare this with ${m.bestSan}.` : '');
 }
 
 // Public entry point: runs the detector/templates above, then rewrites any

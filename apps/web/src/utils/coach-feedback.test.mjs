@@ -484,3 +484,47 @@ test('coach feedback leverages position evaluator for outposts, open files, king
   assert.match(pairFb.headline, /bishop pair/i);
 });
 
+test('coach feedback handles malformed records, missing SAN, mate-to-stalemate, and fallback capitalization cleanly', () => {
+  // Empty record produces grammatically complete copy (never "was played.")
+  const emptyFb = generateCoachFeedback({});
+  assert.match(emptyFb.headline, /^This move was played\.$/);
+  assert.doesNotMatch(emptyFb.summary, /\b(undefined|null|NaN|Infinity)\b/i);
+
+  // Missing san recovers algebraic notation from prevFen + uci
+  const missingSanFb = generateCoachFeedback({
+    prevFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    uci: 'e2e4',
+    color: 'w',
+    classification: { type: 'inaccuracy', bestMove: 'd4', bestMoveUci: 'd2d4' }
+  });
+  assert.match(missingSanFb.headline, /\be4\b/);
+  assert.doesNotMatch(missingSanFb.headline, /^is /);
+
+  // Stalemate blunder with mateBefore but missing rawCp still fires stalemate-trap
+  const staleRec = recordFromMove('7k/5Q2/8/6K1/8/8/8/8 w - - 0 60', 'Kg6', {
+    classification: { type: 'blunder', bestMove: 'Kf6', bestMoveUci: 'g5f6' },
+    engineBefore: { mate: 1, rawCp: null },
+    engineAfter: { rawCp: 0 }
+  });
+  const staleFb = generateCoachFeedback(staleRec);
+  assert.equal(staleFb.motif, 'stalemate-trap');
+
+  // Missed mate with empty bestMove capitalizes "The engine's top choice" at sentence start
+  const missedMateFb = generateCoachFeedback(
+    recordFromMove('4k3/8/8/8/8/8/4R3/4K3 w - - 0 40', 'Kd2', {
+      classification: { type: 'blunder' },
+      engineBefore: { mate: 3, rawCp: 10000 },
+      engineAfter: { mate: null, rawCp: 300 }
+    })
+  );
+  assert.doesNotMatch(missedMateFb.followup, /^the engine's top choice/);
+
+  // Same-color promoted bishops never emit a bishop-pair claim
+  const sameColorFb = generateCoachFeedback(
+    recordFromMove('4k3/8/8/8/8/2B5/1B6/4K3 w - - 0 40', 'Kd2', {
+      classification: { type: 'good' }
+    })
+  );
+  assert.doesNotMatch(sameColorFb.summary, /bishop pair/i);
+});

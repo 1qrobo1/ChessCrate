@@ -34,12 +34,14 @@ import {
   WARMUP_INTERMISSION_PUZZLES,
   buildPersonalDiagnosis
 } from '../state/account-onboarding.js';
-import { backgroundReviewQueue } from '../state/background-review-queue.js';
+import {
+  DEFAULT_ACCOUNT_FETCH_LIMIT,
+  DEFAULT_AUTO_REVIEW_LIMIT,
+  backgroundReviewQueue
+} from '../state/background-review-queue.js';
 import { createOnboardingDemoGames } from '../data/demo-game.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 import './account-onboarding.css';
-
-const ONBOARDING_IMPORT_LIMIT = 6;
 
 function formatOpponentName(puzzle, username) {
   const meta = puzzle?.gameMeta || {};
@@ -65,6 +67,7 @@ function formatBlunderPrompt(puzzle, username) {
 
 export function AccountOnboarding({
   library = [],
+  onAddGames,
   onProfileConnected,
   onComplete,
   onSkip,
@@ -219,7 +222,8 @@ export function AccountOnboarding({
       const result = await backgroundReviewQueue.importAndEnqueue({
         provider,
         username: trimmed,
-        limit: ONBOARDING_IMPORT_LIMIT,
+        limit: DEFAULT_ACCOUNT_FETCH_LIMIT,
+        autoReviewLimit: DEFAULT_AUTO_REVIEW_LIMIT,
         autoStart: true
       });
       if (!result?.games?.length) {
@@ -227,6 +231,7 @@ export function AccountOnboarding({
         setConnecting(false);
         return;
       }
+      onAddGames?.(result.games);
       setConnecting(false);
       launchIntermission({ ...profileMeta, importedCount: result.games.length });
     } catch (err) {
@@ -335,7 +340,7 @@ export function AccountOnboarding({
   const progressPct = batchTotal > 0
     ? Math.min(100, Math.round(((queueStatus.completed || 0) / batchTotal) * 100))
     : 10;
-  const activeGameNum = Math.min(batchTotal || ONBOARDING_IMPORT_LIMIT, (queueStatus.completed || 0) + (queueStatus.pending > 0 ? 1 : 0));
+  const activeGameNum = Math.min(batchTotal || DEFAULT_AUTO_REVIEW_LIMIT, (queueStatus.completed || 0) + (queueStatus.pending > 0 ? 1 : 0));
 
   const orientation = useMemo(() => {
     const base = activePuzzle?.playerColor === 'b' ? 'b' : 'w';
@@ -398,7 +403,7 @@ export function AccountOnboarding({
         <div className="occ-onboarding-connect-grid">
           <BentoCard
             title="Connect Chess.com or Lichess"
-            subtitle="Fetches your 6 most recent games and reviews them locally."
+            subtitle="Imports up to 100 recent games and auto-reviews the latest 6 locally."
             className="occ-onboarding-connect-card"
           >
             <form className="occ-onboarding-form" onSubmit={handleConnectSubmit}>
@@ -521,7 +526,7 @@ export function AccountOnboarding({
                 )}
                 <span data-testid="onboarding-progress-text">
                   {queueStatus.pending > 0 || queueStatus.state === 'running'
-                    ? `Reviewing game ${activeGameNum} of ${batchTotal || ONBOARDING_IMPORT_LIMIT}…`
+                    ? `Reviewing game ${activeGameNum} of ${batchTotal || DEFAULT_AUTO_REVIEW_LIMIT}…`
                     : `Reviewed ${queueStatus.completed} of ${batchTotal || queueStatus.completed} games`}
                   {' • '}
                   <strong>{liveBlunders.length}</strong> {liveBlunders.length === 1 ? 'blunder' : 'blunders'} found
@@ -663,7 +668,7 @@ export function AccountOnboarding({
                     </div>
                     <div>
                       <span>Reviewed</span>
-                      <strong>{queueStatus.completed}/{batchTotal || ONBOARDING_IMPORT_LIMIT}</strong>
+                      <strong>{queueStatus.completed}/{batchTotal || DEFAULT_AUTO_REVIEW_LIMIT}</strong>
                     </div>
                   </div>
                 </RailSection>

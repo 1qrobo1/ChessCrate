@@ -268,7 +268,7 @@ function libraryGameSource(game) {
   return `${game?.providerName || game?.provider || 'Imported'}${game?.username ? ` · ${game.username}` : ''}`;
 }
 
-export function LibraryPage({ library = [], games = [], puzzleReviews = [], loading, loadError, limit = 50, onLimitChange, onOpen, onOpenGame, onOpenReview, onDelete, onRemoveGame = null, onOpenInAnalysis = null, onOpenGameInAnalysis = null, onPracticeReview = null, onOpenPuzzleReview, onDeletePuzzleReview, onTrim }) {
+export function LibraryPage({ library = [], games = [], puzzleReviews = [], loading, loadError, limit = 50, onLimitChange, connectedProfile = null, onLoadOlderGames = null, onOpen, onOpenGame, onReviewGame = null, onOpenReview, onDelete, onRemoveGame = null, onOpenInAnalysis = null, onOpenGameInAnalysis = null, onPracticeReview = null, onOpenPuzzleReview, onDeletePuzzleReview, onTrim }) {
   const safeLibrary = useMemo(
     () => (Array.isArray(library) ? library : []).map(normalizeLibraryEntry).filter((item) => item?.review && Array.isArray(item.review.records)),
     [library]
@@ -304,6 +304,34 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
   const [pendingDelete, setPendingDelete] = useState(null);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'reviewed' | 'unreviewed' | 'puzzles'
   const [query, setQuery] = useState('');
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderStatus, setOlderStatus] = useState('');
+  const canLoadOlder = Boolean(
+    onLoadOlderGames
+    && connectedProfile
+    && !connectedProfile.isDemo
+    && ['chesscom', 'lichess'].includes(String(connectedProfile.provider || '').toLowerCase())
+    && connectedProfile.username
+  );
+  const handleLoadOlder = async () => {
+    if (!canLoadOlder || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderStatus('Loading older games…');
+    try {
+      const result = await onLoadOlderGames();
+      if (result?.ok && result.added > 0) {
+        setOlderStatus(`Loaded ${result.added} older game${result.added === 1 ? '' : 's'}.`);
+      } else if (result?.ok) {
+        setOlderStatus('No older games found.');
+      } else {
+        setOlderStatus(result?.error || 'Could not load older games right now.');
+      }
+    } catch (err) {
+      setOlderStatus(friendlyErrorMessage(err, 'Could not load older games right now.'));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
   const excess = limit > 0 ? Math.max(0, safeLibrary.length - limit) : 0;
   useEffect(() => { if (excess === 0) setConfirmTrim(false); }, [excess]);
   useEffect(() => { setPendingDelete(null); }, [query, filterTab, safeLibrary.length, safeGames.length]);
@@ -571,17 +599,17 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                         {platform && <PlatformIcon platform={platform} size={15} decorative />}
                         {game?.white || 'White'} vs {game?.black || 'Black'}
                       </strong>
-                      <span>{game?.moveNumber ?? 0} move{(game?.moveNumber ?? 0) === 1 ? '' : 's'} · {game?.timeControlLabel || 'Standard'} · {game?.dateLabel || 'Recent'} · {game?.opening || 'Opening'} · {libraryGameSource(game)} · Not reviewed</span>
+                      <span>{game?.moveNumber ?? 0} move{(game?.moveNumber ?? 0) === 1 ? '' : 's'} · {game?.timeControlLabel || 'Standard'} · {game?.dateLabel || 'Recent'} · {game?.opening || 'Opening'} · {libraryGameSource(game)} · Unreviewed</span>
                     </div>
                     <div className="button-row library-row-actions">
                       <button
                         type="button"
-                        className="secondary compact"
+                        className="primary compact"
                         data-testid="library-open-game-review"
-                        title="Open this game in Game Review"
-                        onClick={() => onOpenGame?.(game)}
+                        title="Review this game with Stockfish"
+                        onClick={() => (onReviewGame ? onReviewGame(game) : onOpenGame?.(game))}
                       >
-                        Open
+                        Review
                       </button>
                       {onOpenGameInAnalysis && (
                         <button
@@ -630,6 +658,25 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                 );
               })}
             </>
+          )}
+          {canLoadOlder && (
+            <div className="library-row" data-testid="library-load-older-row">
+              <div>
+                <strong>Older games</strong>
+                <span>{olderStatus || `Load more archived games from ${librarySourceLabel(connectedProfile.provider)} · ${connectedProfile.username}.`}</span>
+              </div>
+              <div className="button-row library-row-actions">
+                <button
+                  type="button"
+                  className="secondary compact"
+                  data-testid="library-load-older"
+                  disabled={loadingOlder}
+                  onClick={() => { void handleLoadOlder(); }}
+                >
+                  {loadingOlder ? 'Loading…' : 'Load older games'}
+                </button>
+              </div>
+            </div>
           )}
         </RailSection>
       )}

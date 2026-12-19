@@ -183,9 +183,18 @@ export function computeBoardFacts(fen) {
   const checks = legalMoves.filter((m) => String(m.san || '').includes('+') || String(m.san || '').includes('#')).length;
   const captures = legalMoves.filter((m) => Boolean(m.captured)).length;
   const quietMoves = legalMoves.length - checks - captures;
+  const bishopSquareColors = (color) => {
+    const colors = new Set();
+    for (const p of pieces) {
+      if (p.color === color && p.type === 'b') {
+        colors.add((fileIndex(p.square[0]) + Number(p.square[1]) - 1) % 2);
+      }
+    }
+    return colors.size;
+  };
   const bishopPair = {
-    w: counts.w.b === 2 && counts.b.b < 2,
-    b: counts.b.b === 2 && counts.w.b < 2
+    w: bishopSquareColors('w') === 2 && bishopSquareColors('b') < 2,
+    b: bishopSquareColors('b') === 2 && bishopSquareColors('w') < 2
   };
   let inCheck = false;
   let isCheckmate = false;

@@ -32,6 +32,8 @@ export const CORAL_THREAT_COLOR = '#FF7570';
 export const BEST_MOVE_COLOR = '#22C55E';
 export const BG_REVIEW_COMPLETE_EVENT = 'occ:background-review-game-complete';
 export const LIVE_BLUNDER_EVENT = 'occ:live-blunder-discovered';
+export const DEFAULT_ACCOUNT_FETCH_LIMIT = 100;
+export const DEFAULT_AUTO_REVIEW_LIMIT = 6;
 
 function parseUciSquares(uci) {
   const clean = String(uci || '').trim().toLowerCase();
@@ -180,16 +182,44 @@ export async function fetchRecentProviderGames(options = {}) {
   }
 }
 
+function toExcludeTokenSet(excludeKeys) {
+  const set = new Set();
+  if (!excludeKeys) return set;
+  const iter = excludeKeys instanceof Set ? excludeKeys : Array.isArray(excludeKeys) ? excludeKeys : [];
+  for (const item of iter) {
+    const token = String(item || '').trim();
+    if (token) set.add(token);
+  }
+  return set;
+}
+
+function isExcludedGame(parsed, rawUrl, rawId, provider, excludeSet) {
+  if (!excludeSet.size) return false;
+  const tokens = [
+    parsed?.key,
+    parsed?.sourceKey,
+    rawUrl,
+    rawId,
+    rawId ? `${provider}:${rawId}` : '',
+    rawUrl ? `${provider}:${rawUrl}` : ''
+  ];
+  return tokens.some((token) => token && excludeSet.has(String(token).trim()));
+}
+
 async function fetchRecentProviderGamesRaw({
   provider,
   username,
-  limit = 10,
+  limit = DEFAULT_ACCOUNT_FETCH_LIMIT,
+  beforeTimestamp = 0,
+  excludeKeys = null,
   signal,
   fetchImpl = globalThis.fetch
 } = {}) {
   const cleanProvider = normalizeProvider(provider);
   const cleanUser = String(username || '').trim();
-  const cap = Math.max(1, Math.min(100, Math.floor(Number(limit) || 10)));
+  const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || DEFAULT_ACCOUNT_FETCH_LIMIT)));
+  const beforeMs = Number(beforeTimestamp) > 0 ? Number(beforeTimestamp) : 0;
+  const excludeSet = toExcludeTokenSet(excludeKeys);
   if (!cleanUser) throw new Error('Username is required to import games.');
   if (typeof fetchImpl !== 'function') throw new Error('Fetch API is unavailable.');
 
@@ -209,24 +239,48 @@ async function fetchRecentProviderGamesRaw({
     catch (_error) { throw new Error('Chess.com returned an unexpected response. Check your connection and try again.'); }
     const urls = Array.isArray(archivesJson?.archives) ? [...archivesJson.archives].reverse() : [];
     const collected = [];
+    const seen = new Set();
     for (const archiveUrl of urls) {
       if (collected.length >= cap) break;
+      if (beforeMs > 0) {
+        const match = String(archiveUrl || '').match(/\/(\d{4})\/(\d{2})$/);
+        if (match) {
+          const monthStartMs = Date.UTC(Number(match[1]), Number(match[2]) - 1, 1);
+          if (monthStartMs > beforeMs + 86_400_000) continue;
+        }
+      }
       const monthRes = await fetchImpl(archiveUrl, { headers: { Accept: 'application/json' }, signal });
       if (!monthRes.ok) continue;
       let monthJson;
       try { monthJson = await monthRes.json(); }
       catch (_error) { continue; }
-      const monthGames = Array.isArray(monthJson?.games) ? [...monthJson.games].reverse() : [];
+      const monthGames = (Array.isArray(monthJson?.games) ? [...monthJson.games] : [])
+        .sort((a, b) => (Number(b?.end_time) || 0) - (Number(a?.end_time) || 0));
       for (const g of monthGames) {
         if (collected.length >= cap) break;
         if (!g?.pgn || (g.rules && g.rules !== 'chess')) continue;
-        const parsed = gameFromPgn(g.pgn, {
-          provider: 'chesscom',
-          username: cleanUser,
-          externalId: g.uuid || g.url || '',
-          url: g.url || ''
-        });
-        if (parsed) collected.push(parsed);
+        const endTime = Number(g.end_time) > 0 ? Number(g.end_time) * 1000 : null;
+        if (beforeMs > 0 && endTime && endTime > beforeMs) continue;
+        const rawUrl = String(g.url || '').trim();
+        const rawId = String(g.uuid || rawUrl || '').trim();
+        let parsed;
+        try {
+          parsed = gameFromPgn(g.pgn, {
+            provider: 'chesscom',
+            username: cleanUser,
+            externalId: rawId,
+            url: rawUrl,
+            endTime,
+            white: g.white?.username,
+            black: g.black?.username
+          });
+        } catch (_err) {
+          continue;
+        }
+        if (!parsed) continue;
+        if (seen.has(parsed.sourceKey) || isExcludedGame(parsed, rawUrl, rawId, 'chesscom', excludeSet)) continue;
+        seen.add(parsed.sourceKey);
+        collected.push(parsed);
       }
     }
     return collected;
@@ -234,7 +288,8 @@ async function fetchRecentProviderGamesRaw({
 
   if (cleanProvider === 'lichess') {
     const encoded = encodeURIComponent(cleanUser);
-    const url = `https://lichess.org/api/games/user/${encoded}?max=${cap}&pgnInJson=true&opening=true&clocks=true`;
+    const untilQuery = beforeMs > 0 ? `&until=${Math.floor(beforeMs)}` : '';
+    const url = `https://lichess.org/api/games/user/${encoded}?max=${cap}&pgnInJson=true&opening=true&clocks=true${untilQuery}`;
     const res = await fetchImpl(url, {
       headers: { Accept: 'application/x-ndjson' },
       signal
@@ -247,19 +302,29 @@ async function fetchRecentProviderGamesRaw({
     const body = await res.text();
     const lines = body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const collected = [];
+    const seen = new Set();
     for (const line of lines) {
       if (collected.length >= cap) break;
       try {
         const g = JSON.parse(line);
         if (!g?.pgn || (g.variant && g.variant !== 'standard')) continue;
-        const gameUrl = g.id ? `https://lichess.org/${encodeURIComponent(g.id)}` : '';
+        const endTime = Number(g.lastMoveAt || g.createdAt) || null;
+        if (beforeMs > 0 && endTime && endTime > beforeMs) continue;
+        const rawId = String(g.id || '').trim();
+        const gameUrl = rawId ? `https://lichess.org/${encodeURIComponent(rawId)}` : '';
         const parsed = gameFromPgn(g.pgn, {
           provider: 'lichess',
           username: cleanUser,
-          externalId: g.id || '',
-          url: gameUrl
+          externalId: rawId,
+          url: gameUrl,
+          endTime,
+          white: g.players?.white?.user?.name,
+          black: g.players?.black?.user?.name
         });
-        if (parsed) collected.push(parsed);
+        if (!parsed) continue;
+        if (seen.has(parsed.sourceKey) || isExcludedGame(parsed, gameUrl, rawId, 'lichess', excludeSet)) continue;
+        seen.add(parsed.sourceKey);
+        collected.push(parsed);
       } catch (_err) { /* ignore malformed NDJSON line */ }
     }
     return collected;
@@ -443,12 +508,37 @@ export function persistCompletedReviewToUnifiedStore(game, review) {
   return entry;
 }
 
+export function persistImportedGamesToUnifiedStore(incomingGames = []) {
+  const list = Array.isArray(incomingGames) ? incomingGames.filter(Boolean) : [];
+  if (!list.length) return [];
+  const merged = mergeGames(readStoredGames(), list);
+  persistGames(merged);
+  return merged;
+}
+
+function defaultReviewedKeys() {
+  const library = normalizeLibrary(readStoredLibrary());
+  const keys = new Set();
+  for (const entry of library) {
+    if (entry?.sourceKey) keys.add(entry.sourceKey);
+    else if (entry?.review?.pgn) {
+      try {
+        const key = pgnKey(entry.review.pgn);
+        if (key) keys.add(key);
+      } catch (_err) { /* ignore malformed PGN */ }
+    }
+  }
+  return keys;
+}
+
 export function createBackgroundReviewQueue({
   storage = null,
   pool = clientEnginePool,
   positionCache = reviewPositionCache,
   reviewGameFn = reviewGameInClient,
   persistResultFn = persistCompletedReviewToUnifiedStore,
+  persistGamesFn = persistImportedGamesToUnifiedStore,
+  getReviewedKeysFn = defaultReviewedKeys,
   fetchGamesFn = fetchRecentProviderGames,
   yieldFn = yieldToUiThread
 } = {}) {
@@ -591,23 +681,45 @@ export function createBackgroundReviewQueue({
   const importAndEnqueue = async ({
     provider,
     username,
-    limit = 10,
+    limit = DEFAULT_ACCOUNT_FETCH_LIMIT,
+    autoReviewLimit = DEFAULT_AUTO_REVIEW_LIMIT,
+    enqueueLimit,
     depth = null,
     fastMode = false,
     classifierProfile = null,
     autoStart = true,
     signal
   } = {}) => {
-    const fetched = await fetchGamesFn({ provider, username, limit, signal });
-    const enqueued = await enqueueGames(fetched, {
-      provider,
-      username,
-      depth,
-      fastMode,
-      classifierProfile,
-      autoStart
+    const fetchLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || DEFAULT_ACCOUNT_FETCH_LIMIT)));
+    const rawReviewLimit = enqueueLimit !== undefined ? enqueueLimit : autoReviewLimit;
+    const reviewLimit = Math.max(0, Math.floor(Number(rawReviewLimit ?? DEFAULT_AUTO_REVIEW_LIMIT)));
+    const fetched = await fetchGamesFn({ provider, username, limit: fetchLimit, signal });
+    if (fetched.length && typeof persistGamesFn === 'function') {
+      persistGamesFn(fetched);
+    }
+    const reviewedKeys = new Set(typeof getReviewedKeysFn === 'function' ? (getReviewedKeysFn() || []) : []);
+    const unreviewed = fetched.filter((game) => {
+      const key = game?.sourceKey || (game?.pgn ? pgnKey(game.pgn) : '');
+      return !key || !reviewedKeys.has(key);
     });
-    return { fetchedCount: fetched.length, enqueuedCount: enqueued.length, games: fetched };
+    const toEnqueue = reviewLimit > 0 ? unreviewed.slice(0, reviewLimit) : [];
+    const enqueued = toEnqueue.length
+      ? await enqueueGames(toEnqueue, {
+          provider,
+          username,
+          depth,
+          fastMode,
+          classifierProfile,
+          autoStart
+        })
+      : [];
+    return {
+      fetchedCount: fetched.length,
+      enqueuedCount: enqueued.length,
+      unreviewedCount: Math.max(0, unreviewed.length - enqueued.length),
+      games: fetched,
+      enqueuedGames: toEnqueue
+    };
   };
 
   const nextPendingJob = () => {
