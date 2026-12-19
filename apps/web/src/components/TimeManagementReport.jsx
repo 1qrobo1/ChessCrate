@@ -73,7 +73,7 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
     localTimed.length
       ? `${effectiveUser} · ${localTimed.length} locally reviewed games with clock data`
       : (isDemoProfile
-          ? `Demo profile · ${effectiveUser} · Sample Clock Profile (demo games have no clock data)`
+          ? `Demo profile · ${effectiveUser} · Sample Clock Profile (${sourceGames.length} sample games with clock data)`
           : (connectedProfile?.username
               ? `Connected as ${connectedProfile.username} · Sample Clock Profile (click Analyze Clocks to fetch timed games)`
               : 'Sample Clock Profile (enter a Lichess or Chess.com username above)'))
@@ -230,7 +230,7 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
       className="occ-drill-page occ-pacing-page"
       testId="time-management-page"
       eyebrow={<><Clock size={13} aria-hidden="true" /> Time Management</>}
-      title="Pacing"
+      title="Clock & Pacing"
     >
       {library.length === 0 && games.length === 0 && onLoadDemoGames && (
         <div className="occ-empty-demo-strip" data-testid="pacing-empty-demo">
@@ -290,14 +290,14 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
           tone={report.timeTroublePct >= 35 ? 'danger' : 'default'}
         />
         <MetricTile
-          label="Scramble vs Normal Win%"
+          label="Scramble Win%"
           value={`${report.timeTroubleWinPct}% / ${report.normalClockWinPct}%`}
           sub={`${report.flagLosses} flag loss${report.flagLosses === 1 ? '' : 'es'}`}
         />
       </div>
 
       <div className="occ-two-col-grid">
-        <BentoCard className="occ-report-card" eyebrow="Clock Spend by Phase" title="Seconds per Move">
+        <BentoCard className="occ-report-card" eyebrow="Clock Spent by Phase" title="Seconds per Move">
           <div className="occ-bar-list">
             {[
               { label: 'Opening (Moves 1–10)', val: report.avgOpening },
@@ -336,7 +336,7 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
 
         <BentoCard
           className="occ-report-card"
-          eyebrow={<><Zap size={12} aria-hidden="true" /> Deterministic Coaching Takeaways</>}
+          eyebrow={<><Zap size={12} aria-hidden="true" /> Coaching Takeaways</>}
           title="Time Management Insights"
         >
           <ul className="occ-insight-list">

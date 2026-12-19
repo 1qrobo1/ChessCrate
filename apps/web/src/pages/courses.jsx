@@ -126,7 +126,7 @@ export function CoursesPage({ library = [], accountSync, onNavigate, onOpenRevie
         ? `${conversions.length} winning position${conversions.length === 1 ? '' : 's'} where your advantage slipped. Practice closing them cleanly with Stockfish.`
         : 'No slipped winning positions yet.',
       available: conversions.length > 0,
-      cta: conversions.length ? 'Practice conversions' : 'Open Blunder Shield',
+      cta: conversions.length ? 'Practice conversions' : 'Open Blunder Fix',
       route: conversions.length ? 'conversion' : 'shield'
     }
   ];

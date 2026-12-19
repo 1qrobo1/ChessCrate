@@ -67,6 +67,35 @@ function hydrateCuratedCourse(course) {
 
 const GUIDED_COURSES = CURATED_OPENING_COURSES.map(hydrateCuratedCourse);
 
+// Restore the open course/chapter from ?opening=<id> after a full reload. The
+// opening detail only owns this parameter on the trainer tab; OpeningGuide has
+// its own guide slugs under ?tab=guide.
+
+function resolveOpeningFromUrl(search, importedOpenings = []) {
+  try {
+    const params = new URLSearchParams(search || '');
+    const tab = params.get('tab');
+    if (tab && tab !== 'trainer') return null;
+    const openingId = String(params.get('opening') || '').trim();
+    if (!openingId) return null;
+    return GUIDED_COURSES.find((course) => course.id === openingId || course.slug === openingId)
+      || (Array.isArray(importedOpenings) ? importedOpenings.find((line) => line?.id === openingId) : null)
+      || null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function writeOpeningUrl(opening) {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    if (opening?.id) url.searchParams.set('opening', String(opening.id));
+    else url.searchParams.delete('opening');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch (_error) { /* Keep the trainer usable if history updates are restricted. */ }
+}
+
 function moveNumberPrefix(stepIndex, move) {
   const num = Math.floor(stepIndex / 2) + 1;
   return move?.color === 'b' ? `${num}...` : `${num}.`;
@@ -201,7 +230,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   const [studyError, setStudyError] = useState('');
   const [studyNotice, setStudyNotice] = useState('');
   const [importingStudy, setImportingStudy] = useState('');
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() => resolveOpeningFromUrl(window.location.search, readImportedOpenings()));
   const [step, setStep] = useState(0);
   const [trainerMode, setTrainerMode] = useState('learn');
   const [studentColor, setStudentColor] = useState('w');
@@ -337,6 +366,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   const openOpeningCourse = (opening) => {
     trainerRequest.current?.abort();
     setSelected(opening);
+    writeOpeningUrl(opening);
     setStudentColor(opening.preferredColor || 'w');
     setOpeningError('');
     resetLesson();
@@ -590,7 +620,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
         <>
           <section className="opening-selected-head">
             <div>
-              <button className="ghost compact" onClick={() => { trainerRequest.current?.abort(); setSelected(null); resetLesson(); }}>← Opening library</button>
+              <button className="ghost compact" onClick={() => { trainerRequest.current?.abort(); setSelected(null); writeOpeningUrl(null); resetLesson(); }}>← Opening library</button>
               <span className="eyebrow">{selected.builtIn ? `Guided course · ${selected.variation}` : `Lichess study · ${selected.lichessStudyName}`}</span>
               <h1>{selected.name}</h1>
               <p>
@@ -859,6 +889,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                         className="secondary compact"
                         onClick={() => {
                           setSelected(course);
+                          writeOpeningUrl(course);
                           setStudentColor(course.preferredColor || 'w');
                           setTrainerMode('practice');
                           setPracticeStarted(false);

@@ -6,7 +6,7 @@ export const PUZZLE_HUB_TABS = Object.freeze([
   { id: 'mate', label: 'Mate Drill' },
   { id: 'quiet', label: 'Quiet Moves' },
   { id: 'storm', label: 'Intuition Storm' },
-  { id: 'shield', label: 'Blunder Shield' }
+  { id: 'shield', label: 'Blunder Fix' }
 ]);
 
 export function PuzzleHubTabs({ activeId = 'tactics', onChange = null }) {

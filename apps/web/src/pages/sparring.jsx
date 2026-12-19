@@ -816,7 +816,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
       : 'Matched';
 
   return (
-    <BoardPageLayout className="sparring-layout" eyebrow="Practice" title="Sparring">
+    <BoardPageLayout className="sparring-layout" eyebrow="Practice" title="Play vs Bot">
     <div className="sp-screen" data-testid="sparring-page">
       <div className="sp-roster-shell">
         <FilterBar

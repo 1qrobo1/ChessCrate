@@ -258,6 +258,29 @@ function App() {
   const [libraryLimit, setLibraryLimit] = useState(readLibraryLimit);
   const libraryRef = useRef(library);
   libraryRef.current = library;
+
+  // Resolve a saved review to the stable URL key shared by /review and
+  // /immersive-review deep links.
+  const reviewGameKeyFor = (targetReview = review, targetGame = reviewingGame) => {
+    const targetPgn = targetReview?.pgn || '';
+    if (targetPgn) {
+      const libraryItem = libraryRef.current.find((item) => item?.review === targetReview || item?.review?.pgn === targetPgn);
+      if (libraryItem) {
+        if (libraryItem.sourceKey) return libraryItem.sourceKey;
+        if (libraryItem.key) return libraryItem.key;
+        if (libraryItem.id !== undefined && libraryItem.id !== null) return String(libraryItem.id);
+      }
+    }
+    if (targetGame?.key) return targetGame.key;
+    if (targetGame?.sourceKey) return targetGame.sourceKey;
+    if (targetPgn) {
+      const gameItem = (Array.isArray(games) ? games : []).find((item) => item?.pgn === targetPgn);
+      if (gameItem?.sourceKey) return gameItem.sourceKey;
+      if (gameItem?.key) return gameItem.key;
+      try { return pgnKey(targetPgn); } catch (_error) { return ''; }
+    }
+    return '';
+  };
   const [libraryReady, setLibraryReady] = useState(false);
   const [libraryLoadError, setLibraryLoadError] = useState('');
   const [storageWarning, setStorageWarning] = useState('');
@@ -643,22 +666,86 @@ function App() {
       window.removeEventListener('storage', onStorage);
     };
   }, []);
+  // Restore /immersive-review?game=<key>&ply=<n> after a full reload. The
+  // exact saved game and ply are restored; a stale or unknown game link falls
+  // back to the picker instead of opening a different review.
   useEffect(() => {
     if (!reviewImmersive || review || !libraryReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const gameParam = params.get('game');
+    const rawPly = params.get('ply');
+    const parsedPly = rawPly === null || rawPly === '' ? -1 : Number(rawPly);
+    const nextPly = Number.isFinite(parsedPly) ? Math.max(-1, Math.floor(parsedPly)) : -1;
+    if (gameParam) {
+      const found = libraryRef.current.find((item) => {
+        if (!item) return false;
+        if (String(item.id) === gameParam || item.sourceKey === gameParam || item.key === gameParam) return true;
+        if (item.sourceKey && `pgn:${item.sourceKey}` === gameParam) return true;
+        const headers = item.review?.headers || {};
+        const title = `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
+        if (gameParam === item.title || gameParam === title) return true;
+        try { return Boolean(item.review?.pgn && pgnKey(item.review.pgn) === gameParam); } catch (_error) { return false; }
+      });
+      if (found?.review) {
+        setReview(found.review);
+        setReviewImmersivePly(nextPly);
+        setReviewingGame(null);
+        setReviewProgress(null);
+        return;
+      }
+      setReviewImmersive(false);
+      setReviewImmersivePly(-1);
+      if (isImmersiveRoute(location.pathname)) routerNavigate('/review', { replace: true });
+      return;
+    }
     if (library.length > 0 && library[0]?.review) {
       setReview(library[0].review);
+      setReviewImmersivePly(-1);
     } else {
       setReviewImmersive(false);
+      setReviewImmersivePly(-1);
       if (isImmersiveRoute(location.pathname)) {
         routerNavigate('/review', { replace: true });
       }
     }
   }, [reviewImmersive, review, libraryReady, library, location.pathname, routerNavigate]);
+
+  // Keep the active game and ply in the URL with replaceState so refreshing
+  // mid-game restores the exact position without adding Back entries.
+  const syncImmersiveUrl = (plyValue, targetReview = review) => {
+    if (typeof window === 'undefined' || !isImmersiveRoute(window.location.pathname)) return;
+    const numeric = Number(plyValue);
+    const safePly = Number.isFinite(numeric) ? Math.max(-1, Math.floor(numeric)) : -1;
+    try {
+      const url = new URL(window.location.href);
+      const gameKey = reviewGameKeyFor(targetReview);
+      if (gameKey) url.searchParams.set('game', gameKey);
+      else url.searchParams.delete('game');
+      if (safePly >= 0) url.searchParams.set('ply', String(safePly));
+      else url.searchParams.delete('ply');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch (_error) { /* Keep the review usable if history updates are restricted. */ }
+  };
+  const handleImmersivePlyChange = (plyValue) => {
+    const numeric = Number(plyValue);
+    const safePly = Number.isFinite(numeric) ? Math.max(-1, Math.floor(numeric)) : -1;
+    setReviewImmersivePly(safePly);
+    syncImmersiveUrl(safePly);
+  };
   const enterImmersiveReview = (ply = -1) => {
-    setReviewImmersivePly(typeof ply === 'number' ? ply : -1);
+    const numeric = Number(ply);
+    const safePly = Number.isFinite(numeric) ? Math.max(-1, Math.floor(numeric)) : -1;
+    setReviewImmersivePly(safePly);
     setReviewImmersive(true);
+    const params = new URLSearchParams();
+    const gameKey = reviewGameKeyFor(review);
+    if (gameKey) params.set('game', gameKey);
+    if (safePly >= 0) params.set('ply', String(safePly));
+    const query = params.toString();
     if (!isImmersiveRoute(location.pathname)) {
-      routerNavigate(IMMERSIVE_REVIEW_PATH);
+      routerNavigate(`${IMMERSIVE_REVIEW_PATH}${query ? `?${query}` : ''}`);
+    } else {
+      syncImmersiveUrl(safePly);
     }
   };
   const exitImmersiveReview = () => {
@@ -1377,6 +1464,7 @@ function App() {
           games={games}
           reviewingGame={reviewingGame}
           initialPly={reviewImmersivePly}
+          onPlyChange={handleImmersivePlyChange}
           onBackToSummary={exitImmersiveReview}
           onAttempt={recordTrainingAttempt}
           aiSettings={aiSettings}
@@ -1539,8 +1627,8 @@ function App() {
           <Route path="/matrix" element={<RedirectWithParams to="/openings" params={{ tab: 'models' }} />} />
 
           {/* Core Workspace Routes */}
-          <Route path="/review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
-          <Route path="/immersive-review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
+          <Route path="/review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} onImmersivePlyChange={handleImmersivePlyChange} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
+          <Route path="/immersive-review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} onImmersivePlyChange={handleImmersivePlyChange} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
           <Route path="/daily" element={<Navigate to="/dashboard" replace />} />
           <Route path="/library" element={<LazyLibraryPage library={library} games={games} puzzleReviews={puzzleReviews} loading={!libraryReady} loadError={libraryLoadError} limit={libraryLimit} onLimitChange={(value) => setLibraryLimit(normalizeLibraryLimit(value))} onOpenReview={() => navigate('review')} onOpen={(item) => openSavedReview(item)} onOpenGame={openLibraryGame} onRemoveGame={removeStoredGame} onDelete={(id) => { const item = libraryRef.current.find((entry) => entry.id === id); if (item && removeStoredGame) { removeStoredGame(item); return; } const nextLibrary = libraryRef.current.filter((entry) => entry.id !== id); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} onOpenInAnalysis={(item) => routerNavigate(analysisPathForReviewItem(item))} onOpenGameInAnalysis={(game) => routerNavigate(analysisPathForGame(game))} onPracticeReview={(item) => { const key = item?.sourceKey || String(item?.id || ''); if (key) routerNavigate(`/review?game=${encodeURIComponent(key)}&practice=1`); }} onOpenPuzzleReview={(item) => openPuzzleAnalysis(item, 'library')} onDeletePuzzleReview={deletePuzzleReview} onTrim={() => { const nextLibrary = libraryRef.current.slice(0, libraryLimit); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} />} />
           <Route path="/puzzles" element={<LazyPuzzleTrainingPage key="puzzles" mode="puzzles" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />

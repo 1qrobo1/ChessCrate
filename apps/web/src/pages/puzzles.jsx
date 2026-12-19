@@ -366,7 +366,7 @@ export function PuzzleTrainingPage({ mode: modeProp, initialSubMode = 'all', emb
   const labels = {
     puzzles: ['Puzzles'],
     woodpecker: ['Woodpecker Sprints'],
-    shield: ['Blunder Shield']
+    shield: ['Blunder Fix']
   };
 
   const cursorKey = puzzleCursorKey(mode, woodpeckerSubMode, endgameCategory);
@@ -695,7 +695,7 @@ export function PuzzleTrainingPage({ mode: modeProp, initialSubMode = 'all', emb
           ? 'Quiet Moves'
           : mode === 'storm'
             ? 'Intuition Storm'
-            : 'Blunder Shield';
+            : 'Blunder Fix';
 
   const activeShieldStep = shieldLine && shieldLine.puzzleKey === currentKey
     ? shieldLine.steps[shieldLine.index] || null
@@ -811,7 +811,7 @@ export function PuzzleTrainingPage({ mode: modeProp, initialSubMode = 'all', emb
           ? 'Puzzles · Quiet Moves'
           : mode === 'storm'
             ? 'Puzzles · Intuition Storm'
-            : 'Puzzles · Blunder Shield';
+            : 'Puzzles · Blunder Fix';
   const headerActions = mode === 'puzzles' ? (
     <div className="opening-header-kpis" title={ratingTitle}>
       <MetricTile inset label="Training Elo" value={progress.rating} tone="accent" />

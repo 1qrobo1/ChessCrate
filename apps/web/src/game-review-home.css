@@ -3,10 +3,10 @@
 .occ .gr-home {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(290px, 324px) auto minmax(276px, 320px);
+  grid-template-columns: minmax(0, 288px) minmax(432px, 1fr) minmax(0, 232px);
   justify-content: center;
   align-items: start;
-  gap: 24px;
+  gap: 16px;
   width: 100%;
   max-width: var(--occ-page-max-wide);
   margin-inline: auto;
@@ -252,11 +252,11 @@
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   height: 68px;
-  padding: 0 10px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-control, 10px);
   cursor: pointer;
@@ -275,11 +275,11 @@
   justify-items: start;
   gap: 1px;
   color: var(--occ-muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.15;
 }
-.occ .gr-result-result b { font-size: 15px; font-weight: 500; line-height: 1; }
+.occ .gr-result-result b { font-size: 14px; font-weight: 500; line-height: 1; }
 .occ .gr-result-result.win { color: var(--occ-mint); }
 .occ .gr-result-result.loss { color: var(--occ-error); }
 .occ .gr-result-result.draw { color: var(--occ-muted); }
@@ -287,34 +287,43 @@
 .occ .gr-game-main {
   display: block;
   min-width: 0;
-  padding-right: 4px;
+  padding-right: 0;
 }
 .occ .gr-game-main strong {
   display: block;
   overflow: hidden;
   color: var(--occ-text);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .occ .gr-game-main small {
-  display: -webkit-box;
-  overflow: hidden;
-  margin-top: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin-top: 2px;
   color: var(--occ-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.2;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
 }
+.occ .gr-game-opening,
+.occ .gr-game-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.occ .gr-game-opening { color: var(--occ-muted); }
+.occ .gr-game-meta { color: var(--occ-dim, var(--occ-muted)); font-size: 11px; }
 
 .occ .gr-game-action {
   display: grid;
   justify-items: end;
-  min-width: 58px;
+  min-width: 50px;
   text-align: right;
 }
 .occ .gr-game-action > strong {
@@ -329,7 +338,7 @@
 
 .occ .gr-review-button {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 9px;
   border: 1px solid var(--occ-line-strong);
   border-radius: var(--occ-radius-control);
   color: var(--occ-text);
@@ -342,7 +351,7 @@
 .occ .gr-game-remove {
   display: grid;
   place-items: center;
-  width: 32px;
+  width: 26px;
   height: 32px;
   padding: 0;
   border: 1px solid transparent;
@@ -588,26 +597,31 @@
 
 .occ .gr-speed-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   margin-bottom: 12px;
 }
 .occ .gr-speed-label {
+  flex: 1 1 100%;
   color: var(--occ-muted);
   font-size: 12px;
   font-weight: 500;
 }
 .occ .gr-speed-toggle {
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
   padding: 2px;
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-control, 9px);
   background: var(--occ-bg-deep, #0A0D0B);
 }
 .occ .gr-speed-toggle button {
-  padding: 5px 10px;
+  min-width: 0;
+  padding: 5px 6px;
   border: 0;
   border-radius: var(--occ-radius-control, 7px);
   color: var(--occ-muted);
@@ -1026,7 +1040,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .occ .gr-home {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;

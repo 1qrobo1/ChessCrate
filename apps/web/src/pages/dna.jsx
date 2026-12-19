@@ -310,7 +310,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       className="dna-v2"
       testId="dna-elo-page"
       eyebrow={`Chess DNA · ${profile.providerLabel} · ${profile.totalGames} game${profile.totalGames === 1 ? '' : 's'} · ${profile.reviewedGames} analyzed`}
-      title={profile.playerName}
+      title="Chess DNA"
       actions={
         <div className="button-row" style={{ flexWrap: 'wrap', gap: 10 }}>
           <AiExplainButton

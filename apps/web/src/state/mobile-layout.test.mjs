@@ -10,7 +10,7 @@ import {
 test('compactPuzzleModeLabel maps all training modes to concise mobile titles', () => {
   assert.equal(compactPuzzleModeLabel('puzzles'), 'Tactics');
   assert.equal(compactPuzzleModeLabel('woodpecker'), 'Woodpecker');
-  assert.equal(compactPuzzleModeLabel('shield'), 'Blunder Shield');
+  assert.equal(compactPuzzleModeLabel('shield'), 'Blunder Fix');
   assert.equal(compactPuzzleModeLabel('training'), 'Blunder Fix');
   assert.equal(compactPuzzleModeLabel('conversion'), 'Conversion');
   assert.equal(compactPuzzleModeLabel('unknown'), 'Puzzles');

@@ -132,6 +132,17 @@ html[data-viewport-mode="mobile"] {
     gap: 8px;
     min-width: 0;
   }
+  .occ .dash-mobile-brand {
+    flex: none;
+    gap: 6px;
+  }
+  .occ .dash-mobile-brand .occ-brand-word {
+    font-size: 14.5px;
+    letter-spacing: -0.02em;
+  }
+  .occ .dash-mobile-brand .occ-brand-svg {
+    filter: none;
+  }
   .occ .dash-mobile-utils-date {
     font-size: 12.5px;
     font-weight: 600;
@@ -2794,6 +2805,8 @@ html[data-viewport-mode="mobile"] {
     gap: 6px !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
   }
   .occ .dna-tabs::-webkit-scrollbar,
   .occ .dna-report-tabs::-webkit-scrollbar,
@@ -2808,11 +2821,17 @@ html[data-viewport-mode="mobile"] {
   .occ .dna-subnav-btn,
   .occ .dna-tactics-tab {
     width: auto !important;
+    max-width: none !important;
     flex: 0 0 auto !important;
     min-height: 40px !important;
     padding: 6px 12px !important;
     white-space: nowrap !important;
     border-radius: var(--occ-radius-control, 10px) !important;
+  }
+  .occ .dna-subnav-btn > span {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
   }
   .occ .dna-v2-seg {
     display: flex !important;
@@ -2829,19 +2848,36 @@ html[data-viewport-mode="mobile"] {
     flex: 0 0 auto !important;
     white-space: nowrap !important;
   }
+  .occ .dna-pillars-stage {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    align-items: start !important;
+  }
+  .occ .dna-pillars-baseline-label {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 8px !important;
+  }
+  .occ .dna-pillars-baseline-label small {
+    margin-left: auto;
+  }
   .occ .dna-pillars-bars {
+    width: 100%;
     gap: 6px !important;
   }
   .occ .dna-pillar-col {
     min-width: 0;
     gap: 5px;
+    padding: 6px 0 !important;
   }
   .occ .dna-pillar-name,
   .occ .dna-pillar-label {
-    font-size: 10.5px !important;
+    font-size: clamp(8.75px, 2.55vw, 10px) !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.01em;
     white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible !important;
+    text-overflow: clip !important;
     max-width: 100%;
   }
   .occ .dna-tabs button.is-active,

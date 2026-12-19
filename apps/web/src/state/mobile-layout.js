@@ -3,7 +3,7 @@
 export const PUZZLE_MOBILE_TITLES = Object.freeze({
   puzzles: 'Tactics',
   woodpecker: 'Woodpecker',
-  shield: 'Blunder Shield',
+  shield: 'Blunder Fix',
   training: 'Blunder Fix',
   conversion: 'Conversion'
 });

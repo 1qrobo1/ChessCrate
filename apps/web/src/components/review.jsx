@@ -51,9 +51,9 @@ function safeFen(candidate, fallback = START_FEN) {
 // icons (sparkles for brilliant, flame for great, star for best, and so on).
 // Each renders as an SVG inside a circular badge colored by the existing
 // --clr-* move-quality tokens; one map feeds the summary, move list and board.
-export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
+export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
   if (busy && reviewingGame?.pgn) return <ReviewWorkspaceLayout><ReviewLaunching game={reviewingGame} progress={reviewProgress} onCancel={onCancelReview} /></ReviewWorkspaceLayout>;
-  if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
+  if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onImmersivePlyChange={onImmersivePlyChange} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
   return <ReviewWorkspaceLayout><GameReviewHome
     pgn={pgn}
     library={library}
@@ -902,7 +902,7 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
   </div>;
 }
 
-export function ReviewWorkspace({ review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onNewGame, onReReviewStandard = null, busy = false, library = [], games = [], ratingAccounts = [], reviewingGame = null, onPracticeBlunders, onAttempt, aiSettings = null }) {
+export function ReviewWorkspace({ review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, onNewGame, onReReviewStandard = null, busy = false, library = [], games = [], ratingAccounts = [], reviewingGame = null, onPracticeBlunders, onAttempt, aiSettings = null }) {
   const rawRecords = Array.isArray(review.records) ? review.records : [];
   const records = useMemo(() => rawRecords.map((record) => {
     const prev = safeFen(record?.prevFen || record?.fenBefore, START_FEN);
@@ -991,6 +991,7 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
     games={games}
     reviewingGame={reviewingGame}
     initialPly={startPly}
+    onPlyChange={onImmersivePlyChange}
     onBackToSummary={closeImmersive}
     onAttempt={onAttempt}
     aiSettings={aiSettings}

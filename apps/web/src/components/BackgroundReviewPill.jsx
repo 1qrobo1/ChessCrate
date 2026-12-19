@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { CheckCircle2, Loader2, Pause, Play, X } from 'lucide-react';
 import { Button } from './ui/Primitives.jsx';
 import { backgroundReviewQueue } from '../state/background-review-queue.js';
@@ -21,9 +22,16 @@ function formatGameLabel(activeGame) {
  * bar or steals viewport height from the page.
  */
 export function BackgroundReviewPill({ hidden = false, onOpenAudit }) {
+  const location = useLocation();
   const [status, setStatus] = useState(() => backgroundReviewQueue.status());
   const [dismissedKey, setDismissedKey] = useState(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const interactionPaused = hovered || focused;
   const lastGameLabelRef = useRef('');
+  const previousPathRef = useRef(location.pathname);
+  const remainingMsRef = useRef(5000);
+  const timerStartedAtRef = useRef(0);
 
   useEffect(() => {
     return backgroundReviewQueue.subscribeStatus(setStatus);
@@ -50,6 +58,32 @@ export function BackgroundReviewPill({ hidden = false, onOpenAudit }) {
   }, [active, dismissedKey, status.state, total]);
 
   const visible = !hidden && (active || finished) && total > 0 && dismissedKey !== stateKey;
+
+  // A completed review toast dismisses itself after five seconds, pausing
+  // while the pointer or keyboard focus is inside it. A new completion resets
+  // the timer, and route changes dismiss the toast immediately.
+  useEffect(() => {
+    remainingMsRef.current = 5000;
+  }, [stateKey, visible]);
+
+  useEffect(() => {
+    if (!visible || !finished || interactionPaused) return undefined;
+    timerStartedAtRef.current = Date.now();
+    const timer = window.setTimeout(() => setDismissedKey(stateKey), Math.max(0, remainingMsRef.current));
+    return () => {
+      window.clearTimeout(timer);
+      const elapsed = Date.now() - timerStartedAtRef.current;
+      remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
+    };
+  }, [visible, finished, interactionPaused, stateKey]);
+
+  useEffect(() => {
+    if (previousPathRef.current === location.pathname) return;
+    previousPathRef.current = location.pathname;
+    setHovered(false);
+    setFocused(false);
+    if (finished) setDismissedKey(stateKey);
+  }, [location.pathname, finished, stateKey]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -88,6 +122,12 @@ export function BackgroundReviewPill({ hidden = false, onOpenAudit }) {
         aria-live="polite"
         data-testid="background-review-pill"
         data-state={pillState}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+        }}
       >
         {finished
           ? <CheckCircle2 size={14} className="occ-bg-review-pill-done-icon" aria-hidden="true" />

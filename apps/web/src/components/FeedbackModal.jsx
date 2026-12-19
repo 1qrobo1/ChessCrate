@@ -55,6 +55,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [messageInvalid, setMessageInvalid] = useState(false);
   const [copyNote, setCopyNote] = useState('');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -77,6 +78,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
     if (!open) return undefined;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setError('');
+    setMessageInvalid(false);
     setSent(false);
     setWebsite('');
     setCopyNote('');
@@ -130,6 +132,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
     event.preventDefault();
     if (submitting) return;
     if (trimmedLen < MIN_MESSAGE_LEN) {
+      setMessageInvalid(true);
       setError('Add a few words first — one sentence is plenty.');
       textareaRef.current?.focus();
       return;
@@ -140,6 +143,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
     }
 
     setSubmitting(true);
+    setMessageInvalid(false);
     setError('');
     setCopyNote('');
     setCopied(false);
@@ -315,9 +319,12 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
                   minLength={MIN_MESSAGE_LEN}
                   maxLength={MAX_MESSAGE_LEN}
                   value={message}
+                  aria-invalid={messageInvalid ? 'true' : undefined}
+                  aria-describedby={messageInvalid ? 'occ-feedback-error' : undefined}
                   onChange={(event) => {
                     setMessage(event.target.value);
                     if (error) setError('');
+                    if (messageInvalid) setMessageInvalid(false);
                     if (copyNote) { setCopyNote(''); setCopied(false); setCopyError(''); }
                   }}
                   placeholder="What would make this better? One sentence is plenty."
@@ -356,7 +363,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
               </div>
 
               {error && (
-                <p className="occ-feedback-error" role="alert" data-testid="feedback-error">
+                <p className="occ-feedback-error" id="occ-feedback-error" role="alert" data-testid="feedback-error">
                   {error}
                 </p>
               )}

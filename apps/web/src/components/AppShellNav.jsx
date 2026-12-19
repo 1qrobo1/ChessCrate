@@ -88,9 +88,65 @@ export function AppShellNav(props) {
   const [flyoutTop, setFlyoutTop] = useState(140);
   const [dockFlyoutLeft, setDockFlyoutLeft] = useState(null);
   const [openFolders, setOpenFolders] = useState({});
+  const [dockOverflowRight, setDockOverflowRight] = useState(false);
+  const [sidebarOverflowBelow, setSidebarOverflowBelow] = useState(false);
   const flyoutRef = useRef(null);
+  const dockBarRef = useRef(null);
+  const sidebarNavRef = useRef(null);
 
   useOutsideDismiss(flyoutRef, Boolean(flyoutFolderId), () => setFlyoutFolderId(null));
+
+  useEffect(() => {
+    const node = dockBarRef.current;
+    if (!node) { setDockOverflowRight(false); return undefined; }
+    const sync = () => setDockOverflowRight(node.scrollWidth - node.scrollLeft - node.clientWidth > 2);
+    const onWheel = (event) => {
+      if (event.ctrlKey || node.scrollWidth <= node.clientWidth + 1) return;
+      const vertical = Math.abs(event.deltaY) >= Math.abs(event.deltaX);
+      const rawDelta = vertical ? event.deltaY : event.deltaX;
+      const delta = event.deltaMode === 1 ? rawDelta * 16 : rawDelta;
+      if (!delta) return;
+      node.scrollLeft += delta;
+      if (vertical) event.preventDefault();
+    };
+    sync();
+    node.addEventListener('scroll', sync, { passive: true });
+    node.addEventListener('wheel', onWheel, { passive: false });
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(sync);
+      observer.observe(node);
+    }
+    window.addEventListener('resize', sync);
+    return () => {
+      node.removeEventListener('scroll', sync);
+      node.removeEventListener('wheel', onWheel);
+      observer?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [shell, layout, editing, isMobileViewport]);
+
+  useEffect(() => {
+    const node = sidebarNavRef.current;
+    if (!node) { setSidebarOverflowBelow(false); return undefined; }
+    const sync = () => setSidebarOverflowBelow(node.scrollHeight - node.scrollTop - node.clientHeight > 2);
+    sync();
+    node.addEventListener('scroll', sync, { passive: true });
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(sync);
+      observer.observe(node);
+    }
+    const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(sync) : null;
+    mutationObserver?.observe(node, { childList: true, subtree: true });
+    window.addEventListener('resize', sync);
+    return () => {
+      node.removeEventListener('scroll', sync);
+      observer?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [shell, layout, openFolders, sidebarCollapsed, editing]);
 
   useEffect(() => {
     const sync = (event) => {
@@ -267,7 +323,7 @@ export function AppShellNav(props) {
               })}
             </div>
           )}
-          <div className={`occ-dock-bar${editing ? ' is-editing' : ''}`}>
+          <div ref={dockBarRef} className={`occ-dock-bar${editing ? ' is-editing' : ''}${dockOverflowRight ? ' has-overflow-right' : ''}`}>
             <button
               type="button"
               className="occ-dock-brand"
@@ -506,7 +562,8 @@ export function AppShellNav(props) {
         </button>
 
         <nav
-          className="occ-sidebar-nav"
+          ref={sidebarNavRef}
+          className={`occ-sidebar-nav${sidebarOverflowBelow ? ' has-overflow-below' : ''}`}
           aria-label="Primary navigation"
           aria-expanded={!sidebarCollapsed}
         >

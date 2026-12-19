@@ -102,8 +102,8 @@ export const ROUTE_MANIFEST = Object.freeze([
   {
     id: 'shield',
     path: '/puzzles?mode=shield',
-    title: 'Blunder Shield',
-    label: 'Blunder Shield',
+    title: 'Blunder Fix',
+    label: 'Blunder Fix Drill',
     subtitle: 'Two-choice trap vs safe move dilemmas',
     group: 'TRAINING',
     icon: 'shield',
@@ -135,8 +135,8 @@ export const ROUTE_MANIFEST = Object.freeze([
   {
     id: 'pacing',
     path: '/pacing',
-    title: 'Clock',
-    label: 'Clock',
+    title: 'Clock & Pacing',
+    label: 'Clock & Pacing',
     subtitle: 'Pacing · Time management report',
     group: 'WORKSPACE',
     icon: 'clock',

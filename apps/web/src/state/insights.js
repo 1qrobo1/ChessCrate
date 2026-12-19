@@ -129,7 +129,7 @@ export function buildDailyPlan(library = []) {
       {
         id: 'shield',
         category: 'Blunder Fix',
-        title: featured ? `Fix ${featured.san} blunder` : 'Blunder Shield drill',
+        title: featured ? `Fix ${featured.san} blunder` : 'Blunder Fix drill',
         minutes: 4,
         description: featured
           ? `The move that cost you in ${featured.source} is back — find the stronger continuation.`
@@ -137,7 +137,7 @@ export function buildDailyPlan(library = []) {
         source: featured?.source,
         section: featured ? 'training' : 'shield',
         available: true,
-        action: featured ? 'Fix blunder' : 'Start Blunder Shield'
+        action: featured ? 'Fix blunder' : 'Start Blunder Fix'
       },
       {
         id: 'opening',

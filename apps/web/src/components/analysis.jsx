@@ -820,7 +820,7 @@ function RetryPractice({ records, startRecord, libraryItemId = null, onAttempt, 
   </div>;
 }
 
-export function AnalysisWorkspace({ review, library = [], games = [], reviewingGame = null, initialPly = -1, onBackToSummary, onAttempt, aiSettings = null }) {
+export function AnalysisWorkspace({ review, library = [], games = [], reviewingGame = null, initialPly = -1, onBackToSummary, onAttempt, aiSettings = null, onPlyChange = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const records = review.records || [];
   const headers = review.headers || {};
@@ -867,6 +867,8 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const variationControllerRef = useRef(null);
   const exportTimerRef = useRef(null);
   const previousIndex = useRef(initialPly >= 0 ? initialPly : -1);
+  const onPlyChangeRef = useRef(onPlyChange);
+  onPlyChangeRef.current = onPlyChange;
   const boardRef = useRef(null);
   const moveListRef = useRef(null);
   const shortcutsControlRef = useRef(null);
@@ -886,6 +888,11 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
     deepCacheRef.current.clear();
     maiaCacheRef.current.clear();
   }, [review]);
+
+  // Report the visible ply upward so the page can keep ?ply= in sync.
+  useEffect(() => {
+    onPlyChangeRef.current?.(selectedIndex);
+  }, [selectedIndex]);
 
   const reviewPgn = review?.pgn || '';
   const targetPgnKey = useMemo(() => {

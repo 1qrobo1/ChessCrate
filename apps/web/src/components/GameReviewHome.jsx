@@ -150,7 +150,7 @@ export function GameReviewHome({
   message = '', busy = false, batchBusy = false, batchStatus = null, onReview, onReviewBatch, onCancelBatch,
   onOpenReview, onAddGames, onRemoveGame, onOpenAccountSettings
 }) {
-  const compact = useMediaQuery('(max-width: 1100px)');
+  const compact = useMediaQuery('(max-width: 1279px)');
   const [isPhone, setIsPhone] = useState(() => readCurrentViewportState().isMobileViewport);
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -1013,8 +1013,13 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
             <span>{outcome.label}</span>
           </span>
           <span className="gr-game-main" role="gridcell">
-            <strong>vs {game.opponent} · {game.opponentRating || 'Unrated'}</strong>
-            <small>{game.timeControlLabel} · {game.dateLabel} · {game.opening} · {account}</small>
+            <strong title={`vs ${game.opponent} · ${game.opponentRating || 'Unrated'}`}>vs {game.opponent}</strong>
+            <small>
+              <span className="gr-game-opening" title={game.opening}>{game.opening}</span>
+              <span className="gr-game-meta" title={`${game.timeControlLabel} · ${game.dateLabel} · ${account}`}>
+                {game.opponentRating || 'Unrated'} · {game.dateLabel}
+              </span>
+            </small>
           </span>
           <span className="gr-game-action" role="gridcell">
             {saved

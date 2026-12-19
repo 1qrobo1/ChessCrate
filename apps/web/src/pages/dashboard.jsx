@@ -14,6 +14,7 @@ import { MoveQualityIcon } from '../components/MoveQualityIcon.jsx';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
 import { isAiExplainAvailable } from '../components/ai-explain-utils.js';
 import { BentoCard, EmptyState, HubPageLayout, MetricTile } from '../components/ui/Primitives.jsx';
+import { BrandLogo } from '../components/BrandLogo.jsx';
 import { buildNextBestStep } from './dashboard-next-step.js';
 import '../components/hubs/hubs.css';
 
@@ -210,7 +211,7 @@ function QuickStartStrip({
             type="text"
             value={username}
             onChange={(event) => { setUsername(event.target.value); if (error) setError(''); }}
-            placeholder={`${providerLabel} username`}
+            placeholder="Username"
             autoComplete="username"
             disabled={importing || demoBusy}
           />
@@ -355,6 +356,7 @@ export function DashboardPage({
 
   // ── MOBILE DASHBOARD: task-first hierarchy (Plan → Snapshot → Trainers) ────
   if (isMobileViewport) {
+    const mobileRatingLabel = view.state === 'not-connected' ? 'Rating' : ratingLabel;
     const mobileShortcuts = aiEnabled
       ? [...MOBILE_QUICK_TRAINERS, { id: 'coach', title: 'Coach AI', meta: 'Ask about games', icon: Sparkles, accent: 'mint' }]
       : MOBILE_QUICK_TRAINERS;
@@ -363,6 +365,7 @@ export function DashboardPage({
       <HubPageLayout className="dash dash-mobile" testId="dash-mobile-view">
         <div className="dash-mobile-utils" data-testid="dash-mobile-utils">
           <div className="dash-mobile-utils-left">
+            <BrandLogo size={20} showBeta={false} className="dash-mobile-brand" />
             <span className="dash-mobile-utils-date">
               {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
             </span>
@@ -437,7 +440,7 @@ export function DashboardPage({
 
           <BentoCard className="dash-card dash-mobile-snapshot" ariaLabel="Quick snapshot" compact>
             <div className="dash-numbers-row">
-              <MetricTile inset label={ratingLabel} value={ratingValue} title={view.title} />
+              <MetricTile inset label={mobileRatingLabel} value={ratingValue} title={view.title} />
               <MetricTile
                 inset
                 label={analytics.overview.avgAccuracy !== null ? 'Avg accuracy' : 'Solved'}
@@ -576,11 +579,11 @@ export function DashboardPage({
               </button>
             )}
           </nav>
-          <div className="dash-mode-divider" data-testid="dash-ai-mode-status">
-            <span className={aiEnabled ? 'is-ai-on' : 'is-ai-off'}>
-              {aiEnabled ? 'AI Coach enabled' : 'Deterministic mode'}
-            </span>
-          </div>
+          {aiEnabled && (
+            <div className="dash-mode-divider" data-testid="dash-ai-mode-status">
+              <span className="is-ai-on">AI Coach enabled</span>
+            </div>
+          )}
         </div>
       }
     >
