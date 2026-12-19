@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import core from '@openchesscoach/core';
 import {
   AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, BarChart3, Check, ChevronLeft, ChevronRight,
-  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Upload, WifiOff, X
+  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Trash2, Upload, WifiOff, X
 } from 'lucide-react';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MoveQualityIcon } from './MoveQualityIcon.jsx';
 import { useEngineHealth } from './shared.jsx';
+import { BoardFrame, EmptyState, FilterBar } from './ui/Primitives.jsx';
+import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { gradeOverallGameForSide } from '../utils/review-metrics.js';
 import {
   REVIEW_SPEED_EVENT, REVIEW_SPEED_KEY, START_FEN,
@@ -28,6 +30,7 @@ import {
   readSyncPreferences
 } from '../state/sync-auto-review.js';
 import { useGlobalBoardShortcuts } from '../utils/board-shortcuts.js';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import { isReviewGamesPanelHidden, resolveReviewMobileView } from '../state/mobile-layout.js';
 import {
   LANDSCAPE_DESKTOP_EVENT,
@@ -130,19 +133,22 @@ function dragHasFiles(event) {
 }
 
 function accuracyText(value) {
+  if (value === null || value === undefined || value === '') return '—';
   const number = Number(value);
   return Number.isFinite(number) ? `${Math.round(number)}%` : '—';
 }
 
 function reviewAccuracy(review, color) {
-  const value = Number(review?.summaries?.[color]?.accuracy);
+  const raw = review?.summaries?.[color]?.accuracy;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const value = Number(raw);
   return Number.isFinite(value) ? value : null;
 }
 
 export function GameReviewHome({
   pgn = '', library = [], games = [], accounts = [], accountSync = null, gameImport: sharedGameImport = null, initialGameKey = '',
   message = '', busy = false, batchBusy = false, batchStatus = null, onReview, onReviewBatch, onCancelBatch,
-  onOpenReview, onAddGames, onOpenAccountSettings
+  onOpenReview, onAddGames, onRemoveGame, onOpenAccountSettings
 }) {
   const compact = useMediaQuery('(max-width: 1100px)');
   const [isPhone, setIsPhone] = useState(() => readCurrentViewportState().isMobileViewport);
@@ -168,13 +174,19 @@ export function GameReviewHome({
   const engine = useEngineHealth();
   const [selectedKey, setSelectedKey] = useState(initialGameKey || '');
   const [accountFilter, setAccountFilter] = useState('all');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => {
+    if (typeof window === 'undefined') return 'all';
+    const requested = new URLSearchParams(window.location.search).get('filter');
+    return requested === 'losses' || requested === 'to-review' ? requested : 'all';
+  });
   const [query, setQuery] = useState('');
   const [mobileGamesOpen, setMobileGamesOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [dropOverlay, setDropOverlay] = useState(false);
   const [notice, setNotice] = useState('');
+  const [syncFeedback, setSyncFeedback] = useState('');
   const [reviewError, setReviewError] = useState('');
+  const [pendingRemoveGame, setPendingRemoveGame] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [orientation, setOrientation] = useState(() => readBoardOrientation() || 'w');
@@ -205,28 +217,6 @@ export function GameReviewHome({
     };
   }, []);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !canUseClientWorkerEngine()) return undefined;
-    let cancelled = false;
-    const warm = () => {
-      if (!cancelled && document.visibilityState !== 'hidden') {
-        void clientEnginePool.prewarmReview();
-      }
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 900 });
-      return () => {
-        cancelled = true;
-        window.cancelIdleCallback?.(id);
-      };
-    }
-    const timer = window.setTimeout(warm, 350);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
-
   const handleChangeReviewSpeed = useCallback((nextSpeed) => {
     setReviewSpeed(saveReviewSpeed(nextSpeed));
   }, []);
@@ -247,19 +237,27 @@ export function GameReviewHome({
   const reviewBySource = useMemo(() => {
     const map = new Map();
     for (const item of Array.isArray(library) ? library : []) {
-      if (item?.sourceKey) {
-        map.set(item.sourceKey, item);
-      } else if (item?.review?.pgn) {
-        const key = pgnKey(item.review.pgn);
-        if (key) map.set(key, item);
+      if (!item) continue;
+      if (item.sourceKey && !map.has(item.sourceKey)) map.set(item.sourceKey, item);
+      if (item.review?.pgn) {
+        try {
+          const key = pgnKey(item.review.pgn);
+          if (key && !map.has(key)) map.set(key, item);
+        } catch (_error) { /* Ignore malformed saved PGNs in the picker lookup. */ }
       }
     }
     return map;
   }, [library]);
-  const reviewFor = useCallback((game) => (game?.sourceKey ? reviewBySource.get(game.sourceKey) : null), [reviewBySource]);
+  const reviewFor = useCallback((game) => {
+    if (!game?.sourceKey) return null;
+    const item = reviewBySource.get(game.sourceKey);
+    return item?.review && Array.isArray(item.review.records) && item.review.records.length > 0 ? item : null;
+  }, [reviewBySource]);
 
-  const syncGames = useCallback(async ({ force = false } = {}) => {
-    const result = await gameImport.syncAll({ force });
+  const syncGames = useCallback(async ({ force = false, full = false } = {}) => {
+    if (force) setSyncFeedback('');
+    const result = await gameImport.syncAll({ force, full });
+    if (result?.message) setSyncFeedback(result.message);
     if (result?.added > 0 && result.newestGame?.key) {
       setSelectedKey(result.newestGame.key);
     }
@@ -276,6 +274,29 @@ export function GameReviewHome({
     await syncGames({ force: true });
   }, [syncGames]);
 
+  const handleFullResync = useCallback(async () => {
+    await syncGames({ force: true, full: true });
+  }, [syncGames]);
+
+  const handleRemoveGame = useCallback((game) => {
+    if (!game) return;
+    onRemoveGame?.(game);
+    setNotice('');
+    setSyncFeedback('');
+  }, [onRemoveGame]);
+
+  const requestRemoveGame = useCallback((game) => {
+    if (!game) return;
+    setNotice('');
+    setPendingRemoveGame(game);
+  }, []);
+
+  const confirmRemoveGame = useCallback(() => {
+    const game = pendingRemoveGame;
+    setPendingRemoveGame(null);
+    if (game) handleRemoveGame(game);
+  }, [handleRemoveGame, pendingRemoveGame]);
+
   const accountFilterOptions = useMemo(() => accounts.map((account) => ({
     id: account.id,
     label: accountDisplayName(account),
@@ -290,7 +311,7 @@ export function GameReviewHome({
       if (filter === 'to-review' && reviewed) return false;
       if (filter === 'losses' && game.outcome !== 'loss') return false;
       if (!needle) return true;
-      return `${game.opponent} ${game.opening} ${game.white} ${game.black} ${game.accountLabel}`.toLowerCase().includes(needle);
+      return `${game.opponent} ${game.opening} ${game.white} ${game.black} ${game.accountLabel} ${game.result || ''} ${game.outcome || ''}`.toLowerCase().includes(needle);
     });
   }, [accountFilter, filter, games, query, reviewFor]);
 
@@ -309,6 +330,10 @@ export function GameReviewHome({
   useEffect(() => {
     if (selectedGame && selectedGame.key !== selectedKey) setSelectedKey(selectedGame.key);
   }, [selectedGame, selectedKey]);
+
+  useEffect(() => {
+    if (initialGameKey) setSelectedKey(initialGameKey);
+  }, [initialGameKey]);
 
   useEffect(() => {
     const saved = readBoardOrientation();
@@ -334,11 +359,24 @@ export function GameReviewHome({
   const flipBoard = () => setOrientation((value) => saveBoardOrientation(value === 'w' ? 'b' : 'w'));
   const toggleSound = () => saveInteractionPreferences({ sounds: !readInteractionPreferences().sounds });
 
+  const selectedReview = selectedGame ? reviewFor(selectedGame) : null;
   const parsedSelected = useMemo(() => {
+    // A saved review already stores every record; never replay its PGN just to
+    // show the picker board or the reviewed-game handoff.
+    const storedRecords = selectedReview?.review?.records;
+    const expectedPlies = Number(selectedGame?.moveCount) || 0;
+    if (Array.isArray(storedRecords) && storedRecords.length && (!expectedPlies || storedRecords.length >= expectedPlies)) {
+      const last = storedRecords[storedRecords.length - 1];
+      return {
+        headers: selectedReview.review.headers || {},
+        records: storedRecords,
+        finalFen: last?.fen || selectedGame?.finalFen || START_FEN
+      };
+    }
     if (!selectedGame?.pgn) return { records: [], finalFen: START_FEN };
     try { return replayPgn(selectedGame.pgn); }
     catch (_error) { return { records: [], finalFen: selectedGame.finalFen || START_FEN }; }
-  }, [selectedGame]);
+  }, [selectedGame, selectedReview]);
   const records = parsedSelected.records || [];
   const finalIndex = records.length - 1;
 
@@ -352,7 +390,6 @@ export function GameReviewHome({
   const timelineMove = activeRecord?.uci
     ? { from: activeRecord.uci.slice(0, 2), to: activeRecord.uci.slice(2, 4), id: `${selectedGame?.key}-${safeIndex}` }
     : null;
-  const selectedReview = selectedGame ? reviewFor(selectedGame) : null;
   const userAccuracy = selectedReview ? reviewAccuracy(selectedReview.review, selectedGame.userColor) : null;
   const opponentAccuracy = selectedReview ? reviewAccuracy(selectedReview.review, selectedGame.userColor === 'w' ? 'b' : 'w') : null;
 
@@ -410,6 +447,14 @@ export function GameReviewHome({
     setDialog({ key: Date.now(), text, origin });
   }, []);
   const closeAddGames = useCallback(() => setDialog(null), []);
+
+  // A PGN handed off from another page (for example an opening model game's
+  // "Send to Game Review") opens the import dialog prefilled so the player can
+  // add and review it right away.
+  useEffect(() => {
+    if (!pgn || !String(pgn).trim()) return;
+    setDialog((current) => current || { key: Date.now(), text: pgn, origin: undefined });
+  }, [pgn]);
 
   useEffect(() => {
     const isTyping = (target) => target instanceof HTMLElement && (
@@ -501,11 +546,12 @@ export function GameReviewHome({
         id: game.externalId,
         url: game.url,
         accountId: game.accountId,
-        accountLabel: game.accountLabel
+        accountLabel: game.accountLabel,
+        title: game.title || ''
       }, options);
-      if (result?.ok === false) setReviewError([result.error, result.hint].filter(Boolean).join(' '));
+      if (result?.ok === false) setReviewError(friendlyErrorMessage([result.error, result.hint].filter(Boolean).join(' '), 'The review could not start. Check the game and try again.'));
     } catch (error) {
-      setReviewError(error?.message || 'The review could not start.');
+      setReviewError(friendlyErrorMessage(error, 'The review could not start. Check the game and try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -523,6 +569,9 @@ export function GameReviewHome({
     if (!demo) return;
     onAddGames?.([demo]);
     setSelectedKey(demo.key);
+    setFilter('all');
+    setAccountFilter('all');
+    setQuery('');
     setDialog(null);
     void startReview(demo, { fastMode: true });
   }, [onAddGames, startReview]);
@@ -542,6 +591,9 @@ export function GameReviewHome({
   const showImportingEmpty = !games.length && accounts.length > 0 && gameImport.syncing;
   const noMatches = games.length > 0 && filteredGames.length === 0;
 
+  const isEmptyHome = !games.length && !showImportingEmpty;
+  const showHeaderActions = games.length > 0 || accounts.length > 0 || isPhone;
+
   const gamesPanel = <div
     className={`gr-games-column ${mobileGamesOpen ? 'is-open' : ''}${isPhone && activePhoneView === 'games' ? ' is-phone-active' : ''}`}
     aria-label="Your games"
@@ -552,44 +604,68 @@ export function GameReviewHome({
       <div>
         <h1>Your games</h1>
         <div className="gr-games-count" aria-live="polite">{countLabel}</div>
-      </div>
-      <div className="gr-games-heading-actions">
-        <button
-          type="button"
-          className="gr-sync"
-          data-testid="try-demo-game-header"
-          disabled={busy || submitting}
-          onClick={handleTryDemoGame}
-          title="Load a bundled 32-move tactical demo game into analysis"
-        >
-          <Sparkles size={15} aria-hidden="true" />
-          Demo
-        </button>
-        <button
-          className="gr-sync"
-          type="button"
-          onClick={() => { void handleManualSync(); }}
-          disabled={!accounts.length || gameImport.syncing || !gameImport.online}
-          title={!accounts.length ? 'Connect an account in Settings → Accounts to sync games.' : !gameImport.online ? 'You are offline.' : 'Sync recent games from connected accounts'}
-        >
-          {gameImport.syncing ? <Loader2 className="gr-spin" size={16} aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
-          Sync
-        </button>
-        {isPhone && (
-          <button
-            type="button"
-            className="gr-phone-add-btn"
-            data-testid="gr-phone-add-pgn"
-            onClick={(event) => openAddGames('', event.currentTarget)}
-          >
-            <Upload size={14} aria-hidden="true" />
-            Add PGN
-          </button>
+        {(syncFeedback || gameImport.syncing) && (
+          <div className="gr-sync-feedback" data-testid="sync-feedback" role="status" aria-live="polite">
+            {gameImport.syncing ? 'Syncing connected accounts…' : syncFeedback}
+          </div>
         )}
-        <button className="gr-games-close" type="button" onClick={closeMobileGames} aria-label="Close Your games" data-autofocus>
-          <X size={18} aria-hidden="true" />
-        </button>
       </div>
+      {showHeaderActions && (
+        <div className="gr-games-heading-actions">
+          {games.length > 0 && (
+            <button
+              type="button"
+              className="gr-sync"
+              data-testid="try-demo-game-header"
+              disabled={busy || submitting}
+              onClick={handleTryDemoGame}
+              title="Load a bundled demo game into Game Review"
+            >
+              <Sparkles size={15} aria-hidden="true" />
+              Demo
+            </button>
+          )}
+          {accounts.length > 0 && (
+            <>
+              <button
+                className="gr-sync"
+                type="button"
+                data-testid="gr-sync-now"
+                onClick={() => { void handleManualSync(); }}
+                disabled={gameImport.syncing || !gameImport.online}
+                title={!gameImport.online ? 'You are offline.' : 'Sync new games from connected accounts'}
+              >
+                {gameImport.syncing ? <Loader2 className="gr-spin" size={16} aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+                Sync
+              </button>
+              <button
+                className="gr-sync gr-sync-secondary"
+                type="button"
+                data-testid="gr-full-resync"
+                onClick={() => { void handleFullResync(); }}
+                disabled={gameImport.syncing || !gameImport.online}
+                title={!gameImport.online ? 'You are offline.' : 'Re-check the full archive window for connected accounts'}
+              >
+                Full resync
+              </button>
+            </>
+          )}
+          {isPhone && (
+            <button
+              type="button"
+              className="gr-phone-add-btn"
+              data-testid="gr-phone-add-pgn"
+              onClick={(event) => openAddGames('', event.currentTarget)}
+            >
+              <Upload size={14} aria-hidden="true" />
+              Add PGN
+            </button>
+          )}
+          <button className="gr-games-close" type="button" onClick={closeMobileGames} aria-label="Close Your games" data-autofocus>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
     {isPhone && (reviewError || message) && (
       <p className="gr-summary-error" role="alert">{reviewError || message}</p>
@@ -604,36 +680,38 @@ export function GameReviewHome({
         aria-pressed={accountFilter === account.id}
         title={`${account.label} · ${account.provider === 'chesscom' ? 'Chess.com' : 'Lichess'}`}
         onClick={() => setAccountFilter(account.id)}
-      >{account.label}</button>)}
+      >
+        {(account.provider === 'chesscom' || account.provider === 'lichess')
+          ? <PlatformIcon platform={account.provider} size={15} decorative />
+          : null}
+        {account.label}
+      </button>)}
     </div>}
 
-    <div className="gr-filter-row">
-      <label className="gr-search" htmlFor="gr-games-search">
-        <Search size={16} aria-hidden="true" />
-        <span className="sr-only">Search opponent or opening</span>
-        <input
-          id="gr-games-search"
-          name="games-search"
-          aria-label="Search opponent or opening"
-          autoComplete="off"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Opponent or opening"
-          type="search"
-        />
-      </label>
-      <div className="gr-segmented" role="group" aria-label="Filter games">
-        <button type="button" className={filter === 'all' ? 'is-active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All</button>
-        <button type="button" className={filter === 'to-review' ? 'is-active' : ''} aria-pressed={filter === 'to-review'} onClick={() => setFilter('to-review')}>To review</button>
-        <button type="button" className={filter === 'losses' ? 'is-active' : ''} aria-pressed={filter === 'losses'} onClick={() => setFilter('losses')}>Losses</button>
-      </div>
-    </div>
+    {games.length > 0 && (
+      <FilterBar
+        className="gr-filter-row"
+        searchId="gr-games-search"
+        searchLabel="Search opponent or opening"
+        searchPlaceholder="Opponent or opening"
+        searchValue={query}
+        onSearchChange={setQuery}
+        segmentLabel="Filter games"
+        activeSegment={filter}
+        onSegmentChange={setFilter}
+        segments={[
+          { id: 'all', label: 'All' },
+          { id: 'to-review', label: 'To review' },
+          { id: 'losses', label: 'Losses' }
+        ]}
+      />
+    )}
 
     {(batchBusy || batchStatus?.complete || (batchTarget.length > 1 && onReviewBatch && engine.available === true)) && (
-      <div className="gr-batch-bar" data-testid="batch-review-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border)', fontSize: '0.82rem' }}>
+      <div className="gr-batch-bar" data-testid="batch-review-bar">
         {batchBusy ? (
           <>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <span className="gr-batch-status">
               <Loader2 className="gr-spin" size={14} aria-hidden="true" />
               {batchStatus?.source === 'sync' ? 'Auto-reviewing' : 'Reviewing'} {batchStatus?.done || 0} of {batchStatus?.total || 0}{batchStatus?.current ? ` · ${batchStatus.current}` : '…'}
             </span>
@@ -641,7 +719,7 @@ export function GameReviewHome({
           </>
         ) : batchStatus?.complete ? (
           <>
-            <span>
+            <span className="gr-batch-status">
               {batchStatus.source === 'sync' ? 'Auto-review' : 'Batch review'} {batchStatus.cancelled ? 'cancelled' : 'complete'}: {Math.max(0, batchStatus.done - (batchStatus.failed || 0))} reviewed
               {batchStatus.failed ? ` · ${batchStatus.failed} failed` : ''}.
             </span>
@@ -653,12 +731,12 @@ export function GameReviewHome({
           </>
         ) : (
           <>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span className="gr-batch-status">
               <span>{unreviewedGames.length} unreviewed game{unreviewedGames.length === 1 ? '' : 's'}</span>
               {batchTarget.length >= 50 && (
                 <span
+                  className="gr-batch-cpu-hint"
                   data-testid="batch-compute-hint"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: '#f59e0b', fontSize: '0.76rem' }}
                   title="Local Stockfish analysis uses sustained CPU for large batches. Adjust batch size in Settings."
                 >
                   <AlertTriangle size={12} aria-hidden="true" /> Heavy local CPU
@@ -675,69 +753,72 @@ export function GameReviewHome({
 
     <div className="gr-games-list-region">
       {showNoAccounts && !games.length
-        ? <div className="gr-empty" data-testid="games-empty-no-accounts">
-          <h2>Bring in your first game</h2>
-          <p>Connect a Chess.com or Lichess account, add a PGN, or try a bundled demo game. Everything stays in this browser.</p>
-          <div className="gr-empty-actions">
-            <button className="gr-secondary" type="button" onClick={() => onOpenAccountSettings?.()}>Connect an account</button>
-            <button className="gr-primary gr-compact" type="button" onClick={(event) => openAddGames('', event.currentTarget)}>Add games</button>
-            <button
-              className="gr-secondary"
-              type="button"
-              data-testid="try-demo-game"
-              disabled={busy || submitting}
-              onClick={handleTryDemoGame}
-            >
-              <Sparkles size={15} aria-hidden="true" /> Try a Demo Game
-            </button>
-          </div>
-        </div>
+        ? <EmptyState
+          className="gr-empty"
+          testId="games-empty-no-accounts"
+          icon={Upload}
+          title="Bring in your first game"
+          description="Connect an account or add a PGN to review your games."
+          action={
+            <button className="gr-primary gr-compact" type="button" data-testid="gr-empty-add-games" onClick={(event) => openAddGames('', event.currentTarget)}>Add games</button>
+          }
+        />
         : showImportingEmpty
-          ? <div className="gr-empty" role="status" data-testid="games-empty-importing">
-            <Loader2 className="gr-spin" size={22} aria-hidden="true" />
-            <h2>{isFullAccountImport ? 'Importing your full account history' : 'Importing your recent games'}</h2>
-            <p>{isFullAccountImport ? 'Walking your full archive can take a few minutes. Newest games appear first.' : 'New games appear newest first as each account finishes.'}</p>
-          </div>
+          ? <EmptyState
+            className="gr-empty"
+            testId="games-empty-importing"
+            loading
+            title={isFullAccountImport ? 'Importing your full account history' : 'Importing your recent games'}
+            description={isFullAccountImport ? 'Walking your full archive can take a few minutes. Newest games appear first.' : 'New games appear newest first as each account finishes.'}
+          />
           : noMatches
-            ? <div className="gr-empty" data-testid="games-empty-filtered">
-              <h2>No games match</h2>
-              <p>Try another opponent or opening, or clear the filters.</p>
-              <button className="gr-secondary" type="button" onClick={() => { setQuery(''); setFilter('all'); setAccountFilter('all'); }}>Clear filters</button>
-            </div>
+            ? <EmptyState
+              className="gr-empty"
+              testId="games-empty-filtered"
+              icon={Search}
+              title="No games match"
+              description="Try another opponent or opening, or clear the filters."
+              actions={
+                <button className="gr-secondary" type="button" onClick={() => { setQuery(''); setFilter('all'); setAccountFilter('all'); }}>Clear filters</button>
+              }
+            />
             : games.length
               ? <GameList
                 games={filteredGames}
                 selectedKey={selectedGame?.key || ''}
                 reviewFor={reviewFor}
                 accounts={accounts}
-                onSelect={(game) => {
-                  setSelectedKey(game.key);
-                  if (isPhone) activate(game, { fastMode: true });
-                }}
+                onSelect={(game) => setSelectedKey(game.key)}
                 onActivate={(game) => activate(game, { fastMode: true })}
+                activateOnClick={isPhone}
+                onRemoveGame={requestRemoveGame}
               />
-              : <div className="gr-empty" data-testid="games-empty">
-                <h2>No games here yet</h2>
-                <p>Drop a PGN, paste one with Ctrl V, or add games below.</p>
-              </div>}
+              : <EmptyState
+                className="gr-empty"
+                testId="games-empty"
+                icon={Upload}
+                title="No games here yet"
+                description="Drop a PGN, paste one with Ctrl V, or add games below."
+              />}
     </div>
 
-    {showNoAccounts && !games.length ? (
-      <p className="gr-dropbar-hint">
-        <Upload size={15} aria-hidden="true" />
-        <span>Tip: drop a PGN anywhere on this page, or paste with Ctrl V.</span>
-      </p>
-    ) : (
-      <button className="gr-dropbar" type="button" onClick={(event) => openAddGames('', event.currentTarget)}>
-        <Upload size={18} aria-hidden="true" />
-        <span>Drop a PGN anywhere, or paste with Ctrl V</span>
-        <strong>Add games</strong>
-      </button>
-    )}
+    <button className="gr-dropbar" type="button" onClick={(event) => openAddGames('', event.currentTarget)}>
+      <Upload size={18} aria-hidden="true" />
+      <span>Drop a PGN anywhere, or paste with Ctrl V</span>
+      <strong>Add games</strong>
+    </button>
   </div>;
 
-  return <div ref={homeRootRef} className={`gr-home${isPhone ? ` is-phone-view-${activePhoneView}` : ''}`} data-testid="game-review-home">
+  return <div ref={homeRootRef} className={`gr-home${isEmptyHome ? ' is-empty-home' : ''}${isPhone ? ` is-phone-view-${activePhoneView}` : ''}`} data-testid="game-review-home">
     {notice && <div className="gr-home-notice" role="alert"><AlertCircle size={16} aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss notice"><X size={14} aria-hidden="true" /></button></div>}
+    {pendingRemoveGame && (
+      <div className="gr-home-notice gr-remove-confirm" role="alertdialog" aria-label="Confirm removing game" data-testid="gr-remove-confirm">
+        <AlertTriangle size={16} aria-hidden="true" />
+        <span>Remove {pendingRemoveGame.white || 'White'} vs {pendingRemoveGame.black || 'Black'}? This deletes the game and its saved review.</span>
+        <button type="button" className="primary compact" data-testid="gr-confirm-remove" onClick={confirmRemoveGame}>Yes, remove</button>
+        <button type="button" className="ghost compact" data-testid="gr-cancel-remove" onClick={() => setPendingRemoveGame(null)}>Cancel</button>
+      </div>
+    )}
     {!isPhone && compact && <div className="gr-compact-head">
       <button ref={gamesButtonRef} type="button" className="gr-games-toggle" onClick={() => setMobileGamesOpen(true)}>
         <span>Your games</span>
@@ -762,7 +843,7 @@ export function GameReviewHome({
           <strong>{selectedGame ? selectedGame.opponent : 'Opponent'}</strong>
           <span className="gr-player-rating">{selectedGame?.opponentRating || 'Unrated'}</span>
         </div>
-        <div className="gr-board-frame">
+        <BoardFrame className="gr-board-frame">
           <Board
             fen={boardFen}
             timelineMove={timelineMove}
@@ -772,7 +853,7 @@ export function GameReviewHome({
             arrowNavigation
             keyboardTabIndex={-1}
           />
-        </div>
+        </BoardFrame>
         <div className={`gr-player-strip ${orientation === 'w' ? 'you white' : 'you black'}`}>
           <span className="gr-color-square" aria-hidden="true" />
           <strong>You</strong>
@@ -791,7 +872,7 @@ export function GameReviewHome({
       </div>
     </section>}
 
-    {!isPhone && <aside className="gr-summary-column" aria-label="Selected game summary">
+    {!isPhone && !isEmptyHome && <aside className="gr-summary-column" aria-label="Selected game summary">
       {selectedGame
         ? <SummaryCard
           game={selectedGame}
@@ -800,23 +881,25 @@ export function GameReviewHome({
           opponentAccuracy={opponentAccuracy}
           engine={engine}
           busy={busy || submitting}
-          error={reviewError || message}
+          error={reviewError || (message ? friendlyErrorMessage(message, '') : '')}
           reviewSpeed={reviewSpeed}
           onChangeReviewSpeed={handleChangeReviewSpeed}
           onReview={() => activate(selectedGame, { fastMode: reviewSpeed === 'fast' })}
           onOpenReview={() => selectedReview && onOpenReview?.(selectedReview)}
+          onRemove={onRemoveGame ? () => requestRemoveGame(selectedGame) : null}
           onOpenAccountSettings={onOpenAccountSettings}
         />
-        : <div className="gr-summary-card gr-summary-empty">
-          <span className="gr-eyebrow">Selected game</span>
-          <h2>Select a game</h2>
-          <p>Choose a game from Your games to see the final position and start a review.</p>
-        </div>}
+        : <EmptyState
+          className="gr-summary-card gr-summary-empty"
+          icon={Sparkles}
+          title="Select a game to review"
+          description="Pick any game from Your games to preview its final position and run Stockfish analysis."
+        />}
     </aside>}
 
     {dialog && <AddGamesDialog
       key={dialog.key}
-      initialText={dialog.text || pgn}
+      initialText={dialog.text ?? pgn}
       origin={dialog.origin}
       games={games}
       accounts={accounts}
@@ -842,7 +925,7 @@ export function GameReviewHome({
   </div>;
 }
 
-function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivate }) {
+function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivate, activateOnClick = false, onRemoveGame }) {
   const scrollerRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(420);
@@ -920,7 +1003,10 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
           aria-rowindex={index + 1}
           aria-label={`${outcome.label} against ${game.opponent}, ${game.timeControlLabel}, ${game.dateLabel}, ${game.opening}. ${saved ? `Reviewed, ${accuracyText(accuracy)} accuracy${overallGrade ? `, ${overallGrade.label}` : ''}.` : 'Not reviewed.'}`}
           style={{ top: index * ROW_HEIGHT }}
-          onClick={() => onSelect(game)}
+          onClick={() => {
+            onSelect(game);
+            if (activateOnClick) onActivate(game);
+          }}
         >
           <span className={`gr-result-result ${outcome.className}`} role="gridcell" aria-label={outcome.label}>
             <b aria-hidden="true">{outcome.symbol}</b>
@@ -947,13 +1033,26 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
               </span>
               : <button type="button" tabIndex={-1} className="gr-review-button" aria-label={`Review game against ${game.opponent}`} onClick={(event) => { event.stopPropagation(); onActivate(game); }}>Review</button>}
           </span>
+          {onRemoveGame && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="gr-game-remove"
+              data-testid="gr-remove-game"
+              aria-label={`Remove game against ${game.opponent}`}
+              title="Remove game and its review"
+              onClick={(event) => { event.stopPropagation(); onRemoveGame(game); }}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>;
       })}
     </div>
   </div>;
 }
 
-function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, reviewSpeed = 'standard', onChangeReviewSpeed, onReview, onOpenReview, onOpenAccountSettings }) {
+function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, reviewSpeed = 'standard', onChangeReviewSpeed, onReview, onOpenReview, onRemove, onOpenAccountSettings }) {
   const [perfMode, setPerfMode] = useState(() => readEnginePerfMode());
   useEffect(() => {
     const sync = () => setPerfMode(readEnginePerfMode());
@@ -968,13 +1067,6 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
       : game.outcome === 'draw' ? `Drew with ${game.opponent}` : `Playing ${game.opponent}`;
   const engineReady = engine.available === true;
   const hostLocked = Boolean(engine.hostLocked || engine.requiresPin || engine.adminLocked);
-  useEffect(() => {
-    if (reviewItem || !engineReady || hostLocked || busy || !canUseClientWorkerEngine()) return undefined;
-    const timer = window.setTimeout(() => {
-      void clientEnginePool.prewarmReview(clientEnginePool.reviewConcurrency(), { initialMultiPv: 1 });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [reviewItem, engineReady, hostLocked, busy, perfMode]);
   const actionLabel = reviewItem ? 'Open review' : hostLocked ? 'Unlock host features' : engine.available === null ? 'Checking engine…' : engine.warmingUp ? 'Engine is warming up' : engineReady ? 'Review game' : 'Engine unavailable';
   const disabled = !reviewItem && (busy || !engineReady || hostLocked);
   const engineReason = engine.error || (engine.warmingUp ? 'Stockfish is starting.' : 'No ready Stockfish worker was found.');
@@ -992,15 +1084,9 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
       ? `${isFast ? `Fast 1-PV (~${estSeconds}s` : `Standard MultiPV=3 (~${estSeconds}s`} · ${activeWorkers} worker${activeWorkers === 1 ? '' : 's'}).${engine.busyWorkers > 0 || engine.queueLength > 0 ? ' The engine is busy; this review will wait its turn.' : ''} Saved locally.`
       : `${engineReason} ${engineFix}`;
   const handleTogglePerfMode = (nextMode) => {
-    const saved = saveEnginePerfMode(nextMode);
-    setPerfMode(saved);
-    if (canUseClientWorkerEngine()) {
-      void clientEnginePool.prewarmReview(clientEnginePool.reviewConcurrency(), {
-        initialMultiPv: 1
-      });
-    }
+    setPerfMode(saveEnginePerfMode(nextMode));
   };
-  return <div className="gr-summary-card">
+  return <div className="gr-summary-card" data-guide-target="review-picker-card">
     <span className="gr-eyebrow">Selected game</span>
     <h2>{title}</h2>
     <p className="gr-summary-ending">{endingText(game)} · {game.userColor === 'w' ? 'White' : 'Black'}</p>
@@ -1092,12 +1178,27 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
       {busy && !reviewItem ? <Loader2 className="gr-spin" size={18} aria-hidden="true" /> : reviewItem ? <BarChart3 size={18} aria-hidden="true" /> : <BarChart3 size={18} aria-hidden="true" />}
       {busy && !reviewItem ? 'Starting review…' : actionLabel}
     </button>
+    {onRemove && (
+      <button
+        type="button"
+        className="gr-remove-game"
+        data-testid="gr-summary-remove"
+        disabled={busy}
+        onClick={onRemove}
+        title="Delete this game, its saved review, and its blunder drills from this device"
+      >
+        <Trash2 size={14} aria-hidden="true" /> Remove game
+      </button>
+    )}
     {hostLocked && <button type="button" className="gr-unlock-link" onClick={onOpenAccountSettings}>Open host settings</button>}
     <p className={`gr-engine-note ${!engineReady && !reviewItem ? 'is-warning' : ''}`}>{note}</p>
     {error && <p className="gr-summary-error" role="alert">{error}</p>}
     {game.url
-      ? <a className="gr-provider-link" href={game.url} target="_blank" rel="noopener noreferrer">Open on {game.providerName}<ExternalLink size={14} aria-hidden="true" /></a>
-      : <div className="gr-provider-link is-static">Local PGN · stored on this device</div>}
+      ? <a className="gr-provider-link" href={game.url} target="_blank" rel="noopener noreferrer">
+        <PlatformIcon platform={game.provider} size={15} decorative />
+        Open on {game.providerName}<ExternalLink size={14} aria-hidden="true" />
+      </a>
+      : <div className="gr-provider-link is-static">{game.provider === 'analysis' ? 'From Analysis board · stored on this device' : game.provider === 'demo' ? 'Demo game · stored on this device' : 'Local PGN · stored on this device'}</div>}
   </div>;
 }
 
@@ -1259,10 +1360,15 @@ function AddGamesDialog({
                       : state === 'rate-limited' ? 'rate-limited'
                         : state === 'cancelled' ? 'cancelled'
                           : state === 'error' ? 'needs attention'
-                            : 'up to date';
+                            : state === 'connected' && status.lastResult ? status.lastResult
+                              : state === 'idle' ? 'waiting to sync'
+                                : 'up to date';
                 return <div className={`gr-account-import-row ${importing ? 'is-importing' : ''} ${isError ? 'is-error' : ''}`} key={account.id} data-testid={`account-import-${account.id}`}>
                   <div className="gr-account-import-head">
-                    <strong>{accountDisplayName(account)} <small>· {account.provider === 'chesscom' ? 'Chess.com' : 'Lichess'}</small></strong>
+                    <strong>
+                      <PlatformIcon platform={account.provider} size={14} decorative />
+                      {accountDisplayName(account)} <small>· {account.provider === 'chesscom' ? 'Chess.com' : 'Lichess'}</small>
+                    </strong>
                     <span>{text}</span>
                   </div>
                   {importing && <div className="gr-import-progress" role="progressbar" aria-label={`Importing ${accountDisplayName(account)}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}><span style={{ width: `${percent}%` }} /></div>}
@@ -1276,7 +1382,10 @@ function AddGamesDialog({
           <div className="gr-auto-import-actions">
             {syncing
               ? <button type="button" className="gr-secondary" onClick={cancel}>Cancel import</button>
-              : <button type="button" className="gr-secondary" onClick={() => syncAll?.({ force: true })} disabled={!accounts.length || !online}>Sync accounts</button>}
+              : <>
+                <button type="button" className="gr-secondary" onClick={() => syncAll?.({ force: true })} disabled={!accounts.length || !online}>Sync accounts</button>
+                <button type="button" className="gr-secondary" data-testid="dialog-full-resync" onClick={() => syncAll?.({ force: true, full: true })} disabled={!accounts.length || !online}>Full resync</button>
+              </>}
             <button type="button" className="gr-secondary" onClick={() => { onClose(); onOpenAccountSettings?.(); }}>Manage accounts</button>
             {onTryDemoGame && (
               <button type="button" className="gr-secondary" data-testid="dialog-try-demo-game" onClick={() => onTryDemoGame()}>

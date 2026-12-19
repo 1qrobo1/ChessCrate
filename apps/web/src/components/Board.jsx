@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Chess } from 'chess.js';
 import 'cm-chessboard/assets/chessboard.css';
 import 'cm-chessboard/assets/extensions/markers/markers.css';
@@ -6,11 +7,19 @@ import 'cm-chessboard/assets/extensions/arrows/arrows.css';
 import 'cm-chessboard/assets/extensions/promotion-dialog/promotion-dialog.css';
 import {
   BOARD_APPEARANCE_EVENT, BOARD_APPEARANCE_KEY, BOARD_APPEARANCE_PRESETS,
+  BOARD_RADIUS_MAX, BOARD_RADIUS_MIN,
   INTERACTION_PREFERENCES_EVENT, INTERACTION_PREFERENCES_KEY,
   listAllBoardPieceSets,
   normalizeBoardAppearance, readBoardAppearance, readInteractionPreferences,
   saveBoardAppearance, saveInteractionPreferences
 } from '../state/appearance.js';
+
+const BOARD_RADIUS_PRESETS = [
+  { label: 'Sharp', value: 0 },
+  { label: 'Subtle', value: 6 },
+  { label: 'Default', value: 10 },
+  { label: 'Round', value: 16 }
+];
 import { CUSTOM_PIECE_SETS_EVENT, CUSTOM_PIECE_SETS_KEY } from '../state/custom-piece-sets.js';
 import { playMoveFeedback } from '../utils/audio.js';
 import {
@@ -26,6 +35,73 @@ const prefersReducedMotion = () => {
   try { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; }
   catch (_error) { return false; }
 };
+
+function useBoardAppearancePopoverStyle(open, controlRef, popoverRef) {
+  const [style, setStyle] = useState(null);
+  const update = useCallback(() => {
+    const anchor = controlRef.current;
+    if (!anchor) return;
+    const trigger = anchor.querySelector?.('.board-appearance-trigger') || anchor;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 844;
+    const margin = 12;
+    const gap = 8;
+    const width = Math.min(270, Math.max(200, vw - 32));
+    const left = Math.max(margin, Math.min(rect.right - width, vw - width - margin));
+    const belowSpace = vh - rect.bottom - gap - margin;
+    const aboveSpace = rect.top - gap - margin;
+    const placeAbove = belowSpace < 280 && aboveSpace > belowSpace;
+    const available = placeAbove ? aboveSpace : belowSpace;
+    const maxHeight = Math.max(180, Math.min(620, available, vh * 0.78));
+    const base = {
+      position: 'fixed',
+      right: 'auto',
+      left: `${Math.round(left)}px`,
+      width: `${Math.round(width)}px`,
+      maxHeight: `${Math.round(maxHeight)}px`,
+      zIndex: 1000,
+      transformOrigin: placeAbove ? 'bottom right' : 'top right'
+    };
+    setStyle(placeAbove
+      ? {
+        ...base,
+        top: 'auto',
+        bottom: `${Math.round(Math.max(margin, vh - rect.top + gap))}px`,
+        '--occ-popover-placement': 'above'
+      }
+      : {
+        ...base,
+        top: `${Math.round(Math.min(vh - margin, rect.bottom + gap))}px`,
+        bottom: 'auto',
+        '--occ-popover-placement': 'below'
+      });
+  }, [controlRef, popoverRef]);
+  useLayoutEffect(() => {
+    if (!open) {
+      setStyle(null);
+      return undefined;
+    }
+    update();
+    const rafOne = window.requestAnimationFrame(update);
+    const rafTwo = window.requestAnimationFrame(() => window.requestAnimationFrame(update));
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    let observer;
+    if (typeof ResizeObserver !== 'undefined' && popoverRef.current) {
+      observer = new ResizeObserver(update);
+      observer.observe(popoverRef.current);
+    }
+    return () => {
+      window.cancelAnimationFrame(rafOne);
+      window.cancelAnimationFrame(rafTwo);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+      observer?.disconnect();
+    };
+  }, [open, update]);
+  return style;
+}
 
 const BOARD_FRAME_PERCENT = 0;
 const BOARD_SQUARE_PERCENT = 12.5;
@@ -124,6 +200,8 @@ export function Board({
   const resetRef = useRef(resetKey);
   const previousTimelineRef = useRef(timelineMove?.id ?? null);
   const appearanceControlRef = useRef(null);
+  const appearancePopoverRef = useRef(null);
+  const appearancePopoverStyle = useBoardAppearancePopoverStyle(appearanceOpen, appearanceControlRef, appearancePopoverRef);
 
   const canInteract = interactive || Boolean(onMove);
   const canInteractRef = useRef(canInteract);
@@ -410,7 +488,7 @@ export function Board({
   useEffect(() => {
     if (!appearanceOpen) return undefined;
     const closeOnOutsideClick = (event) => {
-      if (!appearanceControlRef.current?.contains(event.target)) setAppearanceOpen(false);
+      if (!appearanceControlRef.current?.contains(event.target) && !appearancePopoverRef.current?.contains(event.target)) setAppearanceOpen(false);
     };
     const closeOnEscape = (event) => { if (event.key === 'Escape') setAppearanceOpen(false); };
     document.addEventListener('pointerdown', closeOnOutsideClick);
@@ -421,13 +499,35 @@ export function Board({
     };
   }, [appearanceOpen]);
 
+  useEffect(() => {
+    const handlePlyGesture = (event) => {
+      const mode = event?.detail?.mode || 'idle';
+      const duration = reduceMotionRef.current
+        ? 0
+        : mode === 'rapid'
+          ? 35
+          : mode === 'settle'
+            ? 110
+            : (mode === 'step' || mode === 'drag') ? 130 : 180;
+      const board = controllerRef.current?.board;
+      if (board?.props?.style) board.props.style.animationDuration = duration;
+      if (stageRef.current) {
+        stageRef.current.dataset.plyGesture = mode;
+        stageRef.current.style.setProperty('--occ-ply-transition-ms', `${duration}ms`);
+      }
+    };
+    window.addEventListener('occ:ply-gesture', handlePlyGesture);
+    return () => window.removeEventListener('occ:ply-gesture', handlePlyGesture);
+  }, []);
+
   const updateBoardAppearance = (next) => setBoardAppearance(saveBoardAppearance(next));
   const chooseBoardPreset = (preset) => updateBoardAppearance({ ...boardAppearance, preset, ...BOARD_APPEARANCE_PRESETS[preset] });
   const boardAppearanceStyle = useMemo(() => ({
     '--board-light-square': boardAppearance.lightSquare,
     '--board-dark-square': boardAppearance.darkSquare,
     '--board-piece-shadow-blur': `${boardAppearance.pieceShadow * 1.5}px`,
-    '--board-piece-shadow-opacity': String(Math.min(0.28, boardAppearance.pieceShadow * 0.07))
+    '--board-piece-shadow-opacity': String(Math.min(0.28, boardAppearance.pieceShadow * 0.07)),
+    '--occ-board-radius': `${boardAppearance.boardRadius}px`
   }), [boardAppearance]);
 
   const isBrilliant = visibleReviewFeedback?.type === 'brilliant' && Boolean(visibleReviewFeedback?.to);
@@ -542,8 +642,14 @@ export function Board({
                 >
                   <Settings size={16} />
                 </button>
-                {appearanceOpen && (
-                  <section className="board-appearance-popover" role="dialog" aria-label="Board and piece appearance">
+                {appearanceOpen && createPortal(
+                  <section
+                    ref={appearancePopoverRef}
+                    className="board-appearance-popover is-portaled"
+                    style={appearancePopoverStyle || { position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
+                    role="dialog"
+                    aria-label="Board and piece appearance"
+                  >
                     <div className="board-appearance-heading">
                       <strong>Board appearance</strong>
                       <span>Choose a look or customize it</span>
@@ -605,6 +711,34 @@ export function Board({
                         </label>
                       </div>
                     )}
+                    <div className="board-appearance-radius" role="group" aria-label="Board corners">
+                      <label className="board-appearance-radius-header">
+                        <span>Board corners</span>
+                        <output>{boardAppearance.boardRadius}px</output>
+                      </label>
+                      <input
+                        type="range"
+                        min={BOARD_RADIUS_MIN}
+                        max={BOARD_RADIUS_MAX}
+                        step="1"
+                        aria-label="Board corner radius"
+                        value={boardAppearance.boardRadius}
+                        onChange={(event) => updateBoardAppearance({ ...boardAppearance, boardRadius: Number(event.target.value) })}
+                      />
+                      <div className="board-appearance-radius-presets">
+                        {BOARD_RADIUS_PRESETS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`board-appearance-piece ${boardAppearance.boardRadius === opt.value ? 'active' : ''}`}
+                            aria-pressed={boardAppearance.boardRadius === opt.value}
+                            onClick={() => updateBoardAppearance({ ...boardAppearance, boardRadius: opt.value })}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <div className="board-appearance-piece-sets" role="group" aria-label="Piece set">
                       <span className="board-appearance-piece-label">Pieces</span>
                       {pieceSets.map((set) => (
@@ -620,7 +754,8 @@ export function Board({
                         </button>
                       ))}
                     </div>
-                  </section>
+                  </section>,
+                  document.body
                 )}
               </div>
             </div>
@@ -670,6 +805,8 @@ export function BoardAppearanceControl() {
   const [pieceSets, setPieceSets] = useState(listAllBoardPieceSets);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const appearanceControlRef = useRef(null);
+  const appearancePopoverRef = useRef(null);
+  const appearancePopoverStyle = useBoardAppearancePopoverStyle(appearanceOpen, appearanceControlRef, appearancePopoverRef);
   useEffect(() => {
     const syncAppearance = (event) => setBoardAppearance(normalizeBoardAppearance(event?.detail || readBoardAppearance()));
     const syncCustomSets = () => {
@@ -692,7 +829,7 @@ export function BoardAppearanceControl() {
   useEffect(() => {
     if (!appearanceOpen) return undefined;
     const closeOnOutsideClick = (event) => {
-      if (!appearanceControlRef.current?.contains(event.target)) setAppearanceOpen(false);
+      if (!appearanceControlRef.current?.contains(event.target) && !appearancePopoverRef.current?.contains(event.target)) setAppearanceOpen(false);
     };
     const closeOnEscape = (event) => { if (event.key === 'Escape') setAppearanceOpen(false); };
     document.addEventListener('pointerdown', closeOnOutsideClick);
@@ -717,8 +854,14 @@ export function BoardAppearanceControl() {
       >
         <Settings size={16} />
       </button>
-      {appearanceOpen && (
-        <section className="board-appearance-popover" role="dialog" aria-label="Board appearance">
+      {appearanceOpen && createPortal(
+        <section
+          ref={appearancePopoverRef}
+          className="board-appearance-popover is-portaled"
+          style={appearancePopoverStyle || { position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
+          role="dialog"
+          aria-label="Board appearance"
+        >
           <div className="board-appearance-heading">
             <strong>Board appearance</strong>
             <span>Choose a look or customize it</span>
@@ -780,6 +923,34 @@ export function BoardAppearanceControl() {
               </label>
             </div>
           )}
+          <div className="board-appearance-radius" role="group" aria-label="Board corners">
+            <label className="board-appearance-radius-header">
+              <span>Board corners</span>
+              <output>{boardAppearance.boardRadius}px</output>
+            </label>
+            <input
+              type="range"
+              min={BOARD_RADIUS_MIN}
+              max={BOARD_RADIUS_MAX}
+              step="1"
+              aria-label="Board corner radius"
+              value={boardAppearance.boardRadius}
+              onChange={(event) => updateBoardAppearance({ ...boardAppearance, boardRadius: Number(event.target.value) })}
+            />
+            <div className="board-appearance-radius-presets">
+              {BOARD_RADIUS_PRESETS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`board-appearance-piece ${boardAppearance.boardRadius === opt.value ? 'active' : ''}`}
+                  aria-pressed={boardAppearance.boardRadius === opt.value}
+                  onClick={() => updateBoardAppearance({ ...boardAppearance, boardRadius: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="board-appearance-piece-sets" role="group" aria-label="Piece set">
             <span className="board-appearance-piece-label">Pieces</span>
             {pieceSets.map((set) => (
@@ -795,7 +966,8 @@ export function BoardAppearanceControl() {
               </button>
             ))}
           </div>
-        </section>
+        </section>,
+        document.body
       )}
     </div>
   );

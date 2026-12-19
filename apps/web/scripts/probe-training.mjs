@@ -233,8 +233,7 @@ const openingSeed = [{
   lichessStudyName: 'Probe Study',
   lichessStudyOwner: 'probe',
   lichessAnnotator: '',
-  lichessStudyUrl: 'https://lichess.org/study/probestdy',
-  videoUrl: ''
+  lichessStudyUrl: 'https://lichess.org/study/probestdy'
 }];
 
 const trainingProgressSeed = {

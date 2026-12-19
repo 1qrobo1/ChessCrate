@@ -36,102 +36,7 @@ html {
 }
 
 .occ {
-  /* Precision Dark SaaS (Default) — Pure Neutral Obsidian & Vibrant Brand Mint */
-  --occ-bg: #090A0B;
-  --occ-bg-deep: #090A0B;
-  --occ-tile: #111214;
-  --occ-tile-2: #17181B;
-  --occ-line: #272A2F;
-  --occ-line-strong: #363A42;
-  --occ-text: #EDEDED;
-  --occ-muted: #A1A1AA;
-  --occ-dim: #8E929B;
-  --occ-mint: #4CC88E;
-  --occ-mint-ink: #090A0B;
-  --occ-warn: #F4CA64;
-  --occ-error: #FF7570;
-  --occ-steel: #7FBBB3;
-  --occ-maia: #7A8478;
-  --occ-stockfish: #4CC88E;
-  --occ-mint-tint: rgba(76, 200, 142, .15);
-  --occ-secondary-accent: #7FBBB3;
-  --occ-radius-tile: 12px;
-  --occ-radius-control: 8px;
-  --occ-radius-sm: 6px;
-  --occ-radius-xs: 4px;
-  --occ-radius-pill: 999px;
-  --occ-radius-sheet: 24px;
-  --occ-border-width: 1px;
-  --occ-card-border: 1px solid var(--occ-line);
-  --occ-control-border: 1px solid var(--occ-line-strong);
-  --occ-card-shadow: none;
-  --occ-control-shadow: none;
-  --occ-card-bg-image: none;
-  --occ-canvas-bg-image: none;
-  --occ-primary-bg: var(--occ-mint);
-  --occ-primary-color: var(--occ-mint-ink);
-  --occ-primary-border: 1px solid transparent;
-  --occ-primary-shadow: none;
-  --occ-secondary-bg: var(--occ-tile-2);
-  --occ-secondary-color: var(--occ-text);
-  --occ-secondary-border: 1px solid var(--occ-line-strong);
-  --occ-secondary-shadow: none;
-  --occ-bar-height: 80px;
-  --occ-ease-out: cubic-bezier(.23, 1, .32, 1);
-  --occ-ease-drawer: cubic-bezier(.32, .72, 0, 1);
-  --occ-ease-spring: cubic-bezier(0.22, 1.4, 0.36, 1);
-  --font-display: Fraunces, "Fraunces Soft", "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
-
-  /* Remapped shared semantic variables — automatically follow active theme's --occ-* tokens */
-  --radius-xl: var(--occ-radius-tile);
-  --radius-lg: var(--occ-radius-control);
-  --radius-md: var(--occ-radius-sm);
-  --radius-sm: var(--occ-radius-xs);
-  --bg-app: var(--occ-bg);
-  --bg-deep: var(--occ-bg-deep);
-  --bg-inset: var(--occ-bg-deep);
-  --bg-panel: var(--occ-tile);
-  --bg-panel-2: var(--occ-tile);
-  --bg-raise: var(--occ-tile-2);
-  --bg-well: var(--occ-bg-deep);
-  --stroke: var(--occ-line);
-  --stroke-strong: var(--occ-line-strong);
-  --stroke-soft: rgba(255, 255, 255, .06);
-  --text-hi: var(--occ-text);
-  --text: var(--occ-text);
-  --text-soft: var(--occ-text-soft, var(--occ-text));
-  --text-muted: var(--occ-muted);
-  --text-dim: var(--occ-dim);
-  --accent: var(--occ-mint);
-  --accent-hi: var(--occ-mint);
-  --accent-deep: var(--occ-mint);
-  --accent-tint: var(--occ-mint-tint);
-  --clr-brilliant: #26C2A3;
-  --clr-brilliant-ink: #000000;
-  --clr-great: #5C8BB0;
-  --clr-great-ink: #000000;
-  --clr-only-move: #5B9BD5;
-  --clr-only-move-ink: #000000;
-  --clr-best: #81B64C;
-  --clr-best-ink: #000000;
-  --clr-excellent: #96BC4B;
-  --clr-excellent-ink: #000000;
-  --clr-good: #96AF8B;
-  --clr-good-ink: #000000;
-  --clr-book: #A88865;
-  --clr-book-ink: #000000;
-  --clr-inaccuracy: #F7C631;
-  --clr-inaccuracy-ink: #000000;
-  --clr-mistake: #E6912C;
-  --clr-mistake-ink: #000000;
-  --clr-miss: #FF7769;
-  --clr-miss-ink: #000000;
-  --clr-blunder: #CA3431;
-  --clr-blunder-ink: #FFFFFF;
-  --shadow-sm: var(--occ-control-shadow);
-  --shadow-md: var(--occ-card-shadow);
-  --shadow-lg: var(--occ-card-shadow);
-
+  /* Canonical --occ-* tokens live in styles/tokens.css; theme presets override in ui-styles.css. */
   min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--occ-bg);
@@ -802,7 +707,7 @@ html {
 }
 .occ-palette-group-header {
   padding: 6px 12px 5px;
-  color: #8E929B;
+  color: var(--occ-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -902,7 +807,7 @@ html {
 }
 
 .occ .workspace-screen {
-  animation: occ-route-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: occ-route-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .occ button:is(.occ-pill, .occ-icon-button, .occ-rating, .occ-add-folder, .occ-button, .occ-chip, .occ-menu-link, .occ-menu-pin) {
@@ -1058,4 +963,42 @@ html {
   position: fixed;
   top: 0;
   left: 0;
+}
+
+/* ------------------------------------------------------------ mobile More */
+.occ-mobile-sheet-backdrop.occ-mobile-more-backdrop {
+  z-index: 96;
+}
+.occ-mobile-more-sheet {
+  max-height: 88dvh;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+.occ-mobile-more-sheet .occ-mobile-sheet-scroll {
+  padding-bottom: 8px;
+}
+.occ-mobile-more-sheet .occ-mobile-sheet-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.occ-mobile-more-sheet .occ-mobile-sheet-item {
+  white-space: normal;
+  min-height: 46px;
+}
+.occ-mobile-quick-feedback {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* Decorative lens highlight for the mobile tab bar (kept aria-hidden). */
+html[data-viewport-mode="mobile"] .occ-mobile-tab-lens {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: var(--lens-x, 10%);
+  width: calc(20% - 8px);
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid color-mix(in srgb, var(--occ-mint) 32%, transparent);
+  background: color-mix(in srgb, var(--occ-mint) 14%, transparent);
+  pointer-events: none;
+  z-index: 1;
+  will-change: left, top, bottom, transform;
 }

@@ -1,4 +1,5 @@
 import core from '@openchesscoach/core';
+import { friendlyPgnFenError } from '../utils/friendly-errors.js';
 import { pgnKeyFromParsed } from './library.js';
 
 const { OPENING_BOOK, identifyOpening, replayPgn, toAnnotatedPgn } = core;
@@ -16,6 +17,9 @@ export function providerLabel(provider) {
   const id = normalizeProvider(provider);
   if (id === 'chesscom') return 'Chess.com';
   if (id === 'lichess') return 'Lichess';
+  if (id === 'analysis') return 'Analysis';
+  if (id === 'custom') return 'Custom';
+  if (id === 'demo') return 'Demo';
   return 'PGN';
 }
 
@@ -23,6 +27,9 @@ export function normalizeProvider(value) {
   const provider = String(value || '').trim().toLowerCase().replace(/\./g, '');
   if (provider === 'chesscom' || provider === 'chess.com') return 'chesscom';
   if (provider === 'lichess' || provider === 'lichess.org') return 'lichess';
+  if (provider === 'analysis') return 'analysis';
+  if (provider === 'custom') return 'custom';
+  if (provider === 'demo') return 'demo';
   return 'pgn';
 }
 
@@ -218,7 +225,7 @@ export function gameFromPgn(pgn, metadata = {}) {
   try {
     parsed = replayPgn(text);
   } catch (error) {
-    throw new Error(error?.message ? `Could not read the moves (${error.message}).` : 'Could not read the moves.');
+    throw new Error(friendlyPgnFenError(error, 'pgn'));
   }
   const records = Array.isArray(parsed.records) ? parsed.records : [];
   if (!records.length) throw new Error('No moves were found in this game.');
@@ -299,6 +306,53 @@ export function parsePgnText(text, metadata = {}) {
 
 export function gameIdentityKeys(game) {
   return new Set([game?.key, game?.sourceKey ? `pgn:${game.sourceKey}` : '', game?.sourceKey].filter(Boolean));
+}
+
+// Every identifier a stored game or saved review can be matched by. Removing a
+// game from the library clears its saved review and blunder-drill records too.
+export function gameRecordKeys(record) {
+  if (!record || typeof record !== 'object') return [];
+  const keys = [];
+  const add = (value) => {
+    const text = String(value ?? '').trim();
+    if (text) keys.push(text);
+  };
+  add(record.sourceKey);
+  add(record.key);
+  add(record.url);
+  add(record.externalId);
+  if (record.provider && record.externalId) add(`${record.provider}:${record.externalId}`);
+  const pgn = record.pgn || record.review?.pgn || '';
+  if (pgn) {
+    try { add(pgnKey(pgn)); } catch (_error) { /* ignore unreadable PGN */ }
+  }
+  return keys;
+}
+
+function recordMatchesRemoval(record, targetTokens, target) {
+  if (!record || typeof record !== 'object') return false;
+  const isLibraryItem = Boolean(target?.review && target?.id !== undefined);
+  if (isLibraryItem && record.id === target.id && record.review) return true;
+  return gameRecordKeys(record).some((key) => targetTokens.has(key));
+}
+
+// Pure removal helper: filter the games store and saved-review library, and
+// return the token list for clearing matching background review / blunder rows.
+export function removeGameRecords({ games = [], library = [], target } = {}) {
+  const tokens = new Set(gameRecordKeys(target));
+  if (!tokens.size) return { games, library, tokens: [], changed: false };
+  const nextLibrary = library.filter((item) => !recordMatchesRemoval(item, tokens, target));
+  const nextGames = games.filter((game) => !recordMatchesRemoval(game, tokens, target));
+  const queueTokens = new Set(tokens);
+  for (const token of tokens) {
+    if (token.startsWith('pgn:')) queueTokens.add(token.slice(4));
+  }
+  return {
+    games: nextGames,
+    library: nextLibrary,
+    tokens: [...queueTokens],
+    changed: nextGames.length !== games.length || nextLibrary.length !== library.length
+  };
 }
 
 function isNoonFallbackTimestamp(ms) {

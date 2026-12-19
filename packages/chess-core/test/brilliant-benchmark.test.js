@@ -43,7 +43,11 @@ test('Chessigma benchmark: Mr_Yeng 12. Nxc7+ is classified as direct sacrifice a
   assert.equal(result.type, 'brilliant');
 });
 
-test('Chessigma benchmark: Parthenope 23. hxg6 (indirect sacrifice) is detected and Brilliant', () => {
+test('Chessigma benchmark: Parthenope 23. hxg6 (indirect sacrifice) is detected and Brilliant', (t) => {
+  if (!fs.existsSync(BENCHMARK_PATH)) {
+    t.skip('Optional local Chessigma benchmark fixture is not present');
+    return;
+  }
   const benchmark = JSON.parse(fs.readFileSync(BENCHMARK_PATH, 'utf8'));
   const entry = benchmark[0];
   const { records, index, record } = recordAtPly(entry.pgn, entry.ply);
@@ -130,7 +134,11 @@ test('Chessigma restraint gate: simple recapture or equal trade is never Brillia
   assert.notEqual(result.type, 'brilliant');
 });
 
-test('Chessigma principled gates: equal-material high-eval tactical brilliance survives while material victory laps are rejected', () => {
+test('Chessigma principled gates: equal-material high-eval tactical brilliance survives while material victory laps are rejected', (t) => {
+  if (!fs.existsSync(BENCHMARK_PATH)) {
+    t.skip('Optional local Chessigma benchmark fixture is not present');
+    return;
+  }
   const benchmark = JSON.parse(fs.readFileSync(BENCHMARK_PATH, 'utf8'));
   // Game 1 (ply 31, f6): equal material (0 cp), indirect sacrifice creating a crushing +16.7 attack.
   const g1 = benchmark[1];
@@ -225,7 +233,11 @@ test('Chessigma principled gates: rejects doomed/trapped indirect pieces and tri
   assert.notEqual(pinRes.type, 'brilliant');
 });
 
-test('Chessigma V3 principles: sacrificial recaptures, Gate 4 Queen risks, sacrificial promotions, and king piece-capture indirect sacrifices are Brilliant', () => {
+test('Chessigma V3 principles: sacrificial recaptures, Gate 4 Queen risks, sacrificial promotions, and king piece-capture indirect sacrifices are Brilliant', (t) => {
+  if (!fs.existsSync(BENCHMARK_PATH)) {
+    t.skip('Optional local Chessigma benchmark fixture is not present');
+    return;
+  }
   const benchmark = JSON.parse(fs.readFileSync(BENCHMARK_PATH, 'utf8'));
 
   // 1. Sacrificial recapture (g52 ply 13: Nxe5 after dxe5, leaving the d1 Queen en prise).
@@ -383,7 +395,11 @@ test('Chessigma V3 principles: sacrificial recaptures, Gate 4 Queen risks, sacri
   }
 });
 
-test('Chessigma V3 FP guards: rejects repetitions, check-capture equal trades, Rook swaps, and consecutive-brilliant continuations', () => {
+test('Chessigma V3 FP guards: rejects repetitions, check-capture equal trades, Rook swaps, and consecutive-brilliant continuations', (t) => {
+  if (!fs.existsSync(BENCHMARK_PATH)) {
+    t.skip('Optional local Chessigma benchmark fixture is not present');
+    return;
+  }
   const benchmark = JSON.parse(fs.readFileSync(BENCHMARK_PATH, 'utf8'));
 
   // 1. Repetition guard (g47 ply 50: Rf1+ repeating an earlier board position).

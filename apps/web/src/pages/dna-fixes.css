@@ -1,0 +1,134 @@
+/* Phase 2 layout fixes for /dna reports (mini-board grids and tactics tabs). */
+
+@media (min-width: 1024px) {
+  .occ .dna-mini-grid {
+    grid-template-columns: repeat(var(--dna-cols, 3), minmax(0, 1fr));
+  }
+
+  .occ .dna-tactics-pager-wrap .dna-mini-grid {
+    grid-template-columns: repeat(var(--dna-cols, 4), minmax(0, 1fr));
+  }
+
+  .occ .dna-tactics-grid {
+    grid-template-columns: repeat(var(--dna-cols, 4), minmax(0, 1fr));
+  }
+
+  .occ .dna-tactics-tabs {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .occ .dna-mini-grid,
+  .occ .dna-tactics-pager-wrap .dna-mini-grid,
+  .occ .dna-tactics-grid {
+    grid-template-columns: repeat(var(--dna-cols-sm, 2), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .occ .dna-mini-grid.is-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .occ .dna-mini-grid.is-single .dna-mini-card,
+  .occ .dna-tactics-grid.is-single .dna-tactic-tile {
+    flex-direction: row;
+    align-items: center;
+    max-width: 560px;
+  }
+
+  .occ .dna-mini-grid.is-single .dna-mini-board,
+  .occ .dna-tactics-grid.is-single .dna-tactic-board {
+    width: 220px;
+    flex: 0 0 220px;
+  }
+
+  .occ .dna-mini-grid.is-single .dna-mini-meta,
+  .occ .dna-tactics-grid.is-single .dna-tactic-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* Mobile layout fixes for the Chess DNA deep-dive reports.
+   layout-fixes.css declares the base .dna-deep-hero-grid, .dna-two-col-grid,
+   and .dna-openings-row rules after its (max-width: 960px) block, so those
+   mobile fallbacks never win. Restore the single-column stack and let the
+   hero metric rows, openings table, and board filter fit a 390px viewport. */
+
+@media (max-width: 960px) {
+  .occ .dna-v2 .dna-deep-hero-grid,
+  .occ .dna-v2 .dna-two-col-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .occ .dna-v2 .dna-deep-hero-grid {
+    gap: 16px;
+  }
+
+  .occ .dna-v2 .dna-deep-hero-left {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .occ .dna-v2 .dna-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px 8px;
+  }
+
+  .occ .dna-v2 .dna-bar-row > .dna-bar-label {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .occ .dna-v2 .dna-bar-row > .dna-bar-val {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .occ .dna-v2 .dna-bar-row > .dna-elo-delta {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .occ .dna-v2 .dna-bar-row > .dna-bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .occ .dna-v2 .dna-bar-row > .dna-status-tag {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+
+  .occ .dna-v2 .dna-openings-row {
+    grid-template-columns: minmax(0, 1.25fr) minmax(64px, 1fr) 36px 52px;
+    gap: 6px;
+    padding: 10px 2px;
+  }
+
+  .occ .dna-v2 .dna-openings-row.is-head {
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+  }
+
+  .occ .dna-v2 .dna-tactics-ctrl-head > .occ-filter-bar {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .occ .dna-v2 .dna-tactics-ctrl-head .occ-filter-segments {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+}

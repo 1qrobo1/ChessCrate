@@ -5,12 +5,21 @@ import {
   BOARD_APPEARANCE_EVENT,
   BOARD_APPEARANCE_KEY,
   BOARD_APPEARANCE_PRESETS,
+  BOARD_RADIUS_MAX,
+  BOARD_RADIUS_MIN,
   DEFAULT_BOARD_PIECE_SET,
   listAllBoardPieceSets,
   normalizeBoardAppearance,
   readBoardAppearance,
   saveBoardAppearance
 } from '../state/appearance.js';
+
+const BOARD_RADIUS_PRESETS = [
+  { label: 'Sharp', value: 0 },
+  { label: 'Subtle', value: 6 },
+  { label: 'Default', value: 10 },
+  { label: 'Round', value: 16 }
+];
 import {
   CUSTOM_PIECE_SETS_EVENT,
   CUSTOM_PIECE_SETS_KEY,
@@ -272,6 +281,37 @@ export function PieceSetSettings() {
                 </label>
               </div>
             )}
+          </div>
+
+          <div className="occ-board-prefs-block">
+            <div className="occ-board-prefs-label-row">
+              <span className="occ-board-prefs-label">Board corners</span>
+              <span className="occ-board-prefs-active-meta">{appearance.boardRadius}px</span>
+            </div>
+            <div className="occ-board-radius-controls">
+              <input
+                type="range"
+                min={BOARD_RADIUS_MIN}
+                max={BOARD_RADIUS_MAX}
+                step="1"
+                aria-label="Board corner radius"
+                value={appearance.boardRadius}
+                onChange={(event) => updateAppearance({ boardRadius: Number(event.target.value) })}
+              />
+              <div className="occ-piece-set-grid" role="group" aria-label="Board corner radius presets">
+                {BOARD_RADIUS_PRESETS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`occ-piece-set-btn${appearance.boardRadius === opt.value ? ' is-active' : ''}`}
+                    aria-pressed={appearance.boardRadius === opt.value}
+                    onClick={() => updateAppearance({ boardRadius: opt.value })}
+                  >
+                    {opt.label} ({opt.value}px)
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="occ-board-prefs-block">

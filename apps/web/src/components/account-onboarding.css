@@ -1,239 +1,588 @@
-/* Account Onboarding Wizard — strictly tokenized with var(--occ-radius-*) */
+/* First-Run Account Onboarding & Global Background Review Pill
+   Strictly tokenized via styles/tokens.css & components/ui/Primitives.jsx.
+   Zero nested cards, zero board-in-card wrappers, 0px horizontal overflow. */
 
-.occ-onboarding-page {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2.5rem;
+/* First-run onboarding uses FocusedColumnLayout with its original full-width rhythm */
+.occ.app-shell .page.occ-layout-focused.occ-onboarding-shell {
+  max-width: var(--occ-page-max);
+  box-sizing: border-box;
+  overflow-x: clip;
+  padding: 20px clamp(16px, 3vw, 40px) 64px;
+  gap: 16px;
 }
 
-.occ-onboarding-card {
-  display: flex;
+.occ.app-shell .page.occ-onboarding-shell > .occ-layout-head {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 4px;
+  min-height: 0;
+}
+
+.occ.app-shell .page.occ-onboarding-shell .occ-layout-head-titles {
+  flex: 1 1 320px;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-  border-radius: var(--occ-radius-card);
+  align-items: flex-start;
+  gap: 4px;
+  overflow: visible;
 }
 
-.occ-onboarding-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.occ.app-shell .page.occ-onboarding-shell .occ-layout-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
-.occ-onboarding-head h1 {
+.occ.app-shell .page.occ-onboarding-shell > .occ-layout-sub {
   margin: 0;
-  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
-  line-height: 1.2;
-}
-
-.occ-onboarding-sub {
-  margin: 0;
-  color: var(--muted, var(--occ-muted));
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--occ-muted);
   max-width: 66ch;
-  line-height: 1.5;
+}
+
+.occ.app-shell .page.occ-onboarding-shell .occ-layout-actions {
+  overflow: visible;
+}
+
+.occ-onboarding-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.occ-onboarding-touch-btn {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+}
+
+.occ-onboarding-connect-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-4, 16px);
+  align-items: start;
 }
 
 .occ-onboarding-form {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--space-4, 16px);
 }
 
-.occ-onboarding-providers {
-  display: inline-flex;
+.occ-onboarding-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+/* Onboarding keeps every training-focus option visible on phones: wrap the
+   segmented control onto two rows instead of clipping the last option in a
+   horizontal scroller. */
+.occ .occ-onboarding-field-group .occ-filter-segments {
   flex-wrap: wrap;
-  gap: 0.5rem;
+  overflow-x: visible;
+  max-width: 100%;
+}
+
+.occ .occ-onboarding-field-group .occ-filter-seg-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.occ-onboarding-label {
+  font-size: var(--text-sm, 12px);
+  font-weight: 600;
+  color: var(--text-muted, var(--occ-muted));
 }
 
 .occ-onboarding-input-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: var(--space-2, 8px);
   align-items: stretch;
 }
 
 .occ-onboarding-input-row input {
-  flex: 1 1 240px;
+  flex: 1 1 220px;
   min-width: 0;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--occ-radius-control);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
-  background: var(--surface-2, rgba(255, 255, 255, 0.04));
-  color: inherit;
-  font-size: 0.95rem;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, var(--occ-radius-control, 8px));
+  border: 1px solid var(--border-default, var(--border));
+  background: var(--bg-elevated, var(--surface-2));
+  color: var(--text-primary, inherit);
+  font-size: var(--text-body, 14px);
+}
+
+.occ-onboarding-input-row input:focus-visible {
+  outline: 2px solid var(--accent-primary, var(--occ-mint));
+  outline-offset: 2px;
 }
 
 .occ-onboarding-alt-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
-  padding-top: 0.25rem;
+  gap: var(--space-2, 8px);
+  padding-top: var(--space-1, 4px);
 }
 
-.occ-onboarding-status {
+.occ-onboarding-error {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 1rem;
-  border-radius: var(--occ-radius-control);
-  background: var(--surface-2, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid color-mix(in srgb, var(--status-bad, #ff7570) 45%, transparent);
+  background: color-mix(in srgb, var(--status-bad, #ff7570) 12%, transparent);
+  color: var(--text-primary, inherit);
+  font-size: var(--text-base, 13px);
 }
 
-.occ-onboarding-progress-wrap {
+.occ-onboarding-benefit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--space-3, 12px);
 }
 
-.occ-onboarding-progress-head {
+.occ-onboarding-benefit-list li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-3, 12px);
+  align-items: start;
+}
+
+.occ-onboarding-benefit-list svg {
+  color: var(--accent-primary, var(--occ-mint));
+  margin-top: 2px;
+}
+
+.occ-onboarding-benefit-list strong {
+  display: block;
+  font-size: var(--text-body, 14px);
+  color: var(--text-primary, inherit);
+}
+
+.occ-onboarding-benefit-list p {
+  margin: 2px 0 0;
+  font-size: var(--text-base, 13px);
+  color: var(--text-muted, var(--occ-muted));
+  line-height: 1.45;
+}
+
+/* Step 2: Compact, non-carded progress strip above <BoardWorkspace> */
+.occ-onboarding-intermission {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+}
+
+.occ-onboarding-progress-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  padding: 4px 0 var(--space-2, 8px);
+  border-bottom: 1px solid var(--border-subtle, var(--border));
+}
+
+.occ-onboarding-progress-strip-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.9rem;
+  gap: var(--space-3, 12px);
+  font-size: var(--text-base, 13px);
+  color: var(--text-secondary, inherit);
+}
+
+.occ-onboarding-progress-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.occ-onboarding-progress-copy .is-done {
+  color: var(--status-good, #22c55e);
+}
+
+.occ-onboarding-progress-pct {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm, 12px);
+  color: var(--text-muted, var(--occ-muted));
+  flex-shrink: 0;
 }
 
 .occ-onboarding-track {
   width: 100%;
-  height: 8px;
-  background: var(--surface-2, rgba(255, 255, 255, 0.08));
+  height: 4px;
   border-radius: var(--occ-radius-pill);
+  background: var(--border-subtle, rgba(255, 255, 255, 0.1));
   overflow: hidden;
 }
 
 .occ-onboarding-fill {
   display: block;
   height: 100%;
-  background: var(--occ-mint, #8fd6a8);
   border-radius: var(--occ-radius-pill);
-  transition: width 0.25s ease;
+  background: var(--accent-primary, var(--occ-mint));
+  transition: width 220ms ease;
 }
 
-.occ-onboarding-weakness-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.occ-onboarding-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.85rem 0.95rem;
-  border-radius: var(--occ-radius-control);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  background: var(--surface-2, rgba(255, 255, 255, 0.03));
-}
-
-.occ-onboarding-metric span {
-  font-size: 0.78rem;
-  color: var(--muted, var(--occ-muted));
-}
-
-.occ-onboarding-metric strong {
-  font-size: 1.45rem;
-  line-height: 1.1;
-}
-
-.occ-onboarding-metric.is-blunder strong { color: var(--clr-blunder, #f87171); }
-.occ-onboarding-metric.is-mistake strong { color: var(--clr-mistake, #fb923c); }
-.occ-onboarding-metric.is-miss strong { color: var(--clr-miss, #f472b6); }
-.occ-onboarding-metric.is-inaccuracy strong { color: var(--clr-inaccuracy, #fbbf24); }
-
-.occ-onboarding-report-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.1rem 1.2rem;
-  border-radius: var(--occ-radius-control);
-  border: 1px solid color-mix(in srgb, var(--occ-mint, #8fd6a8) 38%, transparent);
-  background: color-mix(in srgb, var(--occ-mint, #8fd6a8) 9%, transparent);
-}
-
-.occ-onboarding-report-copy h2 {
-  margin: 0.25rem 0 0.3rem;
-  font-size: 1.15rem;
-}
-
-.occ-onboarding-report-copy p {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--muted, var(--occ-muted));
-}
-
-.occ-onboarding-puzzle {
-  display: grid;
-  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-}
-
-.occ-onboarding-puzzle-board {
-  width: 100%;
-  max-width: 340px;
-}
-
-.occ-onboarding-puzzle-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.occ-onboarding-puzzle-info h3 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.occ-onboarding-puzzle-info p {
-  margin: 0;
-  color: var(--muted, var(--occ-muted));
-  font-size: 0.9rem;
-}
-
-.occ-onboarding-callout {
+.occ-badge.occ-onboarding-source-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--occ-radius-control);
-  font-size: 0.88rem;
+  padding: 2px 8px;
+  border-radius: var(--occ-radius-pill);
+  font-size: var(--text-xs, 11px);
+  font-weight: 600;
+  border: 1px solid var(--border);
 }
 
-.occ-onboarding-callout.is-ok {
-  background: color-mix(in srgb, var(--occ-mint, #8fd6a8) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--occ-mint, #8fd6a8) 42%, transparent);
+.occ-badge.occ-onboarding-source-pill.is-warmup {
+  background: color-mix(in srgb, var(--accent-primary, #8fd6a8) 14%, transparent);
+  color: var(--text-primary, inherit);
 }
 
-.occ-onboarding-callout.is-warn {
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.38);
+.occ-badge.occ-onboarding-source-pill.is-live {
+  background: color-mix(in srgb, #ff7570 18%, transparent);
+  border-color: color-mix(in srgb, #ff7570 48%, transparent);
+  color: var(--text-primary, inherit);
 }
 
-.occ-onboarding-live-controls {
+.occ-onboarding-puzzle-prompt {
+  margin: 0;
+  font-size: var(--text-body, 14px);
+  line-height: 1.5;
+  color: var(--text-primary, inherit);
+}
+
+.occ-onboarding-threat-callout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin-top: var(--space-2, 8px);
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid color-mix(in srgb, #ff7570 45%, transparent);
+  background: color-mix(in srgb, #ff7570 12%, transparent);
+  font-size: var(--text-sm, 12px);
+  color: var(--text-primary, inherit);
+}
+
+.occ-onboarding-coral-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--occ-radius-pill);
+  background: #ff7570;
+  flex-shrink: 0;
+}
+
+.occ-onboarding-attempt-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+  margin-top: var(--space-2, 8px);
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 8px);
+  font-size: var(--text-sm, 12px);
+}
+
+.occ-onboarding-attempt-feedback.is-correct {
+  border: 1px solid color-mix(in srgb, var(--status-good, #22c55e) 45%, transparent);
+  background: color-mix(in srgb, var(--status-good, #22c55e) 12%, transparent);
+}
+
+.occ-onboarding-attempt-feedback.is-wrong {
+  border: 1px solid color-mix(in srgb, #ff7570 45%, transparent);
+  background: color-mix(in srgb, #ff7570 12%, transparent);
+}
+
+.occ-onboarding-best-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-2, 8px);
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid color-mix(in srgb, var(--status-good, #22c55e) 40%, transparent);
+  background: color-mix(in srgb, var(--status-good, #22c55e) 10%, transparent);
+  font-size: var(--text-sm, 12px);
+}
+
+.occ-onboarding-board-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.occ-onboarding-secondary-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2, 8px);
+}
+
+.occ-onboarding-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2, 8px);
+}
+
+.occ-onboarding-mini-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.occ-onboarding-mini-stats span {
+  font-size: var(--text-xs, 11px);
+  color: var(--text-muted, var(--occ-muted));
+}
+
+.occ-onboarding-mini-stats strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-md, 16px);
+  color: var(--text-primary, inherit);
+}
+
+/* Step 3: Connected Diagnosis Reveal */
+.occ-onboarding-diagnosis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+}
+
+.occ-onboarding-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3, 12px);
+}
+
+.occ-onboarding-findings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4, 16px);
+}
+
+.occ-onboarding-finding-detail {
+  margin: 0 0 var(--space-3, 12px);
+  font-size: var(--text-base, 13px);
+  line-height: 1.5;
+  color: var(--text-secondary, var(--occ-muted));
+}
+
+.occ-onboarding-launch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+}
+
+/* Global Floating Background Review Pill — out of document flow. The wrapper is
+   an invisible, click-through fit-content slot anchored bottom-right; only the
+   pill itself paints and accepts pointer events, so it never reserves a
+   full-width bar or steals viewport height from the page. */
+.occ-bg-review-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  left: auto;
+  top: auto;
+  z-index: 58;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+  box-sizing: border-box;
 }
 
-@media (max-width: 760px) {
-  .occ-onboarding-card {
-    padding: 1.1rem;
-  }
+/* Theme-proof wrapper: no style override may re-apply a bar background, border,
+   shadow, or blur strip behind the pill in any theme. */
+[data-ui-style] .occ .occ-bg-review-dock,
+[data-ui-style] .occ-bg-review-dock {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
 
-  .occ-onboarding-weakness-grid {
+/* Mobile: float above the bottom tab bar using the shared nav clearance token.
+   Keyed to the JS viewport mode (<= 768px) so the 768px boundary matches the
+   mobile shell and never overlaps the tab bar. */
+html[data-viewport-mode="mobile"] .occ-bg-review-dock {
+  right: 12px;
+  bottom: calc(var(--occ-mobile-nav-clearance, 76px));
+  left: auto;
+  justify-content: flex-end;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+}
+html[data-viewport-mode="mobile"] .occ-bg-review-pill {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  justify-content: flex-start;
+  padding: 6px 10px 6px 12px;
+}
+
+.occ-bg-review-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: min(560px, calc(100vw - 32px));
+  min-width: 0;
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--radius-pill, var(--occ-radius-pill));
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  font-size: var(--text-sm, 12px);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.occ-bg-review-pill[data-state="finished"] {
+  border-color: var(--occ-mint, #4cc88e);
+}
+
+.occ-bg-review-pill-done-icon {
+  color: var(--occ-mint, #4cc88e);
+  flex: 0 0 auto;
+}
+
+.occ-bg-review-pill-spinner {
+  flex: 0 0 auto;
+}
+
+.occ-bg-review-pill-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.occ-bg-review-pill .occ-btn.occ-bg-review-pill-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill, var(--occ-radius-pill));
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: var(--text-xs, 11px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.occ-bg-review-pill .occ-btn.occ-bg-review-pill-btn:hover {
+  border-color: var(--ring);
+}
+
+.occ-bg-review-pill .occ-btn.occ-bg-review-pill-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .occ-bg-review-pill-spinner,
+  .occ-bg-review-pill .spin {
+    animation: none !important;
+  }
+  .occ-bg-review-pill,
+  .occ-bg-review-pill-btn {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .occ-onboarding-connect-grid,
+  .occ-onboarding-findings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .occ-onboarding-metrics-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  .occ-onboarding-puzzle {
-    grid-template-columns: 1fr;
+@media (max-width: 767px) {
+  .occ.app-shell .page.occ-layout-focused.occ-onboarding-shell {
+    padding: 16px 14px calc(104px + env(safe-area-inset-bottom, 0px));
   }
+  .occ.app-shell .page.occ-onboarding-shell .occ-layout-eyebrow {
+    display: inline-flex;
+  }
+  .occ-onboarding-touch-btn {
+    min-height: 44px;
+  }
+  .occ-bg-review-pill .occ-btn.occ-bg-review-pill-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 
-  .occ-onboarding-puzzle-board {
-    max-width: 100%;
-  }
+/* Dedicated /settings/data Local Storage Hub */
+.occ-data-hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 20px);
+}
+
+.occ-data-copy {
+  margin: 0 0 var(--space-3, 12px);
+  font-size: var(--text-base, 13.5px);
+  line-height: 1.55;
+  color: var(--text-secondary, var(--occ-muted));
+  max-width: 72ch;
+}
+
+.occ-badge.occ-data-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill, var(--occ-radius-pill));
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile);
+  color: var(--occ-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.occ-badge.occ-data-status-pill.is-protected {
+  color: var(--occ-mint);
+  border-color: color-mix(in srgb, var(--occ-mint) 42%, transparent);
+  background: color-mix(in srgb, var(--occ-mint) 12%, transparent);
 }

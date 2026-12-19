@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowRight, BookOpen, Check, Compass, Dna, Flame, Play, Search,
-  Settings, Sparkles, Swords, Target, Trophy, Wrench
+  Activity, ArrowRight, BookOpen, Check, Clock, Compass, Dna, Flame, Loader2, Play, Search,
+  Settings, Sparkles, Target, Trophy, Wrench
 } from 'lucide-react';
 import { activityStreak, buildDailyPlan, dailyTaskEvidence } from '../state/insights.js';
 import { buildDnaEloProfile } from '../state/dna-elo.js';
@@ -13,23 +13,25 @@ import { DashboardPuzzleWidget } from '../components/DashboardPuzzleWidget.jsx';
 import { MoveQualityIcon } from '../components/MoveQualityIcon.jsx';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
 import { isAiExplainAvailable } from '../components/ai-explain-utils.js';
+import { BentoCard, EmptyState, HubPageLayout, MetricTile } from '../components/ui/Primitives.jsx';
+import { buildNextBestStep } from './dashboard-next-step.js';
+import '../components/hubs/hubs.css';
 
-const DESKTOP_SHORTCUTS = Object.freeze([
+const PRIMARY_DESKTOP_ACTIONS = Object.freeze([
   { id: 'review', label: 'Review Game', icon: Activity },
   { id: 'puzzles', label: 'Puzzles', icon: Target },
-  { id: 'endgames', label: 'Endgames', icon: Trophy },
   { id: 'openings', label: 'Openings', icon: BookOpen },
-  { id: 'telemetry', label: 'Guess GM', icon: Compass },
-  { id: 'training', label: 'Blunder Fix', icon: Wrench },
-  { id: 'analysis', label: 'Analysis Board', icon: Swords }
+  { id: 'pacing', label: 'Clock', icon: Clock },
+  { id: 'audit', label: 'Blunders', icon: Wrench }
 ]);
 
 const MOBILE_QUICK_TRAINERS = Object.freeze([
   { id: 'puzzles', title: 'Puzzles', meta: 'Offline + Lichess', icon: Target, accent: 'mint' },
   { id: 'endgames', title: 'Endgames', meta: 'Pawn · Rook · Minor', icon: Trophy, accent: 'amber' },
   { id: 'openings', title: 'Openings', meta: '3,865 ECO · SRS', icon: BookOpen, accent: 'cyan' },
-  { id: 'telemetry', title: 'Guess GM', meta: 'Titled games', icon: Compass, accent: 'violet' },
-  { id: 'training', title: 'Blunder Fix', meta: 'From your games', icon: Wrench, accent: 'coral' }
+  { id: 'pacing', title: 'Clock', meta: 'Time trouble', icon: Clock, accent: 'amber' },
+  { id: 'audit', title: 'Blunders', meta: 'Fix mistakes', icon: Wrench, accent: 'coral' },
+  { id: 'telemetry', title: 'Guess GM', meta: 'Titled games', icon: Compass, accent: 'violet' }
 ]);
 
 const MOVE_QUALITY_ITEMS = Object.freeze([
@@ -105,9 +107,149 @@ function AccuracyTrendSparkline({ points }) {
   );
 }
 
+function QuickStartStrip({
+  connectedProfile = null,
+  isDemoMode = false,
+  onQuickImport,
+  onLoadDemoGames,
+  focusSignal = 0
+}) {
+  const [provider, setProvider] = useState(() => (connectedProfile?.provider === 'lichess' ? 'lichess' : 'chesscom'));
+  const [username, setUsername] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (focusSignal > 0 && inputRef.current) {
+      inputRef.current.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      inputRef.current.focus?.();
+    }
+  }, [focusSignal]);
+
+  const providerLabel = provider === 'lichess' ? 'Lichess' : 'Chess.com';
+
+  const handleImport = async (event) => {
+    event.preventDefault();
+    if (importing || demoBusy) return;
+    const trimmed = username.trim();
+    if (!trimmed) {
+      setError(`Enter your ${providerLabel} username to import games.`);
+      setStatus('');
+      inputRef.current?.focus();
+      return;
+    }
+    setImporting(true);
+    setError('');
+    setStatus(`Importing games from ${providerLabel}…`);
+    try {
+      const result = await onQuickImport?.({ provider, username: trimmed });
+      const count = Number(result?.count) || 0;
+      setStatus(count ? `Imported ${count} game${count === 1 ? '' : 's'} — opening Game Review…` : 'Import complete.');
+    } catch (err) {
+      setError(String(err?.message || 'Could not import games right now. Check your connection and try again.'));
+      setStatus('');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleDemo = async () => {
+    if (demoBusy || importing) return;
+    setDemoBusy(true);
+    setError('');
+    setStatus('Loading demo games…');
+    try {
+      await onLoadDemoGames?.();
+      setStatus('Demo games loaded — reviewing in the background.');
+    } catch (_err) {
+      setError('Could not load demo games right now. Please try again.');
+      setStatus('');
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
+  return (
+    <section className="dash-quick-start" data-testid="dash-quick-start" aria-label="Quick start">
+      <form className="dash-quick-import" onSubmit={handleImport} noValidate>
+        <div className="dash-quick-copy">
+          <strong>Start with your games</strong>
+          <span>{isDemoMode ? 'Import your username to switch to your own games.' : 'Import recent games or explore with demo games.'}</span>
+        </div>
+        <div className="dash-quick-controls">
+          <div className="dash-quick-toggle" role="group" aria-label="Import platform">
+            <button
+              type="button"
+              className={provider === 'chesscom' ? 'is-active' : ''}
+              aria-pressed={provider === 'chesscom'}
+              data-testid="quick-import-chesscom"
+              onClick={() => setProvider('chesscom')}
+              disabled={importing}
+            >
+              Chess.com
+            </button>
+            <button
+              type="button"
+              className={provider === 'lichess' ? 'is-active' : ''}
+              aria-pressed={provider === 'lichess'}
+              data-testid="quick-import-lichess"
+              onClick={() => setProvider('lichess')}
+              disabled={importing}
+            >
+              Lichess
+            </button>
+          </div>
+          <label htmlFor="quick-import-username" className="sr-only">{providerLabel} username</label>
+          <input
+            ref={inputRef}
+            id="quick-import-username"
+            data-testid="quick-import-username"
+            type="text"
+            value={username}
+            onChange={(event) => { setUsername(event.target.value); if (error) setError(''); }}
+            placeholder={`${providerLabel} username`}
+            autoComplete="username"
+            disabled={importing || demoBusy}
+          />
+          <button type="submit" className="primary compact dash-quick-import-btn" data-testid="quick-import-submit" disabled={importing || demoBusy}>
+            {importing ? <Loader2 size={14} className="gr-spin" aria-hidden="true" /> : null}
+            {importing ? 'Importing…' : 'Import Games'}
+          </button>
+        </div>
+        {(status || error) && (
+          <p
+            className={`dash-quick-status${error ? ' is-error' : ''}`}
+            data-testid={error ? 'quick-import-error' : 'quick-import-status'}
+            role={error ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {error || status}
+          </p>
+        )}
+      </form>
+      {!isDemoMode && (
+        <button
+          type="button"
+          className="dash-quick-demo"
+          data-testid="quick-try-demo"
+          onClick={handleDemo}
+          disabled={demoBusy || importing}
+        >
+          {demoBusy ? <Loader2 size={15} className="gr-spin" aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+          <span>{demoBusy ? 'Loading demo…' : 'Try Demo Games'}</span>
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function DashboardPage({
-  library, games = [], progress, ratingView, accountSync, aiSettings = null,
-  onNavigate, onOpenGame, onAttempt, onTryDemoGame,
+  library, games = [], progress, ratingView, accountSync, connectedProfile = null, aiSettings = null,
+  onNavigate, onOpenGame, onAttempt, onLoadDemoGames = null, onTryDemoGame = null, onQuickImport = null,
+  quickImportFocusNonce = 0,
   isMobileViewport = false, onOpenSearch, onOpenSettings
 }) {
   const view = ratingView || {
@@ -133,6 +275,32 @@ export function DashboardPage({
   );
   const done = tasks.filter((task) => completed.includes(task.id)).length;
   const nextTask = tasks.find((task) => !completed.includes(task.id) && task.available) || tasks[0];
+  const nextBestStep = useMemo(
+    () => buildNextBestStep({ library, games, progress }),
+    [library, games, progress]
+  );
+  const nextStepNode = (
+    <section
+      className="dash-next-step"
+      data-testid="dash-next-best-step"
+      aria-label="Next best step"
+      style={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+        padding: '14px 16px', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', background: 'var(--card)', color: 'var(--card-foreground)'
+      }}
+    >
+      <div style={{ display: 'grid', gap: '3px', minWidth: 0, flex: '1 1 240px' }}>
+        <span className="eyebrow" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Sparkles size={12} aria-hidden="true" /> {nextBestStep.eyebrow} · {nextBestStep.meta}
+        </span>
+        <strong style={{ fontSize: 'var(--text-lg)' }} data-testid="dash-next-best-step-title">{nextBestStep.title}</strong>
+        <span style={{ color: 'var(--muted-foreground)', fontSize: 'var(--text-sm)' }}>{nextBestStep.description}</span>
+      </div>
+      <button type="button" className="primary compact" data-testid="dash-next-best-step-action" onClick={() => onNavigate(nextBestStep.route)}>
+        {nextBestStep.actionLabel} <ArrowRight size={14} aria-hidden="true" />
+      </button>
+    </section>
+  );
 
   const dnaProfile = useMemo(
     () => buildDnaEloProfile({ library, games, progress, accountSync, includeTacticsCollection: false }),
@@ -160,6 +328,19 @@ export function DashboardPage({
   const aiEnabled = isAiExplainAvailable(aiSettings);
   const latest = analytics.recentGames[0] || null;
   const weakestPillar = analytics.weakestPillar;
+  const hasAnyGames = games.length > 0 || library.length > 0 || analytics.overview.totalGamesTracked > 0;
+  const loadDemo = onLoadDemoGames || onTryDemoGame;
+  const isDemoMode = Boolean(connectedProfile?.isDemo);
+  const showQuickStart = Boolean(loadDemo && onQuickImport && (!hasAnyGames || isDemoMode));
+  const quickStartNode = showQuickStart ? (
+    <QuickStartStrip
+      connectedProfile={connectedProfile}
+      isDemoMode={isDemoMode}
+      onQuickImport={onQuickImport}
+      onLoadDemoGames={loadDemo}
+      focusSignal={quickImportFocusNonce}
+    />
+  ) : null;
 
   const dnaAiPrompt = useMemo(() => {
     const pillarSummary = analytics.dnaPillars
@@ -172,14 +353,14 @@ export function DashboardPage({
     ].filter(Boolean).join(' ');
   }, [analytics, weakestPillar]);
 
-  // ── MOBILE DASHBOARD: deliberately calm, light, and scannable ────────────
+  // ── MOBILE DASHBOARD: task-first hierarchy (Plan → Snapshot → Trainers) ────
   if (isMobileViewport) {
     const mobileShortcuts = aiEnabled
       ? [...MOBILE_QUICK_TRAINERS, { id: 'coach', title: 'Coach AI', meta: 'Ask about games', icon: Sparkles, accent: 'mint' }]
       : MOBILE_QUICK_TRAINERS;
 
     return (
-      <div className="dash dash-mobile" data-testid="dash-mobile-view">
+      <HubPageLayout className="dash dash-mobile" testId="dash-mobile-view">
         <div className="dash-mobile-utils" data-testid="dash-mobile-utils">
           <div className="dash-mobile-utils-left">
             <span className="dash-mobile-utils-date">
@@ -214,33 +395,26 @@ export function DashboardPage({
           </div>
         </div>
 
-        <nav className="dash-mobile-quick-rail" aria-label="Quick training modes" data-testid="dash-mobile-quick-rail">
-          {mobileShortcuts.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`dash-mobile-quick-card is-${item.accent}`}
-                data-testid={`dash-quick-${item.id}`}
-                onClick={() => onNavigate(item.id)}
-              >
-                <span className="dash-mobile-quick-icon" aria-hidden="true">
-                  <Icon size={17} strokeWidth={2} />
-                </span>
-                <strong>{item.title}</strong>
-                <span>{item.meta}</span>
-              </button>
-            );
-          })}
-        </nav>
-
         <div className="dash-mobile-stack">
-          <section className="dash-card dash-plan" aria-labelledby="dash-plan-title" data-testid="dash-daily-plan">
-            <div className="dash-card-head">
-              <span className="dash-eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long' })} · Daily plan</span>
-              <span className="dash-count">{done}/{tasks.length} done</span>
-            </div>
+          {quickStartNode}
+          {nextStepNode}
+          <BentoCard
+            className="dash-card dash-plan"
+            eyebrow={`${new Date().toLocaleDateString(undefined, { weekday: 'long' })} · Daily plan`}
+            meta={`${done}/${tasks.length} done`}
+            testId="dash-daily-plan"
+            titleId="dash-plan-title"
+            footer={
+              <button
+                type="button"
+                className="primary dash-start"
+                onClick={() => (nextTask.id === 'review' && nextTask.gameItem ? onOpenGame(nextTask.gameItem) : onNavigate(nextTask.section))}
+              >
+                <Play size={15} aria-hidden="true" />
+                {nextTask.id === 'review' ? 'Start review' : 'Continue plan'}
+              </button>
+            }
+          >
             <h1 id="dash-plan-title" className="dash-mobile-plan-title">Today’s training</h1>
             <ol className="dash-tasks">
               {tasks.map((task, index) => (
@@ -259,44 +433,27 @@ export function DashboardPage({
                 </li>
               ))}
             </ol>
-            <div className="dash-plan-foot">
-              <button
-                type="button"
-                className="primary dash-start"
-                onClick={() => (nextTask.id === 'review' && nextTask.gameItem ? onOpenGame(nextTask.gameItem) : onNavigate(nextTask.section))}
-              >
-                <Play size={15} aria-hidden="true" />
-                {nextTask.id === 'review' ? 'Start review' : 'Continue plan'}
-              </button>
-            </div>
-          </section>
+          </BentoCard>
 
-          <section className="dash-card dash-mobile-snapshot" aria-label="Quick snapshot">
+          <BentoCard className="dash-card dash-mobile-snapshot" ariaLabel="Quick snapshot" compact>
             <div className="dash-numbers-row">
-              <div title={view.title}>
-                <strong>{ratingValue}</strong>
-                <span>{ratingLabel}</span>
-              </div>
-              <div>
-                <strong className="dash-mobile-stat-with-icon">
-                  {analytics.overview.avgAccuracy !== null ? `${analytics.overview.avgAccuracy}%` : analytics.overview.puzzlesSolved}
-                  {analytics.overview.overallGrade && (
-                    <span
-                      className={`quality-notation ${analytics.overview.overallGrade.type}`}
-                      data-testid="dash-mobile-overall-icon"
-                      title={`Overall game score: ${analytics.overview.overallGrade.label}`}
-                      aria-label={`Overall game classification: ${analytics.overview.overallGrade.label}`}
-                    >
-                      <MoveQualityIcon type={analytics.overview.overallGrade.type} size={10} strokeWidth={2.9} />
-                    </span>
-                  )}
-                </strong>
-                <span>{analytics.overview.avgAccuracy !== null ? 'Avg accuracy' : 'Solved'}</span>
-              </div>
-              <div>
-                <strong>{streak}d</strong>
-                <span>Streak</span>
-              </div>
+              <MetricTile inset label={ratingLabel} value={ratingValue} title={view.title} />
+              <MetricTile
+                inset
+                label={analytics.overview.avgAccuracy !== null ? 'Avg accuracy' : 'Solved'}
+                value={analytics.overview.avgAccuracy !== null ? `${analytics.overview.avgAccuracy}%` : analytics.overview.puzzlesSolved}
+                badge={analytics.overview.overallGrade ? (
+                  <span
+                    className={`quality-notation ${analytics.overview.overallGrade.type}`}
+                    data-testid="dash-mobile-overall-icon"
+                    title={`Overall game score: ${analytics.overview.overallGrade.label}`}
+                    aria-label={`Overall game classification: ${analytics.overview.overallGrade.label}`}
+                  >
+                    <MoveQualityIcon type={analytics.overview.overallGrade.type} size={10} strokeWidth={2.9} />
+                  </span>
+                ) : null}
+              />
+              <MetricTile inset label="Streak" value={`${streak}d`} />
             </div>
 
             <div className="dash-mobile-snapshot-links">
@@ -319,15 +476,28 @@ export function DashboardPage({
                     <ArrowRight size={15} aria-hidden="true" />
                   </div>
                 </button>
+              ) : hasAnyGames ? (
+                <button
+                  type="button"
+                  className="dash-mobile-continue-row"
+                  data-testid="dash-mobile-continue-review"
+                  onClick={() => onNavigate('review')}
+                >
+                  <div className="dash-mobile-game-info">
+                    <strong>Open your saved games</strong>
+                    <span>{games.length || library.length || analytics.overview.totalGamesTracked} game{(games.length || library.length || analytics.overview.totalGamesTracked) === 1 ? '' : 's'} ready in Game Review</span>
+                  </div>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
               ) : (
                 <button
                   type="button"
                   className="dash-mobile-continue-row"
                   data-testid="dash-mobile-try-demo"
-                  onClick={() => (onTryDemoGame ? onTryDemoGame() : onNavigate('review'))}
+                  onClick={() => (loadDemo ? loadDemo() : onNavigate('review'))}
                 >
                   <div className="dash-mobile-game-info">
-                    <strong>Try a Demo Game</strong>
+                    <strong>Try Demo Games</strong>
                     <span>Instant Stockfish review · no account needed</span>
                   </div>
                   <ArrowRight size={15} aria-hidden="true" />
@@ -335,123 +505,166 @@ export function DashboardPage({
               )}
 
               <button type="button" className="dash-mobile-dna-link" onClick={() => onNavigate('dna')}>
-                <span><Dna size={14} aria-hidden="true" /> Full Stats & Chess DNA</span>
+                <span><Dna size={14} aria-hidden="true" /> Full Stats &amp; Chess DNA</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </button>
             </div>
-          </section>
+          </BentoCard>
         </div>
-      </div>
-    );
-  }
 
-  // ── DESKTOP DASHBOARD: Top Shortcuts + Plan + Interactive Puzzle + Deep Algorithmic Stats ──
-  const { overview, moveQuality, phaseAccuracy, dnaPillars, recentGames, accuracyTrend } = analytics;
-
-  return (
-    <div className="dash dash-desktop" data-testid="dash-desktop-view">
-      {/* Row 1: Top Button Shortcuts + Honest AI Mode Indicator */}
-      <div className="dash-top-bar">
-        <nav className="dash-top-shortcuts" aria-label="Quick training shortcuts" data-testid="dash-top-shortcuts">
-          {DESKTOP_SHORTCUTS.map((item) => {
+        <nav className="dash-mobile-quick-rail" aria-label="Quick training modes" data-testid="dash-mobile-quick-rail">
+          {mobileShortcuts.map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
-                className="dash-shortcut-btn"
-                data-testid={`dash-shortcut-${item.id}`}
+                className={`dash-mobile-quick-card is-${item.accent}`}
+                data-testid={`dash-quick-${item.id}`}
                 onClick={() => onNavigate(item.id)}
               >
-                <Icon size={14} strokeWidth={2} aria-hidden="true" />
-                <span>{item.label}</span>
+                <span className="dash-mobile-quick-icon" aria-hidden="true">
+                  <Icon size={17} strokeWidth={2} />
+                </span>
+                <strong>{item.title}</strong>
+                <span>{item.meta}</span>
               </button>
             );
           })}
-          {aiEnabled && (
-            <button
-              type="button"
-              className="dash-shortcut-btn is-ai"
-              data-testid="dash-shortcut-coach"
-              onClick={() => onNavigate('coach')}
-            >
-              <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Coach AI</span>
-            </button>
-          )}
         </nav>
+      </HubPageLayout>
+    );
+  }
 
-        <div className="dash-mode-divider" data-testid="dash-ai-mode-status">
-          <span className={aiEnabled ? 'is-ai-on' : 'is-ai-off'}>
-            {aiEnabled ? 'AI Coach enabled' : 'Deterministic mode'}
-          </span>
-        </div>
-      </div>
+  // ── DESKTOP DASHBOARD: Compact Header + KPI Strip + Plan/Puzzle + Deep Stats ──
+  const { overview, moveQuality, phaseAccuracy, dnaPillars, recentGames, accuracyTrend } = analytics;
+  const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
-      {/* Row 2: Algorithmic KPI Telemetry Strip */}
-      <section className="dash-kpi-strip" aria-label="Algorithmic performance summary" data-testid="dash-kpi-strip">
-        <div className="dash-kpi-cell" title={view.title}>
-          <span className="dash-kpi-label">{ratingLabel} Rating</span>
-          <strong className="dash-kpi-value">{ratingValue}</strong>
-          <span className="dash-kpi-sub">{overview.totalGamesTracked} tracked game{overview.totalGamesTracked === 1 ? '' : 's'}</span>
-        </div>
-
-        <div className="dash-kpi-cell">
-          <span className="dash-kpi-label">Avg Accuracy</span>
-          <div className="dash-kpi-value-row">
-            <strong className="dash-kpi-value">{overview.avgAccuracy !== null ? `${overview.avgAccuracy.toFixed(1)}%` : '—'}</strong>
-            {overview.overallGrade && (
-              <span
-                className={`quality-notation ${overview.overallGrade.type}`}
-                data-testid="dash-overall-grade-icon"
-                role="img"
-                aria-label={`Overall game classification: ${overview.overallGrade.label}`}
-                title={`Overall game score: ${overview.overallGrade.label} (${overview.overallGrade.score}%)`}
+  return (
+    <HubPageLayout
+      className="dash dash-desktop"
+      testId="dash-desktop-view"
+      eyebrow={<><Flame size={12} aria-hidden="true" /> {todayLabel} · {streak}d streak</>}
+      title="Dashboard"
+      actions={
+        <div className="dash-top-bar">
+          <nav className="dash-top-shortcuts" aria-label="Quick training shortcuts" data-testid="dash-top-shortcuts">
+            {PRIMARY_DESKTOP_ACTIONS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="dash-shortcut-btn"
+                  data-testid={`dash-shortcut-${item.id}`}
+                  onClick={() => onNavigate(item.id)}
+                >
+                  <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+            {aiEnabled && (
+              <button
+                type="button"
+                className="dash-shortcut-btn is-ai"
+                data-testid="dash-shortcut-coach"
+                onClick={() => onNavigate('coach')}
               >
-                <MoveQualityIcon type={overview.overallGrade.type} size={11} strokeWidth={2.9} />
-              </span>
+                <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Coach AI</span>
+              </button>
             )}
+          </nav>
+          <div className="dash-mode-divider" data-testid="dash-ai-mode-status">
+            <span className={aiEnabled ? 'is-ai-on' : 'is-ai-off'}>
+              {aiEnabled ? 'AI Coach enabled' : 'Deterministic mode'}
+            </span>
           </div>
-          <span className="dash-kpi-sub">
-            {overview.gamesReviewed > 0 ? `Across ${overview.gamesReviewed} reviewed` : 'Review a game to derive'}
-          </span>
         </div>
+      }
+    >
+      {quickStartNode}
+      {nextStepNode}
 
-        <div className="dash-kpi-cell">
-          <span className="dash-kpi-label">Record · Win Rate</span>
-          <strong className="dash-kpi-value">
-            {overview.record.winRate !== null ? `${overview.record.winRate.toFixed(0)}%` : '—'}
-          </strong>
-          <span className="dash-kpi-sub">
-            {overview.record.total > 0
-              ? `${overview.record.wins}W · ${overview.record.draws}D · ${overview.record.losses}L`
-              : 'No completed games yet'}
-          </span>
-        </div>
+      {/* Row 1: KPI strip */}
+      <section className="dash-kpi-strip" aria-label="Algorithmic performance summary" data-testid="dash-kpi-strip">
+        <MetricTile
+          className="dash-kpi-cell"
+          title={view.title}
+          label={`${ratingLabel} Rating`}
+          value={ratingValue}
+          sub={`${overview.totalGamesTracked} tracked game${overview.totalGamesTracked === 1 ? '' : 's'}`}
+        />
 
-        <div className="dash-kpi-cell">
-          <span className="dash-kpi-label">Puzzles Solved</span>
-          <strong className="dash-kpi-value">{overview.puzzlesSolved}</strong>
-          <span className="dash-kpi-sub">
-            {overview.puzzleSolveRate !== null ? `${overview.puzzleSolveRate.toFixed(0)}% solve rate` : `${overview.openingLinesDrilled} opening lines drilled`}
-          </span>
-        </div>
+        <MetricTile
+          className="dash-kpi-cell"
+          label="Avg Accuracy"
+          value={overview.avgAccuracy !== null ? `${overview.avgAccuracy.toFixed(1)}%` : '—'}
+          badge={overview.overallGrade ? (
+            <span
+              className={`quality-notation ${overview.overallGrade.type}`}
+              data-testid="dash-overall-grade-icon"
+              role="img"
+              aria-label={`Overall game classification: ${overview.overallGrade.label}`}
+              title={`Overall game score: ${overview.overallGrade.label} (${overview.overallGrade.score}%)`}
+            >
+              <MoveQualityIcon type={overview.overallGrade.type} size={11} strokeWidth={2.9} />
+            </span>
+          ) : null}
+          sub={overview.gamesReviewed > 0 ? `Across ${overview.gamesReviewed} reviewed` : 'Review a game to derive'}
+        />
 
-        <div className="dash-kpi-cell">
-          <span className="dash-kpi-label">Blunders / Game</span>
-          <strong className="dash-kpi-value">{overview.blundersPerGame !== null ? overview.blundersPerGame.toFixed(1) : '—'}</strong>
-          <span className="dash-kpi-sub">{streak} day activity streak</span>
-        </div>
+        <MetricTile
+          className="dash-kpi-cell"
+          label="Record · Win Rate"
+          value={overview.record.winRate !== null ? `${overview.record.winRate.toFixed(0)}%` : '—'}
+          sub={overview.record.total > 0
+            ? `${overview.record.wins}W · ${overview.record.draws}D · ${overview.record.losses}L`
+            : 'No completed games yet'}
+        />
+
+        <MetricTile
+          className="dash-kpi-cell"
+          label="Puzzles Solved"
+          value={overview.puzzlesSolved}
+          sub={overview.puzzleSolveRate !== null
+            ? `${overview.puzzleSolveRate.toFixed(0)}% solve rate`
+            : `${overview.openingLinesDrilled} opening lines drilled`}
+        />
+
+        <MetricTile
+          className="dash-kpi-cell"
+          label="Blunders / Game"
+          value={overview.blundersPerGame !== null ? overview.blundersPerGame.toFixed(1) : '—'}
+          tone={overview.blundersPerGame !== null && overview.blundersPerGame >= 2 ? 'danger' : 'default'}
+          sub={`${streak} day activity streak`}
+        />
       </section>
 
-      {/* Row 3: Daily Personalized Plan (Left) + Interactive Tactic Puzzle (Right) */}
+      {/* Row 2: Daily Personalized Plan (Left) + Interactive Tactic Puzzle (Right) */}
       <div className="dash-grid dash-grid-hero">
-        <section className="dash-card dash-plan-col" aria-labelledby="dash-plan-title" data-testid="dash-daily-plan">
-          <div className="dash-card-head">
-            <span className="dash-eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long' })} · Daily personalized plan</span>
-            <span className="dash-count">{done} of {tasks.length} done</span>
-          </div>
-          <h1 id="dash-plan-title" className="dash-hero-title">Today’s work, picked for you.</h1>
+        <BentoCard
+          className="dash-card dash-plan-col"
+          eyebrow={`${new Date().toLocaleDateString(undefined, { weekday: 'long' })} · Daily plan`}
+          title="Today’s plan"
+          titleId="dash-plan-title"
+          meta={`${done} of ${tasks.length} done`}
+          testId="dash-daily-plan"
+          footer={
+            <>
+              <button
+                type="button"
+                className="primary dash-start"
+                onClick={() => (nextTask.id === 'review' && nextTask.gameItem ? onOpenGame(nextTask.gameItem) : onNavigate(nextTask.section))}
+              >
+                <Play size={15} aria-hidden="true" />
+                {nextTask.id === 'review' ? 'Start with review' : 'Continue plan'}
+              </button>
+              <span className="dash-plan-inline-note">Plan updates as you review and train.</span>
+            </>
+          }
+        >
           <ol className="dash-tasks">
             {tasks.map((task, index) => (
               <li className={completed.includes(task.id) ? 'is-done' : undefined} key={task.id}>
@@ -469,20 +682,7 @@ export function DashboardPage({
               </li>
             ))}
           </ol>
-          <div className="dash-plan-foot">
-            <button
-              type="button"
-              className="primary dash-start"
-              onClick={() => (nextTask.id === 'review' && nextTask.gameItem ? onOpenGame(nextTask.gameItem) : onNavigate(nextTask.section))}
-            >
-              <Play size={15} aria-hidden="true" />
-              {nextTask.id === 'review' ? 'Start with review' : 'Continue plan'}
-            </button>
-            <button type="button" className="dash-link-btn" onClick={() => onNavigate('daily')}>
-              Full plan details <ArrowRight size={13} aria-hidden="true" />
-            </button>
-          </div>
-        </section>
+        </BentoCard>
 
         <div className="dash-puzzle-col">
           <DashboardPuzzleWidget
@@ -493,20 +693,39 @@ export function DashboardPage({
         </div>
       </div>
 
-      {/* Row 4: Statistics-Heavy Desktop Cockpit */}
+      {/* Row 3: Statistics-Heavy Desktop Cockpit */}
       <div className="dash-grid dash-grid-analytics" data-testid="dash-analytics-cockpit">
         {/* Left: 5-Pillar Chess DNA + Algorithmic Phase Accuracy */}
-        <section className="dash-card dash-dna-col" aria-labelledby="dash-dna-title">
-          <div className="dash-card-head">
-            <div>
-              <span className="dash-eyebrow" id="dash-dna-title">Chess DNA · 5 Algorithmic Pillars</span>
-              <h2 className="dash-section-title">Performance by skill</h2>
-            </div>
+        <BentoCard
+          className="dash-card dash-dna-col"
+          eyebrow="Chess DNA"
+          title="Performance by skill"
+          titleId="dash-dna-title"
+          action={
             <button type="button" className="dash-link-btn" onClick={() => onNavigate('dna')}>
               Open Chess DNA <ArrowRight size={13} aria-hidden="true" />
             </button>
-          </div>
-
+          }
+          footer={
+            <>
+              <button
+                type="button"
+                className="dash-ghost-sm"
+                onClick={() => onNavigate(weakestPillar?.route || 'dna')}
+              >
+                Train {(weakestPillar?.label || 'tactics').toLowerCase()}
+              </button>
+              <AiExplainButton
+                aiSettings={aiSettings}
+                prompt={dnaAiPrompt}
+                review={library?.[0]?.review || null}
+                label="Explain my DNA with AI"
+                testId="ai-explain-more-dna"
+                compact
+              />
+            </>
+          }
+        >
           <TrainingAccountScope accountSync={accountSync} library={scopeGames} compact />
 
           <div className="dash-dna-pillars" data-testid="dash-dna-pillars">
@@ -530,7 +749,7 @@ export function DashboardPage({
           </div>
 
           <div className="dash-phase-block" data-testid="dash-phase-accuracy">
-            <span className="dash-sub-label">Phase & tactics classification (Opening · Middlegame · Endgame · Tactics)</span>
+            <span className="dash-sub-label">Phase &amp; tactics classification</span>
             <div className="dash-phase-grid">
               {Object.entries(phaseAccuracy).map(([key, phase]) => (
                 <div className="dash-phase-item" key={key} data-testid={`dash-phase-${key}`}>
@@ -558,44 +777,18 @@ export function DashboardPage({
               ))}
             </div>
           </div>
-
-          <div className="dash-dna-footer">
-            <button
-              type="button"
-              className="dash-ghost-sm"
-              onClick={() => onNavigate(weakestPillar?.route || 'dna')}
-            >
-              Train {(weakestPillar?.label || 'tactics').toLowerCase()}
-            </button>
-            <AiExplainButton
-              aiSettings={aiSettings}
-              prompt={dnaAiPrompt}
-              review={library?.[0]?.review || null}
-              label="Explain my DNA with AI"
-              testId="ai-explain-more-dna"
-              compact
-            />
-          </div>
-        </section>
+        </BentoCard>
 
         {/* Right: Move Quality Distribution + Accuracy Trend + Recent Reviewed Games */}
-        <section className="dash-card dash-telemetry-col" aria-labelledby="dash-telemetry-title">
-          <div className="dash-card-head">
-            <div>
-              <span className="dash-eyebrow" id="dash-telemetry-title">Move Quality & Accuracy</span>
-              <h2 className="dash-section-title">
-                {moveQuality.totalMoves > 0
-                  ? `${moveQuality.totalMoves} classified moves`
-                  : 'Game telemetry'}
-              </h2>
-            </div>
-            {moveQuality.goodRate !== null && (
-              <span className="dash-inline-meta">
-                {moveQuality.goodRate.toFixed(0)}% sound · {moveQuality.errorRate?.toFixed(0) ?? 0}% errors
-              </span>
-            )}
-          </div>
-
+        <BentoCard
+          className="dash-card dash-telemetry-col"
+          eyebrow="Move Quality & Accuracy"
+          title={moveQuality.totalMoves > 0 ? `${moveQuality.totalMoves} classified moves` : 'Move quality'}
+          titleId="dash-telemetry-title"
+          meta={moveQuality.goodRate !== null
+            ? `${moveQuality.goodRate.toFixed(0)}% sound · ${moveQuality.errorRate?.toFixed(0) ?? 0}% errors`
+            : null}
+        >
           <div className="dash-mq-grid" data-testid="dash-move-quality">
             {MOVE_QUALITY_ITEMS.map((item) => (
               <div className="dash-mq-cell" key={item.key}>
@@ -656,22 +849,26 @@ export function DashboardPage({
                 ))}
               </div>
             ) : (
-              <div className="dash-recent-empty">
-                <p className="dash-muted">No reviewed games yet. Import a PGN, connect your account, or load a demo game to populate accuracy, move quality, and phase splits.</p>
-                <div className="dash-pickup-actions">
-                  {onTryDemoGame && (
-                    <button type="button" className="dash-ghost-sm" data-testid="dash-try-demo-game" onClick={onTryDemoGame}>
-                      Try a Demo Game
-                    </button>
-                  )}
-                  <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('review')}>Review a game</button>
-                  <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('sparring')}>Spar with Maia</button>
-                </div>
-              </div>
+              <EmptyState
+                compact
+                icon={Activity}
+                title="No reviewed games yet"
+                description="Import a PGN or review a game to add stats."
+                actions={
+                  <>
+                    <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('review')}>Review a game</button>
+                    {!hasAnyGames && loadDemo && (
+                      <button type="button" className="dash-ghost-sm" data-testid="dash-desktop-try-demo" onClick={() => loadDemo()}>
+                        Try Demo Games
+                      </button>
+                    )}
+                  </>
+                }
+              />
             )}
           </div>
-        </section>
+        </BentoCard>
       </div>
-    </div>
+    </HubPageLayout>
   );
 }

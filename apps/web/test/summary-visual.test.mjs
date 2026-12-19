@@ -62,7 +62,7 @@ export async function openSummary(page) {
     localStorage.setItem('openchesscoach.appearance', JSON.stringify({ reduceMotion: false }));
   }, [fixture]);
   await page.goto(`${baseUrl}library`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-  await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+  await page.getByRole('button', { name: /^(Open|Review)$/ }).first().click();
   await page.waitForSelector('[data-testid="review-summary"]');
   await page.waitForFunction(() => {
     const graph = document.querySelector('.review-summary-side .eval-graph');

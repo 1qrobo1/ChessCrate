@@ -191,6 +191,85 @@ test('/api/import/lichess filters out non-standard variants and 0-move games', a
   );
 });
 
+test('/api/import/chesscom incremental sync requests only archives from lastArchiveUrl onward and filters by since', async () => {
+  const archives = [
+    'https://api.chess.com/pub/player/incuser/games/2025/01',
+    'https://api.chess.com/pub/player/incuser/games/2025/02',
+    'https://api.chess.com/pub/player/incuser/games/2025/03'
+  ];
+  const requested = [];
+  const sinceMs = 1_760_000_000_000;
+  const sinceSec = Math.floor(sinceMs / 1000);
+  await withUpstream(
+    (url) => {
+      requested.push(url);
+      if (url.endsWith('/games/archives')) {
+        return new Response(JSON.stringify({ archives }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === archives[0]) {
+        return new Response(JSON.stringify({
+          games: [{ url: 'https://www.chess.com/game/live/700', rules: 'chess', end_time: sinceSec + 100, pgn: '1. e4 e5 1-0', white: { username: 'incuser' }, black: { username: 'old' } }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === archives[1]) {
+        return new Response(JSON.stringify({
+          games: [
+            { url: 'https://www.chess.com/game/live/701', rules: 'chess', end_time: sinceSec - 600, pgn: '1. e4 e5 1-0', white: { username: 'incuser' }, black: { username: 'stale' } },
+            { url: 'https://www.chess.com/game/live/702', rules: 'chess', end_time: sinceSec + 600, pgn: '1. d4 d5 1-0', white: { username: 'incuser' }, black: { username: 'fresh1' } }
+          ]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === archives[2]) {
+        return new Response(JSON.stringify({
+          games: [{ url: 'https://www.chess.com/game/live/703', rules: 'chess', end_time: sinceSec + 900, pgn: '1. c4 e5 1-0', white: { username: 'incuser' }, black: { username: 'fresh2' } }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    },
+    () => withServer(async (baseUrl) => {
+      const query = new URLSearchParams({
+        max: '20',
+        scope: 'extended',
+        since: String(sinceMs),
+        lastArchiveUrl: archives[1]
+      });
+      const response = await fetch(`${baseUrl}/api/import/chesscom/incuser?${query}`);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.ok(!requested.includes(archives[0]), 'archive older than lastArchiveUrl must not be requested');
+      assert.ok(requested.includes(archives[1]));
+      assert.ok(requested.includes(archives[2]));
+      assert.deepEqual(data.games.map((game) => game.url), [
+        'https://www.chess.com/game/live/703',
+        'https://www.chess.com/game/live/702'
+      ]);
+      assert.equal(data.lastArchiveUrl, archives[2]);
+    })
+  );
+});
+
+test('/api/import/lichess incremental sync forwards since and drops games at or before the cursor', async () => {
+  const ndjson = [
+    JSON.stringify({ id: 'old1', variant: 'standard', lastMoveAt: 1700000100000, pgn: '[Event "Rated"]\n\n1. e4 e5 1-0', players: { white: { user: { name: 'Tester' } } } }),
+    JSON.stringify({ id: 'new1', variant: 'standard', lastMoveAt: 1700000500000, pgn: '[Event "Rated"]\n\n1. d4 d5 1-0', players: { white: { user: { name: 'Tester' } } } })
+  ].join('\n');
+  let capturedUrl = '';
+  await withUpstream(
+    (url) => {
+      capturedUrl = url;
+      return new Response(ndjson, { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
+    },
+    () => withServer(async (baseUrl) => {
+      const sinceMs = 1700000300000;
+      const response = await fetch(`${baseUrl}/api/import/lichess/Tester?max=20&since=${sinceMs}`);
+      assert.equal(response.status, 200);
+      assert.ok(capturedUrl.includes(`&since=${sinceMs}`), 'Lichess upstream request must carry since');
+      const data = await response.json();
+      assert.deepEqual(data.games.map((game) => game.id), ['new1']);
+    })
+  );
+});
+
 test('/api/import/chesscom supports scope=full across all archives and validates extended cap', async () => {
   const archives = Array.from({ length: 30 }, (_, index) => {
     const year = 2022 + Math.floor(index / 12);

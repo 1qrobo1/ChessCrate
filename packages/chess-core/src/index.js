@@ -514,12 +514,13 @@ function optimalCaptureBalance(board, target, moverColor, plies) {
   if (!captures.length) return current;
   const values = [];
   for (const capture of captures) {
-    let next;
+    let moved;
     try {
-      next = new Chess(board.fen());
-      next.move(capture);
+      moved = board.move(capture);
     } catch (_error) { return null; }
-    const value = optimalCaptureBalance(next, target, moverColor, plies + 1);
+    if (!moved) return null;
+    const value = optimalCaptureBalance(board, target, moverColor, plies + 1);
+    board.undo();
     if (value === null) return null;
     values.push(value);
   }
@@ -721,20 +722,20 @@ function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
     const allMoves = prevBoard.moves({ verbose: true });
     for (const move of allMoves) {
       if (move.from !== square) continue;
-      const next = new Chess(prevFen);
-      next.move(move);
-      const allOppCaps = next.moves({ verbose: true }).filter((cap) => cap.captured);
+      prevBoard.move(move);
+      const allOppCaps = prevBoard.moves({ verbose: true }).filter((cap) => cap.captured);
       let worstRetreatLoss = 0;
       let worstAnyLoss = 0;
       for (const capture of allOppCaps) {
-        const afterCap = new Chess(next.fen());
-        afterCap.move(capture);
-        const afterBal = optimalCaptureBalance(afterCap, capture.to, moverColor, 0);
+        prevBoard.move(capture);
+        const afterBal = optimalCaptureBalance(prevBoard, capture.to, moverColor, 0);
+        prevBoard.undo();
         if (afterBal === null) continue;
         const loss = -sign * (afterBal - beforeBalance);
         if (capture.to === move.to && loss > worstRetreatLoss) worstRetreatLoss = loss;
         if (loss > worstAnyLoss) worstAnyLoss = loss;
       }
+      prevBoard.undo();
       if (worstRetreatLoss < 100) safeRetreatCount += 1;
       if (worstRetreatLoss < prevHangCp) hadSafeRetreat = true;
       if (worstAnyLoss < prevHangCp) hadForkSafeRetreat = true;
@@ -745,22 +746,24 @@ function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
     if (safeRetreatCount === 0) {
       for (const move of allMoves) {
         if (move.from === square) continue;
-        const next = new Chess(prevFen);
-        next.move(move);
-        const lossOnMoveTo = seeLossOnSquare(next, move.to, moverColor, beforeBalance, false);
-        if (lossOnMoveTo >= 100) continue;
+        prevBoard.move(move);
+        const lossOnMoveTo = seeLossOnSquare(prevBoard, move.to, moverColor, beforeBalance, false);
+        if (lossOnMoveTo >= 100) {
+          prevBoard.undo();
+          continue;
+        }
         let lossOnSq = 0;
-        if (next.inCheck()) {
+        if (prevBoard.inCheck()) {
           // A checking move by another piece only counts as a clean defense if
           // `square` is no longer losing >= 100 after opponent's legal replies.
-          const replies = next.moves({ verbose: true });
+          const replies = prevBoard.moves({ verbose: true });
           let oppStillWins = false;
           for (const reply of replies.slice(0, 6)) {
-            const afterReply = new Chess(next.fen());
-            afterReply.move(reply);
-            const afterReplyBal = materialBalanceCp(afterReply.fen());
+            prevBoard.move(reply);
+            const afterReplyBal = materialBalanceCp(prevBoard.fen());
             const immediateLoss = afterReplyBal !== null ? sign * (beforeBalance - afterReplyBal) : 0;
-            const stillHang = seeLossOnSquare(afterReply, square, moverColor, beforeBalance, true);
+            const stillHang = seeLossOnSquare(prevBoard, square, moverColor, beforeBalance, true);
+            prevBoard.undo();
             if (immediateLoss >= 100 || stillHang >= 100) {
               oppStillWins = true;
               break;
@@ -768,8 +771,9 @@ function hangingPieceStatusBeforeMove(prevFen, square, moverColor) {
           }
           lossOnSq = oppStillWins ? prevHangCp : 0;
         } else {
-          lossOnSq = seeLossOnSquare(next, square, moverColor, beforeBalance, false);
+          lossOnSq = seeLossOnSquare(prevBoard, square, moverColor, beforeBalance, false);
         }
+        prevBoard.undo();
         if (lossOnSq < 100) {
           cleanDefenseCount += 1;
           break;
@@ -901,17 +905,19 @@ function bestCounterCaptureAfterSacrifice(record, sacSquare) {
   let worstDelta = 0;
   let worstAfterTakeFen = null;
   for (const capture of oppCaps) {
-    let next;
+    let moved;
     try {
-      next = new Chess(record.fen);
-      next.move(capture);
+      moved = board.move(capture);
     } catch (_error) { continue; }
-    const afterBal = optimalCaptureBalance(next, sacSquare, record.color, 0);
+    if (!moved) continue;
+    const afterBal = optimalCaptureBalance(board, sacSquare, record.color, 0);
+    const fenAfter = board.fen();
+    board.undo();
     if (afterBal === null) continue;
     const delta = sign * (afterBal - beforeBalance);
     if (delta < worstDelta) {
       worstDelta = delta;
-      worstAfterTakeFen = next.fen();
+      worstAfterTakeFen = fenAfter;
     }
   }
   if (!worstAfterTakeFen) return 0;
@@ -924,12 +930,13 @@ function bestCounterCaptureAfterSacrifice(record, sacSquare) {
     const moverCaps = afterTakeBoard.moves({ verbose: true })
       .filter((move) => move.captured && move.to !== sacSquare);
     for (const counter of moverCaps) {
-      let next;
+      let moved;
       try {
-        next = new Chess(worstAfterTakeFen);
-        next.move(counter);
+        moved = afterTakeBoard.move(counter);
       } catch (_error) { continue; }
-      const afterBal = optimalCaptureBalance(next, counter.to, record.color, 0);
+      if (!moved) continue;
+      const afterBal = optimalCaptureBalance(afterTakeBoard, counter.to, record.color, 0);
+      afterTakeBoard.undo();
       if (afterBal === null) continue;
       const gain = sign * (afterBal - baseBalance);
       if (gain > maxCounterGain) maxCounterGain = gain;
@@ -1405,8 +1412,14 @@ function brilliantEligible({
   }
 
   // Gate 4 (Restraint): reject sacrifices when an equally crushing safe alternative (or safe mate) exists.
-  // Direct Queen-sacrifice checks (e.g. Qxc6+, Qc1+, Qxe1+) skip non-mate safe-alternative suppression.
-  const isDirectQueenCheck = Boolean(!isMateSacrificeWindow && upgradedPath && preSac && preSac.isMovedTo && preSac.sacrificedPieceCp >= 900 && inCheckAfter);
+  // Direct Queen-sacrifice checks (e.g. Qxc6+, Qc1+, Qxe1+) skip safe-alternative suppression
+  // unless an alternative delivers immediate mate in 1 (e.g. Re8# instead of flashy Qxh7+).
+  const hasMateInOneAlt = isMateSacrificeWindow && (alternatives || []).some((alt) => {
+    if (!alt || !alt.bestMoveUci || alt.bestMoveUci === record.uci || !Number.isFinite(alt.rawCp)) return false;
+    const altPlayerCp = record.color === 'w' ? alt.rawCp : -alt.rawCp;
+    return altPlayerCp >= 9900;
+  });
+  const isDirectQueenCheck = Boolean(!hasMateInOneAlt && upgradedPath && preSac && preSac.isMovedTo && preSac.sacrificedPieceCp >= 900 && inCheckAfter);
   if (!isDirectQueenCheck && hasSafeCrushingAlternative(record, before, alternatives, upgradedPath ? winBeforeUnscaled : winBefore, alt2GapWin, {
     isMateSacrificeWindow,
     safeAlt,
@@ -1565,14 +1578,17 @@ function brilliantEligible({
             if (!replyCapturesPiece && !mateRefutation) return false;
           }
         }
-        // Accepted direct Rook move that immediately wins an enemy Rook back is a Rook swap.
-        if (accepted && sac.sacrificedPieceCp === 500 && sac.sacrificeCp >= 300 && counterCapCp >= 500) {
+        // Accepted direct Rook move that immediately wins an enemy Rook back is a Rook swap,
+        // unless it wins a Queen (>= 800 cp, e.g. deflection Rook sacrifice like Rg1+!!).
+        if (accepted && sac.sacrificedPieceCp === 500 && sac.sacrificeCp >= 300 && counterCapCp >= 500 && counterCapCp < 800) {
           return false;
         }
-        // Thin 1-pawn direct sacrifices: reject declined pins and non-top declined sacrifices.
+        // Thin 1-pawn direct sacrifices: reject declined pins, non-top declined sacrifices,
+        // and (at club+ Elo) non-top accepted thin sacrifices that drop >= 3% win probability.
         if (config.filterThinDeclinedSacrifice === true && sac.sacrificeCp < 200) {
           if (!accepted && counterCapCp >= 200) return false;
           if (!accepted && !top) return false;
+          if (accepted && !top && winDropUnscaled >= 0.03 && effectiveElo >= (config.immediateCounterCaptureMinElo ?? 1000)) return false;
         }
         // Declined minor/rook pin or overload winning a major piece immediately upon capture.
         const decMinElo = config.immediateCounterCaptureMinElo ?? 1000;
@@ -2043,13 +2059,22 @@ function classifyMove(record, index, records, before, after, profile) {
   // turning ordinary adjacent top moves into only-moves.
   const onlyMoveNoiseBand = centipawnLoss > 0
     && centipawnLoss <= CLASSIFICATION_STABILITY.onlyMoveCentipawnTolerance
-    && index > 10
-    && index < 20
-    && /^R/.test(record.san || '')
-    && !record.captured
-    && !/[x+#]/.test(record.san || '')
     && completeAlternativeSet
-    && alternativeGaps.every((gap) => gap >= 150);
+    && (
+      (
+        index > 10
+        && index < 20
+        && /^R/.test(record.san || '')
+        && !record.captured
+        && !/[x+#]/.test(record.san || '')
+        && alternativeGaps.every((gap) => gap >= 150)
+      )
+      || (
+        /^Rx/.test(record.san || '')
+        && (record.captured === 'n' || record.captured === 'b')
+        && alternativeGaps.every((gap) => gap >= 200)
+      )
+    );
   const onlyMove = top
     && (centipawnLoss === 0 || onlyMoveNoiseBand)
     && (legalMoveCount === 1 || completeAlternativeSet && alternativeGaps.every((gap) => gap >= CLASSIFICATION_THRESHOLDS.onlyMoveAlternativeGapCp));

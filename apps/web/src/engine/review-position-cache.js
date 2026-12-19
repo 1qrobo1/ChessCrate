@@ -8,13 +8,30 @@ const DEFAULT_ENGINE_VERSION = 'sf19-wasm-v1';
 const DEFAULT_MEMORY_LIMIT = 2500;
 const DEFAULT_IDB_LIMIT = 15000;
 
+/**
+ * Normalize a FEN to its transposition-equivalent key (board, side to move,
+ * castling rights, en-passant square). Strips fullmove number and halfmove
+ * clock unless halfmove >= 80 where the 50-move draw rule can affect search.
+ */
+export function normalizeTranspositionFen(fen) {
+  const clean = String(fen || '').trim();
+  if (!clean) return '';
+  const parts = clean.split(/\s+/);
+  if (parts.length < 4) return clean;
+  const halfmove = Number(parts[4] || 0);
+  if (Number.isFinite(halfmove) && halfmove >= 80) {
+    return `${parts[0]} ${parts[1]} ${parts[2]} ${parts[3]} ${halfmove}`;
+  }
+  return `${parts[0]} ${parts[1]} ${parts[2]} ${parts[3]}`;
+}
+
 export function buildPositionCacheKey({
   engineVersion = DEFAULT_ENGINE_VERSION,
   fen,
   depth,
   multiPv = 1
 }) {
-  const cleanFen = String(fen || '').trim();
+  const cleanFen = normalizeTranspositionFen(fen);
   const cleanDepth = Math.max(1, Number(depth) || 1);
   const cleanMultiPv = Math.max(1, Number(multiPv) || 1);
   const cleanVersion = String(engineVersion || DEFAULT_ENGINE_VERSION).trim();
@@ -23,7 +40,7 @@ export function buildPositionCacheKey({
 
 export function isCacheableEngineResult(result, requestedDepth) {
   if (!result || typeof result !== 'object') return false;
-  if (result.engineName === 'Terminal') return false;
+  if (result.engineName === 'Terminal' || result.bookSkipped === true) return false;
   if (result.partial === true || result.aborted === true) return false;
   const reportedDepth = Number(result.depth);
   const targetDepth = Number(requestedDepth);
@@ -260,12 +277,15 @@ export function createReviewPositionCache({
       const exact = await getByKey(exactKey);
       if (exact) return exact;
 
-      // A MultiPV-3 search at the exact same engineVersion/FEN/depth carries
-      // the exact rank-1 score and best move needed by a MultiPV-1 lookup.
-      if (Number(multiPv) === 1) {
-        const widerKey = buildPositionCacheKey({ engineVersion: version, fen, depth, multiPv: 3 });
-        const wider = await getByKey(widerKey);
-        if (wider) return wider;
+      // A wider MultiPV search at the exact same engineVersion/normalized FEN/depth
+      // carries the exact rank-1 (and rank-2) lines needed by narrower MultiPV lookups.
+      const reqPv = Math.max(1, Number(multiPv) || 1);
+      if (reqPv < 3) {
+        for (let widerPv = 3; widerPv > reqPv; widerPv -= 1) {
+          const widerKey = buildPositionCacheKey({ engineVersion: version, fen, depth, multiPv: widerPv });
+          const wider = await getByKey(widerKey);
+          if (wider) return wider;
+        }
       }
 
       counters.misses += 1;

@@ -11,6 +11,7 @@ import {
 } from '../state/ui-styles.js';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '../components/settings-controls.jsx';
 import { CustomThemeEditor } from '../components/custom-theme-editor.jsx';
+import { BentoCard, FilterBar, HubPageLayout } from '../components/ui/Primitives.jsx';
 
 function ShellWireframe({ shell, collapsed = false, sw, tone, styleId, isGlass, customTheme = null }) {
   const isLight = tone === 'light';
@@ -21,7 +22,7 @@ function ShellWireframe({ shell, collapsed = false, sw, tone, styleId, isGlass, 
   const isAero = styleId === 'frutiger-aero';
   const isVapor = styleId === 'vaporwave-94';
   const inkOnAccent = isLight ? '#ffffff' : '#091015';
-  const previewAccentInk = sw.accent;
+  const previewAccentInk = isLight ? sw.text : sw.accent;
   const surfaceBg = isGlass ? `${sw.surface}cc` : sw.surface;
   const borderColor = isHardGraphic
     ? sw.text
@@ -274,112 +275,81 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
     </div>
   );
 
-  return (
-    <div className={embedded ? 'style-studio is-embedded' : 'page style-studio'} data-testid="style-studio-page">
-      {embedded ? (
-        <>
-          <SettingsGroup title="Layout & surface">
-            <SettingsRow
-              title="Navigation shell"
-              hint="Collapsible sidebar, top bar, or floating dock"
-              control={
-                <div className="occ-seg" role="group" aria-label="Navigation shell">
-                  {NAV_SHELLS.map((shell) => (
-                    <button
-                      key={shell.id}
-                      type="button"
-                      data-testid={`studio-shell-${shell.id}`}
-                      className={activeShell === shell.id ? 'is-active' : ''}
-                      aria-pressed={activeShell === shell.id}
-                      onClick={() => chooseShell(shell.id)}
-                    >
-                      {shell.shortName}
-                    </button>
-                  ))}
-                </div>
-              }
-            />
-            <SettingsRow
-              title="Surface finish"
-              hint="Solid panels or translucent glass"
-              control={
-                <div className="occ-seg" role="group" aria-label="Surface material">
-                  {UI_GLASS_MODES.map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      data-testid={`studio-glass-${mode.id}`}
-                      className={activeGlass === mode.id ? 'is-active' : ''}
-                      aria-pressed={activeGlass === mode.id}
-                      onClick={() => chooseGlass(mode.id)}
-                    >
-                      {mode.name}
-                    </button>
-                  ))}
-                </div>
-              }
-            />
-            <SettingsRow
-              title="Spacing density"
-              control={
-                <div className="occ-seg" role="group" aria-label="Spacing density">
-                  {UI_DENSITIES.map((density) => (
-                    <button
-                      key={density.id}
-                      type="button"
-                      data-testid={`studio-density-${density.id}`}
-                      className={activeDensity === density.id ? 'is-active' : ''}
-                      aria-pressed={activeDensity === density.id}
-                      onClick={() => chooseDensity(density.id)}
-                    >
-                      {density.name}
-                    </button>
-                  ))}
-                </div>
-              }
-            />
-            {onToggleStylesPin && (
-              <SettingsToggle
-                title="Pin Styles to bar"
-                hint="Quick access shortcut in navigation"
-                checked={isStylesPinned}
-                testId="pin-styles-to-bar"
-                onChange={() => onToggleStylesPin()}
-              />
-            )}
-          </SettingsGroup>
+  const styleCardsGrid = (
+    <section className="style-studio-grid" aria-label="Available UI/UX styles">
+      {visible.map((style) => {
+        const isActive = style.id === activeId;
+        const sw = style.swatches;
+        const boardColors = style.id === 'custom' && customTheme.boardPreset === 'custom'
+          ? { label: 'Custom board', lightSquare: customTheme.boardLightSquare, darkSquare: customTheme.boardDarkSquare }
+          : (BOARD_APPEARANCE_PRESETS[style.boardPreset] || BOARD_APPEARANCE_PRESETS.classic);
+        const pieceLabel = BOARD_PIECE_SETS[style.pieceSet]?.label || 'Custom';
 
-          <div className="occ-set-group-head">
-            <h2 className="occ-set-group-title">Themes · {activeStyle.name}</h2>
-            {toneSegmented}
-          </div>
-        </>
-      ) : (
-        <>
-          <header className="style-studio-head">
-            <div>
-              <span className="dash-eyebrow">Niche Aesthetic Studio</span>
-              <h1>Explore curated aesthetics or build your own theme.</h1>
-              <p>Each theme pairs a complete palette, typography, corner geometry, chessboard, and piece set — or switch to Custom Theme for full wallpaper and palette control.</p>
-            </div>
-            <div className="style-studio-head-actions">
-              {onToggleStylesPin && (
-                <button
-                  type="button"
-                  className="secondary compact"
-                  data-testid="pin-styles-to-bar"
-                  onClick={onToggleStylesPin}
-                >
-                  {isStylesPinned ? <><PinOff size={14} aria-hidden="true" /> Unpin</> : <><Pin size={14} aria-hidden="true" /> Pin to bar</>}
-                </button>
-              )}
-              {toneSegmented}
-            </div>
-          </header>
+        return (
+          <BentoCard as="article" className={`style-card${isActive ? ' is-active' : ''}`} key={style.id} data-style-card={style.id}>
+            <ShellWireframe
+              shell={style.id === 'custom' ? activeShell : style.defaultShell}
+              collapsed={Boolean(style.defaultSidebarCollapsed)}
+              sw={sw}
+              tone={style.tone}
+              styleId={style.id}
+              isGlass={style.defaultGlass === 'liquid-glass' || style.defaultGlass === 'frosted'}
+              customTheme={style.id === 'custom' ? customTheme : null}
+            />
 
-          <section className="style-arch-controls" aria-label="Layout architecture and material controls">
-            <div className="style-arch-group">
-              <span className="style-arch-label"><LayoutGrid size={14} aria-hidden="true" /> Navigation shell</span>
+            <div className="style-card-head">
+              <h3>{style.name}</h3>
+              <span className="style-tone-tag">{style.tone} · {style.isCustom ? 'custom' : style.defaultShell}</span>
+            </div>
+
+            <p className="style-card-desc">{style.tagline}</p>
+
+            <div className="style-card-meta">
+              <span>Layout: <strong>{style.architectureTag}</strong></span>
+              <span className="style-card-board-meta">
+                <i
+                  className="board-preset-swatch"
+                  style={{ '--swatch-light': boardColors.lightSquare, '--swatch-dark': boardColors.darkSquare }}
+                  aria-hidden="true"
+                />
+                <strong>{boardColors.label}</strong> · {pieceLabel}
+              </span>
+            </div>
+
+            <div className="style-card-foot">
+              <div className="style-card-swatches" aria-label="Color palette swatches">
+                <i style={{ background: sw.bg }} title={`Background ${sw.bg}`} />
+                <i style={{ background: sw.surface }} title={`Panel ${sw.surface}`} />
+                <i style={{ background: sw.accent }} title={`Accent ${sw.accent}`} />
+                <i style={{ background: sw.secondary }} title={`Secondary ${sw.secondary}`} />
+              </div>
+              <button
+                type="button"
+                className={isActive ? 'primary compact' : 'secondary compact'}
+                onClick={() => chooseStyle(style.id)}
+                data-testid={`apply-style-${style.id}`}
+              >
+                {isActive
+                  ? <><Check size={14} aria-hidden="true" /> Active</>
+                  : style.isCustom
+                    ? <><Sliders size={14} aria-hidden="true" /> Customize</>
+                    : <><Sparkles size={14} aria-hidden="true" /> Apply</>}
+              </button>
+            </div>
+          </BentoCard>
+        );
+      })}
+    </section>
+  );
+
+  if (embedded) {
+    return (
+      <div className="style-studio is-embedded" data-testid="style-studio-page">
+        <SettingsGroup title="Layout">
+          <SettingsRow
+            title="Navigation shell"
+            hint="Collapsible sidebar, top bar, or floating dock"
+            control={
               <div className="occ-seg" role="group" aria-label="Navigation shell">
                 {NAV_SHELLS.map((shell) => (
                   <button
@@ -394,11 +364,13 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="style-arch-group">
-              <span className="style-arch-label"><Layers size={14} aria-hidden="true" /> Surface material</span>
-              <div className="occ-seg" role="group" aria-label="Surface material">
+            }
+          />
+          <SettingsRow
+            title="Material"
+            hint="Solid or translucent panels"
+            control={
+              <div className="occ-seg" role="group" aria-label="Material">
                 {UI_GLASS_MODES.map((mode) => (
                   <button
                     key={mode.id}
@@ -412,10 +384,11 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="style-arch-group">
-              <span className="style-arch-label"><Palette size={14} aria-hidden="true" /> Density</span>
+            }
+          />
+          <SettingsRow
+            title="Spacing density"
+            control={
               <div className="occ-seg" role="group" aria-label="Spacing density">
                 {UI_DENSITIES.map((density) => (
                   <button
@@ -430,93 +403,130 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
                   </button>
                 ))}
               </div>
-            </div>
-          </section>
-
-          {onNavigate && (
-            <div className="style-studio-bar">
-              <div className="style-studio-active-summary">
-                <Palette size={17} aria-hidden="true" />
-                <span>Active: <strong>{activeStyle.name}</strong> · {activeStyle.architectureTag}</span>
-              </div>
-              <div className="style-studio-preview-links">
-                <button type="button" className="secondary compact" onClick={() => onNavigate('dashboard')}>Preview on Today</button>
-                <button type="button" className="secondary compact" onClick={() => onNavigate('dna')}>Preview on Chess DNA</button>
-                <button type="button" className="secondary compact" onClick={() => onNavigate('review')}>Preview on Game Review</button>
-              </div>
-            </div>
+            }
+          />
+          {onToggleStylesPin && (
+            <SettingsToggle
+              title="Pin Styles to bar"
+              hint="Quick access shortcut in navigation"
+              checked={isStylesPinned}
+              testId="pin-styles-to-bar"
+              onChange={() => onToggleStylesPin()}
+            />
           )}
-        </>
+        </SettingsGroup>
+
+        <div className="occ-set-group-head">
+          <h2 className="occ-set-group-title">Themes · {activeStyle.name}</h2>
+          {toneSegmented}
+        </div>
+
+        {activeId === 'custom' && (
+          <CustomThemeEditor onThemeUpdated={setCustomTheme} />
+        )}
+
+        {styleCardsGrid}
+      </div>
+    );
+  }
+
+  return (
+    <HubPageLayout
+      className="style-studio"
+      testId="style-studio-page"
+      eyebrow="Appearance"
+      title="Styles"
+      actions={
+        <div className="style-studio-head-actions">
+          {onToggleStylesPin && (
+            <button
+              type="button"
+              className="secondary compact"
+              data-testid="pin-styles-to-bar"
+              onClick={onToggleStylesPin}
+            >
+              {isStylesPinned ? <><PinOff size={14} aria-hidden="true" /> Unpin</> : <><Pin size={14} aria-hidden="true" /> Pin to bar</>}
+            </button>
+          )}
+          {toneSegmented}
+        </div>
+      }
+    >
+      <FilterBar className="style-arch-controls" aria-label="Layout and material controls">
+        <div className="style-arch-group">
+          <span className="style-arch-label"><LayoutGrid size={14} aria-hidden="true" /> Navigation shell</span>
+          <div className="occ-seg" role="group" aria-label="Navigation shell">
+            {NAV_SHELLS.map((shell) => (
+              <button
+                key={shell.id}
+                type="button"
+                data-testid={`studio-shell-${shell.id}`}
+                className={activeShell === shell.id ? 'is-active' : ''}
+                aria-pressed={activeShell === shell.id}
+                onClick={() => chooseShell(shell.id)}
+              >
+                {shell.shortName}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="style-arch-group">
+          <span className="style-arch-label"><Layers size={14} aria-hidden="true" /> Material</span>
+          <div className="occ-seg" role="group" aria-label="Material">
+            {UI_GLASS_MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                data-testid={`studio-glass-${mode.id}`}
+                className={activeGlass === mode.id ? 'is-active' : ''}
+                aria-pressed={activeGlass === mode.id}
+                onClick={() => chooseGlass(mode.id)}
+              >
+                {mode.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="style-arch-group">
+          <span className="style-arch-label"><Palette size={14} aria-hidden="true" /> Density</span>
+          <div className="occ-seg" role="group" aria-label="Spacing density">
+            {UI_DENSITIES.map((density) => (
+              <button
+                key={density.id}
+                type="button"
+                data-testid={`studio-density-${density.id}`}
+                className={activeDensity === density.id ? 'is-active' : ''}
+                aria-pressed={activeDensity === density.id}
+                onClick={() => chooseDensity(density.id)}
+              >
+                {density.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </FilterBar>
+
+      {onNavigate && (
+        <div className="style-studio-bar">
+          <div className="style-studio-active-summary">
+            <Palette size={17} aria-hidden="true" />
+            <span>Active: <strong>{activeStyle.name}</strong> · {activeStyle.architectureTag}</span>
+          </div>
+          <div className="style-studio-preview-links">
+            <button type="button" className="secondary compact" onClick={() => onNavigate('dashboard')}>Preview on Today</button>
+            <button type="button" className="secondary compact" onClick={() => onNavigate('dna')}>Preview on Chess DNA</button>
+            <button type="button" className="secondary compact" onClick={() => onNavigate('review')}>Preview on Game Review</button>
+          </div>
+        </div>
       )}
 
       {activeId === 'custom' && (
         <CustomThemeEditor onThemeUpdated={setCustomTheme} />
       )}
 
-      <section className="style-studio-grid" aria-label="Available UI/UX styles">
-        {visible.map((style) => {
-          const isActive = style.id === activeId;
-          const sw = style.swatches;
-          const boardColors = style.id === 'custom' && customTheme.boardPreset === 'custom'
-            ? { label: 'Custom board', lightSquare: customTheme.boardLightSquare, darkSquare: customTheme.boardDarkSquare }
-            : (BOARD_APPEARANCE_PRESETS[style.boardPreset] || BOARD_APPEARANCE_PRESETS.classic);
-          const pieceLabel = BOARD_PIECE_SETS[style.pieceSet]?.label || 'Custom';
-
-          return (
-            <article className={`style-card${isActive ? ' is-active' : ''}`} key={style.id} data-style-card={style.id}>
-              <ShellWireframe
-                shell={style.id === 'custom' ? activeShell : style.defaultShell}
-                collapsed={Boolean(style.defaultSidebarCollapsed)}
-                sw={sw}
-                tone={style.tone}
-                styleId={style.id}
-                isGlass={style.defaultGlass === 'liquid-glass' || style.defaultGlass === 'frosted'}
-                customTheme={style.id === 'custom' ? customTheme : null}
-              />
-
-              <div className="style-card-head">
-                <h3>{style.name}</h3>
-                <span className="style-tone-tag">{style.tone} · {style.isCustom ? 'custom' : style.defaultShell}</span>
-              </div>
-
-              <p className="style-card-desc">{style.tagline}</p>
-
-              <div className="style-card-meta">
-                <span>Layout: <strong>{style.architectureTag}</strong></span>
-                <span className="style-card-board-meta">
-                  <i
-                    className="board-preset-swatch"
-                    style={{ '--swatch-light': boardColors.lightSquare, '--swatch-dark': boardColors.darkSquare }}
-                    aria-hidden="true"
-                  />
-                  <strong>{boardColors.label}</strong> · {pieceLabel}
-                </span>
-              </div>
-
-              <div className="style-card-foot">
-                <div className="style-card-swatches" aria-label="Color palette swatches">
-                  <i style={{ background: sw.bg }} title={`Background ${sw.bg}`} />
-                  <i style={{ background: sw.surface }} title={`Surface ${sw.surface}`} />
-                  <i style={{ background: sw.accent }} title={`Accent ${sw.accent}`} />
-                  <i style={{ background: sw.secondary }} title={`Secondary ${sw.secondary}`} />
-                </div>
-                <button
-                  type="button"
-                  className={isActive ? 'primary compact' : 'secondary compact'}
-                  onClick={() => chooseStyle(style.id)}
-                  data-testid={`apply-style-${style.id}`}
-                >
-                  {isActive
-                    ? <><Check size={14} aria-hidden="true" /> Active</>
-                    : style.isCustom
-                      ? <><Sliders size={14} aria-hidden="true" /> Customize</>
-                      : <><Sparkles size={14} aria-hidden="true" /> Apply</>}
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </section>
-    </div>
+      {styleCardsGrid}
+    </HubPageLayout>
   );
 }

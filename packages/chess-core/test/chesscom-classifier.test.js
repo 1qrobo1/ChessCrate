@@ -886,6 +886,123 @@ test('chesscom V2 promotes preserving long forced mates (mate in 12+) cleanly in
   assert.ok(['best', 'excellent'].includes(preservedLongMate.type), `expected best/excellent, got ${preservedLongMate.type}`);
 });
 
+test('chesscom V2 Brilliant preserves Queen-winning Rook deflections and forced-mate direct Queen-check sacrifices', () => {
+  // Deflection Rook sacrifice winning White's Queen (30... Rg1+! 31. Kxg1 Qxf3)
+  const rg1Rec = {
+    color: 'b',
+    uci: 'b1g1',
+    san: 'Rg1+',
+    prevFen: 'R3n1k1/1q5p/6p1/8/2pP2P1/2P2Q1P/P4PK1/1r6 b - - 7 30',
+    fen: 'R3n1k1/1q5p/6p1/8/2pP2P1/2P2Q1P/P4PK1/6r1 w - - 8 31',
+    captured: false
+  };
+  const rg1 = classifyMoveWithProfile(
+    rg1Rec,
+    59,
+    [rg1Rec],
+    {
+      rawCp: -375,
+      bestMoveUci: 'b1g1',
+      alternatives: [
+        { rank: 1, rawCp: -375, bestMoveUci: 'b1g1', depth: 14 },
+        { rank: 2, rawCp: -101, bestMoveUci: 'b7f3', depth: 14 },
+        { rank: 3, rawCp: 0, bestMoveUci: 'b7e7', depth: 14 }
+      ]
+    },
+    { rawCp: -377, bestMoveUci: 'g2g1' },
+    'chesscom',
+    { playerElo: 1180 }
+  );
+  assert.equal(rg1.type, 'brilliant');
+
+  // Direct Queen-sacrifice check delivering forced mate in 4 (36... Qc1+!)
+  const qc1Rec = {
+    color: 'b',
+    uci: 'c5c1',
+    san: 'Qc1+',
+    prevFen: '2r3k1/5pp1/P3p2p/2qp4/QR1NbP2/6P1/3r3P/R5K1 b - - 0 36',
+    fen: '2r3k1/5pp1/P3p2p/3p4/QR1NbP2/6P1/3r3P/R1q3K1 w - - 1 37',
+    captured: false
+  };
+  const qc1 = classifyMoveWithProfile(
+    qc1Rec,
+    71,
+    [qc1Rec],
+    {
+      rawCp: -9600,
+      mate: -4,
+      bestMoveUci: 'c5c1',
+      alternatives: [
+        { rank: 1, rawCp: -9600, mate: -4, bestMoveUci: 'c5c1', depth: 14 },
+        { rank: 2, rawCp: -9600, mate: -4, bestMoveUci: 'd2g2', depth: 14 },
+        { rank: 3, rawCp: -1619, bestMoveUci: 'c5c3', depth: 14 }
+      ]
+    },
+    { rawCp: -9700, mate: -3, bestMoveUci: 'a4d1' },
+    'chesscom',
+    { playerElo: 2215 }
+  );
+  assert.equal(qc1.type, 'brilliant');
+});
+
+test('chesscom V2 Brilliant catches Vincenzo24 vs galago96 sacrifices (22. Nxe5 and 32... Ba3+)', () => {
+  // 22. Nxe5! (White, 876 Elo) — Knight sacrifice exploiting the pinned/overloaded d7 Queen
+  const nxe5Rec = {
+    color: 'w',
+    uci: 'f3e5',
+    san: 'Nxe5',
+    prevFen: 'r3kb1r/2pq4/p2p4/1p2p3/8/4BNpP/bPPQ2P1/2KR3R w kq - 0 22',
+    fen: 'r3kb1r/2pq4/p2p4/1p2N3/8/4B1pP/bPPQ2P1/2KR3R b kq - 0 22',
+    captured: true
+  };
+  const nxe5 = classifyMoveWithProfile(
+    nxe5Rec,
+    42,
+    [nxe5Rec],
+    {
+      rawCp: 230,
+      bestMoveUci: 'f3e5',
+      alternatives: [
+        { rank: 1, rawCp: 230, bestMoveUci: 'f3e5', depth: 14 },
+        { rank: 2, rawCp: 50, bestMoveUci: 'd2c3', depth: 14 },
+        { rank: 3, rawCp: 20, bestMoveUci: 'e3d4', depth: 14 }
+      ]
+    },
+    { rawCp: 243, bestMoveUci: 'd7e7' },
+    'chesscom',
+    { playerElo: 876 }
+  );
+  assert.equal(nxe5.type, 'brilliant');
+
+  // 32... Ba3+! (Black, 893 Elo) — deflection Bishop sacrifice winning the e6 Rook
+  const ba3Rec = {
+    color: 'b',
+    uci: 'd6a3',
+    san: 'Ba3+',
+    prevFen: '1k1r1r2/2p5/p1qbR3/1p1p2Q1/3B4/1P4pP/1K4P1/3R4 b - - 7 32',
+    fen: '1k1r1r2/2p5/p1q1R3/1p1p2Q1/3B4/bP4pP/1K4P1/3R4 w - - 8 33',
+    captured: false
+  };
+  const ba3 = classifyMoveWithProfile(
+    ba3Rec,
+    63,
+    [ba3Rec],
+    {
+      rawCp: -547,
+      bestMoveUci: 'd6a3',
+      alternatives: [
+        { rank: 1, rawCp: -547, bestMoveUci: 'd6a3', depth: 14 },
+        { rank: 2, rawCp: -479, bestMoveUci: 'd8e8', depth: 14 },
+        { rank: 3, rawCp: -432, bestMoveUci: 'f8g8', depth: 14 }
+      ]
+    },
+    { rawCp: -527, bestMoveUci: 'b2a3' },
+    'chesscom',
+    { playerElo: 893 }
+  );
+  assert.equal(ba3.type, 'brilliant');
+});
+
 
 
 

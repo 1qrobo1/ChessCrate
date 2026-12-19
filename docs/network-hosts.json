@@ -37,15 +37,11 @@
     },
     {
       "host": "www.youtube.com",
-      "purpose": "Video lesson links opened in a new tab; video ids parsed for opening cards."
+      "purpose": "Curated lesson watch links (Open on YouTube / Watch on YouTube) opened in a new tab on explicit click."
     },
     {
       "host": "www.youtube-nocookie.com",
-      "purpose": "Privacy-preserving YouTube embed domain accepted by the video id parser."
-    },
-    {
-      "host": "youtu.be",
-      "purpose": "Short video lesson links; the video id is parsed for opening cards, nothing is fetched or embedded."
+      "purpose": "Privacy-enhanced embedded lesson player, mounted only after the player clicks Play Lesson."
     },
     {
       "host": "vimeo.com",

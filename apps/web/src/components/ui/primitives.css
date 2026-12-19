@@ -1,0 +1,1216 @@
+/* ============================================================================
+   Shared UI Primitives — PageShell, BentoCard, MetricTile, FilterBar,
+   EmptyState, BoardWorkspace, BoardFrame, RailSection, SectionDivider.
+   Bound to canonical --occ-* tokens in styles/tokens.css.
+   ============================================================================ */
+
+.occ-page-shell {
+  width: 100%;
+  max-width: var(--occ-page-max);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--occ-section-gap);
+}
+
+.occ-page-shell.is-wide {
+  max-width: var(--occ-page-max-wide);
+}
+
+/* Keep standalone PageShell pages (/account, /styles) and training/drill headers
+   locked to the same left edge and top rhythm as standard .page routes. */
+.occ.app-shell:not(.review-app) .occ-page-shell.account-page,
+.occ.app-shell:not(.review-app) .occ-page-shell.style-studio:not(.is-embedded) {
+  max-width: 1280px;
+  padding: 24px clamp(22px, 4vw, 52px) 64px;
+}
+
+.occ.app-shell:not(.review-app) .page.puzzle-page,
+.occ.app-shell:not(.review-app) .page.puzzle-page:has(.woodpecker-v2),
+.occ.app-shell:not(.review-app) .page.openings-page,
+.occ.app-shell:not(.review-app) .page.opening-page {
+  padding-top: 24px;
+}
+
+.occ.app-shell:not(.review-app) .page .occ-rail-section.training-hero,
+.occ.app-shell:not(.review-app) .training-cockpit .occ-rail-section.training-hero {
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+}
+
+.occ.app-shell:not(.review-app) .page.puzzle-page:has(.woodpecker-v2) .occ-rail-section.woodpecker-v2 {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.occ.app-shell:not(.review-app) .page > .occ-drill-head.panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.occ-page-shell-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.occ-page-shell-head.is-compact {
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 0;
+}
+
+.occ-page-shell-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.occ-page-shell-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--occ-mint);
+}
+
+.occ-page-shell-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  color: var(--occ-text);
+}
+
+.occ-page-shell-head.is-compact .occ-page-shell-title {
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+}
+
+.occ-page-shell-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--occ-muted);
+  max-width: 66ch;
+}
+
+.occ-page-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ── BentoCard ─────────────────────────────────────────────────────────────── */
+.occ-bento-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--occ-radius-card);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-surface);
+  color: var(--occ-text);
+  min-width: 0;
+}
+
+.occ-bento-card.is-compact {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.occ-bento-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.occ-bento-card-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ-bento-card-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--occ-muted);
+}
+
+.occ-bento-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--occ-text);
+  line-height: 1.25;
+}
+
+.occ-bento-card-subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--occ-muted);
+}
+
+.occ-bento-card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.occ-bento-card-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--occ-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ-bento-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.occ-bento-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--occ-line);
+}
+
+/* ── MetricTile ────────────────────────────────────────────────────────────── */
+.occ-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* A three-tile metric grid never leaves a lone narrow tile on phones. */
+@media (max-width: 640px) {
+  .occ .occ-metric-grid:has(> :nth-child(3):last-child) > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+.occ-page-shell-actions > .occ-metric-grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(108px, 1fr);
+  width: auto;
+  flex: 0 1 auto;
+}
+
+.occ .blunder-repeat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.occ .blunder-repeat-bar .occ-metric-grid {
+  grid-template-columns: repeat(4, minmax(108px, 1fr));
+  flex: 1 1 460px;
+}
+
+@media (max-width: 640px) {
+  .occ .blunder-repeat-bar .occ-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 100%;
+  }
+}
+
+.occ .puzzles-external-card .occ-rail-section-body {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  width: 100%;
+}
+
+.occ .puzzles-external-card h3 {
+  flex: 0 0 auto;
+  margin: 0 4px 0 0;
+  white-space: nowrap;
+}
+
+.occ .puzzles-external-card .external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 4px 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.occ .puzzles-external-card .external-link small {
+  display: none;
+}
+
+.sp-adaptive-card .occ-metric-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.occ-metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px;
+  border-radius: var(--occ-radius-card, 12px);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile);
+  min-width: 0;
+}
+
+.occ-metric-tile.is-inset {
+  background: var(--occ-tile-2, var(--occ-bg));
+  padding: 10px 12px;
+}
+
+.occ-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--occ-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.occ-metric-value-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.occ-metric-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--occ-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ-metric-tile.is-inset .occ-metric-value {
+  font-size: 18px;
+}
+
+.occ-metric-tile.is-mint .occ-metric-value { color: var(--occ-mint); }
+.occ-metric-tile.is-coral .occ-metric-value { color: var(--occ-coral, #FF7570); }
+.occ-metric-tile.is-amber .occ-metric-value { color: var(--occ-amber, #F5B841); }
+
+.occ-metric-sub {
+  font-size: 12px;
+  color: var(--occ-muted);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── FilterBar ─────────────────────────────────────────────────────────────── */
+.occ-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.occ-filter-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: var(--occ-radius-control, 10px);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile-2, var(--occ-bg));
+  color: var(--occ-muted);
+}
+
+.occ-filter-search:focus-within {
+  border-color: var(--occ-mint);
+}
+
+.occ-filter-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--occ-text);
+  font-size: 13px;
+  outline: none;
+  padding: 6px 0;
+}
+
+.occ-filter-search input::placeholder {
+  color: var(--occ-muted);
+}
+
+.occ-filter-segments {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--occ-radius-control, 10px);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile-2, var(--occ-bg));
+  flex-wrap: wrap;
+}
+
+/* Phones keep filter segments on one scrollable row so the controls never
+   wrap and push the page content down after first paint. */
+@media (max-width: 760px) {
+  .occ .occ-filter-segments {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .occ .occ-filter-segments::-webkit-scrollbar { display: none; }
+  .occ .occ-filter-seg-btn { flex: 0 0 auto; min-height: 36px; }
+}
+
+.occ-filter-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--occ-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 32px;
+  border-radius: calc(var(--occ-radius-control, 10px) - 3px);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.occ-filter-seg-icon { display: inline-flex; align-items: center; flex: none; }
+.occ-filter-seg-icon .platform-icon { vertical-align: 0; }
+
+.occ-filter-seg-btn:hover {
+  color: var(--occ-text);
+}
+
+.occ-filter-seg-btn.is-active {
+  background: var(--occ-tile);
+  color: var(--occ-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 0 0 1px var(--occ-line);
+}
+
+.occ-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── EmptyState ────────────────────────────────────────────────────────────── */
+.occ-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: var(--occ-radius-card, 12px);
+  border: 1px dashed var(--occ-line);
+  background: var(--occ-tile-2, transparent);
+  color: var(--occ-text);
+}
+
+.occ-empty-state.is-compact {
+  padding: 18px 16px;
+  gap: 6px;
+}
+
+.occ-empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--occ-radius-control, 10px);
+  background: var(--occ-tile);
+  border: 1px solid var(--occ-line);
+  color: var(--occ-mint);
+  margin-bottom: 2px;
+}
+
+.occ-empty-state-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--occ-text);
+}
+
+.occ-empty-state-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--occ-muted);
+  max-width: 44ch;
+}
+
+.occ-empty-state-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.occ-empty-spin {
+  animation: occPrimSpin 1s linear infinite;
+}
+
+@keyframes occPrimSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ── BoardWorkspace ────────────────────────────────────────────────────────── */
+.occ-board-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
+  align-items: start;
+  min-width: 0;
+}
+
+.occ-board-workspace-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.occ-board-workspace-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.occ-board-workspace-secondary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* ── BoardFrame (Unified Chessboard Geometry, Zero Outer Card/Bezel) ──────── */
+.occ-board-frame {
+  width: min(100%, var(--occ-board-size-desktop));
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--occ-radius-board);
+  overflow: hidden;
+  border: 1px solid var(--occ-line);
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.occ-board-frame .board-wrap,
+.occ-board-frame .cm-board-stage,
+.occ-board-frame .cm-board,
+.occ-board-frame .cm-chessboard,
+.occ-board-frame .real-board {
+  width: 100%;
+  max-width: 100%;
+  border-radius: var(--occ-radius-board);
+  overflow: hidden;
+}
+
+/* ── RailSection & SectionDivider (Flat Borderless Grouping) ──────────────── */
+.occ-rail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--occ-text);
+  min-width: 0;
+}
+
+.occ-rail-section.is-divided {
+  border-top: 1px solid var(--occ-line);
+  padding-top: 14px;
+}
+
+.occ-rail-section.is-compact {
+  gap: 8px;
+}
+
+.occ-rail-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.occ-rail-section-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ-rail-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--occ-muted);
+}
+
+.occ-rail-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--occ-text);
+  line-height: 1.25;
+}
+
+.occ-rail-section-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.occ-rail-section-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--occ-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ-rail-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.occ-section-divider {
+  width: 100%;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--occ-line);
+  margin: 0;
+}
+
+@media (max-width: 980px) {
+  .occ-board-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .occ-board-frame {
+    width: var(--occ-board-size-mobile);
+    margin-inline: auto;
+  }
+}
+
+/* ── shadcn-named Component Primitives ─────────────────────────────────────── */
+.occ-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.occ-btn:hover { border-color: var(--ring); }
+.occ-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.occ-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.occ-btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.occ-btn-secondary { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--border); }
+.occ-btn-outline { background: transparent; color: var(--foreground); border-color: var(--border); }
+.occ-btn-ghost { background: transparent; color: var(--foreground); border-color: transparent; }
+.occ-btn-destructive { background: var(--destructive); color: var(--destructive-foreground); border-color: transparent; }
+.occ-btn.is-compact { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.occ-btn.is-icon { width: 38px; padding: 0; }
+
+.occ-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.occ-badge-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.occ-badge-outline { background: transparent; color: var(--foreground); }
+.occ-badge-destructive { background: var(--destructive); color: var(--destructive-foreground); border-color: transparent; }
+
+.occ-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.occ-input:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 30%, transparent); }
+
+.occ-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.occ-tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 32px;
+  border-radius: calc(var(--occ-radius-control) - 3px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.occ-tab:hover { color: var(--foreground); }
+.occ-tab.is-active { background: var(--card); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+
+.occ-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  justify-content: flex-end;
+}
+.occ-sheet-root[data-side="left"] { justify-content: flex-start; }
+.occ-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+.occ-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 92vw);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-left: 1px solid var(--border);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+.occ-sheet-root[data-side="left"] .occ-sheet { border-left: 0; border-right: 1px solid var(--border); }
+.occ-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.occ-sheet-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--popover-foreground); }
+.occ-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--occ-radius-control);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.occ-sheet-close:hover { border-color: var(--ring); }
+.occ-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* One shared high-contrast keyboard focus ring for every interactive surface.
+ * Uses the theme --ring token so all three UI styles stay readable. */
+.occ :is(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible,
+.occ-sheet-root :is(button, a[href], input, select, textarea, [tabindex]):focus-visible,
+.occ-guide-layer :is(button, a[href], input, select, textarea, [tabindex]):focus-visible,
+.occ-feedback-backdrop :is(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.occ-sheet-close:focus-visible,
+.occ-tab:focus-visible,
+.occ-sheet-root .occ-sheet-backdrop:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.occ-sheet :is(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  outline-offset: 2px;
+}
+.occ input:focus-visible,
+.occ textarea:focus-visible,
+.occ select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 30%, transparent);
+}
+
+.occ-separator {
+  width: 100%;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}
+.occ-separator.is-vertical { width: 0; height: auto; border-top: 0; border-left: 1px solid var(--border); }
+
+/* ── Layout Archetypes ─────────────────────────────────────────────────────── */
+.occ.app-shell .page.occ-layout {
+  width: 100%;
+  max-width: var(--occ-page-max);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--occ-section-gap);
+  padding: var(--occ-page-pad-y) var(--occ-page-pad-x) 56px;
+  min-width: 0;
+  align-content: start;
+}
+
+.occ .occ-layout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.occ .occ-layout-board > .occ-layout-head {
+  max-height: 48px;
+  overflow: hidden;
+}
+
+.occ .occ-layout-head-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.occ .occ-layout-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--occ-mint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.occ .occ-layout-title {
+  margin: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.occ .occ-layout-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.occ .occ-layout-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* Hub and focused headers may wrap their actions onto a second row instead of
+   clipping the title or squeezing action labels. Board headers keep their
+   compact single-line contract. */
+.occ .occ-layout-hub > .occ-layout-head,
+.occ .occ-layout-focused > .occ-layout-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.occ .occ-layout-hub > .occ-layout-head > .occ-layout-head-titles,
+.occ .occ-layout-focused > .occ-layout-head > .occ-layout-head-titles {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  overflow: visible;
+}
+.occ .occ-layout-hub > .occ-layout-head .occ-layout-title,
+.occ .occ-layout-focused > .occ-layout-head .occ-layout-title,
+.occ .occ-layout-hub > .occ-layout-head .occ-layout-eyebrow,
+.occ .occ-layout-focused > .occ-layout-head .occ-layout-eyebrow {
+  overflow: visible;
+  text-overflow: clip;
+}
+.occ .occ-layout-hub > .occ-layout-head > .occ-layout-actions,
+.occ .occ-layout-focused > .occ-layout-head > .occ-layout-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+  overflow: visible;
+}
+
+/* Compact header controls on every layout archetype */
+.occ .occ-layout-actions .occ-metric-tile {
+  padding: 5px 10px;
+  gap: 1px;
+  min-height: 0;
+}
+.occ .occ-layout-actions .occ-metric-label { font-size: 9.5px; letter-spacing: 0.04em; }
+.occ .occ-layout-actions .occ-metric-value { font-size: 15px; }
+.occ .occ-layout-actions .occ-metric-tile.is-inset .occ-metric-value { font-size: 14px; }
+.occ .occ-layout-actions .occ-metric-grid { gap: 6px; flex-wrap: nowrap; }
+.occ .occ-layout-actions .occ-filter-bar { gap: 6px; flex-wrap: nowrap; }
+.occ .occ-layout-actions .occ-drill-stats-strip { flex-wrap: nowrap; gap: 6px; }
+.occ .occ-layout-actions .occ-drill-stats-strip > div { min-width: 0; padding: 4px 8px; gap: 1px; }
+.occ .occ-layout-actions .occ-drill-stats-strip span { font-size: 9.5px; }
+.occ .occ-layout-actions .occ-drill-stats-strip strong { font-size: 14px; }
+.occ .occ-layout-actions .occ-filter-seg-btn { min-height: 28px; padding: 4px 9px; font-size: 12px; }
+.occ .occ-layout-actions select { height: 32px; max-width: 190px; }
+
+/* Board-first archetype: 2-column, bare board on --background, flat rail */
+.occ.app-shell .page.occ-layout-board {
+  padding-top: 16px;
+  gap: 12px;
+}
+.occ .occ-layout-board .occ-board-workspace {
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
+  align-items: start;
+}
+.occ .occ-layout-board .occ-board-workspace-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.occ .occ-layout-board .occ-board-frame,
+.occ .occ-layout-board .occ-drill-board-frame,
+.occ .occ-layout-board .ab-board-host,
+.occ .occ-layout-board .sp-board-host {
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-board);
+  overflow: hidden;
+}
+.occ .occ-layout-board .occ-board-frame,
+.occ .occ-layout-board .occ-drill-board-frame {
+  aspect-ratio: 1 / 1;
+}
+
+/* Review workspace: 454px desktop board, matched summary rail, 364px mobile */
+.occ .occ-review-layout { width: 100%; }
+.occ .occ-review-layout .gr-board-stack {
+  --gr-board-size: 456px;
+  --board-size: 456px;
+  width: 456px;
+  max-width: 100%;
+}
+.occ .occ-review-layout .gr-board-frame {
+  border-radius: var(--radius-board);
+  overflow: hidden;
+}
+.occ .occ-review-layout .gr-summary-column {
+  min-height: 456px;
+  display: flex;
+  flex-direction: column;
+}
+.occ .occ-review-layout .gr-summary-column > * {
+  flex: 1 1 auto;
+  min-height: 456px;
+}
+
+/* Layout wrappers that neutralize legacy page padding inside archetypes */
+.occ .occ-layout-board .ab-screen,
+.occ .occ-layout-board .sp-screen,
+.occ .occ-layout-board .puzzle-page {
+  padding: 0;
+  min-height: 0;
+  max-width: none;
+}
+.occ .puzzle-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.occ .puzzle-controls > * { min-width: 0; }
+
+/* Hub archetype: compact header + single-column module grid */
+.occ.app-shell .page.occ-layout-hub {
+  max-width: var(--occ-page-max);
+  padding: var(--occ-page-pad-y) var(--occ-page-pad-x) 56px;
+  gap: var(--occ-section-gap);
+}
+.occ .occ-layout-hub .occ-layout-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--occ-section-gap);
+  min-width: 0;
+}
+
+/* Focused column archetype: constrained single column, flat separator sections */
+.occ.app-shell .page.occ-layout-focused {
+  max-width: 920px;
+  padding: var(--occ-page-pad-y) clamp(16px, 3vw, 32px) 64px;
+  gap: var(--occ-section-gap);
+}
+.occ .occ-layout-focused > .occ-separator { margin-block: 4px; }
+
+@media (min-width: 981px) and (max-width: 1120px) {
+  .occ .occ-layout-board .occ-board-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .occ .occ-layout-board .occ-board-workspace-rail {
+    width: 100%;
+    max-width: var(--occ-board-size-desktop);
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 980px) {
+  .occ .occ-layout-board .occ-board-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .occ .occ-layout-board .occ-board-frame,
+  .occ .occ-layout-board .occ-drill-board-frame,
+  .occ .occ-layout-board .ab-board-host,
+  .occ .occ-layout-board .sp-board-host {
+    width: var(--occ-board-size-mobile);
+    max-width: 100%;
+    margin-inline: auto;
+    border-radius: var(--radius-board);
+    overflow: hidden;
+  }
+  .occ .occ-review-layout .gr-board-stack {
+    --gr-board-size: var(--occ-board-size-mobile);
+    --board-size: var(--occ-board-size-mobile);
+    width: var(--occ-board-size-mobile);
+  }
+  .occ .occ-review-layout .gr-summary-column,
+  .occ .occ-review-layout .gr-summary-column > * {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .occ.app-shell .page.occ-layout {
+    padding: 12px 12px 92px;
+    gap: 14px;
+  }
+  .occ .occ-layout-head { gap: 8px; min-height: 40px; }
+  .occ .occ-layout-board > .occ-layout-head { max-height: 48px; }
+  .occ .occ-layout-eyebrow { display: none; }
+  .occ .occ-layout-title { font-size: 15px; }
+  .occ .occ-layout-actions { gap: 5px; }
+  .occ .occ-layout-actions .occ-metric-tile { padding: 3px 6px; }
+  .occ .occ-layout-actions .occ-metric-label { font-size: 8.5px; }
+  .occ .occ-layout-actions .occ-metric-value,
+  .occ .occ-layout-actions .occ-metric-tile.is-inset .occ-metric-value { font-size: 12.5px; }
+  .occ .occ-layout-actions .occ-filter-bar { flex-wrap: nowrap; }
+  .occ .occ-layout-actions .occ-filter-search { flex: 0 1 auto; min-height: 32px; }
+  .occ-btn,
+  .occ-btn.is-compact {
+    min-height: var(--occ-control-h-mobile);
+  }
+  .occ-btn.is-icon {
+    width: var(--occ-control-h-mobile);
+  }
+}
+
+/* ── Co-located Layout Helpers for Primitive Compositions ───────────────────── */
+.opening-header-kpis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.opening-header-kpis .occ-metric-tile {
+  min-width: 82px;
+  padding: 7px 11px;
+}
+
+.opening-header-kpis .occ-metric-value {
+  font-size: 16px;
+}
+
+.occ-weakness-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.woodpecker-v2-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .occ-page-shell-head {
+    align-items: flex-start;
+  }
+  .occ-bento-card {
+    padding: 14px;
+  }
+  .occ-filter-search {
+    min-height: 44px;
+    flex-basis: 100%;
+  }
+  .opening-header-kpis {
+    width: 100%;
+  }
+  .opening-header-kpis .occ-metric-tile {
+    flex: 1 1 82px;
+  }
+  .woodpecker-v2 .occ-bento-card-head-right,
+  .woodpecker-v2 .woodpecker-v2-actions {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .woodpecker-v2-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .woodpecker-v2-metrics > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .occ-filter-seg-btn {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+}

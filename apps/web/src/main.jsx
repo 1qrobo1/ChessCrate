@@ -1,39 +1,56 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search } from 'lucide-react';
+import { ChevronLeft, Search, X } from 'lucide-react';
 import { fetchEngineHealth, requestReview } from './api/client.js';
 import { useEdgeSwipeBack, useHorizontalSwipe, usePullDownAction } from './utils/apple-gestures.js';
 import { useSheetSwipeDismiss } from './utils/sheet-gesture.js';
-import { canUseClientWorkerEngine } from './engine/stockfish-worker-pool.js';
+import { hasBlockingDialogOpen } from './utils/board-shortcuts.js';
+import { canUseClientWorkerEngine, clientEnginePool } from './engine/stockfish-worker-pool.js';
 import {
-  findSavedReview, mergeReviewLibraries, nextReviewId, normalizeLibraryLimit, persistLibrary, pgnKey, readAISettings,
+  START_FEN, findSavedReview, mergeReviewLibraries, nextReviewId, normalizeLibraryLimit, persistLibrary, pgnKey, readAISettings,
   readLibraryLimit, readReviewDatabase, readStoredLibrary, readTrainingProgress, saveAISettings,
   saveLibraryLimit, saveTrainingProgress
 } from './state/library.js';
 import { useAccountSync } from './state/account-sync.js';
 import { useGameImport } from './state/game-import.js';
-import { gameFromReview, gamesFromLibrary, mergeGames, migrateGames, persistGames, readStoredGames } from './state/game-library.js';
+import { gameFromPgn, gameFromReview, gameRecordKeys, mergeGames, migrateGames, persistGames, readStoredGames, removeGameRecords } from './state/game-library.js';
 import { trainingLibraryFor } from './state/training-accounts.js';
 import { ReviewPage } from './components/review.jsx';
 import { AnalysisWorkspace } from './components/analysis.jsx';
-import { LibraryPage } from './components/shared.jsx';
 import { AppShellNav } from './components/AppShellNav.jsx';
+import { PageSkeleton } from './components/ui/PageSkeleton.jsx';
+import {
+  LazyAnalysisBoardPage, LazyAuditPage, LazyCoachPage, LazyDnaPage, LazyEndgameHubPage,
+  LazyEvalDrillPage, LazyLibraryPage, LazyManeuversPage,
+  LazyOpeningsPage, LazyPacingPage,
+  LazyProphylaxisPage, LazyPuzzleTrainingPage, LazySettingsPage, LazySparringPage,
+  LazyTelemetryPage, LazyVisualizationPage
+} from './routes/lazy-pages.js';
 import { CodebaseExportToast } from './components/CodebaseExportToast.jsx';
 import { CommandPalette } from './components/command-menu.jsx';
 import { PWAInstallTip } from './components/PWAInstallTip.jsx';
 import { AccountOnboarding } from './components/AccountOnboarding.jsx';
+import { InteractiveGuide, markInteractiveGuideSeen } from './components/InteractiveGuide.jsx';
+import { BackgroundReviewPill } from './components/BackgroundReviewPill.jsx';
 import { BetaBanner } from './components/BetaBanner.jsx';
 import { FeedbackModal } from './components/FeedbackModal.jsx';
 import { PageErrorBoundary } from './components/PageErrorBoundary.jsx';
-import { createDemoGameEntry } from './data/demo-game.js';
+import { createOnboardingDemoGames } from './data/demo-game.js';
 import {
+  USER_PROFILE_EVENT,
   readAccountOnboarding,
+  readUserProfileFromDb,
+  resolveConnectedProfile,
   saveAccountOnboarding,
-  shouldShowAccountOnboarding
+  shouldLaunchFirstRunOnboarding
 } from './state/account-onboarding.js';
+import {
+  BG_REVIEW_COMPLETE_EVENT,
+  backgroundReviewQueue
+} from './state/background-review-queue.js';
 import { registerSW } from 'virtual:pwa-register';
-import { pathToSection, sectionToPath, titleForSection } from './routes/flat-routes.js';
+import { pathToSection, sectionToPath, settingsTabForSection, titleForSection } from './routes/flat-routes.js';
 import {
   IMMERSIVE_REVIEW_PATH,
   LANDSCAPE_DESKTOP_EVENT,
@@ -54,33 +71,16 @@ import {
 } from './state/navigation.js';
 import { itemLabel } from './components/bar-editor.jsx';
 import { todayKey } from './utils/dates.js';
-import { SparringPage } from './pages/sparring.jsx';
-import { CoachPage, SettingsPage } from './pages/coach.jsx';
-import { DailyPlanPage, DnaPage, LeaderboardPage } from './pages/insights.jsx';
-import { OpeningsPage } from './pages/openings.jsx';
-import { PuzzleTrainingPage } from './pages/puzzles.jsx';
-import { PuzzleAnalysisPage } from './pages/puzzleAnalysis.jsx';
-import { AnalysisBoardPage } from './pages/analysis-board.jsx';
-import { addPuzzleReview, readPuzzleReviews, removePuzzleReview, writePuzzleReviews } from './state/puzzle-reviews.js';
-import { PlayerAccountPage } from './pages/player-account.jsx';
-import { DashboardPage } from './pages/dashboard.jsx';
-import { CoursesPage } from './pages/courses.jsx';
-import { StyleStudioPage } from './pages/style-studio.jsx';
+import { buildAnalysisPath } from './state/analysis-board.js';
 import {
-  EndgameHubPage,
-  EvalDrillPage,
-  GrandmasterTelemetryPage,
-  IntuitionStormPage,
-  ManeuversFlowPage,
-  OpeningWeaknessPage,
-  PacingAnalyticsPage,
-  PositionMatrixPage,
-  ProphylaxisEnginePage,
-  TacticalAuditPage,
-  VisualizationGridPage
-} from './pages/command-modules.jsx';
+  LOCAL_BACKUP_RESTORED_EVENT,
+  LOCAL_DATA_WIPED_EVENT
+} from './state/local-backup.js';
+import { addPuzzleReview, readPuzzleReviews, removePuzzleReview, writePuzzleReviews } from './state/puzzle-reviews.js';
+import { DashboardPage } from './pages/dashboard.jsx';
 import { migrateReportPracticeStorage } from './state/report-progress.js';
 import { hydrateUiAppearance } from './state/ui-styles.js';
+import './styles/tokens.css';
 import '@fontsource/plus-jakarta-sans/400.css';
 import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
@@ -104,6 +104,9 @@ import './codebase-export-toast.css';
 import '@liqui-design/glass/tokens.css';
 import '@liqui-design/glass/styles.css';
 import './mobile-liquid-glass.css';
+import './apple-redesign.css';
+import './routes/route-split.css';
+import './pages/hub-fixes.css';
 import { LiquiThemeProvider } from '@liqui-design/glass';
 
 // Run before React reads training progress for the first time: older builds
@@ -139,6 +142,25 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   }
 }
 
+// A tab left open across a deploy can ask for a lazy chunk that no longer
+// exists. Reload once so the tab picks up the new build. The timestamp guard
+// stops a reload loop when the chunk is still missing after the reload.
+if (typeof window !== 'undefined') {
+  const PRELOAD_RELOAD_KEY = 'occ.preloadReloadAt';
+  window.addEventListener('vite:preloadError', (event) => {
+    let lastReload = 0;
+    try {
+      lastReload = Number(window.sessionStorage.getItem(PRELOAD_RELOAD_KEY) || 0);
+      if (Date.now() - lastReload < 15000) return;
+      window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+    } catch (_error) {
+      return;
+    }
+    event.preventDefault?.();
+    window.location.reload();
+  });
+}
+
 class AppErrorBoundary extends React.Component {
   state = { error: null };
   static getDerivedStateFromError(error) { return { error }; }
@@ -148,6 +170,53 @@ class AppErrorBoundary extends React.Component {
     }
     return this.props.children;
   }
+}
+
+// Only convert library items that are not already present in the game list.
+// Saved reviews already carry their parsed records, so warm boots with an
+// existing games list must not replay every PGN through chess.js again.
+function mergeMissingLibraryGames(currentGames, library) {
+  const current = Array.isArray(currentGames) ? currentGames : [];
+  const existing = new Set();
+  for (const game of current) {
+    if (game?.sourceKey) existing.add(game.sourceKey);
+    if (game?.key) existing.add(game.key);
+  }
+  const missing = [];
+  for (const item of Array.isArray(library) ? library : []) {
+    if (!item) continue;
+    if (item.sourceKey && existing.has(item.sourceKey)) continue;
+    const converted = gameFromReview(item);
+    if (!converted) continue;
+    if (existing.has(converted.key) || (converted.sourceKey && existing.has(converted.sourceKey))) continue;
+    missing.push(converted);
+    if (converted.sourceKey) existing.add(converted.sourceKey);
+    if (converted.key) existing.add(converted.key);
+  }
+  return missing.length ? mergeGames(current, missing) : current;
+}
+
+function RedirectWithSearch({ to }) {
+  const location = useLocation();
+  return <Navigate to={`${to}${location.search || ''}${location.hash || ''}`} replace />;
+}
+
+function RedirectWithParams({ to, params = {} }) {
+  const location = useLocation();
+  const search = new URLSearchParams(location.search || '');
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const query = search.toString();
+  return <Navigate to={`${to}${query ? `?${query}` : ''}${location.hash || ''}`} replace />;
+}
+
+function CatchAllRedirect() {
+  const location = useLocation();
+  // Old Grandmaster Games bookmark: keep the route table compact by aliasing
+  // /telemetry to the finalized /gm-games destination here.
+  if (location.pathname === '/telemetry') return <Navigate to="/gm-games" replace />;
+  return <Navigate to="/dashboard" replace />;
 }
 
 function App() {
@@ -163,6 +232,8 @@ function App() {
   );
   const [navLayout, setNavLayout] = useState(() => readNavLayoutResult().layout);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideStep, setGuideStep] = useState(0);
   const [editingBar, setEditingBar] = useState(false);
   const [selectedBarKey, setSelectedBarKey] = useState(null);
   const [barAnnouncement, setBarAnnouncement] = useState('');
@@ -174,8 +245,16 @@ function App() {
   const [reviewFocusKey, setReviewFocusKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [library, setLibrary] = useState(readStoredLibrary);
-  const [games, setGames] = useState(() => migrateGames(readStoredLibrary(), readStoredGames()));
+  const initialDataRef = useRef(null);
+  if (initialDataRef.current === null) {
+    const storedLibrary = readStoredLibrary();
+    initialDataRef.current = {
+      library: storedLibrary,
+      games: mergeMissingLibraryGames(readStoredGames(), storedLibrary)
+    };
+  }
+  const [library, setLibrary] = useState(initialDataRef.current.library);
+  const [games, setGames] = useState(initialDataRef.current.games);
   const [libraryLimit, setLibraryLimit] = useState(readLibraryLimit);
   const libraryRef = useRef(library);
   libraryRef.current = library;
@@ -186,6 +265,7 @@ function App() {
   const [batchStatus, setBatchStatus] = useState(null);
   const batchBusyRef = useRef(false);
   const batchAbortRef = useRef(null);
+  const interactiveAbortRef = useRef(null);
   const cancelBatchRef = useRef(false);
   const lastPublishRef = useRef(0);
 
@@ -193,11 +273,14 @@ function App() {
     cancelBatchRef.current = true;
     batchAbortRef.current?.abort();
     batchAbortRef.current = null;
+    interactiveAbortRef.current?.abort?.();
+    interactiveAbortRef.current = null;
   }, []);
   const [trainingProgress, setTrainingProgress] = useState(readTrainingProgress);
   const [puzzleReviews, setPuzzleReviews] = useState(readPuzzleReviews);
   const [puzzleAnalysis, setPuzzleAnalysis] = useState(null);
   const [analysisHandoff, setAnalysisHandoff] = useState(null);
+  const consumedReviewQueryRef = useRef('');
   const accountSync = useAccountSync(trainingProgress);
   const addImportedGames = React.useCallback((incoming) => {
     if (!incoming?.length) return;
@@ -225,8 +308,190 @@ function App() {
   const [aiSettings, setAISettings] = useState(readAISettings);
   const [aiOnboardingOpen, setAIOnboardingOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
+  const [quickImportFocusNonce, setQuickImportFocusNonce] = useState(0);
+  const demoLoadingRef = useRef(false);
   const [accountOnboarding, setAccountOnboarding] = useState(readAccountOnboarding);
   const [onboardingSessionActive, setOnboardingSessionActive] = useState(false);
+
+  // Hydrate persisted profile from IndexedDB & keep in sync across events
+  useEffect(() => {
+    let active = true;
+    readUserProfileFromDb().then((stored) => {
+      if (!active || !stored) return;
+      setAccountOnboarding((current) => {
+        if ((stored.updatedAt || 0) > (current.updatedAt || 0) || (!current.username && stored.username)) {
+          return { ...current, ...stored };
+        }
+        return current;
+      });
+    });
+    const onProfileEvent = (event) => {
+      if (event?.detail && typeof event.detail === 'object') {
+        setAccountOnboarding((current) => ({ ...current, ...event.detail }));
+      }
+    };
+    window.addEventListener(USER_PROFILE_EVENT, onProfileEvent);
+    return () => {
+      active = false;
+      window.removeEventListener(USER_PROFILE_EVENT, onProfileEvent);
+    };
+  }, []);
+
+  // Hydrate background-review-queue from IndexedDB on boot/reload, resume pending jobs,
+  // and reactively merge completed reviews into unified library + games state.
+  useEffect(() => {
+    let active = true;
+    backgroundReviewQueue.hydrate().then(() => {
+      if (!active) return;
+      const snap = backgroundReviewQueue.status();
+      if (snap.pending > 0 && snap.state === 'idle') {
+        void backgroundReviewQueue.start();
+      }
+    });
+    const onBgComplete = (event) => {
+      const savedEntry = event?.detail?.review;
+      if (!savedEntry) return;
+      const merged = mergeReviewLibraries([savedEntry], libraryRef.current);
+      libraryRef.current = merged;
+      setLibrary(merged);
+      const converted = gameFromReview(savedEntry);
+      if (converted) {
+        setGames((current) => mergeGames(current, [converted]));
+      }
+    };
+    window.addEventListener(BG_REVIEW_COMPLETE_EVENT, onBgComplete);
+    return () => {
+      active = false;
+      window.removeEventListener(BG_REVIEW_COMPLETE_EVENT, onBgComplete);
+    };
+  }, []);
+
+  const connectedProfile = useMemo(
+    () => resolveConnectedProfile({ accountOnboarding, accountSync, library }),
+    [accountOnboarding, accountSync, library]
+  );
+
+  // Warm one Stockfish 19 WASM worker during browser idle after first paint so
+  // the first review starts fast. Offline-safe and non-blocking: skipped when
+  // offline, and any boot failure is swallowed without touching the console.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !canUseClientWorkerEngine()) return undefined;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      void clientEnginePool.prewarmReview(1, { initialMultiPv: 1 }).catch(() => {});
+    };
+    let idleId = null;
+    let timerId = null;
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(warm, { timeout: 3000 });
+    } else {
+      timerId = window.setTimeout(warm, 1200);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, []);
+
+  // Global bridge for the AI "Open in Analysis" action: the shared sheet can
+  // dispatch this event from any lazy page, and the shell routes to /analysis
+  // with the exact position in the query string so the target page can mount.
+  useEffect(() => {
+    const onOpenAnalysis = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      event.preventDefault?.();
+      setAnalysisHandoff({ ...detail, id: detail.id || Date.now() });
+      const params = new URLSearchParams();
+      if (detail.pgn) params.set('pgn', detail.pgn);
+      if (detail.fen) params.set('fen', detail.fen);
+      if (detail.ply !== undefined && detail.ply !== null) params.set('ply', String(detail.ply));
+      if (detail.opening) params.set('opening', detail.opening);
+      if (detail.eco) params.set('eco', detail.eco);
+      if (detail.orientation === 'w' || detail.orientation === 'b') params.set('orientation', detail.orientation);
+      if (detail.title) params.set('title', detail.title);
+      const query = params.toString();
+      routerNavigate(`/analysis${query ? `?${query}` : ''}`);
+      setReviewImmersive(false);
+    };
+    window.addEventListener('occ:open-analysis', onOpenAnalysis);
+    return () => window.removeEventListener('occ:open-analysis', onOpenAnalysis);
+  }, [routerNavigate]);
+
+  // Global bridge for "Send to Game Review" from opening model games and other
+  // pages: the sender dispatches occ:open-review with a PGN, and the shell
+  // clears any active review and routes to /review with that PGN loaded.
+  useEffect(() => {
+    const onOpenReview = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      const nextPgn = typeof detail.pgn === 'string' ? detail.pgn : '';
+      if (!nextPgn.trim()) return;
+      event.preventDefault?.();
+      setPgn(nextPgn);
+      setReview(null);
+      setReviewImmersive(false);
+      setReviewImmersivePly(-1);
+      setReviewingGame(null);
+      setReviewProgress(null);
+      setReviewFocusKey('');
+      routerNavigate('/review');
+    };
+    window.addEventListener('occ:open-review', onOpenReview);
+    return () => window.removeEventListener('occ:open-review', onOpenReview);
+  }, [routerNavigate]);
+
+  // Deep links load an exact saved review and optional practice mode from the
+  // library or from a shared review link: /review?game=<key>&practice=1&ply=<n>.
+  // The key can be a saved source key, a `pgn:<sourceKey>` game key, a title,
+  // or a PGN hash.
+  useEffect(() => {
+    if (location.pathname !== '/review' || !libraryReady) return;
+    const params = new URLSearchParams(location.search);
+    const gameParam = params.get('game');
+    if (!gameParam) return;
+    const queryKey = `${location.key}:${location.search}`;
+    if (consumedReviewQueryRef.current === queryKey) return;
+    consumedReviewQueryRef.current = queryKey;
+    const found = libraryRef.current.find((item) => {
+      if (!item) return false;
+      if (String(item.id) === gameParam || item.sourceKey === gameParam || item.key === gameParam) return true;
+      if (item.sourceKey && `pgn:${item.sourceKey}` === gameParam) return true;
+      const headers = item.review?.headers || {};
+      const title = `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
+      if (gameParam === item.title || gameParam === title) return true;
+      try { return Boolean(item.review?.pgn && pgnKey(item.review.pgn) === gameParam); } catch (_error) { return false; }
+    });
+    if (found?.review) {
+      setReview(found.review);
+      setReviewImmersive(false);
+      const rawPly = params.get('ply');
+      const parsedPly = rawPly === null || rawPly === '' ? -1 : Number(rawPly);
+      setReviewImmersivePly(Number.isFinite(parsedPly) ? Math.floor(parsedPly) : -1);
+      setReviewingGame(null);
+      setReviewProgress(null);
+      setReviewFocusKey('');
+    } else {
+      // Not a saved review yet: select the matching game in the Game Review
+      // picker (a freshly fetched or sample game) instead of dropping the
+      // deep link on the first game in the list.
+      const matchedGame = (Array.isArray(games) ? games : []).find((game) => {
+        if (!game) return false;
+        if (game.key === gameParam || game.sourceKey === gameParam) return true;
+        const title = `${game.white || 'White'} vs ${game.black || 'Black'}`;
+        return game.title === gameParam || title === gameParam;
+      });
+      setReview(null);
+      setReviewImmersive(false);
+      setReviewImmersivePly(-1);
+      setReviewFocusKey(matchedGame?.key || gameParam);
+    }
+  }, [location.pathname, location.search, location.key, libraryReady, games]);
+
   useEffect(() => {
     document.title = titleForSection(section);
   }, [section]);
@@ -234,7 +499,7 @@ function App() {
     setReviewImmersive(isImmersiveRoute(location.pathname));
     const parts = location.pathname.replace(/^\/+|\/+$/g, '').split('/');
     if (parts[0] === 'settings' && parts[1]) {
-      setSettingsSection(parts[1]);
+      setSettingsSection(parts[1] === 'account' ? 'accounts' : parts[1]);
     }
   }, [location.pathname]);
 
@@ -245,13 +510,48 @@ function App() {
       return [];
     }).then((saved) => {
       if (!active) return;
-      const merged = mergeReviewLibraries(libraryRef.current, saved);
-      libraryRef.current = merged;
-      setLibrary(merged);
-      setGames((current) => mergeGames(current, gamesFromLibrary(merged)));
+      const currentLibrary = libraryRef.current;
+      const merged = mergeReviewLibraries(currentLibrary, saved);
+      const libraryChanged = merged.length !== currentLibrary.length
+        || merged.some((item, index) => item !== currentLibrary[index]);
+      if (libraryChanged) {
+        libraryRef.current = merged;
+        setLibrary(merged);
+      }
+      setGames((current) => mergeMissingLibraryGames(current, merged));
       setLibraryReady(true);
     });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const onBackupRestored = (event) => {
+      const nextLibrary = Array.isArray(event?.detail?.library) ? event.detail.library : [];
+      libraryRef.current = nextLibrary;
+      setLibrary(nextLibrary);
+      setGames(migrateGames(nextLibrary, readStoredGames()));
+      setAccountOnboarding(readAccountOnboarding());
+      setTrainingProgress(readTrainingProgress());
+      setNavLayout(readNavLayoutResult().layout);
+      setAISettings(readAISettings());
+      hydrateUiAppearance();
+    };
+    const onDataWiped = () => {
+      libraryRef.current = [];
+      setLibrary([]);
+      setGames([]);
+      setReview(null);
+      setAccountOnboarding(readAccountOnboarding());
+      setTrainingProgress(readTrainingProgress());
+      setNavLayout(readNavLayoutResult().layout);
+      hydrateUiAppearance();
+    };
+    window.addEventListener(LOCAL_BACKUP_RESTORED_EVENT, onBackupRestored);
+    window.addEventListener(LOCAL_DATA_WIPED_EVENT, onDataWiped);
+    return () => {
+      window.removeEventListener(LOCAL_BACKUP_RESTORED_EVENT, onBackupRestored);
+      window.removeEventListener(LOCAL_DATA_WIPED_EVENT, onDataWiped);
+    };
   }, []);
 
   useEffect(() => {
@@ -260,23 +560,7 @@ function App() {
   }, [library, libraryReady]);
   useEffect(() => {
     if (!libraryReady) return;
-    setGames((current) => {
-      const existingKeys = new Set();
-      for (const game of current) {
-        if (game?.sourceKey) existingKeys.add(game.sourceKey);
-      }
-      const missing = [];
-      for (const item of library) {
-        const key = item?.sourceKey || '';
-        if (key && existingKeys.has(key)) continue;
-        const converted = gameFromReview(item);
-        if (converted) missing.push(converted);
-      }
-      if (!missing.length) return current;
-      const next = mergeGames(current, missing);
-      if (next.length === current.length && next.every((game, index) => game.key === current[index]?.key && game.sourceKey === current[index]?.sourceKey)) return current;
-      return next;
-    });
+    setGames((current) => mergeMissingLibraryGames(current, library));
   }, [library, libraryReady]);
   const gamesSaveRef = useRef(games);
   gamesSaveRef.current = games;
@@ -299,7 +583,7 @@ function App() {
   useEffect(() => { saveNavLayout(navLayout); }, [navLayout]);
   // One keyboard layer for the shell: the remappable search shortcut, the
   // optional slash alias, and g-then-letter page jumps (the hints the palette
-  // shows). Typing in a field keeps the key.
+  // shows). Typing in a field keeps the slash and page-jump keys.
   useEffect(() => {
     let pendingGoto = false;
     let resetTimer = 0;
@@ -307,13 +591,14 @@ function App() {
       const target = event.target;
       const typing = target instanceof HTMLElement && (
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      const isPrimaryPaletteKey = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k';
-      if (isPrimaryPaletteKey || matchesShortcut(event, navLayout.search.shortcut)) {
+      // Only the configured shortcut opens the palette. Ctrl/Cmd+K is the
+      // default, not a permanent second shortcut.
+      if (matchesShortcut(event, navLayout.search.shortcut)) {
         event.preventDefault();
         setSearchOpen((current) => !current);
         return;
       }
-      const dialogOpen = Boolean(document.querySelector('.occ-palette, .ai-onboarding-backdrop, [role="dialog"]'));
+      const dialogOpen = hasBlockingDialogOpen();
       if (!typing && !dialogOpen && navLayout.search.slash && event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         setSearchOpen(true);
@@ -380,7 +665,8 @@ function App() {
     setReviewImmersive(false);
     setReviewImmersivePly(-1);
     if (isImmersiveRoute(location.pathname)) {
-      routerNavigate('/review');
+      const key = review?.pgn ? pgnKey(review.pgn) : '';
+      routerNavigate(key ? `/review?game=${encodeURIComponent(key)}` : '/review');
     }
   };
   const navigate = (nextTarget, settingsTarget) => {
@@ -391,13 +677,40 @@ function App() {
     const targetPath = sectionToPath(nextTarget, settingsTarget);
     const resolvedSection = pathToSection(targetPath);
     if (resolvedSection === 'settings') {
-      const targetTab = nextTarget === 'settings-navigation' ? 'navigation' : (settingsTarget || targetPath.split('/')[2] || 'review');
+      const targetTab = settingsTabForSection(nextTarget) || settingsTarget || targetPath.split('/')[2] || 'review';
       setSettingsSection(targetTab);
     }
     if (resolvedSection === 'review') setReviewFocusKey('');
     setReviewImmersive(false);
     routerNavigate(targetPath);
   };
+
+  // Clicking Game Review from global navigation always clears any active review
+  // and returns the user to the Game Picker.
+  const navigateFromNav = (nextTarget, settingsTarget) => {
+    const targetPath = sectionToPath(nextTarget, settingsTarget);
+    const resolvedSection = pathToSection(targetPath);
+    if (resolvedSection === 'review') {
+      setReview(null);
+      setReviewImmersive(false);
+      setReviewImmersivePly(-1);
+      setReviewingGame(null);
+      setReviewProgress(null);
+      setReviewFocusKey('');
+    }
+    navigate(nextTarget, settingsTarget);
+  };
+
+  // Both the setup wizard and the Quick Tour are strictly opt-in. Cold
+  // arrivals and deep links never block on a modal or auto-launch the tour.
+  const handleReplayGuide = () => {
+    setGuideStep(0);
+    navigateFromNav('dashboard');
+    setGuideOpen(true);
+  };
+  const showAccountOnboarding = libraryReady && shouldLaunchFirstRunOnboarding({
+    activeSession: onboardingSessionActive
+  });
 
   // Edit-mode actions announce through one live region; the bar itself stays
   // free of storage details so it can render the same layout the settings page
@@ -460,17 +773,31 @@ function App() {
     const existing = findSavedReview(libraryRef.current, sourceKey);
     if (existing && !options.force) return { review: existing.review, cached: true };
 
-    const handleSyzygyUpdate = (patchedReview) => {
-      if (!patchedReview) return;
+    let savedReviewId = null;
+    let pendingSyzygy = null;
+    const applySyzygyUpdate = (patchedReview) => {
+      if (!patchedReview || !savedReviewId) return;
+      // Only patch the exact saved review this request produced. If the user
+      // removed the game or replaced it with a re-review while tablebase
+      // reconciliation was in flight, ignore the late update.
+      const target = libraryRef.current.find((item) => item.id === savedReviewId);
+      if (!target) return;
       const updatedLibrary = libraryRef.current.map((item) => (
-        item.sourceKey === sourceKey || pgnKey(item.review?.pgn) === sourceKey
-          ? { ...item, review: patchedReview }
-          : item
+        item.id === savedReviewId ? { ...item, review: patchedReview } : item
       ));
       libraryRef.current = updatedLibrary;
       setLibrary(updatedLibrary);
       setReview((current) => (current && pgnKey(current.pgn) === sourceKey ? patchedReview : current));
       options.onSyzygyUpdate?.(patchedReview);
+    };
+    const handleSyzygyUpdate = (patchedReview) => {
+      if (!patchedReview) return;
+      // Tablebase reconciliation can finish before the review is saved.
+      if (!savedReviewId) {
+        pendingSyzygy = patchedReview;
+        return;
+      }
+      applySyzygyUpdate(patchedReview);
     };
 
     const data = await requestReview(sourcePgn, queue, {
@@ -478,11 +805,12 @@ function App() {
       deferSyzygy: options.deferSyzygy ?? (queue === 'interactive'),
       onSyzygyUpdate: handleSyzygyUpdate
     });
+    if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
     const saved = {
       id: nextReviewId(libraryRef.current),
       sourceKey,
-      title: `${data.headers?.White || 'White'} vs ${data.headers?.Black || 'Black'}`,
+      title: metadata.title || `${data.headers?.White || 'White'} vs ${data.headers?.Black || 'Black'}`,
       ...(metadata.importSource ? {
         importSource: metadata.importSource,
         username: metadata.username,
@@ -497,6 +825,12 @@ function App() {
     const nextLibrary = [saved, ...libraryRef.current.filter((item) => !findSavedReview([item], sourceKey))];
     libraryRef.current = nextLibrary;
     setLibrary(nextLibrary);
+    savedReviewId = saved.id;
+    if (pendingSyzygy) {
+      const pending = pendingSyzygy;
+      pendingSyzygy = null;
+      applySyzygyUpdate(pending);
+    }
     return { review: data, cached: false };
   };
 
@@ -539,26 +873,51 @@ function App() {
     const items = current.daily?.[key] || [];
     return items.includes(taskId) ? current : { ...current, daily: { ...current.daily, [key]: [...items, taskId] } };
   });
+  const cancelInteractiveReview = () => {
+    interactiveAbortRef.current?.abort?.();
+    interactiveAbortRef.current = null;
+  };
+
   const runReview = async (sourcePgn = pgn, metadata = {}, options = {}) => {
     if (!String(sourcePgn || '').trim()) { setMessage('Add moves to the board or import a PGN before starting a review.'); return { ok: false, error: 'The game has no moves.' }; }
+    interactiveAbortRef.current?.abort?.();
+    const controller = new AbortController();
+    interactiveAbortRef.current = controller;
     setBusy(true); setMessage(''); setReviewProgress(null);
     try {
       const result = await reviewAndSave(sourcePgn, metadata, 'interactive', {
         ...options,
-        onProgress: (progress) => setReviewProgress(progress)
+        signal: controller.signal,
+        onProgress: (progress) => { if (!controller.signal.aborted) setReviewProgress(progress); }
       });
+      if (controller.signal.aborted) return { ok: false, error: 'Review cancelled.', cancelled: true };
       setReview(result.review);
       setReviewImmersive(false);
       setReviewImmersivePly(-1);
       setReviewingGame(null);
       setReviewProgress(null);
+      // Keep the finished review in the URL so a reload reopens it instead of
+      // dropping back to the picker.
+      const reviewedKey = result.review?.pgn ? pgnKey(result.review.pgn) : '';
+      if (reviewedKey && window.location.pathname === '/review') {
+        routerNavigate(`/review?game=${encodeURIComponent(reviewedKey)}`, { replace: true });
+      }
       return { ok: true, review: result.review };
     } catch (error) {
+      if (error?.name === 'AbortError' || controller.signal.aborted) {
+        setMessage('');
+        setReviewingGame(null);
+        setReviewProgress(null);
+        return { ok: false, error: 'Review cancelled.', cancelled: true };
+      }
       setMessage(error.message);
       setReviewingGame(null);
       setReviewProgress(null);
       return { ok: false, error: error.message, hint: error.hint };
-    } finally { setBusy(false); }
+    } finally {
+      if (interactiveAbortRef.current === controller) interactiveAbortRef.current = null;
+      setBusy(false);
+    }
   };
 
   const runHomeReview = async (sourcePgn, metadata = {}, options = {}) => {
@@ -566,19 +925,84 @@ function App() {
     return runReview(sourcePgn, metadata, options);
   };
 
-  const handleTryDemoGame = () => {
-    const demo = createDemoGameEntry();
-    if (!demo) return;
-    addImportedGames([demo]);
+  // One-click demo loader: adds the bundled 5-game demo set immediately so
+  // Dashboard, Review, DNA and Pacing fill in, then lets the background queue
+  // fast-review the games so the 8x8 Blunder Heatmap fills with demo blunders.
+  const handleLoadDemoGames = async () => {
+    if (demoLoadingRef.current) return { ok: false, busy: true };
+    demoLoadingRef.current = true;
+    try {
+      const demoGames = createOnboardingDemoGames();
+      if (!demoGames.length) return { ok: false };
+      await backgroundReviewQueue.clear();
+      addImportedGames(demoGames);
+      const next = saveAccountOnboarding({
+        provider: 'demo',
+        username: 'ClubPlayer',
+        isDemo: true,
+        completed: true,
+        skipped: false,
+        importedCount: demoGames.length
+      });
+      setAccountOnboarding(next);
+      setDemoBannerDismissed(false);
+      await backgroundReviewQueue.enqueueGames(demoGames, {
+        provider: 'demo',
+        username: 'ClubPlayer',
+        depth: 10,
+        fastMode: true,
+        autoStart: true
+      });
+      return { ok: true, count: demoGames.length };
+    } finally {
+      demoLoadingRef.current = false;
+    }
+  };
+
+  // Quick Start import: fetches browser-direct from Chess.com/Lichess, enqueues
+  // local Stockfish review, marks the profile as real (clears demo mode), and
+  // opens the populated Game Review picker.
+  const handleQuickImport = async ({ provider = 'chesscom', username = '' } = {}) => {
+    const cleanProvider = provider === 'lichess' ? 'lichess' : 'chesscom';
+    const providerLabel = cleanProvider === 'lichess' ? 'Lichess' : 'Chess.com';
+    const trimmed = String(username || '').trim();
+    if (!trimmed) throw new Error(`Enter your ${providerLabel} username to import games.`);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error("You're offline. Reconnect to import games, or try demo games.");
+    }
+    const result = await backgroundReviewQueue.importAndEnqueue({
+      provider: cleanProvider,
+      username: trimmed,
+      limit: 6,
+      fastMode: true,
+      autoStart: true
+    });
+    const fetched = Array.isArray(result?.games) ? result.games : [];
+    if (!fetched.length) throw new Error(`No recent standard games found for ${trimmed} on ${providerLabel}.`);
+    addImportedGames(fetched);
+    const next = saveAccountOnboarding({
+      provider: cleanProvider,
+      username: trimmed,
+      isDemo: false,
+      completed: true,
+      skipped: false,
+      importedCount: fetched.length
+    });
+    setAccountOnboarding(next);
+    setDemoBannerDismissed(false);
+    markInteractiveGuideSeen();
     setReview(null);
     setReviewImmersive(false);
-    routerNavigate('/review');
-    void runHomeReview(demo.pgn, {
-      importSource: demo.provider,
-      username: demo.username,
-      id: demo.externalId,
-      accountLabel: demo.accountLabel
-    }, { fastMode: true });
+    setReviewImmersivePly(-1);
+    setReviewingGame(null);
+    setReviewProgress(null);
+    navigate('review');
+    return { ok: true, count: fetched.length };
+  };
+
+  const handleDemoImportClick = () => {
+    if (location.pathname !== '/dashboard') navigate('dashboard');
+    setQuickImportFocusNonce((value) => value + 1);
   };
 
   const reReviewStandard = async (targetReview) => {
@@ -724,6 +1148,124 @@ function App() {
     setReviewFocusKey(game.key);
   };
 
+  // Open a saved review and keep it in the URL, so a reload or a shared link
+  // lands on the same game (and ply) instead of dropping back to the picker.
+  const openSavedReview = (item, ply = -1) => {
+    if (!item?.review) return;
+    setReview(item.review);
+    setReviewImmersive(false);
+    setReviewImmersivePly(ply);
+    setReviewingGame(null);
+    setReviewProgress(null);
+    setReviewFocusKey('');
+    const key = item.sourceKey
+      || (item.review.pgn ? pgnKey(item.review.pgn) : '')
+      || (item.id !== undefined && item.id !== null ? String(item.id) : '');
+    if (key) routerNavigate(`/review?game=${encodeURIComponent(key)}${ply >= 0 ? `&ply=${ply}` : ''}`);
+    else routerNavigate('/review');
+  };
+
+  // Remove a game (reviewed or not) along with its saved review and any
+  // matching blunder-drill records, updating every view immediately.
+  const removeStoredGame = React.useCallback((target) => {
+    if (!target || typeof target !== 'object') return;
+    const result = removeGameRecords({ games: gamesSaveRef.current, library: libraryRef.current, target });
+    if (!result.tokens.length) return;
+    if (result.library.length !== libraryRef.current.length) {
+      libraryRef.current = result.library;
+      setLibrary(result.library);
+    }
+    if (result.games.length !== gamesSaveRef.current.length) {
+      gamesSaveRef.current = result.games;
+      setGames(result.games);
+      persistGames(result.games);
+    }
+    const tokens = new Set(result.tokens);
+    if (review && gameRecordKeys(review).some((key) => tokens.has(key))) {
+      setReview(null);
+      setReviewImmersive(false);
+      setReviewImmersivePly(-1);
+    }
+    const focusTokens = new Set([...tokens, ...gameRecordKeys(target)]);
+    setReviewFocusKey((current) => (current && focusTokens.has(current) ? '' : current));
+    try {
+      Promise.resolve(backgroundReviewQueue.removeGames?.(result.tokens)).catch(() => {});
+    } catch (_error) { /* Background queue may not be hydrated. */ }
+  }, [review]);
+
+  const analysisPathForReviewItem = React.useCallback((item) => {
+    const review = item?.review;
+    if (!review) return '/analysis';
+    const records = Array.isArray(review.records) ? review.records : [];
+    const lastIndex = records.length - 1;
+    const last = lastIndex >= 0 ? records[lastIndex] : null;
+    const fen = last?.fen || START_FEN;
+    return buildAnalysisPath({
+      pgn: review.pgn || '',
+      fen,
+      ply: lastIndex,
+      opening: review.headers?.Opening || item?.opening || '',
+      eco: review.headers?.ECO || item?.eco || '',
+      title: item?.title || ''
+    });
+  }, []);
+  const analysisPathForGame = React.useCallback((game) => buildAnalysisPath({
+    pgn: game?.pgn || '',
+    fen: game?.finalFen || '',
+    opening: game?.opening || '',
+    eco: game?.eco || '',
+    orientation: game?.userColor === 'b' ? 'b' : 'w',
+    title: game ? `${game.white || 'White'} vs ${game.black || 'Black'}` : ''
+  }), []);
+
+  const sendAnalysisGameToReview = React.useCallback((payload) => {
+    const pgnText = String(payload?.pgn || '').trim();
+    if (!pgnText) return { ok: false, error: 'Play or load moves before sending to Game Review.' };
+    const headers = payload?.headers && typeof payload.headers === 'object' ? payload.headers : {};
+    const uniqueId = `analysis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    let game;
+    try {
+      game = gameFromPgn(pgnText, {
+        provider: 'analysis',
+        importSource: 'analysis',
+        externalId: uniqueId,
+        accountLabel: 'Analysis',
+        importedAt: Date.now()
+      });
+    } catch (error) {
+      return { ok: false, error: error?.message || 'This analysis could not be saved.' };
+    }
+    const explicitTitle = headers.Event && String(headers.Event).trim() && String(headers.Event).trim() !== 'Analysis'
+      ? String(headers.Event).trim()
+      : '';
+    const hasPlayers = Boolean(String(headers.White || '').trim() || String(headers.Black || '').trim());
+    const title = explicitTitle
+      || (hasPlayers ? `${headers.White || 'White'} vs ${headers.Black || 'Black'}` : 'Analysis board game');
+    const record = {
+      ...game,
+      title,
+      importSource: 'analysis',
+      source: 'analysis'
+    };
+    setGames((current) => {
+      const next = [record, ...current.filter((item) => item.key !== record.key && item.sourceKey !== record.sourceKey)];
+      gamesSaveRef.current = next;
+      persistGames(next);
+      return next;
+    });
+    setReview(null);
+    setReviewImmersive(false);
+    setReviewImmersivePly(-1);
+    setReviewingGame(null);
+    setReviewProgress(null);
+    setMessage('');
+    // navigate('review') clears any stale focus key, so set the new game's key
+    // afterwards to keep it selected when the review home mounts.
+    navigate('review');
+    setReviewFocusKey(record.key);
+    return { ok: true, game: record };
+  }, [navigate]);
+
   const recordTrainingAttempt = (candidate, correct, seconds, mode) => {
     setTrainingProgress((current) => {
       const firstSolve = correct && !current.solved[candidate.puzzleKey];
@@ -752,6 +1294,7 @@ function App() {
     onGridSize: (size) => setBarGrid({ size }),
     onCustomiseBar: startBarEditing,
     onReorderPins: reorderPins,
+    onMoveItem: moveBarItem,
     onReplaceLayout: (layout) => { setNavLayout(layout); setSelectedBarKey(null); setBarAnnouncement('Imported settings applied.'); }
   };
   const isImmersiveMode = isImmersiveCoachActive({
@@ -856,36 +1399,47 @@ function App() {
     );
   }
 
-  const showAccountOnboarding = libraryReady && shouldShowAccountOnboarding({
-    pathname: location.pathname,
-    libraryCount: library.length,
-    state: accountOnboarding,
-    activeSession: onboardingSessionActive
-  });
-
-  const handleOnboardingBatch = async (batchGames, options = {}) => {
+  const handleProfileConnected = (profile = {}) => {
+    // Connecting an account or loading the demo profile completes the first-run
+    // flow; never auto-launch the guided tour after this point.
+    markInteractiveGuideSeen();
+    const next = saveAccountOnboarding({
+      provider: profile.provider || accountOnboarding.provider,
+      username: profile.username || accountOnboarding.username,
+      focus: profile.focus || accountOnboarding.focus,
+      isDemo: Boolean(profile.isDemo),
+      importedCount: profile.importedCount || accountOnboarding.importedCount || 0
+    });
+    setAccountOnboarding(next);
     setOnboardingSessionActive(true);
-    return runReviewBatch(batchGames, options);
   };
 
   const handleOnboardingComplete = (summary = {}) => {
+    markInteractiveGuideSeen();
     const next = saveAccountOnboarding({
       completed: true,
       skipped: false,
       provider: summary.provider || accountOnboarding.provider,
       username: summary.username || accountOnboarding.username,
-      importedCount: summary.importedCount || 0,
-      reviewedCount: summary.reviewedCount || 0
+      focus: summary.focus || accountOnboarding.focus,
+      isDemo: summary.isDemo !== undefined ? Boolean(summary.isDemo) : accountOnboarding.isDemo,
+      importedCount: summary.importedCount || accountOnboarding.importedCount || 0,
+      reviewedCount: summary.reviewedCount || library.length
     });
     setAccountOnboarding(next);
     setOnboardingSessionActive(false);
-    navigate('training');
   };
 
   const handleOnboardingSkip = () => {
+    markInteractiveGuideSeen();
     const next = saveAccountOnboarding({ skipped: true });
     setAccountOnboarding(next);
     setOnboardingSessionActive(false);
+  };
+
+  const handleRelaunchOnboarding = () => {
+    setOnboardingSessionActive(true);
+    navigate('dashboard');
   };
 
   return <div className={'app-shell occ ' + (section === 'review' && review ? 'review-app' : '')}>
@@ -898,7 +1452,7 @@ function App() {
         section={section}
         rating={trainingProgress.rating}
         ratingView={accountSync.view}
-        onNavigate={navigate}
+        onNavigate={navigateFromNav}
         onTogglePin={(pageId) => setNavLayout((current) => togglePin(current, pageId))}
         onCreateFolder={(name) => setNavLayout((current) => addFolder(current, name))}
         onOpenSearch={() => setSearchOpen(true)}
@@ -923,70 +1477,100 @@ function App() {
     )}
     <main id="main-content" className="main" tabIndex={-1}>
       <BetaBanner onOpenFeedback={() => setFeedbackOpen(true)} />
+      {libraryReady && connectedProfile.isDemo && !demoBannerDismissed && (
+        <div className="occ-demo-strip" role="region" aria-label="Demo games notice" data-testid="demo-mode-strip">
+          <div className="occ-demo-strip-inner">
+            <span className="occ-demo-strip-text">
+              Viewing demo games ·{' '}
+              <button type="button" className="occ-demo-strip-link" data-testid="demo-import-link" onClick={handleDemoImportClick}>
+                Import your username
+              </button>
+            </span>
+            <button
+              type="button"
+              className="occ-demo-strip-close"
+              data-testid="demo-mode-strip-dismiss"
+              onClick={() => setDemoBannerDismissed(true)}
+              aria-label="Dismiss demo notice"
+              title="Dismiss notice"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
       {storageWarning && <div className="error storage-warning">{storageWarning}</div>}
       <div className="workspace-screen" key={`${section}-${section === 'review' ? review ? 'reviewed' : 'draft' : ''}`}>
         <PageErrorBoundary resetKey={location.pathname} onGoHome={() => navigate('dashboard')}>
           {showAccountOnboarding ? (
             <AccountOnboarding
               library={library}
-              initialProvider={accountOnboarding.provider}
-              initialUsername={accountOnboarding.username}
-              onAddGames={addImportedGames}
-              onRunBatch={handleOnboardingBatch}
-              onCancelBatch={cancelReviewBatch}
+              initialProvider={connectedProfile.provider === 'lichess' ? 'lichess' : 'chesscom'}
+              initialUsername={connectedProfile.username}
+              initialFocus={connectedProfile.focus}
+              onProfileConnected={handleProfileConnected}
               onComplete={handleOnboardingComplete}
               onSkip={handleOnboardingSkip}
+              onNavigate={(route) => navigate(route.replace(/^\//, ''))}
             />
           ) : (
+            <Suspense fallback={<PageSkeleton section={section} />}>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<DashboardPage library={trainingLibrary} games={games} progress={trainingProgress} ratingView={accountSync.view} accountSync={accountSync} aiSettings={aiSettings} onNavigate={navigate} onOpenGame={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onAttempt={recordTrainingAttempt} onTryDemoGame={handleTryDemoGame} isMobileViewport={isMobileViewport} onOpenSearch={() => setSearchOpen(true)} onOpenSettings={() => navigate('settings', 'review')} />} />
+              <Route path="/dashboard" element={<DashboardPage library={trainingLibrary} games={games} progress={trainingProgress} ratingView={accountSync.view} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} onNavigate={navigate} onOpenGame={(item) => openSavedReview(item)} onAttempt={recordTrainingAttempt} onLoadDemoGames={handleLoadDemoGames} onQuickImport={handleQuickImport} quickImportFocusNonce={quickImportFocusNonce} isMobileViewport={isMobileViewport} onOpenSearch={() => setSearchOpen(true)} onOpenSettings={() => navigate('settings', 'review')} />} />
 
           {/* Flagship Flat Command-Driven Routes (non-nested top-level paths) */}
-          <Route path="/telemetry" element={<GrandmasterTelemetryPage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
-          <Route path="/prophylaxis" element={<ProphylaxisEnginePage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
-          <Route path="/audit" element={<TacticalAuditPage library={trainingLibrary} onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
-          <Route path="/pacing" element={<PacingAnalyticsPage library={trainingLibrary} games={games} onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
-          <Route path="/visualization" element={<VisualizationGridPage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
-          <Route path="/openings" element={<OpeningsPage library={trainingLibrary} games={games} accountSync={accountSync} onDailyComplete={() => completeDailyTask('opening')} onOpenReview={() => navigate('review')} onNavigate={navigate} />} />
-          <Route path="/opening" element={<Navigate to="/openings" replace />} />
-          <Route path="/opening-weakness" element={<OpeningWeaknessPage library={trainingLibrary} games={games} onNavigate={navigate} />} />
-          <Route path="/woodpecker" element={<PuzzleTrainingPage key="woodpecker" mode="woodpecker" initialSubMode="all" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/mate-drill" element={<PuzzleTrainingPage key="mate-drill" mode="woodpecker" initialSubMode="mate" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/quiet-moves" element={<PuzzleTrainingPage key="quiet-moves" mode="woodpecker" initialSubMode="quiet" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/eval-drill" element={<EvalDrillPage onNavigate={navigate} />} />
-          <Route path="/intuition-storm" element={<IntuitionStormPage />} />
-          <Route path="/maneuvers" element={<ManeuversFlowPage />} />
-          <Route path="/endgames" element={<EndgameHubPage library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/sandbox" element={<AnalysisBoardPage handoff={analysisHandoff} />} />
-          <Route path="/matrix" element={<PositionMatrixPage games={games} onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
+                        <Route path="/gm-games" element={<LazyTelemetryPage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
+          <Route path="/prophylaxis" element={<LazyProphylaxisPage library={trainingLibrary} connectedProfile={connectedProfile} onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
+          <Route path="/audit" element={<LazyAuditPage library={trainingLibrary} games={games} connectedProfile={connectedProfile} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} onOpenSearch={() => setSearchOpen(true)} />} />
+          <Route path="/pacing" element={<LazyPacingPage library={trainingLibrary} games={games} connectedProfile={connectedProfile} onNavigate={navigate} onAddGames={addImportedGames} onLoadDemoGames={handleLoadDemoGames} onOpenSearch={() => setSearchOpen(true)} />} />
+          <Route path="/visualization" element={<LazyVisualizationPage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />} />
+          <Route path="/openings" element={<LazyOpeningsPage library={trainingLibrary} games={games} accountSync={accountSync} connectedProfile={connectedProfile} onDailyComplete={() => completeDailyTask('opening')} onOpenReview={() => navigate('review')} onNavigate={navigate} />} />
+          <Route path="/opening" element={<RedirectWithSearch to="/openings" />} />
+          <Route path="/opening-weakness" element={<RedirectWithParams to="/openings" params={{ tab: 'weakness' }} />} />
+          <Route path="/woodpecker" element={<RedirectWithParams to="/puzzles" params={{ mode: 'woodpecker' }} />} />
+          <Route path="/mate-drill" element={<RedirectWithParams to="/puzzles" params={{ mode: 'mate' }} />} />
+          <Route path="/quiet-moves" element={<RedirectWithParams to="/puzzles" params={{ mode: 'quiet' }} />} />
+          <Route path="/eval-drill" element={<LazyEvalDrillPage onNavigate={navigate} />} />
+          <Route path="/intuition-storm" element={<RedirectWithParams to="/puzzles" params={{ mode: 'storm' }} />} />
+          <Route path="/maneuvers" element={<LazyManeuversPage />} />
+          <Route path="/endgames" element={<LazyEndgameHubPage library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
+          <Route path="/sandbox" element={<LazyAnalysisBoardPage handoff={analysisHandoff} variant="sandbox" onSendToReview={sendAnalysisGameToReview} />} />
+          <Route path="/matrix" element={<RedirectWithParams to="/openings" params={{ tab: 'models' }} />} />
 
           {/* Core Workspace Routes */}
-          <Route path="/review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onPracticeBlunders={() => navigate('training')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} />} />
-          <Route path="/immersive-review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onPracticeBlunders={() => navigate('training')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} />} />
-          <Route path="/daily" element={<DailyPlanPage library={trainingLibrary} progress={trainingProgress} accountSync={accountSync} onNavigate={navigate} onOpenGame={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} />} />
-          <Route path="/library" element={<LibraryPage library={library} games={games} puzzleReviews={puzzleReviews} loading={!libraryReady} loadError={libraryLoadError} limit={libraryLimit} onLimitChange={(value) => setLibraryLimit(normalizeLibraryLimit(value))} onOpen={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} onOpenGame={openLibraryGame} onDelete={(id) => { const nextLibrary = libraryRef.current.filter((item) => item.id !== id); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} onOpenPuzzleReview={(item) => openPuzzleAnalysis(item, 'library')} onDeletePuzzleReview={deletePuzzleReview} onTrim={() => { const nextLibrary = libraryRef.current.slice(0, libraryLimit); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} />} />
-          <Route path="/puzzles" element={<PuzzleTrainingPage key="puzzles" mode="puzzles" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/shield" element={<PuzzleTrainingPage key="shield" mode="shield" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/training" element={<PuzzleTrainingPage key="training" mode="training" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/conversion" element={<PuzzleTrainingPage key="conversion" mode="conversion" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/analysis" element={<AnalysisBoardPage handoff={analysisHandoff} onNavigate={navigate} />} />
-          <Route path="/puzzle-analysis" element={<PuzzleAnalysisPage session={puzzleAnalysis} onBack={() => navigate(puzzleAnalysis?.returnTo || 'puzzles')} />} />
-          <Route path="/coach" element={<CoachPage review={review} library={trainingLibrary} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
-          <Route path="/sparring" element={<SparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
-          <Route path="/leaderboard" element={<LeaderboardPage library={trainingLibrary} progress={trainingProgress} accountSync={accountSync} />} />
-          <Route path="/dna" element={<DnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} aiSettings={aiSettings} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} />} />
-          <Route path="/account" element={<PlayerAccountPage library={trainingLibrary} accountSync={accountSync} onOpenSettings={() => navigate('settings', 'accounts')} onReview={() => navigate('review')} />} />
-          <Route path="/courses" element={<CoursesPage library={trainingLibrary} accountSync={accountSync} onNavigate={navigate} onOpenReview={(item) => { setReview(item.review); setReviewImmersive(false); navigate('review'); }} />} />
-          <Route path="/styles" element={<StyleStudioPage onNavigate={navigate} isStylesPinned={navLayout.pinned.includes('styles')} onToggleStylesPin={() => setNavLayout((current) => togglePin(current, 'styles'))} />} />
-          <Route path="/settings" element={<SettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} navigation={navigationSettings} />} />
-          <Route path="/settings/:tab" element={<SettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} navigation={navigationSettings} />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
+          <Route path="/immersive-review" element={<ReviewPage pgn={pgn} setPgn={setPgn} review={review} immersive={reviewImmersive} immersivePly={reviewImmersivePly} onEnterImmersive={enterImmersiveReview} onExitImmersive={exitImmersiveReview} busy={busy} reviewProgress={reviewProgress} message={message} onReview={runHomeReview} onReReviewStandard={reReviewStandard} onReviewBatch={runReviewBatch} batchBusy={batchBusy} batchStatus={batchStatus} onCancelBatch={cancelReviewBatch} onNewGame={() => { setReview(null); setReviewImmersive(false); setReviewImmersivePly(-1); setReviewingGame(null); setReviewProgress(null); setPgn(''); setMessage(''); setReviewFocusKey(''); routerNavigate('/review', { replace: true }); }} ratingAccounts={accountSync.accounts} onOpenAccountSettings={() => navigate('settings', 'accounts')} library={library} games={games} onAddGames={addImportedGames} onRemoveGame={removeStoredGame} gameImport={gameImport} accountSync={accountSync} reviewingGame={reviewingGame} initialGameKey={reviewFocusKey} onOpenReview={(item) => openSavedReview(item)} onPracticeBlunders={() => navigate('/audit?tab=queue')} onAttempt={recordTrainingAttempt} aiSettings={aiSettings} onCancelReview={cancelInteractiveReview} />} />
+          <Route path="/daily" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/library" element={<LazyLibraryPage library={library} games={games} puzzleReviews={puzzleReviews} loading={!libraryReady} loadError={libraryLoadError} limit={libraryLimit} onLimitChange={(value) => setLibraryLimit(normalizeLibraryLimit(value))} onOpenReview={() => navigate('review')} onOpen={(item) => openSavedReview(item)} onOpenGame={openLibraryGame} onRemoveGame={removeStoredGame} onDelete={(id) => { const item = libraryRef.current.find((entry) => entry.id === id); if (item && removeStoredGame) { removeStoredGame(item); return; } const nextLibrary = libraryRef.current.filter((entry) => entry.id !== id); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} onOpenInAnalysis={(item) => routerNavigate(analysisPathForReviewItem(item))} onOpenGameInAnalysis={(game) => routerNavigate(analysisPathForGame(game))} onPracticeReview={(item) => { const key = item?.sourceKey || String(item?.id || ''); if (key) routerNavigate(`/review?game=${encodeURIComponent(key)}&practice=1`); }} onOpenPuzzleReview={(item) => openPuzzleAnalysis(item, 'library')} onDeletePuzzleReview={deletePuzzleReview} onTrim={() => { const nextLibrary = libraryRef.current.slice(0, libraryLimit); libraryRef.current = nextLibrary; setLibrary(nextLibrary); }} />} />
+          <Route path="/puzzles" element={<LazyPuzzleTrainingPage key="puzzles" mode="puzzles" library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
+          <Route path="/shield" element={<RedirectWithParams to="/puzzles" params={{ mode: 'shield' }} />} />
+          <Route path="/training" element={<RedirectWithParams to="/audit" params={{ tab: 'queue' }} />} />
+          <Route path="/conversion" element={<RedirectWithParams to="/endgames" params={{ tab: 'conversion' }} />} />
+          <Route path="/analysis" element={<LazyAnalysisBoardPage handoff={analysisHandoff} onNavigate={navigate} onSendToReview={sendAnalysisGameToReview} />} />
+          <Route path="/puzzle-analysis" element={<RedirectWithSearch to="/analysis" />} />
+          <Route path="/coach" element={<LazyCoachPage review={review} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
+          <Route path="/sparring" element={<LazySparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
+          <Route path="/leaderboard" element={<Navigate to="/dna" replace />} />
+          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} aiSettings={aiSettings} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
+          <Route path="/account" element={<Navigate to="/settings/accounts" replace />} />
+          <Route path="/courses" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/styles" element={<Navigate to="/settings/appearance" replace />} />
+          <Route path="/settings" element={<LazySettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} gameImport={gameImport} navigation={navigationSettings} connectedProfile={connectedProfile} onRelaunchOnboarding={handleRelaunchOnboarding} onReplayGuide={handleReplayGuide} library={library} games={games} />} />
+          <Route path="/settings/:tab" element={<LazySettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} gameImport={gameImport} navigation={navigationSettings} connectedProfile={connectedProfile} onRelaunchOnboarding={handleRelaunchOnboarding} onReplayGuide={handleReplayGuide} library={library} games={games} />} />
+                        <Route path="*" element={<CatchAllRedirect />} />
             </Routes>
+            </Suspense>
           )}
         </PageErrorBoundary>
       </div>
     </main>
+    {/* Floating, out-of-flow status pill: rendered outside <main> so it never
+        becomes a flex/grid footer slot or steals viewport height. */}
+    <BackgroundReviewPill
+      hidden={showAccountOnboarding}
+      onOpenAudit={() => navigate('audit')}
+    />
     {aiOnboardingOpen && (
       <div
         ref={onboardingBackdropRef}
@@ -1003,8 +1587,8 @@ function App() {
         >
           {isMobileViewport && <div className="occ-palette-drag-zone" aria-hidden="true"><span className="occ-palette-drag-pill" /></div>}
           <span className="eyebrow">Optional · stays in your browser</span>
-          <h2 id="ai-onboarding-title">Enable OpenCoach AI?</h2>
-          <p>OpenCoach can create puzzle clues, explain solutions, and answer questions about your games. You can use the built-in coach, connect local Ollama, or add a cloud API in Settings. Cloud providers receive the game and position details needed to answer your request.</p>
+          <h2 id="ai-onboarding-title">Enable ChessCrate Coach?</h2>
+          <p>ChessCrate Coach can create puzzle clues, explain solutions, and answer questions about your games. You can use the built-in coach, connect local Ollama, or add a cloud API in Settings. Cloud providers receive the game and position details needed to answer your request.</p>
           <div className="button-row">
             <button className="primary compact" onClick={() => chooseAIOnboarding(true)}>Enable AI features</button>
             <button className="secondary compact" onClick={() => chooseAIOnboarding(false)}>No thanks</button>
@@ -1044,17 +1628,23 @@ function App() {
     <CommandPalette
       open={searchOpen}
       onClose={() => setSearchOpen(false)}
-      onNavigate={navigate}
+      onNavigate={navigateFromNav}
       onOpenSettings={() => navigate('settings', 'review')}
       onOpenFeedback={() => setFeedbackOpen(true)}
       ratingView={accountSync.view}
       currentPath={location.pathname}
     />
+    <InteractiveGuide
+      open={guideOpen && !showAccountOnboarding}
+      stepIndex={guideStep}
+      onStepChange={setGuideStep}
+      onClose={() => setGuideOpen(false)}
+      onNavigate={navigateFromNav}
+    />
     <FeedbackModal
       open={feedbackOpen}
       onClose={() => setFeedbackOpen(false)}
       currentPath={location.pathname}
-      currentPgn={pgn || review?.pgn || ''}
     />
     <PWAInstallTip />
     {section === 'settings' && <CodebaseExportToast />}

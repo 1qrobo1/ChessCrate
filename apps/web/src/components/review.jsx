@@ -1,11 +1,19 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import { expectedScore, replayPgn } from '@openchesscoach/core';
 import {
-  Activity, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Info, Loader2,
-  Minus, Pause, Play, RefreshCw, Repeat, RotateCcw, ShieldCheck, SkipBack, SkipForward, Target
+  Activity, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, Download, ExternalLink, Info, Loader2,
+  Minus, Pause, Play, Plus, RefreshCw, Repeat, RotateCcw, ShieldCheck, SkipBack, SkipForward, Target, X
 } from 'lucide-react';
 import { analyzePosition } from '../api/client.js';
 import { START_FEN, readAISettings } from '../state/library.js';
+import {
+  buildAnalysisPath,
+  buildOpeningCheckPath,
+  buildSparringPath,
+  navigateToPath,
+  storeMistakeDrillHandoff
+} from '../state/analysis-board.js';
 import {
   BOARD_ORIENTATION_EVENT, BOARD_ORIENTATION_KEY,
   normalizeBoardOrientation, readBoardOrientation, readInteractionPreferences,
@@ -23,20 +31,30 @@ import { MoveQualityIcon, moveQualityIcon } from './MoveQualityIcon.jsx';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { GameReviewHome } from './GameReviewHome.jsx';
 import { ReviewInsightsPanel } from './ReviewInsightsPanel.jsx';
+import { ReviewPracticeSession } from './ReviewPractice.jsx';
 import { AiExplainButton } from './AiExplainButton.jsx';
 import { buildKeyMomentAiPrompt, isAiExplainAvailable } from './ai-explain-utils.js';
 import { describeEvaluation, KEY_MOMENT_TYPES, MOVE_QUALITY_PRESENTATION, RETRYABLE_TYPES } from './review-presentation.js';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
+import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { PlatformIcon } from './ui/PlatformIcon.jsx';
+import { EmptyState, ReviewWorkspaceLayout } from './ui/Primitives.jsx';
 import './review.css';
+
+function safeFen(candidate, fallback = START_FEN) {
+  const raw = String(candidate || '').trim();
+  if (!raw) return fallback;
+  try { return new Chess(raw).fen(); } catch (_error) { return fallback; }
+}
 
 // Classification presentation: the accessible label plus the standard chess
 // icons (sparkles for brilliant, flame for great, star for best, and so on).
 // Each renders as an SVG inside a circular badge colored by the existing
 // --clr-* move-quality tokens; one map feeds the summary, move list and board.
-export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, gameImport = null, accountSync = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null }) {
-  if (busy && reviewingGame?.pgn) return <ReviewLaunching game={reviewingGame} progress={reviewProgress} />;
-  if (review) return <ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} />;
-  return <GameReviewHome
+export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
+  if (busy && reviewingGame?.pgn) return <ReviewWorkspaceLayout><ReviewLaunching game={reviewingGame} progress={reviewProgress} onCancel={onCancelReview} /></ReviewWorkspaceLayout>;
+  if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
+  return <ReviewWorkspaceLayout><GameReviewHome
     pgn={pgn}
     library={library}
     games={games}
@@ -53,11 +71,12 @@ export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersi
     onOpenReview={onOpenReview}
     initialGameKey={initialGameKey}
     onAddGames={onAddGames}
+    onRemoveGame={onRemoveGame}
     onOpenAccountSettings={onOpenAccountSettings}
-  />;
+  /></ReviewWorkspaceLayout>;
 }
 
-function ReviewLaunching({ game, progress = null }) {
+function ReviewLaunching({ game, progress = null, onCancel = null }) {
   const engine = useEngineHealth();
   const launchId = useId();
   const parsed = useMemo(() => {
@@ -262,6 +281,13 @@ function ReviewLaunching({ game, progress = null }) {
               : `${engine.busyWorkers} worker${engine.busyWorkers === 1 ? '' : 's'} busy${engine.queueLength ? ` · ${engine.queueLength} queued` : ''}.`}
           </p>
         )}
+        {typeof onCancel === 'function' && (
+          <div className="gr-launching-actions">
+            <button type="button" className="secondary compact" data-testid="cancel-review" onClick={onCancel}>
+              <X size={14} aria-hidden="true" /> Cancel review
+            </button>
+          </div>
+        )}
       </section>
     </div>
   </div>;
@@ -445,7 +471,7 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
   </>;
 }
 
-export function ReviewSummary({ review, records, defaultOrientation = null, onStart, onNewGame, onReReviewStandard = null, busy = false, onOpenPly, onPracticeBlunders, engineAvailable, engineWarming = false, engineError = '', engineHint = '', engineBusy = 0, engineQueue = 0, aiSettings = null }) {
+export function ReviewSummary({ review, records, defaultOrientation = null, onStart, onNewGame, onReReviewStandard = null, busy = false, onOpenPly, onPracticeBlunders, engineAvailable, engineWarming = false, engineError = '', engineHint = '', engineBusy = 0, engineQueue = 0, aiSettings = null, platform = '', initialPositionIndex = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const aiEnabled = isAiExplainAvailable(resolvedAi);
   const headers = review.headers || {};
@@ -497,13 +523,38 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
     }, 2200);
   };
   const finalIndex = records.length - 1;
-  const [positionIndex, setPositionIndex] = useState(finalIndex);
+  const requestedIndex = Number.isInteger(initialPositionIndex)
+    ? Math.max(-1, Math.min(finalIndex, initialPositionIndex))
+    : finalIndex;
+  const [positionIndex, setPositionIndex] = useState(requestedIndex);
   const [autoPlaying, setAutoPlaying] = useState(false);
   const [orientation, setOrientation] = useState(() => defaultOrientation || readBoardOrientation() || 'w');
   const [brilliantNonce, setBrilliantNonce] = useState(0);
-  const previousSummaryIndex = useRef(finalIndex);
+  const previousSummaryIndex = useRef(requestedIndex);
   const boardFocusRef = useRef(null);
+  const summaryGridRef = useRef(null);
   const boardToolbarRef = useRef(null);
+  useEffect(() => {
+    const boardEl = boardFocusRef.current;
+    const gridEl = summaryGridRef.current;
+    if (!boardEl || !gridEl) return undefined;
+    const syncBoardHeight = () => {
+      if (window.innerWidth >= 1024) {
+        const h = Math.round(boardEl.getBoundingClientRect().height);
+        if (h > 100) gridEl.style.setProperty('--occ-review-board-h', `${h}px`);
+      } else {
+        gridEl.style.removeProperty('--occ-review-board-h');
+      }
+    };
+    syncBoardHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncBoardHeight) : null;
+    ro?.observe(boardEl);
+    window.addEventListener('resize', syncBoardHeight, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncBoardHeight);
+    };
+  }, []);
   useEffect(() => {
     if (defaultOrientation === 'w' || defaultOrientation === 'b') {
       setOrientation(defaultOrientation);
@@ -563,7 +614,7 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
   }, [autoPlaying, positionIndex, records.length]);
   const activeIndex = Math.min(positionIndex, finalIndex);
   const activeRecord = activeIndex >= 0 ? records[activeIndex] : null;
-  const boardFen = activeRecord?.fen || START_FEN;
+  const boardFen = safeFen(activeRecord?.fen || review?.finalFen, START_FEN);
   const summaryBrilliantFeedback = activeRecord?.classification?.type === 'brilliant' && activeRecord?.uci && /^[a-h][1-8][a-h][1-8]/.test(activeRecord.uci)
     ? { from: activeRecord.uci.slice(0, 2), to: activeRecord.uci.slice(2, 4), type: 'brilliant', icon: moveQualityIcon('brilliant'), ...MOVE_QUALITY_PRESENTATION.brilliant }
     : null;
@@ -587,15 +638,95 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
     });
   };
   const startBlocked = engineAvailable !== true || records.length === 0;
+  const whiteName = review?.headers?.White || 'White';
+  const blackName = review?.headers?.Black || 'Black';
+  const gameResult = review?.headers?.Result && review.headers.Result !== '*' ? review.headers.Result : null;
+  const openingLabel = review?.opening?.name || review?.headers?.Opening || null;
+  const ecoCode = review?.opening?.eco || review?.headers?.ECO || '';
+  const reviewPgn = review?.pgn || '';
+  const interactionFen = safeFen(activeRecord?.prevFen, boardFen);
+  const reviewTitle = `${whiteName} vs ${blackName}`;
+  const moveContextLabel = activeRecord
+    ? `${activeRecord.moveNumber}${activeRecord.color === 'w' ? '.' : '...'} ${activeRecord.san}`
+    : '';
+  const bestMoveLabel = activeRecord?.classification?.bestMove || activeRecord?.engineBefore?.bestMove || '';
+  const enginePvText = Array.isArray(activeRecord?.engineBefore?.pv)
+    ? activeRecord.engineBefore.pv.join(' ')
+    : (typeof activeRecord?.engineBefore?.pv === 'string' ? activeRecord.engineBefore.pv : '');
+  const openPositionInAnalysis = () => navigateToPath(buildAnalysisPath({
+    pgn: reviewPgn,
+    fen: boardFen,
+    ply: activeIndex,
+    opening: openingLabel || '',
+    eco: ecoCode,
+    orientation,
+    title: reviewTitle
+  }));
+  const practiceThisPosition = () => navigateToPath(buildSparringPath({
+    fen: interactionFen,
+    orientation: activeRecord?.color || orientation
+  }));
+  const checkOpeningLine = () => navigateToPath(buildOpeningCheckPath({
+    eco: ecoCode,
+    opening: openingLabel || ''
+  }));
+  const addToMistakeDrills = () => {
+    const bestUci = String(
+      activeRecord?.classification?.bestMoveUci
+      || activeRecord?.engineBefore?.bestMoveUci
+      || (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(String(activeRecord?.engineBefore?.bestMove || '')) ? activeRecord.engineBefore.bestMove : '')
+      || ''
+    ).trim();
+    storeMistakeDrillHandoff({
+      fen: interactionFen,
+      pgn: reviewPgn,
+      ply: activeIndex,
+      moveSan: activeRecord?.san || '',
+      moveNumber: activeRecord?.moveNumber || Math.floor(Math.max(0, activeIndex) / 2) + 1,
+      playedUci: activeRecord?.uci || '',
+      bestMoveUci: bestUci,
+      bestMoveSan: bestMoveLabel || '',
+      classificationType: activeRecord?.classification?.type || 'mistake',
+      evalDrop: activeRecord?.classification?.winDrop ?? null,
+      title: reviewTitle,
+      color: activeRecord?.color || orientation,
+      opening: openingLabel || '',
+      eco: ecoCode
+    });
+    navigateToPath('/audit?tab=queue');
+  };
+  const explainContext = {
+    fen: interactionFen,
+    playedMove: moveContextLabel,
+    bestMove: bestMoveLabel,
+    stockfishPv: enginePvText,
+    engineDepth: activeRecord?.engineBefore?.depth || activeRecord?.engineAfter?.depth || 0,
+    engineScore: describeEvaluation(activeRecord?.engineAfter || activeRecord?.engineBefore)?.label || '',
+    opening: openingLabel || '',
+    openingStats: openingLabel ? { name: openingLabel } : null,
+    headers,
+    title: reviewTitle,
+    pgn: reviewPgn,
+    // The sheet describes the position BEFORE the selected move (fen is the
+    // interaction FEN), so the target position index is one ply earlier.
+    ply: activeIndex - 1,
+    orientation,
+    record: activeRecord,
+    review
+  };
   return <div className="review-summary" data-testid="review-summary">
-    <section className="review-summary-hero" aria-label="Coach introduction">
-      <CoachAvatar />
-      <div className="coach-bubble" data-testid="review-summary-bubble">
-        <p className="coach-bubble-line" role="status"><span data-testid="review-summary-bubble-text">Let's review some key moments from your game.</span></p>
-      </div>
-    </section>
-    <div className="review-summary-grid">
+    <div ref={summaryGridRef} className="review-summary-grid">
       <section className="review-summary-main" aria-label="Final position">
+        <header className="review-summary-game-meta" data-testid="review-summary-game-meta">
+          <div className="review-summary-matchup">
+            {platform && <PlatformIcon platform={platform} size={16} />}
+            <strong>{whiteName}</strong>
+            <span className="review-summary-vs" aria-hidden="true">vs</span>
+            <strong>{blackName}</strong>
+            {gameResult && <span className="review-summary-result">{gameResult}</span>}
+          </div>
+          {openingLabel && <span className="review-summary-opening">{openingLabel}</span>}
+        </header>
         <div className="review-summary-board" ref={boardFocusRef} data-testid="review-board-focus" tabIndex={0} aria-label="Chess board. Use arrow keys to step through moves, Home or End to jump, Space to play, F to flip, and M for sound." onClick={(event) => event.currentTarget.focus()}><Board fen={boardFen} orientation={orientation} reviewFeedback={summaryBrilliantFeedback} brilliantBurstKey={brilliantNonce} arrowNavigation keyboardTabIndex={-1} showAppearance={false} /></div>
         <div className="review-board-toolbar" ref={boardToolbarRef} data-testid="review-board-toolbar">
           <p className="review-board-caption" data-testid="review-board-caption">{caption}</p>
@@ -612,6 +743,12 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
         </div>
       </section>
       <aside ref={summarySideRef} className="review-summary-side" aria-label="Game summary details">
+        <section className="review-summary-hero is-inline" aria-label="Coach introduction">
+          <CoachAvatar />
+          <div className="coach-bubble" data-testid="review-summary-bubble">
+            <p className="coach-bubble-line" role="status"><span data-testid="review-summary-bubble-text">Let's review some key moments from your game.</span></p>
+          </div>
+        </section>
         <div className="review-side-tabs">
           <div className="review-side-tablist" role="tablist" aria-label="Summary sections">
             <button
@@ -702,12 +839,17 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
                   </div>
                 );
               })
-              : <p className="empty-state">No key moments found in this game.</p>}
+              : <EmptyState
+                compact
+                icon={Activity}
+                title="No major turning points"
+                description="No blunders, misses, or sharp evaluation swings were flagged in this game."
+              />}
           </section>
         )}
         <div className="review-summary-actions">
           <div className="review-summary-primary-row">
-            <button type="button" className={`primary review-start${startBlocked ? ' is-muted' : ''}`} data-testid="start-review" onClick={onStart} aria-label="Start the move-by-move review" aria-disabled={startBlocked ? 'true' : undefined} disabled={startBlocked} title={startBlocked ? [engineError, engineHint].filter(Boolean).join(' ') || 'The local Stockfish engine is not available' : undefined}><Play size={15} aria-hidden="true" /> Start Review</button>
+            <button type="button" className={`primary review-start${startBlocked ? ' is-muted' : ''}`} data-testid="start-review" data-guide-target="review-start-cta" onClick={onStart} aria-label="Start the move-by-move review" aria-disabled={startBlocked ? 'true' : undefined} disabled={startBlocked} title={startBlocked ? [engineError, engineHint].filter(Boolean).join(' ') || 'The local Stockfish engine is not available' : undefined}><Play size={15} aria-hidden="true" /> Start Review</button>
             {mistakeCount > 0 && onPracticeBlunders && <button type="button" className="secondary review-practice-btn" data-testid="summary-practice-blunders" onClick={onPracticeBlunders}><Target size={14} aria-hidden="true" /> Practice ({mistakeCount})</button>}
           </div>
           {Boolean(review?.analysisSettings?.fastMode || Number(review?.analysisSettings?.multiPv) === 1) && typeof onReReviewStandard === 'function' && review?.pgn && (
@@ -728,6 +870,28 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
             <button type="button" className="secondary" data-testid="export-pgn" onClick={exportAnnotatedPgn} title="Download PGN with coach comments and move classifications"><Download size={14} aria-hidden="true" /> {pgnExportStatus || 'Export PGN'}</button>
             <button type="button" className="secondary" onClick={onNewGame}><RotateCcw size={14} /> New review</button>
           </div>
+          <div className="button-row review-summary-handoffs" data-testid="review-handoff-actions" role="group" aria-label="Position actions">
+            <button type="button" className="secondary compact" data-testid="review-open-analysis" onClick={openPositionInAnalysis} title="Open this exact position on the Analysis board"><ExternalLink size={13} aria-hidden="true" /> Open in Analysis</button>
+            <button type="button" className="secondary compact" data-testid="review-practice-position" onClick={practiceThisPosition} title={`Play ${moveContextLabel || 'this position'} against a sparring bot`}><Target size={13} aria-hidden="true" /> Practice This Position</button>
+            <button type="button" className="secondary compact" data-testid="review-check-opening" onClick={checkOpeningLine} title="Check this opening line and your leaks"><Crosshair size={13} aria-hidden="true" /> Check Opening Line</button>
+            <button type="button" className="secondary compact" data-testid="review-add-mistake-drill" onClick={addToMistakeDrills} title="Add this position to your mistake drills"><Plus size={13} aria-hidden="true" /> Add to Mistake Drills</button>
+            <ExplainMoreButton
+              aiSettings={resolvedAi}
+              context={explainContext}
+              testId="review-explain-more"
+              compact
+              returnToReview
+              onOpenInAnalysis={(handoff) => navigateToPath(buildAnalysisPath({
+                pgn: handoff?.pgn || reviewPgn,
+                fen: handoff?.fen || boardFen,
+                ply: handoff?.ply ?? (activeIndex - 1),
+                opening: handoff?.opening || openingLabel || '',
+                eco: ecoCode,
+                orientation: handoff?.orientation || orientation,
+                title: reviewTitle
+              }))}
+            />
+          </div>
           {engineAvailable === false && engineWarming && <p className="review-engine-note" data-testid="engine-warming-note" role="status">Stockfish is warming up. {engineHint}</p>}
           {engineAvailable === false && !engineWarming && <p className="review-engine-note" data-testid="engine-offline-note" role="status">Stockfish is offline. {engineError || 'No ready engine worker.'} {engineHint}</p>}
           {engineAvailable === true && records.length === 0 && (engineBusy > 0 || engineQueue > 0) && <p className="review-engine-note" data-testid="engine-busy-note" role="status">Stockfish is busy{engineQueue > 0 ? ` · ${engineQueue} request${engineQueue === 1 ? '' : 's'} queued` : ''}. Your review will start when a worker is free.</p>}
@@ -739,10 +903,34 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
 }
 
 export function ReviewWorkspace({ review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onNewGame, onReReviewStandard = null, busy = false, library = [], games = [], ratingAccounts = [], reviewingGame = null, onPracticeBlunders, onAttempt, aiSettings = null }) {
-  const records = review.records || [];
+  const rawRecords = Array.isArray(review.records) ? review.records : [];
+  const records = useMemo(() => rawRecords.map((record) => {
+    const prev = safeFen(record?.prevFen || record?.fenBefore, START_FEN);
+    const fen = safeFen(record?.fen || record?.fenAfter, prev);
+    if (prev === record?.prevFen && fen === record?.fen) return record;
+    return { ...record, prevFen: prev, fen };
+  }), [rawRecords]);
   const engine = useEngineHealth();
   const [localStarted, setLocalStarted] = useState(false);
   const [localStartPly, setLocalStartPly] = useState(-1);
+  const [practiceActive, setPracticeActive] = useState(() => (
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('practice') === '1'
+  ));
+  const lastPracticeReviewPgnRef = useRef(review?.pgn);
+  useEffect(() => {
+    if (lastPracticeReviewPgnRef.current !== review?.pgn) {
+      lastPracticeReviewPgnRef.current = review?.pgn;
+      setPracticeActive(false);
+    }
+  }, [review?.pgn]);
+  const platformSource = useMemo(() => {
+    const candidates = [
+      reviewingGame?.provider,
+      ...(Array.isArray(games) ? games : []).filter((game) => game?.pgn && game.pgn === review?.pgn).map((game) => game.provider),
+      ...(Array.isArray(library) ? library : []).filter((item) => item?.review === review || (review?.pgn && item?.review?.pgn === review.pgn)).map((item) => item.importSource)
+    ];
+    return candidates.find((provider) => ['chesscom', 'lichess'].includes(String(provider || '').toLowerCase())) || '';
+  }, [games, library, review, reviewingGame]);
   const controlled = typeof immersive === 'boolean';
   const started = controlled ? immersive : localStarted;
   const startPly = controlled ? immersivePly : localStartPly;
@@ -778,9 +966,23 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
     if (reviewingGame?.userColor === 'b' || reviewingGame?.userColor === 'w') return reviewingGame.userColor;
     return null;
   }, [games, ratingAccounts, review, reviewingGame]);
+  if (practiceActive && !started) {
+    return <ReviewPracticeSession
+      review={review}
+      records={records}
+      userColor={defaultOrientation || 'w'}
+      onContinueToReview={() => {
+        setPracticeActive(false);
+        openImmersive(-1);
+      }}
+      onBackToSummary={() => setPracticeActive(false)}
+      onAttempt={onAttempt}
+      platform={platformSource}
+    />;
+  }
   if (!started) {
     return <div className="review-screen review-summary-screen">
-      <ReviewSummary review={review} records={records} defaultOrientation={defaultOrientation} onStart={() => openImmersive(-1)} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} onOpenPly={(index) => openImmersive(index)} onPracticeBlunders={onPracticeBlunders} engineAvailable={engine.available} engineWarming={engine.warmingUp} engineError={engine.error} engineHint={engine.hint} engineBusy={engine.busyWorkers} engineQueue={engine.queueLength} aiSettings={aiSettings} />
+      <ReviewSummary review={review} records={records} defaultOrientation={defaultOrientation} onStart={() => openImmersive(-1)} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} onOpenPly={(index) => openImmersive(index)} onPracticeBlunders={() => setPracticeActive(true)} engineAvailable={engine.available} engineWarming={engine.warmingUp} engineError={engine.error} engineHint={engine.hint} engineBusy={engine.busyWorkers} engineQueue={engine.queueLength} aiSettings={aiSettings} platform={platformSource} initialPositionIndex={immersivePly >= 0 ? immersivePly : null} />
     </div>;
   }
   return <AnalysisWorkspace

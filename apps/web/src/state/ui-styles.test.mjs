@@ -104,6 +104,7 @@ test('custom theme engine normalizes inputs, derives full CSS tokens, and saniti
 
   assert.equal(contrastInkForHex('#FFFFFF'), '#090A0B');
   assert.equal(contrastInkForHex('#111827'), '#FFFFFF');
+  assert.equal(contrastInkForHex('#639BFF'), '#090A0B', 'default custom-theme blue needs dark ink for readable buttons');
 
   const sharp = normalizeCustomTheme({
     name: 'Square Midnight',
@@ -241,8 +242,8 @@ test('all UI CSS files use theme radius tokens instead of hardcoded Obsidian pix
 
 test('mobile segmented controls, tab strips, and chip bars prevent ragged multi-line wrapping', () => {
   const settingsCss = fs.readFileSync(path.join(SRC_DIR, 'settings-unified.css'), 'utf8');
-  const mobileMediaStart = settingsCss.indexOf('@media (max-width: 860px)');
-  assert.ok(mobileMediaStart >= 0, 'settings-unified.css must define @media (max-width: 860px)');
+  const mobileMediaStart = settingsCss.indexOf('@media (max-width: 900px)');
+  assert.ok(mobileMediaStart >= 0, 'settings-unified.css must define @media (max-width: 900px)');
   const mobileSettingsBlock = settingsCss.slice(mobileMediaStart);
   assert.match(mobileSettingsBlock, /\.occ\s+\.occ-seg\s*\{[^}]*flex-wrap:\s*nowrap/s);
   assert.doesNotMatch(mobileSettingsBlock, /\.occ\s+\.occ-seg\s*\{[^}]*flex-wrap:\s*wrap\b/s);
@@ -263,31 +264,67 @@ test('mobile segmented controls, tab strips, and chip bars prevent ragged multi-
   assert.match(mobileCss, /\.occ\s+\.dna-subnav,\s*\.occ\s+\.dna-tactics-tabs\s*\{[^}]*flex-wrap:\s*nowrap/s);
 });
 
+test('canonical styles/tokens.css contract is imported first in main.jsx and defines all --occ-* tokens', () => {
+  const mainJsx = fs.readFileSync(path.join(SRC_DIR, 'main.jsx'), 'utf8');
+  const cssImports = [...mainJsx.matchAll(/^import\s+['"]([^'"]+\.css)['"]\s*;/gm)].map((m) => m[1]);
+  assert.ok(cssImports.length > 0, 'main.jsx must import stylesheets');
+  assert.equal(cssImports[0], './styles/tokens.css', 'styles/tokens.css must be the very first CSS import in main.jsx');
+
+  const tokensCss = fs.readFileSync(path.join(SRC_DIR, 'styles/tokens.css'), 'utf8');
+  const canonicalTokens = [
+    '--occ-bg', '--occ-surface', '--occ-surface-2', '--occ-line', '--occ-line-strong',
+    '--occ-text', '--occ-muted', '--occ-accent', '--occ-accent-ink', '--occ-danger', '--occ-highlight',
+    '--occ-page-max', '--occ-page-max-wide', '--occ-page-pad-x', '--occ-page-pad-y',
+    '--occ-section-gap', '--occ-rail-width', '--occ-mobile-nav-clearance',
+    '--occ-board-size-desktop', '--occ-board-size-mobile',
+    '--occ-radius-board', '--occ-radius-sheet', '--occ-radius-card', '--occ-radius-control', '--occ-radius-chip',
+    '--occ-control-h', '--occ-control-h-mobile'
+  ];
+  for (const token of canonicalTokens) {
+    assert.match(tokensCss, new RegExp(`${token}\\s*:`), `styles/tokens.css is missing canonical token ${token}`);
+  }
+
+  const primitivesJsx = fs.readFileSync(path.join(SRC_DIR, 'components/ui/Primitives.jsx'), 'utf8');
+  for (const symbol of ['export function BoardFrame', 'export function RailSection', 'export function SectionDivider']) {
+    assert.ok(primitivesJsx.includes(symbol), `Primitives.jsx must export ${symbol}`);
+  }
+});
+
 test('desktop and mobile board sizing tokens stay unified across every workspace', () => {
+  const tokensCss = fs.readFileSync(path.join(SRC_DIR, 'styles/tokens.css'), 'utf8');
+  assert.match(tokensCss, /--occ-board-size-desktop:\s*min\(540px,\s*calc\(100dvh\s*-\s*216px\)\)/);
+  assert.match(tokensCss, /--occ-board-size-mobile:\s*min\(100%,\s*calc\(100vw\s*-\s*24px\)\)/);
+  assert.match(tokensCss, /--occ-radius-board:\s*10px\s*;/);
+
   const wc = fs.readFileSync(path.join(SRC_DIR, 'workspace-consistency.css'), 'utf8');
-  assert.match(wc, /--occ-desktop-board-size:\s*min\(560px,\s*calc\(100dvh\s*-\s*200px\)\)/);
+  assert.doesNotMatch(wc, /--occ-desktop-board-size\s*:/, 'workspace-consistency.css must not redefine --occ-desktop-board-size');
   assert.match(wc, /\.puzzle-source-toggle\s*\{[^}]*flex-wrap:\s*nowrap/s);
 
+  const appleCss = fs.readFileSync(path.join(SRC_DIR, 'apple-redesign.css'), 'utf8');
+  assert.doesNotMatch(appleCss, /--occ-desktop-board-size\s*:/, 'apple-redesign.css must not override desktop board size');
+  assert.match(appleCss, /border-radius:\s*var\(--occ-radius-board\)\s*!important/);
+
   const mobileCss = fs.readFileSync(path.join(SRC_DIR, 'mobile.css'), 'utf8');
-  assert.match(mobileCss, /--occ-mobile-board-size:\s*min\(calc\(100vw\s*-\s*16px\),\s*440px\)/);
+  assert.doesNotMatch(mobileCss, /--occ-mobile-board-size\s*:/, 'mobile.css must not redefine --occ-mobile-board-size');
+  assert.match(mobileCss, /\.occ\s+\.cm-chessboard\s*\{[^}]*border-radius:\s*var\(--occ-radius-board\)\s*!important/s);
 
   const cmdCss = fs.readFileSync(path.join(SRC_DIR, 'pages/command-modules.css'), 'utf8');
   assert.match(cmdCss, /\.occ-preset-row\s*\{[^}]*flex-wrap:\s*nowrap/s);
   assert.match(cmdCss, /\.occ-chip-row\s*\{[^}]*flex-wrap:\s*nowrap/s);
-  assert.match(cmdCss, /\.occ-drill-board-frame\s*\{[^}]*var\(--occ-desktop-board-size/s);
-  assert.match(cmdCss, /\.occ-drill-board-frame,\s*\.occ-blindfold-shield\s*\{[^}]*var\(--occ-mobile-board-size/s);
+  assert.match(cmdCss, /\.occ-drill-board-frame\s*\{[^}]*var\(--occ-board-size-desktop/s);
+  assert.match(cmdCss, /\.occ-drill-board-frame,\s*\.occ-blindfold-shield\s*\{[^}]*var\(--occ-board-size-mobile/s);
 
   const abCss = fs.readFileSync(path.join(SRC_DIR, 'pages/analysis-board.css'), 'utf8');
-  assert.match(abCss, /--ab-board-size:[^;]*var\(--occ-desktop-board-size/);
-  assert.match(abCss, /\.ab-board-host\s*\{[^}]*var\(--occ-mobile-board-size/s);
+  assert.match(abCss, /--ab-board-size:\s*var\(--occ-board-size-desktop\)/);
+  assert.match(abCss, /\.ab-board-host\s*\{[^}]*var\(--occ-board-size-mobile/s);
 
   const spCss = fs.readFileSync(path.join(SRC_DIR, 'pages/sparring.css'), 'utf8');
-  assert.match(spCss, /--sp-board-size:[^;]*var\(--occ-desktop-board-size/);
-  assert.match(spCss, /--sp-board-size:\s*var\(--occ-mobile-board-size/);
+  assert.match(spCss, /--sp-board-size:\s*var\(--occ-board-size-desktop\)/);
+  assert.match(spCss, /--sp-board-size:\s*var\(--occ-board-size-mobile\)/);
 
   const lfCss = fs.readFileSync(path.join(SRC_DIR, 'layout-fixes.css'), 'utf8');
   assert.match(lfCss, /\.puzzles-external-card\s*\{[^}]*flex-wrap:\s*nowrap/s);
   assert.match(lfCss, /\.woodpecker-submodes\s*\{[^}]*flex-wrap:\s*nowrap/s);
-  assert.match(lfCss, /\.shield-v2-layout,\s*\.occ\s+\.blunder-fix-v2-layout\s*\{[^}]*var\(--occ-desktop-board-size/s);
+  assert.match(lfCss, /\.shield-v2-layout,\s*\.occ\s+\.blunder-fix-v2-layout\s*\{[^}]*var\(--occ-board-size-desktop/s);
 });
 

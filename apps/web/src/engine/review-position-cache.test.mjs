@@ -4,7 +4,8 @@ import { Chess } from 'chess.js';
 import {
   buildPositionCacheKey,
   createReviewPositionCache,
-  isCacheableEngineResult
+  isCacheableEngineResult,
+  normalizeTranspositionFen
 } from './review-position-cache.js';
 import { reviewGameInClient } from './client-engine-logic.js';
 
@@ -91,6 +92,20 @@ test('cache serves MultiPV=1 from MultiPV=3 entry and persists across memory/Ind
   assert.equal(cacheB.stats().idbHits, 1);
 });
 
+test('normalizeTranspositionFen collapses move-order clocks while preserving 50-move rule positions', () => {
+  const move6 = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+  const move9 = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 6 7';
+  assert.equal(normalizeTranspositionFen(move6), normalizeTranspositionFen(move9));
+  assert.equal(
+    buildPositionCacheKey({ fen: move6, depth: 14, multiPv: 1 }),
+    buildPositionCacheKey({ fen: move9, depth: 14, multiPv: 1 })
+  );
+  // High halfmove clock (>= 80) stays distinct for 50-move draw accuracy
+  const draw82 = '8/8/8/8/8/4k3/4R3/4K3 w - - 82 95';
+  const draw90 = '8/8/8/8/8/4k3/4R3/4K3 w - - 90 99';
+  assert.notEqual(normalizeTranspositionFen(draw82), normalizeTranspositionFen(draw90));
+});
+
 test('repeated 8-ply review writes 9 entries on first game and only 2 on a 2-ply-diverging second game', async () => {
   const backing = createMemoryBacking();
   const cache = createReviewPositionCache({ engineVersion: 'sf19-test', storage: backing });
@@ -106,6 +121,7 @@ test('repeated 8-ply review writes 9 entries on first game and only 2 on a 2-ply
   await reviewGameInClient(game1, 10, spyAnalyze, {
     fastMode: true,
     enableSyzygy: false,
+    skipBookPlies: false,
     positionCache: cache
   });
   const afterFirst = { writes: cache.stats().writes, calls: engineCalls };
@@ -115,6 +131,7 @@ test('repeated 8-ply review writes 9 entries on first game and only 2 on a 2-ply
   await reviewGameInClient(game2, 10, spyAnalyze, {
     fastMode: true,
     enableSyzygy: false,
+    skipBookPlies: false,
     positionCache: cache
   });
   const secondWrites = cache.stats().writes - afterFirst.writes;

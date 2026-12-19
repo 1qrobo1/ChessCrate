@@ -1,0 +1,30 @@
+{
+  "coefficient": 0.003100000000000002,
+  "agreement": 1438,
+  "total": 1575,
+  "confusion": {
+    "good": {
+      "good": 466,
+      "excellent": 13,
+      "inaccuracy": 36
+    },
+    "excellent": {
+      "excellent": 425,
+      "good": 35
+    },
+    "mistake": {
+      "mistake": 154,
+      "inaccuracy": 7,
+      "blunder": 8
+    },
+    "inaccuracy": {
+      "inaccuracy": 314,
+      "mistake": 20,
+      "good": 13
+    },
+    "blunder": {
+      "blunder": 79,
+      "mistake": 5
+    }
+  }
+}

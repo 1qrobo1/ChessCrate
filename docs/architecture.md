@@ -81,9 +81,8 @@ The reviewed allowlist of hosts is [network-hosts.json](network-hosts.json); `np
 | `lichess.org` | Only when you import a public Lichess archive, fetch public puzzles, or open a study link. |
 | `explorer.lichess.org` | Only when you use the opening explorer, from the browser with your own token. |
 | `api.openai.com` | Only when you explicitly configure a cloud coach and press Ask. |
-| `www.youtube.com` | Never fetched: video lesson links are ordinary anchors and video ids are parsed locally. |
-| `www.youtube-nocookie.com` | Never fetched: an accepted embed domain for parsed video ids. |
-| `youtu.be` | Never fetched: the short-link form of a video lesson; the id is parsed locally for opening cards. |
+| `www.youtube.com` | Only when you click "Open on YouTube" or "Watch on YouTube": curated lesson links open in a new tab. |
+| `www.youtube-nocookie.com` | Only after you click "Play Lesson": mounts the privacy-enhanced embed for a curated lesson; nothing loads before that click. |
 | `www.chessable.com` | Never fetched: an external resources link opened in a new tab. |
 | `support.chessable.com` | Never fetched: an external resources link opened in a new tab. |
 | `integrate.api.nvidia.com` | Developer-only `vision-review` script, run by hand; the app never calls it. |

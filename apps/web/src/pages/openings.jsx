@@ -7,14 +7,47 @@ import { OpeningDrillsPanel } from '../components/openingDrills.jsx';
 import { ListudyTrainer } from '../components/ListudyTrainer.jsx';
 import { EliteOpeningPlay } from '../components/EliteOpeningPlay.jsx';
 import { OpeningWeaknessFinder } from '../components/OpeningWeaknessFinder.jsx';
+import { OpeningModelsExplorer } from '../components/OpeningModelsExplorer.jsx';
+import { OpeningGuide } from '../components/openings/OpeningGuide.jsx';
+import { useUrlSearch, useUrlTab } from '../components/hubs/useUrlTab.js';
+import {
+  STARTER_LISTUDY_DECKS,
+  readCustomListudyDecks,
+  readListudyProgress,
+  summarizeDeckSrs
+} from '../state/listudy-srs.js';
+import { BentoCard, BoardFrame, EmptyState, FilterBar, HubPageLayout, MetricTile } from '../components/ui/Primitives.jsx';
 import { CURATED_OPENING_COURSES } from '../data/training-presets.js';
 import {
   LICHESS_OPENINGS_KEY, OPENING_EXPLORER_CACHE, OPENING_INTERVALS, OPENING_PROGRESS_KEY,
   lichessStudyIdFromInput, openingCardKey, openingIntervalLabel, openingLinesFromStudyPgn,
-  openingPositionAt, playOpeningMove, readImportedOpenings, readOpeningProgress, requestLichessApi,
-  youtubeSearchUrl, youtubeVideoId
+  openingPositionAt, playOpeningMove, readImportedOpenings, readOpeningProgress, requestLichessApi
 } from '../state/openings.js';
 import { useGlobalBoardShortcuts } from '../utils/board-shortcuts.js';
+import core from '@openchesscoach/core';
+import './command-modules.css';
+import '../components/hubs/hubs.css';
+import './openings-fixes.css';
+
+const { ECO_CATALOG = [] } = core;
+
+function matchesEcoFilter(course, eco) {
+  const code = String(eco || '').trim().toUpperCase();
+  if (!code) return true;
+  const text = [course?.eco, course?.name, course?.variation, course?.tagline]
+    .map((value) => String(value || '').toLowerCase()).join(' ');
+  if (text.includes(code.toLowerCase())) return true;
+  const stopWords = new Set(['game', 'defense', 'defence', 'opening', 'variation', 'gambit', 'system', 'attack', 'line']);
+  const familyWords = new Set();
+  for (const entry of ECO_CATALOG) {
+    if (!Array.isArray(entry) || !String(entry[0] || '').toUpperCase().startsWith(code)) continue;
+    for (const word of String(entry[1] || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)) {
+      if (word.length > 3 && !stopWords.has(word)) familyWords.add(word);
+    }
+    if (familyWords.size > 40) break;
+  }
+  return [...familyWords].some((word) => text.includes(word));
+}
 
 function hydrateCuratedCourse(course) {
   const chess = new Chess(course.startFen || START_FEN);
@@ -78,7 +111,7 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
       let pending = inFlightExplorerRequests.get(dedupKey);
       if (!pending) {
         pending = (async () => {
-          const response = await fetch(`https://explorer.lichess.org/${database}?${params}`, { headers, credentials: 'omit' });
+          const response = await fetch(`https://explorer.lichess.ovh/${database}?${params}`, { headers, credentials: 'omit' });
           const responseText = await response.text();
           let parsed;
           try { parsed = responseText ? JSON.parse(responseText) : {}; }
@@ -132,9 +165,30 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
   }) : <div className="empty-state">No games found for this position.</div>}</div><small className="opening-explorer-legend">Results for {turn === 'b' ? 'Black' : 'White'} · win / draw / loss</small></> : <div className="opening-explorer-empty">{error && <p role="alert">{error}</p>}<p>Like Lichess, moves are ordered by games played and show outcomes—not just an engine’s favorite.</p><small className="opening-explorer-privacy">Loading sends this position to Lichess Explorer. Your PGN is not sent; this request is cached for the session.</small><button className="secondary compact" type="button" onClick={loadSuggestions} disabled={loading}>{loading ? 'Loading suggestions…' : 'Load move suggestions'}</button></div>}{data && error && <p className="error" role="alert">{error}</p>}</section>;
 }
 
-export function OpeningsPage({ library, games = [], accountSync = null, onDailyComplete, onOpenReview, onNavigate }) {
+export function OpeningsPage({ library, games = [], accountSync = null, connectedProfile = null, onDailyComplete, onOpenReview, onNavigate }) {
   const connectedLichess = (accountSync?.accounts || []).find((account) => account.provider === 'lichess')?.username || '';
-  const [openingsTab, setOpeningsTab] = useState('listudy');
+  const urlSearch = useUrlSearch();
+  const urlParams = useMemo(() => new URLSearchParams(urlSearch), [urlSearch]);
+  const urlEco = urlParams.get('eco') || '';
+  const urlFen = urlParams.get('fen') || '';
+  const [openingsTab, setOpeningsTab] = useUrlTab(['trainer', 'guide', 'weakness', 'models', 'play'], 'trainer');
+  const selectOpeningsTab = (nextTab) => {
+    if (nextTab !== 'guide') {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('opening')) {
+          url.searchParams.delete('opening');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+      } catch (_error) { /* Keep the tab usable if history updates are restricted. */ }
+    }
+    setOpeningsTab(nextTab);
+  };
+  const [ecoFilter, setEcoFilter] = useState(urlEco);
+  const [listudyTick, setListudyTick] = useState(0);
+  const [listudyStartSignal, setListudyStartSignal] = useState(0);
+  const [listudyDueCount, setListudyDueCount] = useState(0);
+  useEffect(() => { if (urlEco) setEcoFilter(urlEco); }, [urlEco]);
   const [query, setQuery] = useState('');
   const [importedOpenings, setImportedOpenings] = useState(readImportedOpenings);
   const [lichessStudies, setLichessStudies] = useState([]);
@@ -143,8 +197,6 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
     if (!studyUsername && connectedLichess) setStudyUsername(connectedLichess);
   }, [connectedLichess, studyUsername]);
   const [studyLink, setStudyLink] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [videoError, setVideoError] = useState('');
   const [studyLoading, setStudyLoading] = useState(false);
   const [studyError, setStudyError] = useState('');
   const [studyNotice, setStudyNotice] = useState('');
@@ -177,6 +229,14 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
     .sort((a, b) => Number(a.dueAt) - Number(b.dueAt)), [openingProgress]);
   const learnedCount = Object.values(openingProgress).filter((card) => card.lichessStudyId || card.builtIn).length;
   const masteredCount = Object.values(openingProgress).filter((card) => (card.lichessStudyId || card.builtIn) && Number(card.stage) >= 3).length;
+  useEffect(() => {
+    const now = Date.now();
+    const decks = [...readCustomListudyDecks(), ...STARTER_LISTUDY_DECKS];
+    const progress = readListudyProgress();
+    const due = decks.reduce((sum, deck) => sum + summarizeDeckSrs(deck, progress, now).due, 0);
+    setListudyDueCount(due);
+  }, [openingProgress, listudyTick, importedOpenings]);
+  const totalDueCount = dueCards.length + listudyDueCount;
 
   useEffect(() => () => {
     trainerRequest.current?.abort();
@@ -188,7 +248,6 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
     }
   }, []);
   useEffect(() => { setExplorerMove(null); }, [selected?.id, step, trainerMode]);
-  useEffect(() => { setVideoUrl(selected?.videoUrl || ''); setVideoError(''); }, [selected?.id]);
   useEffect(() => { try { localStorage.setItem(OPENING_PROGRESS_KEY, JSON.stringify(openingProgress)); } catch (_error) { /* ignore */ } }, [openingProgress]);
   useEffect(() => { try { localStorage.setItem(LICHESS_OPENINGS_KEY, JSON.stringify(importedOpenings)); } catch (_error) { setStudyError('Could not save imported studies in this browser.'); } }, [importedOpenings]);
 
@@ -240,10 +299,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
       const namedStudy = { ...study, name: study.name || eventName || `Lichess study ${study.id}` };
       const lines = openingLinesFromStudyPgn(pgn, namedStudy);
       if (!lines.length) throw new Error('No standard chess chapters with moves were found in this study.');
-      setImportedOpenings((current) => {
-        const existing = new Map(current.filter((line) => line.lichessStudyId === study.id).map((line) => [line.id, line]));
-        return [...current.filter((line) => line.lichessStudyId !== study.id), ...lines.map((line) => ({ ...line, videoUrl: line.videoUrl || existing.get(line.id)?.videoUrl || '' }))];
-      });
+      setImportedOpenings((current) => [...current.filter((line) => line.lichessStudyId !== study.id), ...lines]);
       setStudyNotice(`Imported ${lines.length} chapter${lines.length === 1 ? '' : 's'} from “${namedStudy.name}”. Saved only in this browser.`);
       return true;
     } catch (error) {
@@ -273,14 +329,6 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
     if (count) setStudyNotice(`Imported ${count} Lichess stud${count === 1 ? 'y' : 'ies'} into your local repertoire.`);
   };
 
-  const saveOpeningVideo = () => {
-    const trimmed = videoUrl.trim();
-    if (trimmed && !youtubeVideoId(trimmed)) { setVideoError('Paste a valid YouTube video URL.'); return; }
-    const updated = { ...selected, videoUrl: trimmed };
-    setSelected(updated); setVideoError('');
-    setImportedOpenings((current) => current.map((line) => line.id === updated.id ? updated : line));
-  };
-
   const resetLesson = () => {
     setTrainerMode('learn'); setPracticeStarted(false); setPracticeFeedback(''); setFirstTry(true);
     setStep(0); setSessionComplete(false); setDueMode(false); setDueQueue([]); setTimeline(null);
@@ -295,7 +343,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
   };
 
   const openDueCard = (card, queue) => {
-    const opening = { id: card.openingId, name: card.openingName, variation: card.variation, moves: card.moves, startFen: card.startFen, personalized: Boolean(card.personalized), builtIn: Boolean(card.builtIn), lichessStudyId: card.lichessStudyId, lichessStudyName: card.lichessStudyName, lichessStudyOwner: card.lichessStudyOwner, lichessStudyUrl: card.lichessStudyUrl, videoUrl: card.videoUrl };
+    const opening = { id: card.openingId, name: card.openingName, variation: card.variation, moves: card.moves, startFen: card.startFen, personalized: Boolean(card.personalized), builtIn: Boolean(card.builtIn), lichessStudyId: card.lichessStudyId, lichessStudyName: card.lichessStudyName, lichessStudyOwner: card.lichessStudyOwner, lichessStudyUrl: card.lichessStudyUrl };
     setSelected(opening); setTrainerMode('practice'); setPracticeStarted(true); setStudentColor(card.studentColor);
     setDueMode(true); setDueQueue(queue); setSessionComplete(false); setPracticeFeedback(''); setFirstTry(true); resultRecorded.current = false;
     setStep(card.ply); setLessonFen(openingPositionAt(opening, card.ply)); setTimeline(null); setBoardRevision((revision) => revision + 1);
@@ -304,6 +352,14 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
   const startDueReviews = () => {
     if (!dueCards.length) return;
     openDueCard(dueCards[0], dueCards);
+  };
+  const handleReviewDue = () => {
+    if (dueCards.length) {
+      startDueReviews();
+      return;
+    }
+    setOpeningsTab('trainer');
+    setListudyStartSignal((value) => value + 1);
   };
 
   const beginPractice = (color) => {
@@ -337,7 +393,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
         personalized: Boolean(selected.personalized), builtIn: Boolean(selected.builtIn), studentColor, ply: step, stage,
         lichessStudyId: selected.lichessStudyId, lichessStudyName: selected.lichessStudyName,
         lichessStudyOwner: selected.lichessStudyOwner, lichessAnnotator: selected.lichessAnnotator,
-        lichessStudyUrl: selected.lichessStudyUrl, videoUrl: selected.videoUrl,
+        lichessStudyUrl: selected.lichessStudyUrl,
         dueAt: Date.now() + delay, successes: Number(previous.successes || 0) + (firstTryCorrect ? 1 : 0),
         lapses: Number(previous.lapses || 0) + (firstTryCorrect ? 0 : 1), lastReviewed: Date.now(), lastOutcome: firstTryCorrect ? 'correct' : 'retry'
       };
@@ -408,66 +464,123 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
   const currentFen = practiceStarted ? lessonFen : learnFen;
   const learnArrowUci = explorerMove?.fen === currentFen ? explorerMove.uci : (currentMove?.uci || null);
   const currentOpeningLine = selected ? selected.moves.slice(0, trainerMode === 'practice' ? (practiceStarted ? step : 0) : clampedStep + 1).map((move) => move.move).join(' ') : '';
-  const filteredCourses = GUIDED_COURSES.filter((course) => `${course.name} ${course.variation} ${course.tagline}`.toLowerCase().includes(query.toLowerCase()));
-  const filteredImportedOpenings = importedOpenings.filter((line) => `${line.name} ${line.variation} ${line.moves.map((move) => move.move).join(' ')}`.toLowerCase().includes(query.toLowerCase()));
+  const filteredCourses = GUIDED_COURSES
+    .filter((course) => `${course.name} ${course.variation} ${course.tagline}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((course) => matchesEcoFilter(course, ecoFilter));
+  const filteredImportedOpenings = importedOpenings
+    .filter((line) => `${line.name} ${line.variation} ${line.moves.map((move) => move.move).join(' ')}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((line) => matchesEcoFilter(line, ecoFilter));
 
   return (
-    <div className="page opening-page opening-v2" data-testid="openings-page">
+    <HubPageLayout
+      className="opening-page opening-v2"
+      testId="openings-page"
+      eyebrow={!selected ? <><BookOpen size={12} aria-hidden="true" /> Opening Trainer</> : null}
+      title={!selected ? 'Openings' : null}
+      actions={!selected ? (
+        <div className="opening-header-kpis">
+          <MetricTile inset label="Due" value={totalDueCount} tone={totalDueCount > 0 ? 'accent' : 'default'} />
+          <MetricTile inset label="Learned" value={learnedCount} />
+          <MetricTile inset label="Mastered" value={masteredCount} />
+          {totalDueCount > 0 && (
+            <button type="button" className="primary compact" onClick={handleReviewDue}>Review due ({totalDueCount})</button>
+          )}
+        </div>
+      ) : null}
+    >
       {!selected && (
         <>
-          <section className="hero opening-hero">
-            <div>
-              <span className="eyebrow">Opening trainer · Spaced repetition &amp; active recall</span>
-              <h1>Learn your opening one move at a time.</h1>
-              <p>Drill your repertoire with Listudy-style Leitner/SM-2 spaced repetition, import multi-chapter PGN studies, or explore guided opening plans.</p>
+          <div className="occ-hub-tabs-wrap">
+            <div className="occ-hub-tabs" role="tablist" aria-label="Openings hub tabs">
+              <button
+                type="button"
+                role="tab"
+                data-testid="openings-tab-guide"
+                aria-selected={openingsTab === 'guide'}
+                className={openingsTab === 'guide' ? 'is-active' : ''}
+                onClick={() => selectOpeningsTab('guide')}
+              >
+                Opening Guide
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="openings-tab-trainer"
+                aria-selected={openingsTab === 'trainer'}
+                className={openingsTab === 'trainer' ? 'is-active' : ''}
+                onClick={() => selectOpeningsTab('trainer')}
+              >
+                Repertoire Trainer
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="openings-tab-weakness"
+                aria-selected={openingsTab === 'weakness'}
+                className={openingsTab === 'weakness' ? 'is-active' : ''}
+                onClick={() => selectOpeningsTab('weakness')}
+              >
+                Weakness Finder
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="openings-tab-models"
+                aria-selected={openingsTab === 'models'}
+                className={openingsTab === 'models' ? 'is-active' : ''}
+                onClick={() => selectOpeningsTab('models')}
+              >
+                GM Models
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="openings-tab-play"
+                aria-selected={openingsTab === 'play'}
+                className={openingsTab === 'play' ? 'is-active' : ''}
+                onClick={() => selectOpeningsTab('play')}
+              >
+                Play vs Book
+              </button>
             </div>
-            <BookOpen size={40} />
-          </section>
-          <div className="opening-mode-tabs" role="tablist" aria-label="Opening trainer modes">
-            <button
-              type="button"
-              role="tab"
-              data-testid="openings-tab-listudy"
-              aria-selected={openingsTab === 'listudy'}
-              className={openingsTab === 'listudy' ? 'is-active' : ''}
-              onClick={() => setOpeningsTab('listudy')}
-            >
-              Spaced Repetition Studies
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="openings-tab-elite"
-              aria-selected={openingsTab === 'elite-play'}
-              className={openingsTab === 'elite-play' ? 'is-active' : ''}
-              onClick={() => setOpeningsTab('elite-play')}
-            >
-              Play vs Elite Book
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="openings-tab-weakness"
-              aria-selected={openingsTab === 'weakness'}
-              className={openingsTab === 'weakness' ? 'is-active' : ''}
-              onClick={() => setOpeningsTab('weakness')}
-            >
-              Weakness Finder
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="openings-tab-courses"
-              aria-selected={openingsTab === 'courses'}
-              className={openingsTab === 'courses' ? 'is-active' : ''}
-              onClick={() => setOpeningsTab('courses')}
-            >
-              Guided Courses &amp; Studies
-            </button>
+            <span className="occ-hub-scroll-hint">Swipe for more tabs →</span>
           </div>
-          {openingsTab === 'listudy' && <ListudyTrainer onDailyComplete={onDailyComplete} />}
-          {openingsTab === 'elite-play' && <EliteOpeningPlay />}
-          {openingsTab === 'weakness' && <OpeningWeaknessFinder library={library} games={games} onNavigate={onNavigate} />}
+          {openingsTab === 'weakness' && (
+            <OpeningWeaknessFinder
+              key={`weakness-${urlEco}-${urlFen}`}
+              embedded
+              initialEco={urlEco}
+              initialFen={urlFen}
+              library={library}
+              games={games}
+              connectedProfile={connectedProfile}
+              onNavigate={onNavigate}
+            />
+          )}
+          {openingsTab === 'models' && (
+            <OpeningModelsExplorer
+              key={`models-${urlEco}-${urlFen}`}
+              embedded
+              initialEco={urlEco}
+              initialFen={urlFen}
+              games={games}
+              onNavigate={onNavigate}
+            />
+          )}
+          {openingsTab === 'play' && (
+            <div className="occ-hub-section">
+              <EliteOpeningPlay />
+            </div>
+          )}
+          {openingsTab === 'guide' && (
+            <OpeningGuide
+              library={library}
+              games={games}
+              connectedProfile={connectedProfile}
+              onNavigate={onNavigate}
+              onOpenReview={onOpenReview}
+            />
+          )}
         </>
       )}
 
@@ -475,7 +588,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
 
       {selected ? (
         <>
-          <section className="panel opening-selected-head">
+          <section className="opening-selected-head">
             <div>
               <button className="ghost compact" onClick={() => { trainerRequest.current?.abort(); setSelected(null); resetLesson(); }}>← Opening library</button>
               <span className="eyebrow">{selected.builtIn ? `Guided course · ${selected.variation}` : `Lichess study · ${selected.lichessStudyName}`}</span>
@@ -503,25 +616,26 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
           {trainerMode === 'learn' ? (
             <>
               {/* Image 8 Guided Opening Lesson Layout */}
-              <section className="panel opening-v2-lesson" data-testid="opening-guided-lesson">
+              <section className="opening-v2-lesson" data-testid="opening-guided-lesson">
                 <div className="opening-v2-lesson-grid">
-                  <div
-                    ref={learnBoardRef}
-                    className="opening-study-board"
-                    data-testid="opening-board-focus"
-                    tabIndex={0}
-                    role="group"
-                    aria-label="Opening study board. Use Left and Right arrow keys to step through moves."
-                    onClick={(event) => event.currentTarget.focus()}
-                  >
-                    <Board
-                      fen={currentFen}
-                      orientation={selected.preferredColor === 'b' ? 'b' : 'w'}
-                      bestMove={learnArrowUci}
-                      arrowNavigation
-                      keyboardTabIndex={-1}
-                    />
-                  </div>
+                  <BoardFrame className="opening-study-board">
+                    <div
+                      ref={learnBoardRef}
+                      data-testid="opening-board-focus"
+                      tabIndex={0}
+                      role="group"
+                      aria-label="Opening study board. Use Left and Right arrow keys to step through moves."
+                      onClick={(event) => event.currentTarget.focus()}
+                    >
+                      <Board
+                        fen={currentFen}
+                        orientation={selected.preferredColor === 'b' ? 'b' : 'w'}
+                        bestMove={learnArrowUci}
+                        arrowNavigation
+                        keyboardTabIndex={-1}
+                      />
+                    </div>
+                  </BoardFrame>
 
                   <div className="opening-v2-coach-col" ref={learnControlsRef}>
                     <div className="opening-v2-move-kicker" data-testid="opening-move-kicker">
@@ -595,7 +709,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
               <OpeningExplorerPanel key={`explorer-${selected.id}-${clampedStep}`} fen={currentFen} onMoveSelected={(uci) => setExplorerMove(uci ? { fen: currentFen, uci } : null)} />
             </>
           ) : (
-            <section className="panel opening-practice-panel">
+            <section className="opening-practice-panel">
               {!practiceStarted && !sessionComplete && (
                 <>
                   <div className="opening-practice-intro">
@@ -617,14 +731,16 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
                       <span>{studentColor === 'w' ? 'White' : 'Black'} to move · {selected.name}</span>
                       <span>{step + 1} / {selected.moves.length}</span>
                     </div>
-                    <Board
-                      fen={lessonFen}
-                      orientation={studentColor === 'b' ? 'b' : 'w'}
-                      resetKey={boardRevision}
-                      timelineMove={timeline}
-                      bestMove={practiceFeedback === 'revealed' ? currentMove.uci : null}
-                      onMove={practiceFeedback ? undefined : answerOpeningMove}
-                    />
+                    <BoardFrame>
+                      <Board
+                        fen={lessonFen}
+                        orientation={studentColor === 'b' ? 'b' : 'w'}
+                        resetKey={boardRevision}
+                        timelineMove={timeline}
+                        bestMove={practiceFeedback === 'revealed' ? currentMove.uci : null}
+                        onMove={practiceFeedback ? undefined : answerOpeningMove}
+                      />
+                    </BoardFrame>
                   </div>
                   <div className="opening-study-copy">
                     <span className="eyebrow">{dueMode ? `Spaced review · stage ${dueForCurrent?.stage || 0}` : 'Recall before you reveal'}</span>
@@ -683,17 +799,36 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
             </section>
           )}
 
-          {!selected.builtIn && (
-            <section className="panel opening-video-shelf">
-              <div><span className="eyebrow">Video lesson · {selected.name}</span><h3>Watch this opening</h3><p>Video links are saved locally for this study chapter.</p></div>
-              {youtubeVideoId(selected.videoUrl) ? <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeVideoId(selected.videoUrl)}?rel=0`} title={`${selected.name} opening video`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <a className="secondary compact" href={youtubeSearchUrl(selected.name)} target="_blank" rel="noopener noreferrer">Find a video for {selected.name} on YouTube ↗</a>}
-              <div className="opening-video-editor"><label htmlFor="opening-video-url">YouTube video URL</label><div><input id="opening-video-url" type="url" value={videoUrl} onChange={(event) => { setVideoUrl(event.target.value); setVideoError(''); }} placeholder="https://www.youtube.com/watch?v=…" /><button className="secondary compact" type="button" onClick={saveOpeningVideo}>Save video</button></div>{videoError && <small role="alert">{videoError}</small>}</div>
-            </section>
-          )}
         </>
-      ) : openingsTab === 'courses' ? (
+      ) : openingsTab === 'trainer' ? (
         <>
-          {/* Built-in Guided Opening Courses (Image 8) */}
+          <ListudyTrainer
+            onDailyComplete={onDailyComplete}
+            onProgressChange={() => setListudyTick((value) => value + 1)}
+            startDueSignal={listudyStartSignal}
+          />
+          {ecoFilter && (
+            <div className="button-row" data-testid="openings-eco-filter" role="status">
+              <span>Showing opening courses for ECO {ecoFilter}</span>
+              <button type="button" className="ghost compact" onClick={() => { setEcoFilter(''); setQuery(''); }}>Show all openings</button>
+            </div>
+          )}
+          <FilterBar
+            className="opening-courses-filter"
+            searchId="opening-search"
+            searchLabel="Find a line to study"
+            searchPlaceholder="Search London, Italian, Caro-Kann…"
+            searchValue={query}
+            onSearchChange={setQuery}
+            actions={
+              <span className="occ-bento-card-meta">
+                {filteredCourses.length} course{filteredCourses.length === 1 ? '' : 's'}
+                {importedOpenings.length > 0 ? ` · ${filteredImportedOpenings.length} imported` : ''}
+              </span>
+            }
+          />
+
+          {/* Built-in Guided Opening Courses */}
           <section className="opening-courses-section" aria-label="Built-in guided opening courses">
             <div className="opening-section-heading">
               <div>
@@ -702,60 +837,63 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
               </div>
               <span>{filteredCourses.length} courses ready</span>
             </div>
-            <div className="opening-courses-grid">
-              {filteredCourses.map((course) => (
-                <article className="panel opening-course-card" key={course.id} data-testid={`opening-course-${course.id}`}>
-                  <div className="opening-course-head">
-                    <span className={`opening-side-tag is-${course.preferredColor}`}>
-                      {course.preferredColor === 'b' ? 'Black' : 'White'}
-                    </span>
-                    <span className="opening-course-moves">{course.moves.length} moves</span>
-                  </div>
-                  <h4>{course.name}</h4>
-                  <small className="opening-course-var">{course.variation}</small>
-                  <p>{course.tagline}</p>
-                  <div className="button-row">
-                    <button type="button" className="primary compact" onClick={() => openOpeningCourse(course)}>
-                      Learn plan →
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary compact"
-                      onClick={() => {
-                        setSelected(course);
-                        setStudentColor(course.preferredColor || 'w');
-                        setTrainerMode('practice');
-                        setPracticeStarted(false);
-                        setSessionComplete(false);
-                      }}
-                    >
-                      Recall drill
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {filteredCourses.length > 0 ? (
+              <div className="opening-courses-grid" data-sweep-exempt="orphan-bento">
+                {filteredCourses.map((course) => (
+                  <article className="panel opening-course-card" key={course.id} data-testid={`opening-course-${course.id}`}>
+                    <div className="opening-course-head">
+                      <span className={`opening-side-tag is-${course.preferredColor}`}>
+                        {course.preferredColor === 'b' ? 'Black' : 'White'}
+                      </span>
+                      <span className="opening-course-moves">{course.moves.length} moves</span>
+                    </div>
+                    <h4>{course.name}</h4>
+                    <small className="opening-course-var">{course.variation}</small>
+                    <p>{course.tagline}</p>
+                    <div className="button-row">
+                      <button type="button" className="primary compact" onClick={() => openOpeningCourse(course)}>
+                        Learn plan →
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        onClick={() => {
+                          setSelected(course);
+                          setStudentColor(course.preferredColor || 'w');
+                          setTrainerMode('practice');
+                          setPracticeStarted(false);
+                          setSessionComplete(false);
+                        }}
+                      >
+                        Recall drill
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                compact
+                icon={BookOpen}
+                title="No matching courses"
+                description="Clear the search to see all courses."
+                actions={
+                  <button type="button" className="secondary compact" onClick={() => { setQuery(''); setEcoFilter(''); }}>
+                    Clear search
+                  </button>
+                }
+              />
+            )}
           </section>
 
           <OpeningDrillsPanel library={library} onDailyComplete={onDailyComplete} onOpenReview={onOpenReview} />
 
-          <section className="panel opening-library-tools">
-            <div className="opening-search">
-              <label htmlFor="opening-search">Find a line to study</label>
-              <input id="opening-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search London, Italian, Caro-Kann…" />
-            </div>
-            <div className="opening-progress-summary">
-              <div><strong>{dueCards.length}</strong><span>due now</span></div>
-              <div><strong>{learnedCount}</strong><span>moves learned</span></div>
-              <div><strong>{masteredCount}</strong><span>recalled 3+ times</span></div>
-              {dueCards.length > 0 && <button className="primary compact" onClick={startDueReviews}>Review due moves</button>}
-            </div>
-          </section>
-
-          <section className="panel lichess-study-panel">
-            <div className="opening-section-heading">
-              <div><span className="eyebrow">Lichess study library</span><h3>Import annotated Lichess studies</h3><p>Browse your own or another player’s public studies. Imported chapters and notes stay in this browser.</p></div>
-            </div>
+          <BentoCard
+            className="lichess-study-panel"
+            eyebrow="Lichess study library"
+            title="Import Lichess studies"
+          >
+            <p className="occ-page-shell-sub">Imported chapters stay in this browser.</p>
             <div className="lichess-study-controls"><label>Study author’s Lichess username<input value={studyUsername} onChange={(event) => setStudyUsername(event.target.value)} placeholder="e.g. DrNykterstein" /></label><button className="secondary compact" type="button" onClick={loadLichessStudies} disabled={studyLoading}>{studyLoading ? 'Loading studies…' : 'Browse studies'}</button><button className="primary compact" type="button" onClick={importAllStudies} disabled={!lichessStudies.length || Boolean(importingStudy)}>Import all listed studies</button></div>
             <div className="lichess-study-controls"><label>Public Lichess study URL or ID<input value={studyLink} onChange={(event) => setStudyLink(event.target.value)} placeholder="https://lichess.org/study/…" /></label><button className="secondary compact" type="button" onClick={importPublicStudy} disabled={Boolean(importingStudy)}>Import study URL</button></div>
             {studyError && <p className="error" role="alert">{studyError}</p>}
@@ -774,7 +912,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
                 })}
               </div>
             )}
-          </section>
+          </BentoCard>
 
           {importedOpenings.length > 0 && (
             <section className="opening-library-section">
@@ -798,6 +936,6 @@ export function OpeningsPage({ library, games = [], accountSync = null, onDailyC
           )}
         </>
       ) : null}
-    </div>
+    </HubPageLayout>
   );
 }

@@ -1,0 +1,125 @@
+/* Phase 2 layout fixes for /openings (trainer courses, weakness finder and the
+   opening dossier board/notes splits). Imported last in pages/openings.jsx. */
+
+/* ── Trainer: built-in guided courses (10 cards) ───────────────────────── */
+@media (min-width: 1360px) {
+  .occ .opening-courses-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1359px) {
+  .occ .opening-courses-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+  .occ .opening-courses-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Play vs Book (Elite Opening Play) ─────────────────────────────────── */
+.occ .occ-elite-opening-play {
+  padding: 10px 12px;
+  gap: 6px;
+}
+
+.occ .occ-elite-opening-play .occ-drill-head-top {
+  gap: 6px;
+}
+
+.occ .occ-elite-opening-play .occ-drill-head-top h3 {
+  margin: 0 0 2px;
+}
+
+.occ .occ-elite-opening-play .occ-drill-head-top .occ-drill-sub {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .occ .occ-elite-opening-play .occ-drill-panel {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+
+/* ── Weakness finder ───────────────────────────────────────────────────── */
+.occ .occ-weakness-embedded .occ-two-col-grid {
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .occ .occ-weakness-embedded .occ-two-col-grid > [data-testid="owf-strengths-list"] {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .occ .occ-weakness-embedded .occ-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ .occ-weakness-embedded .occ-metric-grid > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Opening dossier: board/notes splits ───────────────────────────────── */
+.og-games-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.og-games-layout .og-game-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 1359px) {
+  .og-games-layout .og-game-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .og-games-layout .og-game-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 861px) {
+  .og-board-row {
+    align-items: stretch;
+  }
+
+  .og-board-row > .og-board-column:last-child,
+  .og-board-row > .og-strategy-side {
+    align-self: stretch;
+    justify-content: center;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg, 12px);
+    background: var(--card);
+  }
+
+  .og-board-row > .og-board-column:last-child .og-btn-row {
+    margin-top: auto;
+  }
+
+  .og-strategy-side {
+    gap: 10px;
+  }
+
+  .og-strategy-legend {
+    gap: 8px;
+  }
+
+  .og-strategy-legend li {
+    padding: 9px 11px;
+  }
+}

@@ -1,12 +1,8 @@
 /* --------------------------------------------------------- type + width pass
    Workspace pages share one 1280px container and the same 52px gutter at large
    sizes. Review keeps its own full-bleed workspace: its board and side rail are
-   a different layout, and it already owns a 1280px summary width. */
-
-:root {
-  --occ-content-max: 1280px;
-  --occ-page-gutter: clamp(22px, 4vw, 52px);
-}
+   a different layout, and it already owns a 1280px summary width.
+   Layout width tokens (--occ-content-max, --occ-page-gutter) live in styles/tokens.css. */
 
 .occ.app-shell:not(.review-app) .page { max-width: var(--occ-content-max); }
 .dash {
@@ -102,7 +98,6 @@
 .occ.app-shell:not(.review-app) .page .dash-ghost,
 .occ.app-shell:not(.review-app) .settings-main .dash-ghost,
 .occ.app-shell:not(.review-app) .page .opening-source-links a,
-.occ.app-shell:not(.review-app) .page .opening-video-card > a,
 .occ.app-shell:not(.review-app) .page .opening-selected-head p a,
 .occ.app-shell:not(.review-app) .page .imported-opening-card .button-row a,
 .occ.app-shell:not(.review-app) .page .opening-card .button-row a,
@@ -196,7 +191,6 @@
 .occ.app-shell:not(.review-app) .import-profile-controls label,
 .occ.app-shell:not(.review-app) .coach-game-select,
 .occ.app-shell:not(.review-app) .lichess-study-controls label,
-.occ.app-shell:not(.review-app) .opening-video-editor label,
 .occ.app-shell:not(.review-app) .board-appearance-custom label {
   font-size: 14px;
 }

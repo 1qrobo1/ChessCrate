@@ -135,11 +135,11 @@ export function PWAInstallTip() {
         </aside>
       )}
       {showChromiumInstall && (
-        <aside className="occ-pwa-tip" role="note" aria-label="Install ChessCoach app" data-testid="pwa-install-prompt">
+        <aside className="occ-pwa-tip" role="note" aria-label="Install ChessCrate app" data-testid="pwa-install-prompt">
           <span className="occ-pwa-tip-icon" aria-hidden="true">
             <Download size={15} />
           </span>
-          <span className="occ-pwa-tip-text">Install ChessCoach for instant standalone access.</span>
+          <span className="occ-pwa-tip-text">Install ChessCrate for instant standalone access.</span>
           <button type="button" className="occ-pwa-tip-action" onClick={triggerInstall}>
             Install
           </button>

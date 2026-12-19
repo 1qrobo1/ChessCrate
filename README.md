@@ -102,7 +102,7 @@ Optional, user-initiated exceptions are:
 
 - **Lichess Opening Explorer / study import:** requests go to `explorer.lichess.org` or `lichess.org` and include the configured Lichess token. Nothing is sent until you use those features.
 - **OpenCoach cloud provider:** only when enabled and you ask a question; the configured OpenAI-compatible endpoint receives the game/position details needed to answer. Ollama requests go to your configured local endpoint.
-- **YouTube:** an opening video embed or a link opens `youtube-nocookie.com` / `youtube.com`; nothing loads until you choose a video or follow the external link.
+- **YouTube:** curated lesson players mount a privacy-enhanced `www.youtube-nocookie.com` embed only after you click Play Lesson; "Open on YouTube" links open `www.youtube.com` in a new tab. Nothing loads before that click.
 - **In-app Beta Feedback (`POST /api/feedback`):** only sent when you explicitly submit the Feedback modal. Attaches lightweight diagnostics (route, viewport size, PWA mode, beta version) and includes the current game PGN only if you check the opt-in box. Forwarded server-side to `DISCORD_WEBHOOK_URL` when configured.
 
 ### Export, import, and clear account data

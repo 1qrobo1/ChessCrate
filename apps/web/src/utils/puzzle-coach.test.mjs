@@ -123,3 +123,27 @@ test('describePuzzleSolutionSummary builds a concrete multi-ply tactical summary
   assert.ok(summary.motifs.length >= 1);
   assert.match(summary.headline + ' ' + summary.detail, /Rd8#|mate/i);
 });
+
+test('describePuzzleWrongMove turns White-perspective refutation scores into player-friendly consequences', () => {
+  const fen = '4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1';
+  const chess = new Chess(fen);
+  const wrongMove = chess.move('Qc2');
+  const whiteBlunder = describePuzzleWrongMove({
+    prevFen: fen,
+    fenAfter: chess.fen(),
+    move: wrongMove,
+    refutation: { san: 'Ke7', bestMoveUci: 'e8e7', score: '-5.5' },
+    refutationLoading: false
+  });
+  assert.match(whiteBlunder.headline, /Ke7 \(drops 5\.5 pawns\)/i);
+  assert.doesNotMatch(whiteBlunder.headline + ' ' + whiteBlunder.detail, /centipawn|cp loss/i);
+
+  const whiteMate = describePuzzleWrongMove({
+    prevFen: fen,
+    fenAfter: chess.fen(),
+    move: wrongMove,
+    refutation: { san: 'Ke7', bestMoveUci: 'e8e7', score: '#M-3' },
+    refutationLoading: false
+  });
+  assert.match(whiteMate.headline, /allows mate in 3/i);
+});

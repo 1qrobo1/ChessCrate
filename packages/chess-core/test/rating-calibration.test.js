@@ -89,3 +89,20 @@ test('computeGameRating is monotonic in accuracy, respects outcome and clamps, a
     computeGameRating({ accuracy: 85, playerElo: 1200, opponentElo: 1200, result: '1-0', color: 'w', timeClass: 'rapid' })
   );
 });
+
+test('computeGameAccuracy downweights dead-lost filler moves via wPos and respects topMoveForce100=false', () => {
+  // Identical blunder in an equal position, followed by clean moves while either dead-lost (-800) or winning (+800)
+  const blunder = { color: 'w', uci: 'd2d4', classification: { beforeCp: 0, afterCp: -250, bestMoveUci: 'e2e4', type: 'blunder' } };
+  const deadLostFiller = { color: 'w', uci: 'a2a3', classification: { beforeCp: -800, afterCp: -800, bestMoveUci: 'a2a3', type: 'best' } };
+  const winningFiller = { color: 'w', uci: 'a2a3', classification: { beforeCp: 800, afterCp: 800, bestMoveUci: 'a2a3', type: 'best' } };
+
+  const lostAcc = computeGameAccuracy([blunder, deadLostFiller, deadLostFiller], 'w');
+  const wonAcc = computeGameAccuracy([blunder, winningFiller, winningFiller], 'w');
+  assert.ok(wonAcc > lostAcc, `Expected winning conversion moves (${wonAcc}) to outweigh dead-lost filler moves (${lostAcc})`);
+
+  // With topMoveForce100: false, a large eval drop on a top move is not blindly forced to 100
+  const horizonTopDrop = [
+    { color: 'w', uci: 'f4e5', classification: { beforeCp: -200, afterCp: -450, bestMoveUci: 'f4e5', type: 'best' } }
+  ];
+  assert.ok(computeGameAccuracy(horizonTopDrop, 'w') < 100);
+});

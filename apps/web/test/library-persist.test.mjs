@@ -246,6 +246,6 @@ test('falls back to localStorage with a warning when IndexedDB is unavailable', 
 
   const warning = await persistLibrary(library);
 
-  assert.equal(warning, 'IndexedDB is unavailable; reviews are using smaller browser storage and may reach its quota sooner.');
+  assert.equal(warning, 'Browser storage is unavailable; reviews are using smaller storage and may reach its quota sooner.');
   assert.deepEqual(JSON.parse(storage.getItem(LIBRARY_STORAGE_KEY)), library);
 });

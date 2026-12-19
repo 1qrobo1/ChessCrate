@@ -5,8 +5,21 @@ import {
   buildSparringPgn,
   computeMaterialBalance,
   computeTakebackState,
+  pickLegalFallbackMove,
   resolvePlayerColor
 } from './sparring-game.js';
+
+test('pickLegalFallbackMove returns a legal browser-only reply after 1.e4', () => {
+  const afterE4 = new Chess();
+  afterE4.move('e4');
+  const fallback = pickLegalFallbackMove(afterE4.fen());
+  assert.ok(fallback, 'Expected a fallback move');
+  assert.ok(fallback.from && fallback.to && fallback.uci);
+  const reply = afterE4.move({ from: fallback.from, to: fallback.to, ...(fallback.promotion ? { promotion: fallback.promotion } : {}) });
+  assert.ok(reply, 'Fallback move must be legal');
+  assert.equal(typeof fallback.san, 'string');
+  assert.equal(pickLegalFallbackMove('not-a-fen'), null);
+});
 
 test('resolvePlayerColor respects explicit sides and resolves random deterministically', () => {
   assert.equal(resolvePlayerColor('w', 5), 'w');

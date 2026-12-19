@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import {
   CHESSCOM_HISTORY_MONTHS, CHESSCOM_OLDER_HISTORY_MONTHS, RATING_CACHE_KEY,
   RATING_SYNC_TIMEOUT_MS, RATING_SETTINGS_KEY, RATING_TIME_CONTROLS, accountById, archiveCoverage,
@@ -150,8 +151,7 @@ function shouldFallbackFromChesscomProxy(error, signal) {
   if (error.status === 404 || error.status === 429) return false;
   if (error.nonJson) return true;
   const code = Number(error.status);
-  // 501 means this host has no rating route, so try Chess.com directly.
-  return code === 401 || code === 403 || code === 501;
+  return code === 401 || code === 403;
 }
 
 function monthKeyNow(now = Date.now()) {
@@ -171,8 +171,9 @@ export function resolveChesscomUrl(rawUrl, useProxy = false) {
   return rawUrl;
 }
 
-function shouldUseChesscomProxy(fetchImpl) {
-  return typeof window !== 'undefined' && fetchImpl === fetch;
+function shouldUseChesscomProxy(_fetchImpl) {
+  // Chess.com PubAPI supports CORS directly from the browser; never hit /api/rating/* in static PWA mode.
+  return false;
 }
 
 // Chess.com: stats first, then every needed monthly archive, newest first.
@@ -433,7 +434,7 @@ export function useAccountSync(progress) {
         if (!accountById(stateRef.current.settings, id)) return null;
         const failures = (status.failures || 0) + 1;
         const rateLimited = error.status === 429;
-        const fallback = error instanceof TypeError ? '' : error.message;
+        const fallback = error instanceof TypeError ? '' : friendlyErrorMessage(error?.message, '');
         const message = error.name === 'AbortError'
           ? `${provider.label} did not answer in time.`
           : ratingErrorMessage(account.provider, error.status, account.username, fallback);
@@ -520,6 +521,32 @@ export function useAccountSync(progress) {
     const account = makeAccount({ provider, username, label, tag });
     if (!account) return { ok: false, error: usernameError(username) || 'Choose a provider and username.' };
     if (accountById(stateRef.current.settings, account.id)) return { ok: false, error: 'That account is already connected.' };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, error: 'You appear to be offline. Check your connection and try again.' };
+    }
+    // Confirm the public username exists before saving it. A failed or offline
+    // add must never create a broken profile or rewrite the sidebar button.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RATING_SYNC_TIMEOUT_MS);
+    try {
+      if (account.provider === 'chesscom') {
+        await fetchJSON(`https://api.chess.com/pub/player/${encodeURIComponent(account.username.toLowerCase())}/stats`, controller.signal);
+      } else if (account.provider === 'lichess') {
+        await fetchJSON(`https://lichess.org/api/user/${encodeURIComponent(account.username.toLowerCase())}`, controller.signal);
+      } else {
+        return { ok: false, error: 'Choose a supported provider.' };
+      }
+    } catch (error) {
+      const providerLabel = providerById(account.provider)?.label || 'The provider';
+      const message = error?.name === 'AbortError'
+        ? `${providerLabel} did not answer in time. Check your connection and try again.`
+        : ratingErrorMessage(account.provider, error?.status, account.username, '');
+      return { ok: false, error: message };
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!mountedRef.current) return { ok: false, error: 'Could not connect that account. Please try again.' };
+    if (accountById(stateRef.current.settings, account.id)) return { ok: false, error: 'That account is already connected.' };
     const next = {
       ...stateRef.current.settings,
       accounts: [...stateRef.current.settings.accounts, account],
@@ -527,7 +554,7 @@ export function useAccountSync(progress) {
     };
     commitSettings(next);
     // Start the import immediately; the row status reports progress and the
-    // form does not have to stay busy while a first chess.com history loads.
+    // form does not have to stay busy while a first rating history loads.
     void enqueue(() => syncAccount(account.id, { force: true }));
     return { ok: true, account };
   }, [commitSettings, enqueue, syncAccount]);
@@ -637,7 +664,7 @@ export function useAccountSync(progress) {
           setStatus(id, { historyState: 'cancelled', historyError: '', historyProgress: null });
           return null;
         }
-        const fallback = error instanceof TypeError ? '' : error.message;
+        const fallback = error instanceof TypeError ? '' : friendlyErrorMessage(error?.message, '');
         const message = ratingErrorMessage(account.provider, error.status, account.username, fallback);
         setStatus(id, {
           historyState: 'error', historyError: message, historyProgress: null,

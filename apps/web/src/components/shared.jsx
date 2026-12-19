@@ -1,10 +1,21 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, FileText, Target } from 'lucide-react';
+import { ExternalLink, FileText, Target, Trash2 } from 'lucide-react';
+import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { fetchEngineHealth } from '../api/client.js';
 import { ENGINE_MODE_EVENT } from '../engine/stockfish-worker-pool.js';
 import { readInteractionPreferences } from '../state/appearance.js';
 import { EXTERNAL_LINK_BASE, IN_THE_MEANTIME_LINKS } from '../data/external-links.js';
-import { pgnKey } from '../state/library.js';
+import { normalizeLibraryEntry, pgnKey } from '../state/library.js';
+import { matchesLibrarySearch } from '../utils/library-search.js';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+import { formatSourceAttribution } from '../utils/player-copy.js';
+import {
+  EmptyState as OccEmptyState,
+  FilterBar,
+  HubPageLayout,
+  MetricTile,
+  RailSection
+} from './ui/Primitives.jsx';
 
 // One presentation contract for every page header: eyebrow, title, optional
 // description, and an optional right-hand summary/action block. Page-specific
@@ -116,7 +127,7 @@ async function pollEngineHealth() {
       warmingUp,
       error: lazyStart || warmingUp ? '' : engine.lastError || engine.lastProbeError || data.error || '',
       hint: runtime === 'browser-worker'
-        ? 'Stockfish WASM runs locally in your browser WebWorker.'
+        ? 'Stockfish 19 runs locally in your browser.'
         : lazyStart ? 'Stockfish starts on demand.' : warmingUp ? 'Stockfish is starting; this usually takes a few seconds.' : engine.hint || data.hint || '',
       path: engine.path || engine.name || '',
       workers: Number(engine.workers) || 0,
@@ -135,8 +146,8 @@ async function pollEngineHealth() {
         available: false,
         runtime: 'server',
         warmingUp: false,
-        error: error.message || 'The engine API is unreachable.',
-        hint: 'Start the local API and Stockfish, then reload this page.',
+        error: friendlyErrorMessage(error?.message, 'The local Stockfish engine could not start.'),
+        hint: 'Stockfish runs locally in your browser. Reload the page to try again.',
         path: '',
         workers: 0,
         readyWorkers: 0,
@@ -222,7 +233,7 @@ export function EngineStatus({ compact = false }) {
     ? [health.error, health.hint].filter(Boolean).join(' ')
     : state === 'online' && (busy || queued)
       ? `${health.busyWorkers} worker${health.busyWorkers === 1 ? '' : 's'} busy${queued ? `, ${health.queueLength} request${health.queueLength === 1 ? '' : 's'} queued` : ''}.`
-      : isBrowser ? (health.path || 'Stockfish WASM running off the main thread in a WebWorker.') : undefined;
+      : isBrowser ? (health.path || 'Stockfish 19 running locally in your browser.') : undefined;
   return compact
     ? <span className={`engine-online ${state}`} role="status" aria-live="polite" aria-label={label} title={title || label}><i />{label}</span>
     : <span className={`status engine-status ${state}`} role="status" aria-live="polite" aria-label={label} title={title || label}><i />{label}</span>;
@@ -238,16 +249,70 @@ export function NavGroup({ title, items, section, onSelect, disabled = false }) 
   </Fragment>)}</div>;
 }
 
-export function LibraryPage({ library, games = [], puzzleReviews = [], loading, loadError, limit = 50, onLimitChange, onOpen, onOpenGame, onDelete, onOpenPuzzleReview, onDeletePuzzleReview, onTrim }) {
+function librarySourceLabel(value) {
+  const id = String(value || '').trim().toLowerCase();
+  if (id === 'chesscom' || id === 'chess.com') return 'Chess.com';
+  if (id === 'lichess' || id === 'lichess.org') return 'Lichess';
+  if (id === 'analysis') return 'Analysis';
+  if (id === 'custom') return 'Custom';
+  if (id === 'demo') return 'Demo';
+  return 'PGN';
+}
+
+function libraryGameSource(game) {
+  const provider = String(game?.provider || '').trim().toLowerCase();
+  if (provider === 'pgn') return 'Local PGN';
+  if (provider === 'analysis') return 'From Analysis';
+  if (provider === 'custom') return `Custom${game?.username ? ` · ${game.username}` : ''}`;
+  if (provider === 'demo') return `Demo${game?.username ? ` · ${game.username}` : ''}`;
+  return `${game?.providerName || game?.provider || 'Imported'}${game?.username ? ` · ${game.username}` : ''}`;
+}
+
+export function LibraryPage({ library = [], games = [], puzzleReviews = [], loading, loadError, limit = 50, onLimitChange, onOpen, onOpenGame, onOpenReview, onDelete, onRemoveGame = null, onOpenInAnalysis = null, onOpenGameInAnalysis = null, onPracticeReview = null, onOpenPuzzleReview, onDeletePuzzleReview, onTrim }) {
+  const safeLibrary = useMemo(
+    () => (Array.isArray(library) ? library : []).map(normalizeLibraryEntry).filter((item) => item?.review && Array.isArray(item.review.records)),
+    [library]
+  );
+  const safeGames = Array.isArray(games) ? games.filter(Boolean) : [];
+  const gameBySource = useMemo(() => {
+    const map = new Map();
+    for (const game of safeGames) {
+      if (game?.sourceKey) map.set(game.sourceKey, game);
+      if (game?.key) map.set(game.key, game);
+      if (game?.pgn) {
+        try {
+          const key = pgnKey(game.pgn);
+          if (key && !map.has(key)) map.set(key, game);
+        } catch (_error) { /* Ignore malformed PGNs in the lookup map. */ }
+      }
+    }
+    return map;
+  }, [safeGames]);
+  const gameForReviewItem = (item) => {
+    if (!item) return null;
+    if (item.sourceKey && gameBySource.has(item.sourceKey)) return gameBySource.get(item.sourceKey);
+    if (item.review?.pgn) {
+      try {
+        const key = pgnKey(item.review.pgn);
+        if (key && gameBySource.has(key)) return gameBySource.get(key);
+      } catch (_error) { /* Ignore malformed saved PGNs. */ }
+    }
+    return null;
+  };
+  const safePuzzles = Array.isArray(puzzleReviews) ? puzzleReviews.filter(Boolean) : [];
   const [confirmTrim, setConfirmTrim] = useState(false);
-  const excess = limit > 0 ? Math.max(0, library.length - limit) : 0;
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [filterTab, setFilterTab] = useState('all'); // 'all' | 'reviewed' | 'unreviewed' | 'puzzles'
+  const [query, setQuery] = useState('');
+  const excess = limit > 0 ? Math.max(0, safeLibrary.length - limit) : 0;
   useEffect(() => { if (excess === 0) setConfirmTrim(false); }, [excess]);
+  useEffect(() => { setPendingDelete(null); }, [query, filterTab, safeLibrary.length, safeGames.length]);
   // Games imported from Chess.com, Lichess or a PGN live in their own store.
   // Join them to saved reviews by the normalized PGN key so every game appears
   // here at most once, whether it has been reviewed or not.
   const savedBySource = useMemo(() => {
     const map = new Map();
-    for (const item of library) {
+    for (const item of safeLibrary) {
       if (item?.sourceKey) {
         map.set(item.sourceKey, item);
       } else {
@@ -256,47 +321,359 @@ export function LibraryPage({ library, games = [], puzzleReviews = [], loading, 
       }
     }
     return map;
-  }, [library]);
+  }, [safeLibrary]);
   const unreviewedGames = useMemo(
-    () => games.filter((game) => !game?.sourceKey || !savedBySource.has(game.sourceKey)),
-    [games, savedBySource]
+    () => safeGames.filter((game) => !game?.sourceKey || !savedBySource.has(game.sourceKey)),
+    [safeGames, savedBySource]
   );
-  return <div className="page"><section className="hero"><div><span className="eyebrow">Local collection</span><h1>Your game library.</h1><p>Every game you add appears here, reviewed or not. Games and reviews stay in this browser only; nothing is uploaded unless you submit a PGN for engine analysis.</p></div><FileText size={40} /></section>
-    <section className="panel library-controls" aria-label="Library storage limit"><label className="library-limit-control">Library target<input type="number" min="0" max="500" value={limit} onChange={(event) => onLimitChange?.(event.target.value)} /><small>{limit === 0 ? 'Unlimited reviews' : `${library.length} of ${limit} reviews saved`} · {unreviewedGames.length} game{unreviewedGames.length === 1 ? '' : 's'} not reviewed · 0 means unlimited</small></label>{excess > 0 && <div className="library-limit-warning" role="status"><strong>{excess} review{excess === 1 ? '' : 's'} over the {limit}-review target.</strong><span>{confirmTrim ? `Remove the ${excess} oldest review${excess === 1 ? '' : 's'}? This cannot be undone.` : 'Nothing has been removed. Raise or remove the target, or delete older reviews yourself.'}</span>{confirmTrim ? <div className="button-row"><button className="primary compact" type="button" onClick={() => { setConfirmTrim(false); onTrim?.(); }}>Confirm remove {excess}</button><button className="ghost compact" type="button" onClick={() => setConfirmTrim(false)}>Cancel</button></div> : <button className="secondary compact" type="button" onClick={() => setConfirmTrim(true)}>Remove oldest {excess}</button>}</div>}</section>
-    <section className="panel library-list" aria-label={`${library.length} reviewed games and ${unreviewedGames.length} unreviewed games`}>{library.length === 0 && unreviewedGames.length === 0 ? loading ? <div className="empty-state" role="status">Restoring saved reviews from this browser…</div> : loadError ? <div className="empty-state"><p>Saved reviews could not be restored.</p><small>{loadError}</small></div> : <div className="empty-state">No saved reviews yet. Add or review a game from Game review to fill your library.</div> : <>{library.map((item) => {
-      const headers = item?.review?.headers || {};
-      const userLower = String(item?.username || '').trim().toLowerCase();
-      const whiteAcc = item?.review?.summaries?.w?.accuracy;
-      const blackAcc = item?.review?.summaries?.b?.accuracy;
-      const accuracyLabel = userLower && String(headers.Black || '').trim().toLowerCase() === userLower && blackAcc !== undefined
-        ? `${blackAcc}% accuracy (Black)`
-        : userLower && String(headers.White || '').trim().toLowerCase() === userLower && whiteAcc !== undefined
-          ? `${whiteAcc}% accuracy (White)`
-          : (whiteAcc !== undefined && blackAcc !== undefined ? `${whiteAcc}% / ${blackAcc}% accuracy` : `${whiteAcc ?? '—'}% White accuracy`);
-      return <div className="library-row" key={item.id}><div><strong>{item.title}</strong><span>{item.review.records.length} plies · {accuracyLabel}{item.importSource ? ` · ${item.importSource === 'chesscom' ? 'Chess.com' : 'Lichess'} · ${item.username}` : ''}</span></div><div className="button-row"><button className="secondary compact" onClick={() => onOpen(item)}>Open</button><button className="ghost compact" onClick={() => onDelete(item.id)}>Delete</button></div></div>;
-    })}{unreviewedGames.map((game) => <div className="library-row library-game-row" key={game.key} data-testid="library-unreviewed-game"><div><strong>{game.white || 'White'} vs {game.black || 'Black'}</strong><span>{game.moveNumber} move{game.moveNumber === 1 ? '' : 's'} · {game.timeControlLabel} · {game.dateLabel} · {game.opening} · {game.provider === 'pgn' ? 'Local PGN' : `${game.providerName}${game.username ? ` · ${game.username}` : ''}`} · Not reviewed</span></div><div className="button-row"><button className="secondary compact" onClick={() => onOpenGame?.(game)}>Open</button></div></div>)}</>}</section>
-    <section className="panel library-list puzzle-review-library" data-testid="puzzle-review-library">
-      <div className="panel-title"><Target size={16} /> Puzzle reviews</div>
-      {puzzleReviews.length === 0
-        ? <div className="empty-state"><p>Completed puzzles are saved here with their full solution line, hints, time, and result. Analyse this position opens the saved review.</p></div>
-        : puzzleReviews.map((item) => <div className="library-row puzzle-review-row" key={item.id} data-testid="puzzle-review-row">
-          <div>
-            <strong>{item.title}</strong>
-            <span>{item.solved ? 'Solved' : 'Failed'} · {item.hintsUsed || 0} hint{(item.hintsUsed || 0) === 1 ? '' : 's'} · {Math.floor((item.seconds || 0) / 60)}:{String((item.seconds || 0) % 60).padStart(2, '0')} · {item.solutionSan?.length || 0} plies</span>
-            <small>{item.source}</small>
-            {item.solutionSan?.length ? <code className="puzzle-review-line">{item.solutionSan.join(' ')}</code> : null}
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredLibrary = useMemo(() => {
+    if (!normalizedQuery) return safeLibrary;
+    return safeLibrary.filter((item) => {
+      if (matchesLibrarySearch(item, normalizedQuery, 'review')) return true;
+      const matchedGame = gameForReviewItem(item);
+      return matchedGame ? matchesLibrarySearch(matchedGame, normalizedQuery, 'game') : false;
+    });
+  }, [safeLibrary, normalizedQuery, gameBySource]);
+
+  const filteredUnreviewed = useMemo(() => {
+    if (!normalizedQuery) return unreviewedGames;
+    return unreviewedGames.filter((game) => matchesLibrarySearch(game, normalizedQuery, 'game'));
+  }, [unreviewedGames, normalizedQuery]);
+
+  const filteredPuzzles = useMemo(() => {
+    if (!normalizedQuery) return safePuzzles;
+    return safePuzzles.filter((item) => matchesLibrarySearch(item, normalizedQuery, 'puzzle'));
+  }, [safePuzzles, normalizedQuery]);
+
+  const filterSegments = [
+    { id: 'all', label: `All (${safeLibrary.length + unreviewedGames.length})`, testId: 'library-filter-all' },
+    { id: 'reviewed', label: `Reviewed (${safeLibrary.length})`, testId: 'library-filter-reviewed' },
+    { id: 'unreviewed', label: `Unreviewed (${unreviewedGames.length})`, testId: 'library-filter-unreviewed' },
+    { id: 'puzzles', label: `Puzzles (${safePuzzles.length})`, testId: 'library-filter-puzzles' }
+  ];
+
+  const showGamesSection = filterTab !== 'puzzles';
+  const showReviewed = filterTab === 'all' || filterTab === 'reviewed';
+  const showUnreviewed = filterTab === 'all' || filterTab === 'unreviewed';
+  const showPuzzlesSection = filterTab === 'all' || filterTab === 'puzzles';
+  const visibleGameCount = (showReviewed ? filteredLibrary.length : 0) + (showUnreviewed ? filteredUnreviewed.length : 0);
+  const hasActiveFilter = filterTab !== 'all' || Boolean(normalizedQuery);
+
+  return (
+    <HubPageLayout
+      className="library-page"
+      testId="library-page"
+      eyebrow="Local collection"
+      title="Library"
+      actions={
+        <div className="occ-metric-grid">
+          <MetricTile inset label="Reviewed" value={safeLibrary.length} />
+          <MetricTile inset label="Unreviewed" value={unreviewedGames.length} />
+          <MetricTile inset label="Puzzles" value={safePuzzles.length} />
+        </div>
+      }
+    >
+      <FilterBar
+        segments={filterSegments}
+        activeSegment={filterTab}
+        onSegmentChange={setFilterTab}
+        segmentLabel="Filter library items"
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search players, openings, or puzzles…"
+        searchTestId="library-search"
+      />
+
+      <RailSection divided className="library-controls" title="Storage target">
+        <label className="library-limit-control">
+          Library target
+          <input type="number" min="0" max="500" value={limit} onChange={(event) => onLimitChange?.(event.target.value)} />
+          <small>{limit === 0 ? 'Unlimited reviews' : `${safeLibrary.length} of ${limit} reviews saved`} · {unreviewedGames.length} game{unreviewedGames.length === 1 ? '' : 's'} not reviewed · 0 means unlimited</small>
+        </label>
+        {excess > 0 && (
+          <div className="library-limit-warning" role="status">
+            <strong>{excess} review{excess === 1 ? '' : 's'} over the {limit}-review target.</strong>
+            <span>{confirmTrim ? `Remove the ${excess} oldest review${excess === 1 ? '' : 's'}? This cannot be undone.` : 'Nothing has been removed. Raise or remove the target, or delete older reviews yourself.'}</span>
+            {confirmTrim ? (
+              <div className="button-row">
+                <button className="primary compact" type="button" onClick={() => { setConfirmTrim(false); onTrim?.(); }}>Confirm remove {excess}</button>
+                <button className="ghost compact" type="button" onClick={() => setConfirmTrim(false)}>Cancel</button>
+              </div>
+            ) : (
+              <button className="secondary compact" type="button" onClick={() => setConfirmTrim(true)}>Remove oldest {excess}</button>
+            )}
           </div>
-          <div className="button-row"><button className="secondary compact" onClick={() => onOpenPuzzleReview?.(item)}>Analyse</button><button className="ghost compact" onClick={() => onDeletePuzzleReview?.(item.id)}>Delete</button></div>
-        </div>)}
-    </section></div>;
+        )}
+      </RailSection>
+
+      {showGamesSection && (
+        <RailSection
+          divided
+          className="library-list"
+          title="Games & reviews"
+          meta={`${visibleGameCount} shown`}
+        >
+          {safeLibrary.length === 0 && unreviewedGames.length === 0 ? (
+            loading ? (
+              <OccEmptyState icon={<FileText size={20} aria-hidden="true" />} title="Restoring saved reviews" description="Restoring saved reviews from this browser…" />
+            ) : loadError ? (
+              <OccEmptyState icon={<FileText size={20} aria-hidden="true" />} title="Saved reviews could not be restored" description={friendlyErrorMessage(loadError, 'Saved reviews could not be restored from this browser. Export a backup or try reloading.')} />
+            ) : (
+              <OccEmptyState icon={<FileText size={20} aria-hidden="true" />} title="No saved reviews yet" description="Review a game to fill your library." action={onOpenReview ? <button type="button" className="primary compact" onClick={onOpenReview}>Open Game Review</button> : null} />
+            )
+          ) : visibleGameCount === 0 ? (
+            <OccEmptyState
+              icon={<FileText size={20} aria-hidden="true" />}
+              title="No matching games"
+              description="Clear the search or filter to see all games."
+              action={hasActiveFilter ? (
+                <button type="button" className="secondary compact" onClick={() => { setFilterTab('all'); setQuery(''); }}>
+                  Clear filters
+                </button>
+              ) : null}
+            />
+          ) : (
+            <>
+              {showReviewed && filteredLibrary.map((item, idx) => {
+                const rowKey = String(item?.id ?? item?.sourceKey ?? `lib-${idx}`);
+                const confirmingReview = pendingDelete?.kind === 'review' && pendingDelete.key === rowKey;
+                const matchedGame = gameForReviewItem(item);
+                const headers = item?.review?.headers || {};
+                const records = Array.isArray(item?.review?.records) ? item.review.records : [];
+                const hasReview = records.length > 0;
+                const plyCount = records.length || Number(item?.plyCount || item?.moveCount || matchedGame?.moveCount || 0);
+                const whiteName = String(headers.White || item?.white || matchedGame?.white || '').trim();
+                const blackName = String(headers.Black || item?.black || matchedGame?.black || '').trim();
+                const rawTitle = String(item?.title || '').trim();
+                const title = rawTitle && rawTitle !== 'White vs Black'
+                  ? rawTitle
+                  : (whiteName && blackName ? `${whiteName} vs ${blackName}` : (matchedGame?.title || 'Saved game'));
+                const userLower = String(item?.username || '').trim().toLowerCase();
+                const whiteAcc = item?.review?.summaries?.w?.accuracy;
+                const blackAcc = item?.review?.summaries?.b?.accuracy;
+                const hasWhiteAcc = whiteAcc !== undefined && whiteAcc !== null && whiteAcc !== '';
+                const hasBlackAcc = blackAcc !== undefined && blackAcc !== null && blackAcc !== '';
+                const accuracyLabel = !hasReview
+                  ? 'Pending review'
+                  : userLower && blackName.toLowerCase() === userLower && hasBlackAcc
+                    ? `${blackAcc}% accuracy (Black)`
+                    : userLower && whiteName.toLowerCase() === userLower && hasWhiteAcc
+                      ? `${whiteAcc}% accuracy (White)`
+                      : (hasWhiteAcc && hasBlackAcc ? `${whiteAcc}% / ${blackAcc}% accuracy` : 'Review saved');
+                const metaParts = [];
+                if (plyCount > 0) metaParts.push(`${plyCount} plies`);
+                metaParts.push(accuracyLabel);
+                const sourceLabel = item?.importSource
+                  ? ` · ${librarySourceLabel(item.importSource)}${item?.username ? ` · ${item.username}` : ''}`
+                  : '';
+                const sourcePlatform = ['chesscom', 'lichess'].includes(String(item?.importSource || '').toLowerCase())
+                  ? String(item.importSource).toLowerCase()
+                  : null;
+                const canOpen = hasReview || Boolean(matchedGame) || Boolean(item?.pgn);
+                const canAnalyse = hasReview ? Boolean(item?.review?.pgn || records.length) : Boolean(item?.pgn || matchedGame?.pgn);
+                return (
+                  <div className="library-row" key={item?.id || `lib-${idx}`}>
+                    <div>
+                      <strong className={sourcePlatform ? 'with-icon' : undefined}>
+                        {sourcePlatform && <PlatformIcon platform={sourcePlatform} size={15} decorative />}
+                        {title}
+                      </strong>
+                      <span>{metaParts.join(' · ')}{sourceLabel}</span>
+                    </div>
+                    <div className="button-row library-row-actions">
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        data-testid="library-open-review"
+                        disabled={!canOpen}
+                        title={hasReview ? 'Open this saved review' : 'Open this game in Game Review'}
+                        onClick={() => {
+                          if (hasReview) onOpen?.(item);
+                          else if (matchedGame) onOpenGame?.(matchedGame);
+                          else onOpenGame?.(item);
+                        }}
+                      >
+                        Open
+                      </button>
+                      {hasReview && onPracticeReview && (
+                        <button
+                          type="button"
+                          className="secondary compact"
+                          data-testid="library-practice-mistakes"
+                          title="Practice the mistakes from this game"
+                          onClick={() => onPracticeReview(item)}
+                        >
+                          Practice Mistakes
+                        </button>
+                      )}
+                      {onOpenInAnalysis && canAnalyse && (
+                        <button
+                          type="button"
+                          className="secondary compact"
+                          data-testid="library-open-analysis"
+                          title="Open this game on the Analysis board"
+                          onClick={() => (hasReview ? onOpenInAnalysis(item) : onOpenGameInAnalysis?.(matchedGame || item))}
+                        >
+                          Open in Analysis
+                        </button>
+                      )}
+                      {confirmingReview ? (
+                        <>
+                          <span className="library-confirm-label">Remove this saved review and game?</span>
+                          <button
+                            type="button"
+                            className="primary compact"
+                            data-testid="library-confirm-remove-review"
+                            onClick={() => {
+                              setPendingDelete(null);
+                              if (item?.id !== undefined && item?.id !== null) onDelete?.(item.id);
+                              else onRemoveGame?.(item);
+                            }}
+                          >
+                            Yes, remove
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost compact"
+                            data-testid="library-cancel-remove-review"
+                            onClick={() => setPendingDelete(null)}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ghost compact"
+                          data-testid="library-remove-review"
+                          title="Remove this review and game from the library"
+                          onClick={() => setPendingDelete({ kind: 'review', key: rowKey })}
+                        >
+                          <Trash2 size={14} aria-hidden="true" /> Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {showUnreviewed && filteredUnreviewed.map((game, idx) => {
+                const rowKey = String(game?.key ?? game?.sourceKey ?? game?.id ?? `game-${idx}`);
+                const confirmingGame = pendingDelete?.kind === 'game' && pendingDelete.key === rowKey;
+                const platform = ['chesscom', 'lichess'].includes(String(game?.provider || '').toLowerCase())
+                  ? String(game.provider).toLowerCase()
+                  : null;
+                return (
+                  <div className="library-row library-game-row" key={game?.key || game?.id || `game-${idx}`} data-testid="library-unreviewed-game">
+                    <div>
+                      <strong className={platform ? 'with-icon' : undefined}>
+                        {platform && <PlatformIcon platform={platform} size={15} decorative />}
+                        {game?.white || 'White'} vs {game?.black || 'Black'}
+                      </strong>
+                      <span>{game?.moveNumber ?? 0} move{(game?.moveNumber ?? 0) === 1 ? '' : 's'} · {game?.timeControlLabel || 'Standard'} · {game?.dateLabel || 'Recent'} · {game?.opening || 'Opening'} · {libraryGameSource(game)} · Not reviewed</span>
+                    </div>
+                    <div className="button-row library-row-actions">
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        data-testid="library-open-game-review"
+                        title="Open this game in Game Review"
+                        onClick={() => onOpenGame?.(game)}
+                      >
+                        Open
+                      </button>
+                      {onOpenGameInAnalysis && (
+                        <button
+                          type="button"
+                          className="secondary compact"
+                          data-testid="library-game-open-analysis"
+                          title="Open this game on the Analysis board"
+                          onClick={() => onOpenGameInAnalysis(game)}
+                        >
+                          Open in Analysis
+                        </button>
+                      )}
+                      {onRemoveGame && (confirmingGame ? (
+                        <>
+                          <span className="library-confirm-label">Remove this game?</span>
+                          <button
+                            type="button"
+                            className="primary compact"
+                            data-testid="library-confirm-remove-game"
+                            onClick={() => { setPendingDelete(null); onRemoveGame(game); }}
+                          >
+                            Yes, remove
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost compact"
+                            data-testid="library-cancel-remove-game"
+                            onClick={() => setPendingDelete(null)}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ghost compact"
+                          data-testid="library-remove-game"
+                          title="Remove this game from the library"
+                          onClick={() => setPendingDelete({ kind: 'game', key: rowKey })}
+                        >
+                          <Trash2 size={14} aria-hidden="true" /> Remove
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </RailSection>
+      )}
+
+      {showPuzzlesSection && (
+        <RailSection
+          divided
+          className="library-list puzzle-review-library"
+          testId="puzzle-review-library"
+          title="Puzzle reviews"
+          meta={`${filteredPuzzles.length} saved`}
+        >
+          {filteredPuzzles.length === 0 ? (
+            <OccEmptyState
+              icon={<Target size={20} aria-hidden="true" />}
+              title={puzzleReviews.length === 0 ? 'No puzzle reviews saved yet' : 'No matching puzzle reviews'}
+              description={puzzleReviews.length === 0
+                ? 'Completed puzzles are saved here.'
+                : 'Clear the search to see all puzzle reviews.'}
+              action={puzzleReviews.length > 0 && hasActiveFilter ? (
+                <button type="button" className="secondary compact" onClick={() => { setFilterTab('all'); setQuery(''); }}>
+                  Clear filters
+                </button>
+              ) : null}
+            />
+          ) : (
+            filteredPuzzles.map((item) => (
+              <div className="library-row puzzle-review-row" key={item.id} data-testid="puzzle-review-row">
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>{item.solved ? 'Solved' : 'Failed'} · {item.hintsUsed || 0} hint{(item.hintsUsed || 0) === 1 ? '' : 's'} · {Math.floor((item.seconds || 0) / 60)}:{String((item.seconds || 0) % 60).padStart(2, '0')} · {item.solutionSan?.length || 0} plies</span>
+                  <small>{formatSourceAttribution(item).label}</small>
+                  {item.solutionSan?.length ? <code className="puzzle-review-line">{item.solutionSan.join(' ')}</code> : null}
+                </div>
+                <div className="button-row">
+                  <button className="secondary compact" onClick={() => onOpenPuzzleReview?.(item)}>Analyse</button>
+                  <button className="ghost compact" onClick={() => onDeletePuzzleReview?.(item.id)}>Delete</button>
+                </div>
+              </div>
+            ))
+          )}
+        </RailSection>
+      )}
+    </HubPageLayout>
+  );
 }
 
-export function TrainingPage({ library, onReview }) {
-  const candidates = library.flatMap((item) => (item.review.records || []).filter((record) => ['blunder', 'mistake', 'miss'].includes(record.classification?.type)).map((record) => ({ ...record, title: item.title })));
-  return <div className="page"><section className="hero"><div><span className="eyebrow">Practice queue</span><h1>Turn errors into habits.</h1><p>Critical moves from saved reviews become focused positions for Retry Blunders practice.</p><button className="primary" onClick={onReview}>Open latest review</button></div><Target size={40} /></section>
-    <section className="panel"><div className="panel-title"><Target size={18} /> Training candidates</div>{candidates.length === 0 ? <div className="empty-state">Save a review containing mistakes or blunders to build this queue.</div> : <div className="move-list">{candidates.map((record, index) => <div className="move-row" key={`${record.title}-${record.ply}-${index}`}><span>{record.moveNumber}{record.color === 'w' ? '.' : '...'}</span><strong>{record.san}</strong><span className={`label ${record.classification.type}`}>{record.classification.type}</span><span>{record.title}</span></div>)}</div>}</section></div>;
-}
-
-export function FeaturePage({ title, description, icon: Icon, emptyTitle, emptyDescription, actionLabel, onAction }) {
-  return <div className="page"><section className="hero"><div><span className="eyebrow">OpenCoach workspace</span><h2>{title}.</h2><p>{description}</p></div><Icon size={40} /></section><section className="panel empty-state feature-empty"><span className="feature-empty-icon" aria-hidden="true"><Icon size={26} /></span><span className="eyebrow">{title} library</span><h3>{emptyTitle || `No ${title.toLowerCase()} yet`}</h3><p>{emptyDescription || description}</p>{actionLabel && onAction && <button className="primary" onClick={onAction}>{actionLabel}</button>}</section></div>;
-}

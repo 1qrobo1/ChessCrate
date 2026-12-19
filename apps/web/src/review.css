@@ -1611,7 +1611,7 @@
     gap: 30px;
   }
   .occ .review-summary-screen .review-summary-main { padding-bottom: 0; }
-  .occ .review-summary-screen .review-summary-board { max-width: min(100%, 620px); }
+  .occ .review-summary-screen .review-summary-board { max-width: min(100%, var(--occ-board-size-desktop)); }
   .occ .review-summary-screen .review-board-toolbar {
     position: static;
     margin-top: 10px;
@@ -1919,3 +1919,41 @@
 /* Counts double as labels; Recipe A --clr-blunder (#F88B8B) clears 6.8:1 on
    the report card surface, matching the badge icon color consistently. */
 .occ .review-summary-screen .summary-count-row[data-type="blunder"] { --summary-quality: var(--clr-blunder); }
+
+/* Practice mode keeps its board visible on phones. The regular summary hides
+   the board column on mobile, but practice needs the position to solve. */
+@media (max-width: 760px) {
+  html[data-viewport-mode="mobile"] .occ .review-practice-screen,
+  .occ .review-practice-screen {
+    --occ-review-board: min(calc(100vw - 32px), 360px);
+  }
+  html[data-viewport-mode="mobile"] .occ .review-practice-screen .review-summary-main,
+  .occ .review-practice-screen .review-summary-main {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+  html[data-viewport-mode="mobile"] .occ .review-practice-screen .review-summary-board,
+  .occ .review-practice-screen .review-summary-board {
+    width: 100%;
+    max-width: min(100%, 360px);
+    margin-inline: auto;
+  }
+  html[data-viewport-mode="mobile"] .occ .review-practice-screen .review-practice-side,
+  .occ .review-practice-screen .review-practice-side {
+    width: 100%;
+  }
+}
+
+/* Handoff action rows wrap cleanly instead of squeezing labels into 2-3 lines. */
+.occ .review-summary-handoffs,
+.occ .review-practice-handoffs {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.occ .review-summary-handoffs > button,
+.occ .review-practice-handoffs > button {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}

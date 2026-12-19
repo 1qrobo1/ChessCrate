@@ -124,7 +124,7 @@ export function assessSyncComputeUsage({
   if (prefs.reviewNextCount >= 250 || engineWorkScore >= 3600) {
     severity = 3;
     warnings.push(
-      `Reviewing ${prefs.reviewNextCount} games locally at depth ${safeDepth} (~${estimatedMinutes} min) sustains heavy Stockfish WASM CPU load, fan spin, and battery drain.`
+      `Reviewing ${prefs.reviewNextCount} games locally at depth ${safeDepth} (~${estimatedMinutes} min) keeps your CPU fan and battery busy.`
     );
   } else if (prefs.reviewNextCount >= 100 || engineWorkScore >= 1400) {
     severity = Math.max(severity, prefs.syncMode === 'full' ? 3 : 2);

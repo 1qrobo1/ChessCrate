@@ -1,0 +1,173 @@
+/* Inertial flat-disc mobile PGN scrubber (/review active screen + /analysis) */
+.occ-mobile-pgn-dial {
+  display: none;
+  position: relative;
+  width: 100%;
+  height: 48px;
+  overflow: hidden;
+  contain: inline-size;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-width: 768px) {
+  .occ-mobile-pgn-dial {
+    display: block;
+  }
+}
+
+.occ-mobile-pgn-dial-notch {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 82px;
+  height: 38px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border, var(--occ-line, #2b2f33));
+  border-radius: var(--radius-pill, var(--occ-radius-pill, 999px));
+  background: var(--card, var(--occ-tile, #141716));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground, #fff) 7%, transparent) inset;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), border-color 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.occ-mobile-pgn-dial.is-settling .occ-mobile-pgn-dial-notch {
+  transform: translate(-50%, -50%) scale(1.035);
+  border-color: color-mix(in srgb, var(--occ-mint, var(--primary, #7ee3b0)) 48%, var(--border, #2b2f33));
+}
+
+.occ-mobile-pgn-dial-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.occ-mobile-pgn-dial.is-dragging .occ-mobile-pgn-dial-viewport,
+.occ-mobile-pgn-dial.is-coasting .occ-mobile-pgn-dial-viewport {
+  cursor: grabbing;
+}
+
+.occ-mobile-pgn-dial-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.occ-mobile-pgn-dial-chip {
+  position: relative;
+  flex: none;
+  height: 44px;
+  min-width: 56px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--foreground, var(--occ-text, #ecefe9));
+  font-family: var(--font-mono, 'IBM Plex Mono', ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.55;
+  transform: translateZ(0) scale(0.9);
+  transform-origin: center;
+  transition:
+    opacity 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.occ-mobile-pgn-dial.is-dragging .occ-mobile-pgn-dial-chip,
+.occ-mobile-pgn-dial.is-coasting .occ-mobile-pgn-dial-chip {
+  transition-duration: 0ms;
+}
+
+.occ-mobile-pgn-dial.is-settling .occ-mobile-pgn-dial-chip {
+  transition-duration: 110ms;
+}
+
+.occ-mobile-pgn-dial-chip:focus-visible {
+  outline: 2px solid var(--ring, var(--occ-mint, #7ee3b0));
+  outline-offset: -4px;
+}
+
+.occ-mobile-pgn-dial-chip.is-active {
+  color: var(--foreground, var(--occ-text, #ecefe9));
+}
+
+.occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-san {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--occ-mint, var(--primary, #7ee3b0)) 75%, transparent);
+  text-underline-offset: 4px;
+}
+
+.occ-mobile-pgn-dial-num {
+  color: var(--muted-foreground, var(--occ-muted, #9aa39d));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-num {
+  color: var(--occ-mint, var(--primary, #7ee3b0));
+}
+
+.occ-mobile-pgn-dial-san {
+  letter-spacing: -0.01em;
+}
+
+.occ-mobile-pgn-dial-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted-foreground, #8b9490);
+}
+
+.occ-mobile-pgn-dial-dot.is-brilliant { background: var(--clr-brilliant, #22d3ee); }
+.occ-mobile-pgn-dial-dot.is-great { background: var(--clr-great, #3b82f6); }
+.occ-mobile-pgn-dial-dot.is-best { background: var(--clr-best, #4cc88e); }
+.occ-mobile-pgn-dial-dot.is-excellent { background: var(--clr-excellent, #34d399); }
+.occ-mobile-pgn-dial-dot.is-good { background: var(--clr-good, #a3e635); }
+.occ-mobile-pgn-dial-dot.is-book { background: var(--clr-book, #b48ead); }
+.occ-mobile-pgn-dial-dot.is-only-move { background: var(--clr-only-move, #7dd3fc); }
+.occ-mobile-pgn-dial-dot.is-inaccuracy { background: var(--clr-inaccuracy, #facc15); }
+.occ-mobile-pgn-dial-dot.is-mistake { background: var(--clr-mistake, #fb923c); }
+.occ-mobile-pgn-dial-dot.is-miss { background: var(--clr-miss, #f97316); }
+.occ-mobile-pgn-dial-dot.is-blunder { background: var(--clr-blunder, #ef4444); }
+
+.occ-mobile-pgn-dial.is-settling .occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-dot {
+  animation: occ-pgn-dial-dot-settle 110ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes occ-pgn-dial-dot-settle {
+  0% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .occ-mobile-pgn-dial-notch,
+  .occ-mobile-pgn-dial-chip {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -1,0 +1,429 @@
+{
+  "created": "2026-12-14",
+  "refit6pParams": {
+    "kBase": 0.0030045703125,
+    "d0": 0.012211718749999984,
+    "sigma": 0.07585781250000016,
+    "gamma": 1.0958476562500001,
+    "geoEps": 18.266406250000003,
+    "wPos": 0.3638671875
+  },
+  "dev": {
+    "OCC Current (28g 6p)": {
+      "games": 130,
+      "sides": 260,
+      "mae": 2.747,
+      "rmse": 4.119,
+      "bias": 1.08,
+      "max": 30.98,
+      "within1": 70,
+      "within2": 131
+    },
+    "OCC Refit (130g dev 6p)": {
+      "games": 130,
+      "sides": 260,
+      "mae": 2.533,
+      "rmse": 3.644,
+      "bias": 0.158,
+      "max": 27.28,
+      "within1": 62,
+      "within2": 140
+    },
+    "OCC Previous (10p GeoVol)": {
+      "games": 130,
+      "sides": 260,
+      "mae": 2.755,
+      "rmse": 3.74,
+      "bias": -0.964,
+      "max": 22.18,
+      "within1": 62,
+      "within2": 123
+    },
+    "Lichess (lila)": {
+      "games": 130,
+      "sides": 260,
+      "mae": 6.774,
+      "rmse": 9.967,
+      "bias": 0.259,
+      "max": 42.95,
+      "within1": 37,
+      "within2": 70
+    },
+    "En Croissant": {
+      "games": 130,
+      "sides": 260,
+      "mae": 9.972,
+      "rmse": 17.738,
+      "bias": -3.035,
+      "max": 81.05,
+      "within1": 28,
+      "within2": 56
+    },
+    "WintrCat/freechess": {
+      "games": 130,
+      "sides": 260,
+      "mae": 8.688,
+      "rmse": 10.443,
+      "bias": 8.454,
+      "max": 37.357,
+      "within1": 17,
+      "within2": 30
+    },
+    "WintrCat/wintrchess": {
+      "games": 130,
+      "sides": 260,
+      "mae": 12.259,
+      "rmse": 14.081,
+      "bias": 12.22,
+      "max": 37.193,
+      "within1": 7,
+      "within2": 17
+    }
+  },
+  "holdout": {
+    "OCC Current (28g 6p)": {
+      "games": 50,
+      "sides": 100,
+      "mae": 3.441,
+      "rmse": 4.947,
+      "bias": 0.746,
+      "max": 17.07,
+      "within1": 19,
+      "within2": 47
+    },
+    "OCC Refit (130g dev 6p)": {
+      "games": 50,
+      "sides": 100,
+      "mae": 3.187,
+      "rmse": 4.275,
+      "bias": -0.169,
+      "max": 14.64,
+      "within1": 25,
+      "within2": 44
+    },
+    "OCC Previous (10p GeoVol)": {
+      "games": 50,
+      "sides": 100,
+      "mae": 3.201,
+      "rmse": 4.049,
+      "bias": -1.251,
+      "max": 10.01,
+      "within1": 18,
+      "within2": 38
+    },
+    "Lichess (lila)": {
+      "games": 50,
+      "sides": 100,
+      "mae": 5.841,
+      "rmse": 8.618,
+      "bias": -0.346,
+      "max": 32.58,
+      "within1": 12,
+      "within2": 34
+    },
+    "En Croissant": {
+      "games": 50,
+      "sides": 100,
+      "mae": 9.052,
+      "rmse": 15.337,
+      "bias": -3.21,
+      "max": 62.26,
+      "within1": 15,
+      "within2": 24
+    },
+    "WintrCat/freechess": {
+      "games": 50,
+      "sides": 100,
+      "mae": 8.293,
+      "rmse": 10.445,
+      "bias": 7.594,
+      "max": 26.457,
+      "within1": 7,
+      "within2": 15
+    },
+    "WintrCat/wintrchess": {
+      "games": 50,
+      "sides": 100,
+      "mae": 12.146,
+      "rmse": 14.17,
+      "bias": 12.022,
+      "max": 34.899,
+      "within1": 4,
+      "within2": 12
+    }
+  },
+  "byStratumHoldout": {
+    "low": {
+      "OCC Current (28g 6p)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 3.396,
+        "rmse": 5.152,
+        "bias": -0.148
+      },
+      "OCC Refit (130g dev 6p)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 3.573,
+        "rmse": 5.007,
+        "bias": -0.986
+      },
+      "OCC Previous (10p GeoVol)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 4.049,
+        "rmse": 5.123,
+        "bias": -2.466
+      },
+      "Lichess (lila)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 6.864,
+        "rmse": 9.984,
+        "bias": -1.225
+      },
+      "En Croissant": {
+        "games": 17,
+        "sides": 34,
+        "mae": 9.06,
+        "rmse": 13.668,
+        "bias": -3.285
+      },
+      "WintrCat/freechess": {
+        "games": 17,
+        "sides": 34,
+        "mae": 8.463,
+        "rmse": 10.398,
+        "bias": 8.198
+      },
+      "WintrCat/wintrchess": {
+        "games": 17,
+        "sides": 34,
+        "mae": 12.718,
+        "rmse": 14.162,
+        "bias": 12.632
+      }
+    },
+    "mid": {
+      "OCC Current (28g 6p)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 4.126,
+        "rmse": 5.765,
+        "bias": 2.469
+      },
+      "OCC Refit (130g dev 6p)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 3.513,
+        "rmse": 4.489,
+        "bias": 1.225
+      },
+      "OCC Previous (10p GeoVol)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 3.028,
+        "rmse": 3.727,
+        "bias": 0.013
+      },
+      "Lichess (lila)": {
+        "games": 17,
+        "sides": 34,
+        "mae": 5.406,
+        "rmse": 7.773,
+        "bias": 0.16
+      },
+      "En Croissant": {
+        "games": 17,
+        "sides": 34,
+        "mae": 10.11,
+        "rmse": 17.939,
+        "bias": -4.934
+      },
+      "WintrCat/freechess": {
+        "games": 17,
+        "sides": 34,
+        "mae": 10.479,
+        "rmse": 12.47,
+        "bias": 10.11
+      },
+      "WintrCat/wintrchess": {
+        "games": 17,
+        "sides": 34,
+        "mae": 14.565,
+        "rmse": 16.503,
+        "bias": 14.533
+      }
+    },
+    "high": {
+      "OCC Current (28g 6p)": {
+        "games": 16,
+        "sides": 32,
+        "mae": 2.762,
+        "rmse": 3.601,
+        "bias": -0.134
+      },
+      "OCC Refit (130g dev 6p)": {
+        "games": 16,
+        "sides": 32,
+        "mae": 2.429,
+        "rmse": 3.012,
+        "bias": -0.781
+      },
+      "OCC Previous (10p GeoVol)": {
+        "games": 16,
+        "sides": 32,
+        "mae": 2.484,
+        "rmse": 2.93,
+        "bias": -1.303
+      },
+      "Lichess (lila)": {
+        "games": 16,
+        "sides": 32,
+        "mae": 5.217,
+        "rmse": 7.874,
+        "bias": 0.05
+      },
+      "En Croissant": {
+        "games": 16,
+        "sides": 32,
+        "mae": 7.918,
+        "rmse": 13.953,
+        "bias": -1.299
+      },
+      "WintrCat/freechess": {
+        "games": 16,
+        "sides": 32,
+        "mae": 5.79,
+        "rmse": 7.8,
+        "bias": 4.277
+      },
+      "WintrCat/wintrchess": {
+        "games": 16,
+        "sides": 32,
+        "mae": 8.969,
+        "rmse": 11.182,
+        "bias": 8.704
+      }
+    }
+  },
+  "gapAnalysis": {
+    "byPhase": {
+      "middlegame": {
+        "sides": 78,
+        "mae": 2.7,
+        "rmse": 3.68,
+        "bias": -0.6
+      },
+      "endgame": {
+        "sides": 9,
+        "mae": 4.3,
+        "rmse": 5.24,
+        "bias": 0.79
+      },
+      "opening": {
+        "sides": 13,
+        "mae": 5.35,
+        "rmse": 6.36,
+        "bias": 1.75
+      }
+    },
+    "byLength": {
+      "medium (50-90p)": {
+        "sides": 54,
+        "mae": 3.36,
+        "rmse": 4.68,
+        "bias": 0.13
+      },
+      "short (<50p)": {
+        "sides": 28,
+        "mae": 3.09,
+        "rmse": 3.78,
+        "bias": -0.52
+      },
+      "long (>90p)": {
+        "sides": 18,
+        "mae": 2.8,
+        "rmse": 3.67,
+        "bias": -0.52
+      }
+    },
+    "byBlunderBucket": {
+      "1-2 blunders": {
+        "sides": 45,
+        "mae": 3.36,
+        "rmse": 4.28,
+        "bias": -0.21
+      },
+      "3+ blunders": {
+        "sides": 22,
+        "mae": 3.66,
+        "rmse": 4.91,
+        "bias": -0.28
+      },
+      "0 blunders": {
+        "sides": 33,
+        "mae": 2.63,
+        "rmse": 3.79,
+        "bias": -0.04
+      }
+    },
+    "bySacrifice": {
+      "no sacrifice": {
+        "sides": 100,
+        "mae": 3.19,
+        "rmse": 4.28,
+        "bias": -0.17
+      }
+    },
+    "byCheckRate": {
+      "normal checks (<12%)": {
+        "sides": 78,
+        "mae": 3.18,
+        "rmse": 4.19,
+        "bias": -0.14
+      },
+      "high checks (>=12%)": {
+        "sides": 22,
+        "mae": 3.19,
+        "rmse": 4.57,
+        "bias": -0.26
+      }
+    },
+    "byCaptureRate": {
+      "quiet-heavy (<30% captures)": {
+        "sides": 86,
+        "mae": 2.96,
+        "rmse": 3.98,
+        "bias": -0.05
+      },
+      "tactical/high captures (>=30%)": {
+        "sides": 14,
+        "mae": 4.58,
+        "rmse": 5.76,
+        "bias": -0.91
+      }
+    },
+    "byDeadLost": {
+      "5+ dead-lost moves": {
+        "sides": 26,
+        "mae": 4.31,
+        "rmse": 5.61,
+        "bias": 0.79
+      },
+      "<5 dead-lost moves": {
+        "sides": 74,
+        "mae": 2.79,
+        "rmse": 3.69,
+        "bias": -0.51
+      }
+    },
+    "plyLossCorrWithAbsErr": {
+      "1-20": 0.479,
+      "21-40": 0.26,
+      "41-60": -0.248,
+      "61-80": -0.133,
+      "81+": 0.019
+    }
+  }
+}

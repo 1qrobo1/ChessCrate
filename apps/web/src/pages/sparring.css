@@ -3,12 +3,12 @@
  * controls cleanly above the fold with zero live evals or move notation spoilers. */
 
 .sp-screen {
-  --sp-board-size: min(calc(100vw - 88px), calc(100dvh - 240px), var(--occ-desktop-board-size, 560px));
+  --sp-board-size: var(--occ-board-size-desktop);
   --board-size: var(--sp-board-size);
   width: 100%;
-  max-width: 1260px;
+  max-width: var(--occ-page-max);
   margin: 0 auto;
-  padding: 14px 24px 28px;
+  padding: var(--occ-page-pad-y) var(--occ-page-pad-x);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -18,6 +18,30 @@
 .sp-roster-shell {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sp-resign-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--occ-line-strong, var(--stroke-strong));
+  border-radius: var(--occ-radius-control, 8px);
+  background: var(--occ-tile-2, var(--bg-panel-2));
+}
+
+.sp-resign-confirm p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-hi, var(--occ-text));
+}
+
+.sp-resign-confirm .button-row {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -67,8 +91,8 @@
 
 .sp-bot-pill.is-active,
 .sp-bot-pill.is-adaptive.is-active {
-  border-color: var(--occ-mint, var(--accent));
-  background: var(--occ-mint, var(--accent));
+  border-color: var(--occ-mint, var(--occ-mint));
+  background: var(--occ-mint, var(--occ-mint));
   color: var(--occ-mint-ink, #0A0D0B);
 }
 
@@ -141,10 +165,10 @@
 /* 2. Main 2-column workspace: Board column + Match sidebar */
 .sp-workspace {
   display: grid;
-  grid-template-columns: auto minmax(320px, 410px);
+  grid-template-columns: var(--sp-board-size) minmax(320px, 460px);
   gap: 24px;
   align-items: start;
-  justify-content: center;
+  justify-content: space-between;
 }
 
 .sp-board-col {
@@ -170,7 +194,7 @@
 }
 
 .sp-player-strip.is-turn {
-  border-color: color-mix(in srgb, var(--accent, var(--occ-mint)) 45%, var(--stroke, var(--occ-line)));
+  border-color: color-mix(in srgb, var(--occ-mint) 45%, var(--stroke, var(--occ-line)));
 }
 
 .sp-player-id {
@@ -234,13 +258,13 @@
   font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--accent, var(--occ-mint));
+  color: var(--occ-mint);
 }
 
 .sp-turn-tag {
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--accent, var(--occ-mint));
+  color: var(--occ-mint);
   white-space: nowrap;
 }
 
@@ -249,12 +273,11 @@
   width: var(--sp-board-size);
   max-width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 0;
   outline: none;
 }
 
 .sp-board-host:focus-visible .cm-board-stage {
-  outline: 2px solid var(--accent, var(--occ-mint));
+  outline: 2px solid var(--occ-mint);
   outline-offset: 3px;
 }
 
@@ -355,10 +378,28 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
   padding: 16px;
   border: 1px solid var(--stroke, var(--occ-line));
   border-radius: var(--occ-radius-tile, 14px);
   background: var(--bg-panel, var(--occ-tile));
+}
+
+/* Desktop: the match panel fills the board column height so the two columns
+   end together, and the board stays pinned if a long chat makes the panel
+   taller than the board. */
+@media (min-width: 1181px) {
+  .sp-board-col {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+  .sp-sidebar {
+    align-self: stretch;
+  }
+  .sp-sidebar .sp-chat-card {
+    flex: 1 1 auto;
+  }
 }
 
 .sp-sidebar-head {
@@ -384,7 +425,8 @@
   flex: 1 1 auto;
 }
 
-.sp-sidebar-title h1 {
+.sp-sidebar-title h1,
+.sp-sidebar-title h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 22px;
@@ -622,7 +664,7 @@
 .sp-pressure-track i {
   display: block;
   height: 100%;
-  background: var(--accent, var(--occ-mint));
+  background: var(--occ-mint);
   transition: width 180ms ease;
 }
 
@@ -639,9 +681,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 13px;
-  border: 1px solid color-mix(in srgb, var(--accent, var(--occ-mint)) 40%, var(--stroke, var(--occ-line)));
+  border: 1px solid color-mix(in srgb, var(--occ-mint) 40%, var(--stroke, var(--occ-line)));
   border-radius: var(--occ-radius-control, 10px);
-  background: color-mix(in srgb, var(--accent, var(--occ-mint)) 8%, var(--bg-inset, var(--occ-bg)));
+  background: color-mix(in srgb, var(--occ-mint) 8%, var(--bg-inset, var(--occ-bg)));
   opacity: 1;
   transform: translateY(0) scale(1);
   transition: opacity 220ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 240ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
@@ -705,8 +747,8 @@
 }
 
 .sp-action-btn.is-primary {
-  background: var(--accent, var(--occ-mint));
-  border-color: var(--accent, var(--occ-mint));
+  background: var(--occ-mint);
+  border-color: var(--occ-mint);
   color: var(--occ-mint-ink, #0b140e);
   font-weight: 600;
 }
@@ -734,11 +776,32 @@
 /* ============================================================================
  * Responsive tablet & mobile (<= 960px / <= 860px)
  * ============================================================================ */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .sp-screen {
+    --sp-board-size: min(540px, calc(100dvh - 216px));
+  }
+  .sp-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    justify-content: center;
+  }
+  .sp-board-col {
+    margin-inline: auto;
+  }
+  .sp-sidebar {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+}
+
 @media (max-width: 960px) {
   .sp-screen {
-    --sp-board-size: var(--occ-mobile-board-size, min(calc(100vw - 16px), 440px));
-    padding: 8px 8px 24px;
+    --sp-board-size: var(--occ-board-size-mobile);
+    padding: 8px 8px calc(104px + env(safe-area-inset-bottom, 0px));
     gap: 10px;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   .sp-roster-head {
@@ -752,25 +815,36 @@
   }
 
   .sp-roster {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    width: 100%;
+    max-width: 100%;
     padding-bottom: 2px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .sp-roster::-webkit-scrollbar {
-    display: none;
   }
 
   .sp-bot-pill {
-    flex: 0 0 auto;
-    min-width: 156px;
+    width: 100%;
+    min-width: 0;
     min-height: 44px;
     padding: 6px 10px;
-    scroll-snap-align: start;
+  }
+
+  .sp-bot-pill:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .sp-bot-pill-copy {
+    min-width: 0;
+  }
+
+  .sp-bot-pill-copy strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sp-bot-pill-elo {
+    font-size: 11px;
   }
 
   .sp-bot-pill .bot-avatar-svg {
@@ -816,7 +890,7 @@
 
 @media (max-width: 520px) {
   .sp-screen {
-    --sp-board-size: var(--occ-mobile-board-size, min(calc(100vw - 16px), 440px));
+    --sp-board-size: var(--occ-board-size-mobile);
     padding: 8px 8px 20px;
   }
 

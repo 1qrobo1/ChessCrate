@@ -1,8 +1,21 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Clock, Search, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Clock, Loader2, Search, Sparkles, Zap } from 'lucide-react';
 import { SAMPLE_TIMED_GAMES } from '../data/advanced-drills-bank.js';
 import { analyzeTimeManagement } from '../utils/drill-engines.js';
-import { importPublicGames } from '../api/client.js';
+import { fetchRecentProviderGames } from '../state/background-review-queue.js';
+import { createOnboardingDemoGames } from '../data/demo-game.js';
+import { gameFromPgn } from '../state/game-library.js';
+import {
+  BentoCard,
+  EmptyState,
+  FilterBar,
+  HubPageLayout,
+  MetricTile,
+  SectionDivider
+} from './ui/Primitives.jsx';
+import { PlatformIcon } from './ui/PlatformIcon.jsx';
+import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { navigateToPath, reviewGamePath, trainingDrillPath } from './drill-handoffs.js';
 
 const TIME_CONTROLS = [
   { id: 'all', label: 'All Speeds' },
@@ -14,31 +27,57 @@ const TIME_CONTROLS = [
 
 const GAME_AMOUNTS = [10, 25, 50, 100];
 
-export function TimeManagementReport({ library = [], games = [] }) {
-  const [platform, setPlatform] = useState('lichess'); // 'lichess' | 'chesscom'
-  const [username, setUsername] = useState('');
+export function TimeManagementReport({ library = [], games = [], connectedProfile = null, onNavigate = null, onAddGames = null, onLoadDemoGames = null }) {
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [platform, setPlatform] = useState(() => (connectedProfile?.provider === 'chesscom' ? 'chesscom' : 'lichess'));
+  const [username, setUsername] = useState(() => connectedProfile?.username || '');
+  const [userEdited, setUserEdited] = useState(false);
   const [timeControl, setTimeControl] = useState('all');
   const [gameAmount, setGameAmount] = useState(25);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fetchedGames, setFetchedGames] = useState([]);
-  const [reportLabel, setReportLabel] = useState('Sample Clock Profile (Enter a Lichess or Chess.com username above)');
+  const [customReportLabel, setCustomReportLabel] = useState('');
+
+  useEffect(() => {
+    if (!userEdited && connectedProfile?.username) {
+      setUsername(connectedProfile.username);
+      if (connectedProfile.provider === 'chesscom' || connectedProfile.provider === 'lichess') {
+        setPlatform(connectedProfile.provider);
+      }
+    }
+  }, [connectedProfile?.username, connectedProfile?.provider, userEdited]);
+
+  const localTimed = useMemo(() => ([
+    ...games,
+    ...library.map((item) => ({
+      pgn: item?.review?.pgn,
+      white: item?.review?.headers?.White,
+      black: item?.review?.headers?.Black,
+      result: item?.review?.headers?.Result,
+      timeControl: item?.review?.headers?.TimeControl,
+      sourceKey: item?.sourceKey || item?.key || (item?.id !== undefined && item?.id !== null ? String(item.id) : ''),
+      key: item?.key,
+      id: item?.id
+    }))
+  ].filter((g) => g?.pgn && g.pgn.includes('[%clk'))), [games, library]);
 
   const sourceGames = useMemo(() => {
     if (fetchedGames.length) return fetchedGames;
-    const localTimed = [
-      ...games,
-      ...library.map((item) => ({
-        pgn: item?.review?.pgn,
-        white: item?.review?.headers?.White,
-        black: item?.review?.headers?.Black,
-        result: item?.review?.headers?.Result
-      }))
-    ].filter((g) => g?.pgn && g.pgn.includes('[%clk'));
     return localTimed.length ? localTimed : SAMPLE_TIMED_GAMES;
-  }, [fetchedGames, games, library]);
+  }, [fetchedGames, localTimed]);
 
-  const effectiveUser = username.trim() || (fetchedGames.length ? username.trim() : 'ClubPlayer');
+  const effectiveUser = username.trim() || connectedProfile?.username || 'ClubPlayer';
+  const isDemoProfile = Boolean(connectedProfile?.isDemo) || String(connectedProfile?.username || '').toLowerCase() === 'clubplayer';
+  const reportLabel = customReportLabel || (
+    localTimed.length
+      ? `${effectiveUser} · ${localTimed.length} locally reviewed games with clock data`
+      : (isDemoProfile
+          ? `Demo profile · ${effectiveUser} · Sample Clock Profile (demo games have no clock data)`
+          : (connectedProfile?.username
+              ? `Connected as ${connectedProfile.username} · Sample Clock Profile (click Analyze Clocks to fetch timed games)`
+              : 'Sample Clock Profile (enter a Lichess or Chess.com username above)'))
+  );
 
   const report = useMemo(
     () => analyzeTimeManagement(sourceGames, { username: effectiveUser, timeControl, limit: gameAmount }),
@@ -55,13 +94,17 @@ export function TimeManagementReport({ library = [], games = [] }) {
     setLoading(true);
     setError('');
     try {
-      const data = await importPublicGames(platform, trimmed, gameAmount);
-      const list = Array.isArray(data?.games) ? data.games : [];
+      const isDemo = Boolean(connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || 'ClubPlayer').toLowerCase());
+      const list = isDemo
+        ? (localTimed.length ? localTimed : SAMPLE_TIMED_GAMES)
+        : await fetchRecentProviderGames({ provider: platform, username: trimmed, limit: gameAmount });
       if (!list.length) {
         setError(`No standard games found for ${trimmed} on ${platform === 'lichess' ? 'Lichess' : 'Chess.com'}.`);
       } else {
         setFetchedGames(list);
-        setReportLabel(`${platform === 'lichess' ? 'Lichess' : 'Chess.com'} · ${trimmed} · Last ${list.length} games`);
+        setCustomReportLabel(isDemo
+          ? `Demo · ${trimmed} · ${list.length} sample games`
+          : `${platform === 'lichess' ? 'Lichess' : 'Chess.com'} · ${trimmed} · Last ${list.length} games`);
       }
     } catch (err) {
       setError(err.message || 'Could not fetch games right now.');
@@ -70,50 +113,148 @@ export function TimeManagementReport({ library = [], games = [] }) {
     }
   };
 
+  const gameSourceKeys = useMemo(() => {
+    const map = new Map();
+    const add = (key, value) => {
+      if (key && value && !map.has(String(key))) map.set(String(key), String(value));
+    };
+    for (const item of Array.isArray(library) ? library : []) {
+      const headers = item?.review?.headers || {};
+      const title = item?.title || `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
+      const key = item?.sourceKey || item?.key || (item?.id !== undefined && item?.id !== null ? String(item.id) : '');
+      add(title, key);
+      add(item?.title, key);
+      add(item?.sourceKey, key);
+    }
+    for (const game of Array.isArray(games) ? games : []) {
+      const title = `${game?.white || 'White'} vs ${game?.black || 'Black'}`;
+      const key = game?.sourceKey || game?.key || game?.id || '';
+      add(title, key);
+      add(game?.title, key);
+      add(game?.sourceKey, key);
+    }
+    return map;
+  }, [library, games]);
+
+  const libraryKeys = useMemo(() => {
+    const keys = new Set();
+    for (const item of Array.isArray(library) ? library : []) {
+      if (item?.sourceKey) keys.add(String(item.sourceKey));
+      if (item?.key) keys.add(String(item.key));
+      if (item?.id !== undefined && item?.id !== null) keys.add(String(item.id));
+    }
+    return keys;
+  }, [library]);
+
+  const sourceGameByKey = useMemo(() => {
+    const map = new Map();
+    for (const game of Array.isArray(sourceGames) ? sourceGames : []) {
+      const key = String(game?.sourceKey || game?.key || game?.id || '');
+      if (key && !map.has(key)) map.set(key, game);
+    }
+    return map;
+  }, [sourceGames]);
+
+  const savedGameKeys = useMemo(() => {
+    const keys = new Set(libraryKeys);
+    for (const game of Array.isArray(games) ? games : []) {
+      if (game?.sourceKey) keys.add(String(game.sourceKey));
+      if (game?.key) keys.add(String(game.key));
+      if (game?.id !== undefined && game?.id !== null) keys.add(String(game.id));
+    }
+    return keys;
+  }, [libraryKeys, games]);
+
+  const reviewTankGame = (tank) => {
+    const moveIndex = Number(tank.ply);
+    const targetPly = Number.isFinite(moveIndex) && moveIndex > 0 ? moveIndex - 1 : '';
+    const key = String(tank.gameKey || gameSourceKeys.get(tank.gameTitle) || '').trim();
+    if (key && libraryKeys.has(key)) {
+      navigateToPath(reviewGamePath(key, targetPly), onNavigate);
+      return;
+    }
+    const sourceGame = sourceGameByKey.get(key)
+      || (Array.isArray(sourceGames) ? sourceGames : []).find((game) => `${game?.white || 'White'} vs ${game?.black || 'Black'}` === tank.gameTitle);
+    if (sourceGame?.key) {
+      const savedKey = String(sourceGame.sourceKey || sourceGame.key);
+      if (fetchedGames.length && !savedGameKeys.has(savedKey) && !savedGameKeys.has(String(sourceGame.key))) {
+        onAddGames?.([sourceGame]);
+      }
+      navigateToPath(reviewGamePath(sourceGame.key, targetPly), onNavigate);
+      return;
+    }
+    // Sample clock-profile games are not saved yet: add the selected sample
+    // game to Your games and open it in Game Review instead of linking to an
+    // unresolvable title.
+    if (sourceGame?.pgn && onAddGames) {
+      let sampleGame = null;
+      try {
+        sampleGame = gameFromPgn(sourceGame.pgn, {
+          white: sourceGame.white,
+          black: sourceGame.black,
+          result: sourceGame.result,
+          timeControl: sourceGame.timeControl,
+          opening: sourceGame.opening
+        });
+      } catch (_error) {
+        sampleGame = null;
+      }
+      if (sampleGame?.key) {
+        onAddGames([sampleGame]);
+        navigateToPath(reviewGamePath(sampleGame.key, targetPly), onNavigate);
+        return;
+      }
+    }
+    navigateToPath(reviewGamePath(key || tank.gameTitle, targetPly), onNavigate);
+  };
+
+  const loadDemoGames = async () => {
+    if (demoBusy || !onLoadDemoGames) return;
+    setDemoBusy(true);
+    try { await onLoadDemoGames(); } finally { setDemoBusy(false); }
+  };
+
   const maxPhase = Math.max(1, report.avgOpening, report.avgMiddlegame, report.avgEndgame);
   const totalBuckets = Math.max(
     1,
     report.buckets.instant + report.buckets.fast + report.buckets.steady + report.buckets.deep + report.buckets.tank
   );
 
+  const platformSegments = [
+    { id: 'lichess', label: 'Lichess', icon: <PlatformIcon platform="lichess" size={15} decorative /> },
+    { id: 'chesscom', label: 'Chess.com', icon: <PlatformIcon platform="chesscom" size={15} decorative /> }
+  ];
+
   return (
-    <section className="page occ-drill-page" data-testid="time-management-page">
-      <header className="occ-drill-head panel">
-        <div className="occ-drill-head-top">
-          <div>
-            <span className="eyebrow"><Clock size={13} aria-hidden="true" /> Time Management Analysis · Lichess &amp; Chess.com</span>
-            <h1>Eliminate time trouble and costly tanks.</h1>
-            <p className="occ-drill-sub">
-              Enter any Lichess or Chess.com username, pick a time control and game count, and inspect your phase clock burn, scramble winrate, and slowest decisions.
-            </p>
-          </div>
+    <HubPageLayout
+      className="occ-drill-page occ-pacing-page"
+      testId="time-management-page"
+      eyebrow={<><Clock size={13} aria-hidden="true" /> Time Management</>}
+      title="Pacing"
+    >
+      {library.length === 0 && games.length === 0 && onLoadDemoGames && (
+        <div className="occ-empty-demo-strip" data-testid="pacing-empty-demo">
+          <span>No saved games yet. Load five demo games to explore pacing.</span>
+          <button type="button" className="secondary compact" data-testid="pacing-load-demo" onClick={loadDemoGames} disabled={demoBusy}>
+            {demoBusy ? <Loader2 size={14} className="gr-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+            {demoBusy ? 'Loading demo…' : 'Load Demo Games'}
+          </button>
         </div>
-
-        <form className="occ-lookup-bar" onSubmit={runAnalysis}>
-          <div className="occ-segmented" role="group" aria-label="Platform">
-            <button
-              type="button"
-              className={platform === 'lichess' ? 'primary compact' : 'secondary compact'}
-              onClick={() => setPlatform('lichess')}
-            >
-              Lichess
-            </button>
-            <button
-              type="button"
-              className={platform === 'chesscom' ? 'primary compact' : 'secondary compact'}
-              onClick={() => setPlatform('chesscom')}
-            >
-              Chess.com
-            </button>
-          </div>
-
+      )}
+      <form className="occ-lookup-bar" onSubmit={runAnalysis}>
+        <FilterBar
+          segments={platformSegments}
+          activeSegment={platform}
+          onSegmentChange={setPlatform}
+          segmentLabel="Platform"
+        >
           <label htmlFor="tm-username" className="sr-only">Username</label>
           <input
             id="tm-username"
             data-testid="tm-username"
             type="text"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => { setUserEdited(true); setUsername(e.target.value); }}
             placeholder={platform === 'lichess' ? 'Lichess username' : 'Chess.com username'}
           />
 
@@ -134,38 +275,29 @@ export function TimeManagementReport({ library = [], games = [] }) {
           <button type="submit" className="primary compact" data-testid="tm-run-btn" disabled={loading}>
             <Search size={14} aria-hidden="true" /> {loading ? 'Analyzing…' : 'Analyze Clocks'}
           </button>
-        </form>
-        {error && <p className="error" role="alert">{error}</p>}
-        <p className="occ-drill-sub">{reportLabel}</p>
-      </header>
+        </FilterBar>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="occ-drill-sub">{reportLabel}</p>
 
-      <div className="occ-kpi-grid" data-testid="tm-kpi-grid">
-        <div className="panel occ-kpi-card">
-          <span>Games with Clocks</span>
-          <strong>{report.gamesWithClocks}</strong>
-          <small>{report.totalMoves} timed moves</small>
-        </div>
-        <div className="panel occ-kpi-card">
-          <span>Avg Sec / Move</span>
-          <strong>{report.avgOverall}s</strong>
-          <small>across all phases</small>
-        </div>
-        <div className="panel occ-kpi-card">
-          <span>Time Trouble Rate</span>
-          <strong>{report.timeTroublePct}%</strong>
-          <small>{report.timeTroubleGames} of {report.gamesWithClocks} games</small>
-        </div>
-        <div className="panel occ-kpi-card">
-          <span>Scramble vs Normal Win%</span>
-          <strong>{report.timeTroubleWinPct}% / {report.normalClockWinPct}%</strong>
-          <small>{report.flagLosses} flag loss{report.flagLosses === 1 ? '' : 'es'}</small>
-        </div>
+      <div className="occ-metric-grid occ-kpi-grid" data-testid="tm-kpi-grid">
+        <MetricTile label="Games with Clocks" value={report.gamesWithClocks} sub={`${report.totalMoves} timed moves`} />
+        <MetricTile label="Avg Sec / Move" value={`${report.avgOverall}s`} sub="across all phases" />
+        <MetricTile
+          label="Time Trouble Rate"
+          value={`${report.timeTroublePct}%`}
+          sub={`${report.timeTroubleGames} of ${report.gamesWithClocks} games`}
+          tone={report.timeTroublePct >= 35 ? 'danger' : 'default'}
+        />
+        <MetricTile
+          label="Scramble vs Normal Win%"
+          value={`${report.timeTroubleWinPct}% / ${report.normalClockWinPct}%`}
+          sub={`${report.flagLosses} flag loss${report.flagLosses === 1 ? '' : 'es'}`}
+        />
       </div>
 
       <div className="occ-two-col-grid">
-        <section className="panel occ-report-card">
-          <span className="eyebrow">Clock Spend by Phase</span>
-          <h3>Seconds per Move</h3>
+        <BentoCard className="occ-report-card" eyebrow="Clock Spend by Phase" title="Seconds per Move">
           <div className="occ-bar-list">
             {[
               { label: 'Opening (Moves 1–10)', val: report.avgOpening },
@@ -184,7 +316,8 @@ export function TimeManagementReport({ library = [], games = [] }) {
             ))}
           </div>
 
-          <span className="eyebrow" style={{ marginTop: 12 }}>Move-Time Distribution</span>
+          <SectionDivider />
+          <span className="eyebrow">Move-Time Distribution</span>
           <div className="occ-dist-strip">
             {[
               { label: '<2s', count: report.buckets.instant },
@@ -199,31 +332,70 @@ export function TimeManagementReport({ library = [], games = [] }) {
               </div>
             ))}
           </div>
-        </section>
+        </BentoCard>
 
-        <section className="panel occ-report-card">
-          <span className="eyebrow"><Zap size={12} aria-hidden="true" /> Deterministic Coaching Takeaways</span>
-          <h3>Time Management Insights</h3>
+        <BentoCard
+          className="occ-report-card"
+          eyebrow={<><Zap size={12} aria-hidden="true" /> Deterministic Coaching Takeaways</>}
+          title="Time Management Insights"
+        >
           <ul className="occ-insight-list">
             {report.insights.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ul>
-
-          <span className="eyebrow" style={{ marginTop: 12 }}><AlertTriangle size={12} aria-hidden="true" /> Slowest Tank Moves</span>
-          <div className="occ-tank-list">
-            {report.slowestMoves.length ? report.slowestMoves.map((t, i) => (
-              <div className="occ-tank-row" key={`${t.gameTitle}-${t.moveNumber}-${i}`}>
-                <div>
-                  <strong>{t.moveNumber}{t.color === 'b' ? '...' : '.'} {t.san}</strong>
-                  <small>{t.gameTitle}</small>
-                </div>
-                <span className="occ-tank-badge">{t.spent}s spent</span>
-              </div>
-            )) : <p className="occ-drill-sub">No 15s+ tanks recorded in this sample.</p>}
+          <div className="button-row">
+            <button type="button" className="secondary compact" data-testid="tm-review-games" onClick={() => navigateToPath('/review?filter=losses', onNavigate)}>
+              Review games with time trouble
+            </button>
+            <button type="button" className="secondary compact" data-testid="tm-practice-drill" onClick={() => navigateToPath(trainingDrillPath({ theme: 'pacing' }), onNavigate)}>
+              Practice critical positions
+            </button>
+            <ExplainMoreButton
+              compact
+              testId="explain-more-pacing"
+              sheetTitle="Explain this time-management report"
+              context={{
+                opening: `Pacing · ${reportLabel}`,
+                openingStats: `${report.timeTroublePct}% of games reached time trouble (${report.timeTroubleGames} of ${report.gamesWithClocks}). Average ${report.avgOverall}s per move.`,
+                threat: report.insights[0] || 'Check where your clock drains fastest.'
+              }}
+            />
           </div>
-        </section>
+
+          <SectionDivider />
+          <span className="eyebrow"><AlertTriangle size={12} aria-hidden="true" /> Slowest Tank Moves</span>
+          {report.slowestMoves.length ? (
+            <div className="occ-tank-list">
+              {report.slowestMoves.map((t, i) => (
+                <div className="occ-tank-row" key={`${t.gameTitle}-${t.moveNumber}-${i}`}>
+                  <div>
+                    <strong>{t.moveNumber}{t.color === 'b' ? '...' : '.'} {t.san}</strong>
+                    <small>{t.gameTitle}</small>
+                  </div>
+                  <div className="button-row">
+                    <span className="occ-tank-badge">{t.spent}s spent</span>
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid={`tm-open-game-${i}`}
+                      onClick={() => reviewTankGame(t)}
+                    >
+                      Review game
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={<Clock size={18} aria-hidden="true" />}
+              title="No costly tanks"
+              description="No slow moves recorded in this sample."
+            />
+          )}
+        </BentoCard>
       </div>
-    </section>
+    </HubPageLayout>
   );
 }

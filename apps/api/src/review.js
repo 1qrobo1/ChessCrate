@@ -227,8 +227,8 @@ async function reviewGame(
   let hybridMode = null;
   if (isHybridProfile && (profile === 'chesscom' || isFast)) {
     const hybridClasses = classifyGameHybrid(finalRecords, {
-      whiteElo: whiteElo ?? 1200,
-      blackElo: blackElo ?? 1200,
+      whiteElo: whiteElo ?? null,
+      blackElo: blackElo ?? null,
       pgn,
       fastMode: isFast
     });

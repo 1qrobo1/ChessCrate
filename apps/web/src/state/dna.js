@@ -684,7 +684,7 @@ export function buildDnaReport(library = []) {
   });
 
   const sources = [...new Set(library.map((item) => item.importSource).filter(Boolean))]
-    .map((source) => source === 'chesscom' ? 'Chess.com' : 'Lichess');
+    .map((source) => source === 'chesscom' ? 'Chess.com' : source === 'demo' ? 'Demo' : 'Lichess');
 
   return {
     games: library.length,

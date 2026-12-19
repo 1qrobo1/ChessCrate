@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -44,10 +47,11 @@ import {
 test('the default layout is valid and pins the reference shortcuts', () => {
   const layout = defaultLayout();
   assert.equal(isValidLayout(layout), true);
-  assert.deepEqual(layout.pinned, ['review', 'analysis', 'puzzles', 'woodpecker', 'shield']);
+  assert.deepEqual(layout.pinned, ['review', 'library', 'analysis', 'puzzles', 'audit', 'openings', 'endgames', 'sparring', 'dna', 'pacing', 'coach']);
   assert.deepEqual(layout.items.map((item) => item.key), [
-    'pin:review', 'pin:analysis', 'pin:puzzles', 'pin:woodpecker', 'pin:shield',
-    'folder:training', 'folder:review', 'search', 'settings', 'rating'
+    'pin:review', 'pin:library', 'pin:analysis', 'pin:puzzles', 'pin:audit', 'pin:openings',
+    'pin:endgames', 'pin:sparring', 'pin:dna', 'pin:pacing', 'pin:coach',
+    'folder:study-drills', 'search', 'settings', 'rating'
   ]);
   assert.equal(layout.grid.lock, true);
 });
@@ -57,11 +61,15 @@ test('the default layout is valid and pins the reference shortcuts', () => {
 // that exists in main.jsx but not here disappears from all three surfaces.
 test('every workspace tab is a navigation page with a unique hint and path', () => {
   const tabs = [
-    'dashboard', 'daily', 'review', 'analysis', 'library', 'puzzles', 'woodpecker', 'shield', 'training',
-    'conversion', 'openings', 'sparring', 'coach', 'leaderboard', 'dna', 'account', 'courses',
-    'settings', 'settings-navigation'
+    'dashboard', 'review', 'library', 'analysis', 'puzzles', 'audit', 'openings', 'endgames',
+    'shield', 'sparring', 'dna', 'pacing', 'coach', 'gm-games', 'maneuvers', 'visualization',
+    'prophylaxis', 'eval-drill', 'settings', 'settings-navigation', 'settings-review',
+    'settings-accounts', 'settings-data', 'settings-coach', 'settings-appearance'
   ];
   for (const id of tabs) assert.ok(NAV_PAGES.some((page) => page.id === id), `missing page: ${id}`);
+  for (const removed of ['daily', 'account', 'styles', 'leaderboard', 'courses', 'telemetry', 'training', 'conversion', 'matrix', 'opening-weakness', 'woodpecker', 'mate-drill', 'quiet-moves', 'intuition-storm', 'puzzle-analysis']) {
+    assert.equal(NAV_PAGES.some((page) => page.id === removed), false, `removed route must not remain in navigation: ${removed}`);
+  }
   assert.equal(new Set(NAV_PAGES.map((page) => page.id)).size, NAV_PAGES.length);
   assert.equal(new Set(NAV_PAGES.map((page) => page.label)).size, NAV_PAGES.length);
   assert.equal(new Set(NAV_PAGES.map((page) => page.path)).size, NAV_PAGES.length);
@@ -112,27 +120,28 @@ test('widths stay inside the supported range', () => {
 
 test('removeItem parks the item in the tray and restoreItem puts it back once', () => {
   const layout = defaultLayout();
-  const removed = removeItem(layout, 'pin:shield');
-  assert.equal(removed.items.some((item) => item.key === 'pin:shield'), false);
-  assert.deepEqual(removed.removed.map((item) => item.key), ['pin:shield']);
+  const removed = removeItem(layout, 'pin:coach');
+  assert.equal(removed.items.some((item) => item.key === 'pin:coach'), false);
+  assert.deepEqual(removed.removed.map((item) => item.key), ['pin:coach']);
   // Off the bar means unpinned; the tray chip is the way back.
-  assert.equal(removed.pinned.includes('shield'), false);
-  const restored = restoreItem(removed, 'pin:shield');
-  assert.equal(restored.items.at(-1).key, 'pin:shield');
-  assert.ok(restored.pinned.includes('shield'));
+  assert.equal(removed.pinned.includes('coach'), false);
+  const restored = restoreItem(removed, 'pin:coach');
+  assert.equal(restored.items.at(-1).key, 'pin:coach');
+  assert.ok(restored.pinned.includes('coach'));
   assert.deepEqual(restored.removed, []);
-  assert.equal(restoreItem(restored, 'pin:shield'), restored);
+  assert.equal(restoreItem(restored, 'pin:coach'), restored);
 });
 
 test('removing a folder takes its bar item with it and is not offered back', () => {
-  const removed = deleteFolder(defaultLayout(), 'review');
-  assert.equal(removed.folders.some((folder) => folder.id === 'review'), false);
-  assert.equal(removed.items.some((item) => item.key === 'folder:review'), false);
-  assert.equal(removed.removed.some((item) => item.key === 'folder:review'), false);
+  const removed = deleteFolder(defaultLayout(), 'study-drills');
+  assert.equal(removed.folders.some((folder) => folder.id === 'study-drills'), false);
+  assert.equal(removed.items.some((item) => item.key === 'folder:study-drills'), false);
+  assert.equal(removed.removed.some((item) => item.key === 'folder:study-drills'), false);
 });
 
 test('pinning stops at the slot cap, allows unpinning defaults, and keeps bar order stable', () => {
   let layout = defaultLayout();
+  assert.equal(layout.pinned.length, 11);
   layout = togglePin(layout, 'review');
   assert.equal(layout.pinned.includes('review'), false, 'review can be unpinned without being re-injected');
   assert.equal(normalizeLayout(layout).pinned.includes('review'), false);
@@ -140,15 +149,12 @@ test('pinning stops at the slot cap, allows unpinning defaults, and keeps bar or
   assert.equal(layout.pinned.includes('analysis'), false, 'analysis can be unpinned without being re-injected');
   layout = togglePin(layout, 'review');
   layout = togglePin(layout, 'analysis');
-  layout = togglePin(layout, 'library');
-  assert.equal(layout.pinned.length, 6, 'more than five fit now that icons are 44px');
-  for (const id of ['dna', 'leaderboard', 'daily', 'courses', 'styles', 'coach', 'sparring']) {
-    layout = togglePin(layout, id);
-  }
+  assert.equal(layout.pinned.length, 11);
+  layout = togglePin(layout, 'shield');
   assert.equal(layout.pinned.length, MAX_PINS);
-  const blocked = togglePin(layout, 'settings');
+  const blocked = togglePin(layout, 'maneuvers');
   assert.equal(blocked.pinned.length, MAX_PINS);
-  assert.equal(blocked.pinned.includes('settings'), false);
+  assert.equal(blocked.pinned.includes('maneuvers'), false);
   const unpinned = togglePin(layout, 'library');
   assert.deepEqual(unpinned.items.filter((item) => item.key === 'pin:library'), []);
 });
@@ -231,7 +237,7 @@ test('import rejects unknown items, duplicate keys, bad widths and versions', ()
   const wrongVersion = { ...base, version: 99 };
   assert.match(importLayout(JSON.stringify(wrongVersion)).error, /version/);
 
-  const orphanPin = { ...base, pinned: base.pinned.filter((id) => id !== 'shield') };
+  const orphanPin = { ...base, pinned: base.pinned.filter((id) => id !== 'coach') };
   assert.equal(importLayout(JSON.stringify(orphanPin)).ok, false);
 });
 
@@ -305,6 +311,7 @@ test('shortcut labels match the platform', () => {
 test('shortcut capture ignores bare modifier presses and keeps the modifier', () => {
   assert.equal(shortcutFromEvent({ key: 'Shift', shiftKey: true }), null);
   assert.equal(shortcutFromEvent({ key: 'K', metaKey: true }), null, 'shifted letters are not single characters');
+  assert.equal(shortcutFromEvent({ key: 'u', ctrlKey: true, altKey: true }), null, 'alt-modified combos are not stored as a different shortcut');
   assert.deepEqual(shortcutFromEvent({ key: 'k', ctrlKey: true }), { mod: true, key: 'k' });
   assert.deepEqual(shortcutFromEvent({ key: '7' }), { mod: false, key: '7' });
 });
@@ -324,4 +331,23 @@ test('matchesShortcut compares the modifier state exactly', () => {
   assert.equal(matchesShortcut({ key: 'k', metaKey: true, altKey: true }, shortcut), false);
   assert.equal(matchesShortcut({ key: 'k' }, shortcut), false);
   assert.equal(matchesShortcut({ key: 'j', ctrlKey: true }, shortcut), false);
+  assert.equal(matchesShortcut({ key: 'K', ctrlKey: true, shiftKey: true }, shortcut), false, 'shifted combos are a different shortcut');
+  assert.equal(matchesShortcut({ key: 'k', ctrlKey: true }, { mod: true, key: 'u' }), false, 'the old shortcut no longer matches after a change');
+});
+
+test('the shell uses only the configured search shortcut and capture listens before the shell', () => {
+  const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+  const mainSource = fs.readFileSync(path.join(webSrc, 'main.jsx'), 'utf8');
+  const shellStart = mainSource.indexOf('const onKeyDown = (event) => {', mainSource.indexOf('One keyboard layer for the shell'));
+  const shellEnd = mainSource.indexOf("window.addEventListener('keydown', onKeyDown);", shellStart);
+  assert.ok(shellStart >= 0 && shellEnd > shellStart, 'shell keyboard handler must exist');
+  const shellHandler = mainSource.slice(shellStart, shellEnd);
+  assert.match(shellHandler, /if \(matchesShortcut\(event, navLayout\.search\.shortcut\)\)/, 'shell must use the configured shortcut');
+  assert.doesNotMatch(shellHandler, /isPrimaryPaletteKey/, 'no hardcoded fallback palette shortcut');
+  assert.doesNotMatch(shellHandler, /event\.key(?:\.toLowerCase\(\))?\s*===\s*['"]k['"]/i, 'Ctrl/Cmd+K must not be hardcoded');
+
+  const settingsSource = fs.readFileSync(path.join(webSrc, 'pages/settings-navigation.jsx'), 'utf8');
+  assert.match(settingsSource, /event\.stopImmediatePropagation\(\);/, 'shortcut capture must stop the event reaching the shell');
+  assert.match(settingsSource, /window\.addEventListener\('keydown', onKeyDown, true\)/, 'shortcut capture must listen in the capture phase');
+  assert.match(settingsSource, /window\.removeEventListener\('keydown', onKeyDown, true\)/, 'shortcut capture must clean up its capture listener');
 });

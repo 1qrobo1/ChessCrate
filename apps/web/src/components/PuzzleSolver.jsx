@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ArrowRight, BarChart3, Eye, Lightbulb, RotateCcw } from 'lucide-react';
 import { Board } from './Board.jsx';
+import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { BoardFrame } from './ui/Primitives.jsx';
 import { analyzePosition } from '../api/client.js';
 import { solutionLineForPuzzle } from '../state/training.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 import { sanForUci } from '../utils/chess.js';
+import { formatSourceAttribution } from '../utils/player-copy.js';
+import { hasBlockingDialogOpen } from '../utils/board-shortcuts.js';
 import {
   describePuzzleCorrectStep,
   describePuzzleOpeningCue,
@@ -80,6 +84,7 @@ export function PuzzleSolver({
   const startedAtRef = useRef(Date.now());
   const finishedRef = useRef(false);
   const playedRef = useRef([]);
+  const yourMovesRef = useRef([]);
   const hintsUsedRef = useRef(0);
   const wrongControllerRef = useRef(null);
   const hintControllerRef = useRef(null);
@@ -137,6 +142,7 @@ export function PuzzleSolver({
       solutionLine: line,
       solutionSan: line.map((move) => move.san),
       playedLine: playedRef.current,
+      yourLine: yourMovesRef.current.slice(),
       coachSummary: summary,
       solved,
       reason,
@@ -274,6 +280,7 @@ export function PuzzleSolver({
       totalSteps: line.length
     });
     setLastStepCoach(stepCoach);
+    yourMovesRef.current = [...yourMovesRef.current, { san: move.san, uci, color: move.color }];
     appendPlayed({ san: move.san, uci, color: move.color });
     setFen(nextFen);
     setTimelineMove({ id: `played-${stepIndex}-${uci}`, from: move.from, to: move.to });
@@ -291,6 +298,7 @@ export function PuzzleSolver({
     hintControllerRef.current?.abort();
     finishedRef.current = false;
     playedRef.current = [];
+    yourMovesRef.current = [];
     setPlayedSan([]);
     setFen(initialFen);
     setStepIndex(0);
@@ -376,7 +384,7 @@ export function PuzzleSolver({
     const onKeyDown = (event) => {
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-      if (document.querySelector('.occ-palette, .ai-onboarding-backdrop, [role="dialog"]')) return;
+      if (hasBlockingDialogOpen()) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
       const { result: activeResult, playerTurn: isPlayerTurn, analysePuzzle: doAnalyse, nextPuzzle: doNext, retry: doRetry } = keyActionsRef.current;
@@ -417,7 +425,7 @@ export function PuzzleSolver({
   ), [result, puzzle, line]);
 
   if (!line.length) {
-    return <section className="panel puzzle-session" data-testid="puzzle-solver">
+    return <section className="puzzle-session" data-testid="puzzle-solver">
       <div className="error" role="alert">This position has no stored solution line, so it cannot be graded. Load a fresh puzzle set.</div>
     </section>;
   }
@@ -466,7 +474,7 @@ export function PuzzleSolver({
         ? 'Notice how each forcing move limits your opponent’s legal replies.'
         : openingCue.detail;
 
-  return <section className="panel puzzle-session puzzle-sequence" data-testid="puzzle-solver" data-puzzle-key={puzzle.puzzleKey}>
+  return <section className="puzzle-session puzzle-sequence" data-testid="puzzle-solver" data-puzzle-key={puzzle.puzzleKey}>
     <div className="puzzle-session-head">
       <div>
         <span className="eyebrow">{mode === 'woodpecker' ? `Woodpecker · Cycle ${cycle}/5` : mode === 'training' ? 'Your game · Critical position' : 'Lichess · Puzzle training'}</span>
@@ -508,7 +516,11 @@ export function PuzzleSolver({
       <span className="eyebrow">Puzzle complete · Coach breakdown</span>
       <h2>{result.solved ? 'Solved.' : 'Not solved.'}</h2>
       <div className="puzzle-result-coach" data-testid="puzzle-coach-summary">
-        <strong>{resultCoach?.headline || (result.solved ? 'You found the full solution line.' : 'The solution has been shown.')}</strong>
+        <strong>
+          {!result.solved && result.reason === 'solution-shown'
+            ? 'The solution has been shown. Study the line, then retry the puzzle.'
+            : resultCoach?.headline || (result.solved ? 'You found the full solution line.' : 'Review the solution line.')}
+        </strong>
         {resultCoach?.detail && <p>{resultCoach.detail}</p>}
       </div>
       <div className="puzzle-result-metrics">
@@ -517,31 +529,52 @@ export function PuzzleSolver({
         <div><span>Rating</span><strong data-testid="result-rating">{result.ratingChange > 0 ? `+${result.ratingChange} → ${result.ratingAfter}` : `No change · ${result.ratingAfter}`}</strong></div>
       </div>
       <div className="puzzle-result-solution"><span>Solution</span><strong>{result.solutionSan.join(' · ')}</strong></div>
-      {result.playedLine.length > 0 && <div className="puzzle-result-played"><span>Your line</span><strong>{result.playedLine.map((move) => move.san).join(' · ')}</strong></div>}
+      {(() => {
+        const yourLine = result.reason === 'solution-shown' ? (result.yourLine || []) : result.playedLine;
+        return yourLine.length > 0 ? <div className="puzzle-result-played"><span>Your line</span><strong>{yourLine.map((move) => move.san).join(' · ')}</strong></div> : null;
+      })()}
       <div className="puzzle-result-actions">
+        <ExplainMoreButton
+          compact
+          testId="explain-more-puzzle"
+          sheetTitle="Explain this puzzle"
+          context={{
+            fen: initialFen,
+            playedMove: result.playedLine?.map((move) => move.san).join(' ') || '',
+            bestMove: result.solutionSan?.[0] || puzzle.answerSan || '',
+            stockfishPv: result.solutionSan || result.solution || [],
+            opening: puzzle.opening || openingCue?.name || '',
+            title: result.title,
+            ply: puzzle.ply,
+            orientation: playerColor
+          }}
+        />
         <button type="button" className="primary" data-testid="puzzle-analyse" onClick={analysePuzzle} aria-keyshortcuts="A"><BarChart3 size={15} /> Analyse this position <kbd>A</kbd></button>
-        <button type="button" className="secondary" data-testid="puzzle-next" onClick={nextPuzzle} aria-keyshortcuts="N"><ArrowRight size={15} /> Next puzzle <kbd>N</kbd></button>
+        <button type="button" className="secondary" data-testid="puzzle-next" onClick={nextPuzzle} aria-keyshortcuts="N"><ArrowRight size={15} /> Next Puzzle <kbd>N</kbd></button>
         <button type="button" className="ghost" data-testid="puzzle-retry" onClick={retry} aria-keyshortcuts="R"><RotateCcw size={15} /> Retry <kbd>R</kbd></button>
       </div>
       <small className="puzzle-result-saved">Saved to your puzzle reviews · Analysis opens the Analysis tab and queues the next puzzle.</small>
     </section>}
     <div className="puzzle-content" hidden={Boolean(result)} aria-hidden={result ? 'true' : undefined}>
       <div className="training-board">
-        <Board
-          fen={fen}
-          resetKey={resetKey}
-          orientation={playerColor}
-          timelineMove={timelineMove}
-          selected={hintFrom || undefined}
-          bestMove={hintTo ? activeHint.uci : undefined}
-          reviewFeedback={wrongReviewFeedback}
-          onMove={playerTurn && !wrong && status === 'solving' ? handlePlayerMove : undefined}
-        />
+        <BoardFrame>
+          <Board
+            fen={fen}
+            resetKey={resetKey}
+            orientation={playerColor}
+            timelineMove={timelineMove}
+            selected={hintFrom || undefined}
+            bestMove={hintTo ? activeHint.uci : undefined}
+            reviewFeedback={wrongReviewFeedback}
+            onMove={playerTurn && !wrong && status === 'solving' ? handlePlayerMove : undefined}
+          />
+        </BoardFrame>
         <div className="puzzle-sequence-progress" aria-label="Moves played in this puzzle">
           <span className="eyebrow">Line {Math.min(stepIndex, line.length)} / {line.length}</span>
           <div className="puzzle-line-chips">{playedSan.length ? playedSan.map((san, moveIndex) => <span key={`${moveIndex}-${san}`}>{san}</span>) : <small>No moves yet</small>}</div>
         </div>
       </div>
+      <div className="puzzle-side">
       <aside className="puzzle-coach" data-testid="puzzle-coach-comment">
         <span className="eyebrow">{awaitingOpponent ? 'Coach · Opponent reply' : `Coach · ${openingCue.badge || `${sideName(playerColor)} to move`}`}</span>
         <p role="status" data-testid="puzzle-status" className="puzzle-coach-headline">
@@ -557,12 +590,13 @@ export function PuzzleSolver({
           <div className="button-row">
             <button type="button" className="primary compact" data-testid="puzzle-wrong-retry" onClick={retry}>Retry position</button>
             <button type="button" className="secondary compact" data-testid="puzzle-show-solution" onClick={showSolution}><Eye size={14} /> Show solution</button>
+            <button type="button" className="ghost compact" data-testid="puzzle-wrong-next" onClick={nextPuzzle}>Next Puzzle</button>
           </div>
         </div>}
 
         {!wrong && status !== 'showing' && <div className="button-row puzzle-hint-actions">
-          <button type="button" className="secondary compact" data-testid="puzzle-hint" disabled={!playerTurn || hintLoading || hintLevel >= 2} onClick={requestHint} aria-keyshortcuts="H">
-            <Lightbulb size={14} /> {hintLoading ? 'Finding a hint…' : hintLevel === 0 ? 'Hint: show piece' : hintLevel === 1 ? 'Hint: show target' : 'Hint shown'} {hintLevel < 2 && <kbd>H</kbd>}
+          <button type="button" className="secondary compact" data-testid="puzzle-hint" disabled={!playerTurn || hintLoading || hintLevel >= 2} onClick={requestHint} aria-keyshortcuts="H" aria-label="Hint">
+            <Lightbulb size={14} /> {hintLoading ? 'Hint…' : 'Hint'} {hintLevel < 2 && <kbd>H</kbd>}
           </button>
           <button type="button" className="ghost compact puzzle-mobile-reveal-btn" disabled={!playerTurn} onClick={showSolution}>
             <Eye size={14} aria-hidden="true" /> Solution
@@ -573,24 +607,24 @@ export function PuzzleSolver({
         {status === 'showing' && <div className="puzzle-solution-playing" role="status"><Eye size={15} /> Showing the complete solution…</div>}
         {(refutationError && !wrong) && <div className="error" role="status">{refutationError}</div>}
       </aside>
-    </div>
-
-    <div className="puzzle-source">
-      <div className="puzzle-source-meta">
-        <span className="puzzle-source-origin">{puzzle.source}</span>
-        <span className="puzzle-sequence-count">{line.length} ply solution · {Math.ceil(line.length / 2)} move{Math.ceil(line.length / 2) === 1 ? '' : 's'}</span>
-      </div>
-      {Array.isArray(puzzle.themes) && puzzle.themes.length > 0 && (
-        <div className="puzzle-source-themes" aria-label="Puzzle motifs">
-          {puzzle.themes.map((theme) => {
-            const formatted = String(theme || '')
-              .replace(/([a-z])([A-Z0-9])/g, '$1 $2')
-              .replace(/[-_]+/g, ' ')
-              .replace(/\b\w/g, (ch) => ch.toUpperCase());
-            return <span className="puzzle-theme-tag" key={theme}>{formatted}</span>;
-          })}
+      <div className="puzzle-source">
+        <div className="puzzle-source-meta">
+          <span className="puzzle-source-origin">{formatSourceAttribution(puzzle).caption}</span>
+          <span className="puzzle-sequence-count">{line.length} ply solution · {Math.ceil(line.length / 2)} move{Math.ceil(line.length / 2) === 1 ? '' : 's'}</span>
         </div>
-      )}
+        {Array.isArray(puzzle.themes) && puzzle.themes.length > 0 && (
+          <div className="puzzle-source-themes" aria-label="Puzzle motifs">
+            {puzzle.themes.map((theme) => {
+              const formatted = String(theme || '')
+                .replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+                .replace(/[-_]+/g, ' ')
+                .replace(/\b\w/g, (ch) => ch.toUpperCase());
+              return <span className="puzzle-theme-tag" key={theme}>{formatted}</span>;
+            })}
+          </div>
+        )}
+      </div>
+      </div>
     </div>
   </section>;
 }

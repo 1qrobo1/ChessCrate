@@ -4,6 +4,21 @@ import {
   Flame, Hourglass, Puzzle, Sparkles, Swords, Zap
 } from 'lucide-react';
 import { Board } from './Board.jsx';
+import { FilterBar } from './ui/Primitives.jsx';
+
+// Pick a column count for a card grid so the last row never holds a single
+// narrow card (e.g. 4 cards in 3 columns -> 2+2, 5 in 4 columns -> 3+2).
+export function balancedGridColumns(count, maxCols) {
+  const total = Math.max(0, Number(count) || 0);
+  if (total <= 1) return 1;
+  for (let cols = Math.min(total, maxCols); cols >= 2; cols -= 1) {
+    if (total % cols !== 1) return cols;
+  }
+  for (let cols = maxCols + 1; cols < total; cols += 1) {
+    if (total % cols !== 1) return cols;
+  }
+  return total;
+}
 
 function formatDelta(delta, unit = '') {
   if (!Number.isFinite(Number(delta)) || Number(delta) === 0) return '0' + unit;
@@ -464,7 +479,13 @@ export function BlundersReportView({ report, onBack, onOpenGame }) {
           <span className="dna-panel-sub"><i className="dot is-amber" /> Your move · click any board to open review</span>
         </div>
         {report.worstMoves.length > 0 ? (
-          <div className="dna-mini-grid">
+          <div
+            className={`dna-mini-grid${report.worstMoves.length === 1 ? ' is-single' : ''}`}
+            style={{
+              '--dna-cols': balancedGridColumns(report.worstMoves.length, 3),
+              '--dna-cols-sm': balancedGridColumns(report.worstMoves.length, 2)
+            }}
+          >
             {report.worstMoves.map((mv) => (
               <MiniBoardCard key={mv.id} item={mv} onOpenGame={onOpenGame} showBestArrow={false} showPlayedArrow />
             ))}
@@ -587,10 +608,15 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
             <span className="dna-panel-sub">Filter by motif, piece, and outcome</span>
           </div>
           <div className="dna-tactics-filters">
-            <div className="dna-v2-seg" role="group" aria-label="Your chances or allowed">
-              <button type="button" className={sideFilter === 'player' ? 'is-active' : ''} onClick={() => { setSideFilter('player'); setPage(0); }}>Your chances</button>
-              <button type="button" className={sideFilter === 'allowed' ? 'is-active' : ''} onClick={() => { setSideFilter('allowed'); setPage(0); }}>Allowed</button>
-            </div>
+            <FilterBar
+              segments={[
+                { value: 'player', label: 'Your chances' },
+                { value: 'allowed', label: 'Allowed' }
+              ]}
+              activeSegment={sideFilter}
+              onSegmentChange={(val) => { setSideFilter(val); setPage(0); }}
+              segmentLabel="Your chances or allowed"
+            />
             <select aria-label="Filter by tactic type" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }}>
               <option value="all">All types</option>
               {uniqueTypes.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -646,7 +672,13 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
           <div className="dna-tactics-pager-wrap">
             {slice.length > 0 ? (
               <>
-                <div className="dna-mini-grid">
+                <div
+                  className={`dna-mini-grid${slice.length === 1 ? ' is-single' : ''}`}
+                  style={{
+                    '--dna-cols': balancedGridColumns(slice.length, 4),
+                    '--dna-cols-sm': balancedGridColumns(slice.length, 2)
+                  }}
+                >
                   {slice.map((entry) => (
                     <MiniBoardCard
                       key={entry.id}
@@ -768,17 +800,24 @@ export function ConversionReportView({ report, onBack, onOpenGame }) {
               <i className="dot is-draw" /> What you played &nbsp;·&nbsp; <i className="dot is-amber" /> The move that was there
             </span>
           </div>
-          <div className="dna-v2-seg" role="tablist">
-            <button type="button" role="tab" aria-selected={boardTab === 'skippedTrades'} className={boardTab === 'skippedTrades' ? 'is-active' : ''} onClick={() => setBoardTab('skippedTrades')}>
-              Winning trades skipped ({report.boards.skippedTrades.length})
-            </button>
-            <button type="button" role="tab" aria-selected={boardTab === 'thrownPositions'} className={boardTab === 'thrownPositions' ? 'is-active' : ''} onClick={() => setBoardTab('thrownPositions')}>
-              Won positions thrown ({report.boards.thrownPositions.length})
-            </button>
-          </div>
+          <FilterBar
+            segments={[
+              { value: 'skippedTrades', label: `Winning trades skipped (${report.boards.skippedTrades.length})` },
+              { value: 'thrownPositions', label: `Won positions thrown (${report.boards.thrownPositions.length})` }
+            ]}
+            activeSegment={boardTab}
+            onSegmentChange={setBoardTab}
+            segmentLabel="Filter endgame boards"
+          />
         </div>
         {activeBoards.length > 0 ? (
-          <div className="dna-mini-grid">
+          <div
+            className={`dna-mini-grid${activeBoards.length === 1 ? ' is-single' : ''}`}
+            style={{
+              '--dna-cols': balancedGridColumns(activeBoards.length, 4),
+              '--dna-cols-sm': balancedGridColumns(activeBoards.length, 2)
+            }}
+          >
             {activeBoards.map((item) => (
               <MiniBoardCard key={item.id} item={item} onOpenGame={onOpenGame} showBestArrow showPlayedArrow />
             ))}

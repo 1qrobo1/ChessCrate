@@ -17,12 +17,12 @@ html[data-viewport-mode="mobile"] {
 
   /* @liqui-design/glass (--lq-*) tokens strictly for the floating bottom bar */
   --lq-text: #EDEDED;
-  --lq-text-dim: rgba(237, 237, 237, 0.72);
-  --lq-tint: rgba(26, 29, 36, 0.48);
-  --lq-tint-deep: rgba(12, 14, 18, 0.34);
+  --lq-text-dim: rgba(237, 237, 237, 0.78);
+  --lq-tint: rgba(20, 23, 29, 0.72);
+  --lq-tint-deep: rgba(10, 12, 16, 0.62);
   --lq-rim-hi: rgba(255, 255, 255, 0.52);
   --lq-rim-lo: rgba(255, 255, 255, 0.16);
-  --lq-shadow: 0 16px 38px rgba(0, 0, 0, 0.54), 0 4px 14px rgba(0, 0, 0, 0.28);
+  --lq-shadow: 0 16px 38px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.32);
 
   --lg-radius-sheet: var(--occ-radius-sheet, 26px);
   --lg-radius-card: var(--occ-radius-tile, 16px);
@@ -167,7 +167,8 @@ html[data-viewport-mode="mobile"] .occ-mobile-tab {
   border-radius: 26px;
   background: transparent !important;
   box-shadow: none !important;
-  color: rgba(237, 237, 237, 0.72);
+  color: rgba(237, 237, 237, 0.78);
+  font-size: 11px;
   gap: 3px;
   transition: color 150ms ease, transform 200ms var(--lg-spring);
 }
@@ -374,8 +375,16 @@ html[data-viewport-mode="mobile"] .occ .ri-side-toggle button,
 html[data-viewport-mode="mobile"] .occ .gr-segmented button {
   height: 36px !important;
   min-height: 36px !important;
+  padding-inline: 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: var(--occ-radius-sm, 9px);
   border: 1px solid transparent;
+}
+
+html[data-viewport-mode="mobile"] .occ .review-side-tablist button .analysis-tab-count {
+  white-space: nowrap;
 }
 
 html[data-viewport-mode="mobile"] .occ .review-side-tablist button.is-active,
@@ -595,6 +604,17 @@ html[data-viewport-mode="mobile"] .occ-apple-spotlight-pull {
 html[data-viewport-mode="mobile"] .occ-apple-spotlight-pull.is-ready {
   border-color: var(--occ-mint, #4CC88E);
   color: var(--occ-mint, #4CC88E);
+}
+
+/* Mobile sheets must stay opaque: glass gradients belong to the floating dock,
+ * not to command palettes, feedback dialogs, or bottom sheets over page content. */
+html[data-viewport-mode="mobile"][data-ui-glass] .occ .occ-palette,
+html[data-viewport-mode="mobile"][data-ui-glass] .occ .occ-feedback-dialog,
+html[data-viewport-mode="mobile"][data-ui-glass] .occ .occ-mobile-sheet {
+  background: var(--occ-tile, var(--lg-card-elevated)) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

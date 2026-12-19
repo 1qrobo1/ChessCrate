@@ -1,0 +1,204 @@
+{
+  "created": "2026-12-14",
+  "sweepGameCount": 12,
+  "devGames": 6,
+  "holdoutGames": 6,
+  "totalPositionsPerConfig": 549,
+  "noiseProbePositions": 24,
+  "configs": [
+    {
+      "id": "d14-clear-mpv1",
+      "depth": 14,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d14-clear-mpv3",
+      "depth": 14,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d14-warm-mpv1",
+      "depth": 14,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d14-warm-mpv3",
+      "depth": 14,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d18-clear-mpv1",
+      "depth": 18,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d18-clear-mpv3",
+      "depth": 18,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d18-warm-mpv1",
+      "depth": 18,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d18-warm-mpv3",
+      "depth": 18,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d20-clear-mpv1",
+      "depth": 20,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d20-clear-mpv3",
+      "depth": 20,
+      "hashMode": "clear",
+      "clearHash": true,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d20-warm-mpv1",
+      "depth": 20,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 1,
+      "threads": 1,
+      "hashMb": 32
+    },
+    {
+      "id": "d20-warm-mpv3",
+      "depth": 20,
+      "hashMode": "warm",
+      "clearHash": false,
+      "multiPv": 3,
+      "threads": 1,
+      "hashMb": 32
+    }
+  ],
+  "games": [
+    {
+      "id": "187491069900",
+      "split": "dev",
+      "stratum": "low",
+      "plies": 43,
+      "avgRating": 935
+    },
+    {
+      "id": "186010248070",
+      "split": "dev",
+      "stratum": "low",
+      "plies": 51,
+      "avgRating": 733
+    },
+    {
+      "id": "187945502520",
+      "split": "dev",
+      "stratum": "mid",
+      "plies": 41,
+      "avgRating": 1218
+    },
+    {
+      "id": "187068496690",
+      "split": "dev",
+      "stratum": "mid",
+      "plies": 51,
+      "avgRating": 1319
+    },
+    {
+      "id": "189399249360",
+      "split": "dev",
+      "stratum": "high",
+      "plies": 37,
+      "avgRating": 3066
+    },
+    {
+      "id": "188911130664",
+      "split": "dev",
+      "stratum": "high",
+      "plies": 52,
+      "avgRating": 2196
+    },
+    {
+      "id": "189339945296",
+      "split": "holdout",
+      "stratum": "low",
+      "plies": 36,
+      "avgRating": 701
+    },
+    {
+      "id": "188253340094",
+      "split": "holdout",
+      "stratum": "low",
+      "plies": 45,
+      "avgRating": 1166
+    },
+    {
+      "id": "174015959928",
+      "split": "holdout",
+      "stratum": "mid",
+      "plies": 35,
+      "avgRating": 1840
+    },
+    {
+      "id": "184077503360",
+      "split": "holdout",
+      "stratum": "mid",
+      "plies": 55,
+      "avgRating": 1302
+    },
+    {
+      "id": "188760237092",
+      "split": "holdout",
+      "stratum": "high",
+      "plies": 43,
+      "avgRating": 2106
+    },
+    {
+      "id": "189398863660",
+      "split": "holdout",
+      "stratum": "high",
+      "plies": 48,
+      "avgRating": 3063
+    }
+  ]
+}

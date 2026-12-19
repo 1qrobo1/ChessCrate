@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { friendlyPgnFenError } from '../utils/friendly-errors.js';
 import {
   classifyMoveWithProfile,
   parsePlayerElo,
@@ -519,8 +520,89 @@ export function parseAnalysisInput(rawInput) {
       headers: parsed.headers || {}
     };
   } catch (error) {
-    return { ok: false, error: error?.message || 'Could not parse that FEN or PGN.' };
+    return { ok: false, error: friendlyPgnFenError(error, 'pgn', 'Could not read that FEN or PGN. Check the notation and try again.') };
   }
+}
+
+function normalizePgnResult(value) {
+  const result = String(value || '').trim();
+  if (result === '1-0' || result === '0-1' || result === '1/2-1/2' || result === '*') return result;
+  return '*';
+}
+
+function escapePgnHeaderValue(value) {
+  return String(value ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
+}
+
+/**
+ * Serialize the analysis board's current game into a valid PGN. Preserves the
+ * supplied headers, emits `[SetUp "1"]` + `[FEN "..."]` for custom starting
+ * positions, and keeps SAN movetext numbered from the start position.
+ */
+export function buildAnalysisPgn({ startFen = START_FEN, moves = [], headers = {}, result = '' } = {}) {
+  let normalizedStart = START_FEN;
+  try {
+    normalizedStart = new Chess(startFen || START_FEN).fen();
+  } catch (_error) {
+    normalizedStart = START_FEN;
+  }
+  const customStart = normalizedStart !== START_FEN;
+  let startTurn = 'w';
+  let startMoveNumber = 1;
+  try {
+    const board = new Chess(normalizedStart);
+    startTurn = board.turn();
+    startMoveNumber = Math.max(1, Number(normalizedStart.split(' ')[5]) || 1);
+  } catch (_error) {
+    startTurn = 'w';
+    startMoveNumber = 1;
+  }
+  const resultValue = normalizePgnResult(result || headers?.Result || '*');
+  const now = new Date();
+  const dateTag = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+  const merged = {
+    Event: 'Analysis',
+    Site: 'ChessCrate',
+    Date: dateTag,
+    Round: '-',
+    White: 'White',
+    Black: 'Black',
+    Result: resultValue
+  };
+  for (const [key, value] of Object.entries(headers && typeof headers === 'object' ? headers : {})) {
+    const name = String(key || '').trim();
+    if (!name || name === 'SetUp' || name === 'FEN' || name === 'Result') continue;
+    if (value === undefined || value === null || String(value) === '') continue;
+    merged[name] = String(value);
+  }
+  merged.Result = resultValue;
+  const standardOrder = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result'];
+  const headerKeys = [
+    ...standardOrder,
+    ...Object.keys(merged).filter((key) => !standardOrder.includes(key))
+  ];
+  const headerLines = headerKeys.map((key) => `[${key} "${escapePgnHeaderValue(merged[key])}"]`);
+  if (customStart) {
+    headerLines.push('[SetUp "1"]', `[FEN "${normalizedStart}"]`);
+  }
+  const parts = [];
+  let moveNumber = startMoveNumber;
+  let turn = startTurn;
+  for (const move of Array.isArray(moves) ? moves : []) {
+    const san = String(move?.san || '').trim();
+    if (!san) continue;
+    if (turn === 'w') {
+      parts.push(`${moveNumber}.`, san);
+      turn = 'b';
+    } else {
+      if (parts.length === 0) parts.push(`${moveNumber}...`);
+      parts.push(san);
+      turn = 'w';
+      moveNumber += 1;
+    }
+  }
+  parts.push(resultValue);
+  return `${headerLines.join('\n')}\n\n${parts.join(' ')}`;
 }
 
 /**
@@ -555,4 +637,208 @@ export function summarizeClassifications(moves = []) {
     classified += 1;
   }
   return { counts, classified };
+}
+
+// ---------------------------------------------------------------------------
+// Context-preserving handoff URLs and local drill handoff helpers.
+// These keep the exact position (PGN + ply/FEN, custom start FEN, ECO code)
+// across routes without putting application state into a global store.
+// ---------------------------------------------------------------------------
+
+export const MISTAKE_DRILL_HANDOFF_KEY = 'occ.handoff.mistakeDrill';
+
+export function isValidFen(fen) {
+  const clean = String(fen || '').trim();
+  if (!clean) return false;
+  try {
+    return Boolean(new Chess(clean).fen());
+  } catch (_error) {
+    return false;
+  }
+}
+
+export function normalizeHandoffPly(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (value === 'start') return -1;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return null;
+  return Math.max(-1, Math.floor(numeric));
+}
+
+function appendQueryParam(params, key, value) {
+  if (value === null || value === undefined) return;
+  const text = String(value).trim();
+  if (!text || text === '-1' && key === 'ply') {
+    if (key === 'ply' && text === '-1') params.set(key, '-1');
+    return;
+  }
+  params.set(key, text);
+}
+
+export function buildAnalysisPath({
+  pgn = '',
+  fen = '',
+  ply = null,
+  opening = '',
+  eco = '',
+  orientation = '',
+  title = ''
+} = {}) {
+  const params = new URLSearchParams();
+  appendQueryParam(params, 'pgn', pgn);
+  appendQueryParam(params, 'fen', fen);
+  const normalizedPly = normalizeHandoffPly(ply);
+  if (normalizedPly !== null) params.set('ply', String(normalizedPly));
+  appendQueryParam(params, 'opening', opening);
+  appendQueryParam(params, 'eco', eco);
+  if (orientation === 'w' || orientation === 'b') params.set('orientation', orientation);
+  appendQueryParam(params, 'title', title);
+  const search = params.toString();
+  return `/analysis${search ? `?${search}` : ''}`;
+}
+
+export function parseAnalysisHandoffSearch(search = '') {
+  const raw = String(search || '').replace(/^\?/, '');
+  if (!raw) return null;
+  const params = new URLSearchParams(raw);
+  const pgn = String(params.get('pgn') || '').trim();
+  const fen = String(params.get('fen') || '').trim();
+  if (!pgn && !fen) return null;
+  const orientation = params.get('orientation');
+  return {
+    pgn,
+    fen,
+    ply: normalizeHandoffPly(params.get('ply')),
+    opening: String(params.get('opening') || '').trim(),
+    eco: String(params.get('eco') || '').trim(),
+    orientation: orientation === 'w' || orientation === 'b' ? orientation : '',
+    title: String(params.get('title') || '').trim()
+  };
+}
+
+export function buildSparringPath({ fen = '', orientation = '' } = {}) {
+  const params = new URLSearchParams();
+  if (isValidFen(fen)) params.set('fen', new Chess(fen).fen());
+  if (orientation === 'w' || orientation === 'b') params.set('orientation', orientation);
+  const search = params.toString();
+  return `/sparring${search ? `?${search}` : ''}`;
+}
+
+export function parseSparringHandoff(search = '') {
+  const raw = String(search || '').replace(/^\?/, '');
+  const params = new URLSearchParams(raw);
+  const rawFen = String(params.get('fen') || '').trim();
+  let fen = START_FEN;
+  let loaded = false;
+  if (rawFen) {
+    try {
+      fen = new Chess(rawFen).fen();
+      loaded = true;
+    } catch (_error) {
+      fen = START_FEN;
+      loaded = false;
+    }
+  }
+  let turn = 'w';
+  try { turn = new Chess(fen).turn(); } catch (_error) { turn = 'w'; }
+  const rawOrientation = params.get('orientation');
+  const orientation = rawOrientation === 'w' || rawOrientation === 'b'
+    ? rawOrientation
+    : (loaded ? turn : 'w');
+  return {
+    loaded,
+    fen,
+    orientation,
+    playerColor: loaded ? turn : 'w',
+    sideChoice: loaded ? turn : 'w'
+  };
+}
+
+export function buildOpeningCheckPath({ eco = '', opening = '' } = {}) {
+  const params = new URLSearchParams();
+  appendQueryParam(params, 'eco', eco);
+  appendQueryParam(params, 'opening', opening);
+  const search = params.toString();
+  return `/opening-weakness${search ? `?${search}` : ''}`;
+}
+
+export function createMistakeDrillHandoff({
+  fen = '',
+  pgn = '',
+  ply = -1,
+  moveSan = '',
+  moveNumber = null,
+  playedUci = '',
+  bestMoveUci = '',
+  bestMoveSan = '',
+  classificationType = '',
+  evalDrop = null,
+  title = '',
+  color = '',
+  opening = '',
+  eco = ''
+} = {}) {
+  const number = Number(moveNumber);
+  const drop = Number(evalDrop);
+  const type = ['blunder', 'mistake', 'inaccuracy'].includes(classificationType) ? classificationType : 'mistake';
+  return {
+    fen: isValidFen(fen) ? new Chess(fen).fen() : '',
+    pgn: String(pgn || ''),
+    ply: normalizeHandoffPly(ply) ?? -1,
+    moveSan: String(moveSan || ''),
+    moveNumber: Number.isFinite(number) && number > 0 ? Math.floor(number) : null,
+    playedUci: String(playedUci || '').trim().toLowerCase(),
+    bestMoveUci: String(bestMoveUci || '').trim().toLowerCase(),
+    bestMoveSan: String(bestMoveSan || ''),
+    classificationType: type,
+    evalDrop: Number.isFinite(drop) && drop > 0 ? drop : null,
+    title: String(title || ''),
+    color: color === 'b' ? 'b' : color === 'w' ? 'w' : '',
+    opening: String(opening || ''),
+    eco: String(eco || ''),
+    at: Date.now()
+  };
+}
+
+export function storeMistakeDrillHandoff(payload, storage = null) {
+  const record = createMistakeDrillHandoff(payload);
+  if (!record.fen && !record.pgn) return null;
+  try {
+    const target = storage || (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    target?.setItem(MISTAKE_DRILL_HANDOFF_KEY, JSON.stringify(record));
+  } catch (_error) { /* The route still opens when session storage is blocked. */ }
+  return record;
+}
+
+export function readMistakeDrillHandoff(storage = null) {
+  try {
+    const target = storage || (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    const raw = target?.getItem(MISTAKE_DRILL_HANDOFF_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!isValidFen(parsed.fen) && !String(parsed.pgn || '').trim()) return null;
+    return parsed;
+  } catch (_error) {
+    return null;
+  }
+}
+
+export function clearMistakeDrillHandoff(storage = null) {
+  try {
+    const target = storage || (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    target?.removeItem(MISTAKE_DRILL_HANDOFF_KEY);
+  } catch (_error) { /* ignore */ }
+}
+
+export function navigateToPath(path) {
+  if (!path || typeof window === 'undefined') return false;
+  try {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    return true;
+  } catch (_error) {
+    try { window.location.assign(path); } catch (_assignError) { /* ignore */ }
+    return false;
+  }
 }

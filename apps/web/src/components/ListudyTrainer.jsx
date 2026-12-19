@@ -3,8 +3,9 @@ import { Chess } from 'chess.js';
 import {
   BookOpen, CheckCircle2, Flame, Globe, Lightbulb, Plus, RotateCcw, Search, Trash2, Upload
 } from 'lucide-react';
+import core from '@openchesscoach/core';
 import { Board } from './Board.jsx';
-import { fetchOnlineOpeningsDatabase } from '../api/client.js';
+import { BoardFrame } from './ui/Primitives.jsx';
 import {
   STARTER_LISTUDY_DECKS,
   formatSrsInterval,
@@ -28,7 +29,7 @@ const ECO_VOLUMES = Object.freeze([
   { id: 'E', label: 'E · Indian' }
 ]);
 
-export function ListudyTrainer({ onDailyComplete }) {
+export function ListudyTrainer({ onDailyComplete, onProgressChange = null, startDueSignal = 0 }) {
   const [customDecks, setCustomDecks] = useState(readCustomListudyDecks);
   const [progress, setProgress] = useState(readListudyProgress);
   const [activeDeckId, setActiveDeckId] = useState(null);
@@ -50,10 +51,6 @@ export function ListudyTrainer({ onDailyComplete }) {
   const [ecoBrowserOpen, setEcoBrowserOpen] = useState(false);
   const [ecoQuery, setEcoQuery] = useState('');
   const [ecoVolume, setEcoVolume] = useState('');
-  const [ecoEntries, setEcoEntries] = useState([]);
-  const [ecoMeta, setEcoMeta] = useState({ total: 0, source: '' });
-  const [ecoLoading, setEcoLoading] = useState(false);
-  const [ecoError, setEcoError] = useState('');
   const [addedEcoKeys, setAddedEcoKeys] = useState({});
 
   const allDecks = useMemo(
@@ -68,42 +65,27 @@ export function ListudyTrainer({ onDailyComplete }) {
   const whiteDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'w').length, [allDecks]);
   const blackDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'b').length, [allDecks]);
 
-  useEffect(() => {
-    if (!ecoBrowserOpen) return undefined;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setEcoLoading(true);
-      setEcoError('');
-      fetchOnlineOpeningsDatabase({
-        query: ecoQuery,
-        eco: ecoVolume,
-        limit: 36,
-        signal: controller.signal
-      })
-        .then((data) => {
-          if (controller.signal.aborted) return;
-          setEcoEntries(Array.isArray(data?.entries) ? data.entries : []);
-          setEcoMeta({
-            total: Number(data?.catalogSize || data?.total || 0),
-            matched: Number(data?.total || 0),
-            source: String(data?.source || 'lichess-eco')
-          });
-        })
-        .catch((error) => {
-          if (error?.name !== 'AbortError') {
-            setEcoError(error?.message || 'Could not load the ECO opening catalog.');
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setEcoLoading(false);
-        });
-    }, ecoQuery ? 180 : 0);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [ecoBrowserOpen, ecoQuery, ecoVolume]);
+  const ecoCatalog = useMemo(() => {
+    const catalog = Array.isArray(core?.ECO_CATALOG) ? core.ECO_CATALOG : [];
+    const q = ecoQuery.trim().toLowerCase();
+    const volume = String(ecoVolume || '').trim().toUpperCase();
+    const entries = [];
+    let matched = 0;
+    for (const row of catalog) {
+      const eco = String(row?.[0] || '').trim();
+      const name = String(row?.[1] || '').trim();
+      const pgn = String(row?.[2] || '').trim();
+      if (volume && !eco.toUpperCase().startsWith(volume)) continue;
+      if (q && !`${eco} ${name} ${pgn}`.toLowerCase().includes(q)) continue;
+      matched += 1;
+      if (entries.length < 36) {
+        entries.push({ eco, name, pgn, moves: pgn ? pgn.split(/\s+/) : [], fen: String(row?.[3] || '') });
+      }
+    }
+    return { entries, total: catalog.length, matched };
+  }, [ecoQuery, ecoVolume]);
+  const ecoEntries = ecoBrowserOpen ? ecoCatalog.entries : [];
+  const ecoMeta = { total: ecoCatalog.total, matched: ecoCatalog.matched, source: 'local-eco' }; const ecoLoading = false; const ecoError = '';
 
   const deckSummaries = useMemo(() => {
     const now = Date.now();
@@ -140,6 +122,13 @@ export function ListudyTrainer({ onDailyComplete }) {
     setSessionStats({ right: 0, wrong: 0, streak: 0 });
   };
 
+  useEffect(() => {
+    if (!startDueSignal) return;
+    const now = Date.now();
+    const nextDeck = allDecks.find((deck) => summarizeDeckSrs(deck, progress, now).due > 0);
+    if (nextDeck) startDeckDrill(nextDeck, true);
+  }, [startDueSignal]);
+
   const commitCardOutcome = (card, isCleanSuccess) => {
     const nextState = reviewSrsCard(progress[card.cardId], {
       correctFirstTry: isCleanSuccess,
@@ -148,6 +137,7 @@ export function ListudyTrainer({ onDailyComplete }) {
     const nextProgress = { ...progress, [card.cardId]: nextState };
     setProgress(nextProgress);
     saveListudyProgress(nextProgress);
+    onProgressChange?.();
     setLastInterval(formatSrsInterval(nextState.intervalMs));
   };
 
@@ -217,6 +207,7 @@ export function ListudyTrainer({ onDailyComplete }) {
     const next = [parsed, ...customDecks];
     setCustomDecks(next);
     saveCustomListudyDecks(next);
+    onProgressChange?.();
     setImportOpen(false);
     setImportTitle('');
     setImportPgn('');
@@ -238,6 +229,7 @@ export function ListudyTrainer({ onDailyComplete }) {
     const next = [enriched, ...customDecks];
     setCustomDecks(next);
     saveCustomListudyDecks(next);
+    onProgressChange?.();
     setAddedEcoKeys((prev) => ({
       ...prev,
       [`${entry.eco}-${entry.name}-${side}`]: true
@@ -248,6 +240,7 @@ export function ListudyTrainer({ onDailyComplete }) {
     const next = customDecks.filter((d) => d.id !== deckId);
     setCustomDecks(next);
     saveCustomListudyDecks(next);
+    onProgressChange?.();
     if (activeDeckId === deckId) {
       setActiveDeckId(null);
       setQueue([]);
@@ -277,7 +270,7 @@ export function ListudyTrainer({ onDailyComplete }) {
       .join(' ');
 
     return (
-      <section className="listudy-drill panel" data-testid="listudy-drill-stage">
+      <section className="listudy-drill" data-testid="listudy-drill-stage">
         <div className="listudy-drill-top">
           <button
             type="button"
@@ -297,7 +290,7 @@ export function ListudyTrainer({ onDailyComplete }) {
         </div>
 
         <div className="listudy-drill-body">
-          <div className="listudy-board-col">
+          <BoardFrame className="listudy-board-col">
             <Board
               fen={boardFen || currentCard.fenBefore}
               orientation={currentCard.side}
@@ -305,7 +298,7 @@ export function ListudyTrainer({ onDailyComplete }) {
               bestMove={status === 'hint' || status === 'revealed' ? currentCard.expectedUci : null}
               onMove={status === 'correct' || status === 'revealed' ? undefined : handleBoardMove}
             />
-          </div>
+          </BoardFrame>
 
           <div className="listudy-coach-col">
             <span className="eyebrow">
@@ -415,7 +408,7 @@ export function ListudyTrainer({ onDailyComplete }) {
         </div>
       </div>
 
-      <div className="listudy-hub-header panel is-compact-bar">
+      <div className="listudy-hub-header is-compact-bar">
         <div className="listudy-hub-title">
           <strong>Spaced repetition decks</strong>
           <span>{allDecks.length} built-in &amp; saved decks · Leitner + SM-2 recall up to 21 days</span>
@@ -459,8 +452,8 @@ export function ListudyTrainer({ onDailyComplete }) {
               <h4>Online ECO Opening Catalog</h4>
               <span className="eyebrow">
                 {ecoMeta.total > 0
-                  ? `${ecoMeta.total.toLocaleString()} named lines (${ecoMeta.source === 'offline-fallback' ? 'offline fallback' : 'Lichess CC0 ECO A00–E99'})`
-                  : 'Lichess CC0 ECO A00–E99'}
+                  ? `${ecoMeta.matched.toLocaleString()} matches · ${ecoMeta.total.toLocaleString()} named lines (ECO A00–E99)`
+                  : 'ECO A00–E99'}
               </span>
             </div>
             <button

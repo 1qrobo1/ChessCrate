@@ -1,19 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ChevronDown, Loader2, MessageSquare, Send, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Loader2, MessageSquare, Send, X } from 'lucide-react';
 import { submitFeedback } from '../api/client.js';
 import './beta-feedback.css';
 
 export const APP_BETA_VERSION = '0.9.0-beta.1';
 
+// Worker keys stay stable (bug / confusing-ux / feature-idea) so validation and
+// rate-limiting on the existing feedback endpoint do not change.
 export const FEEDBACK_CATEGORIES = Object.freeze([
-  { id: 'bug', label: 'Bug' },
-  { id: 'confusing-ux', label: 'Confusing UX' },
-  { id: 'eval-move-label', label: 'Eval / Move Label' },
-  { id: 'feature-idea', label: 'Feature Idea' }
+  { id: 'bug', label: 'Something broke' },
+  { id: 'confusing-ux', label: 'Feels clunky' },
+  { id: 'feature-idea', label: 'Feature idea' }
+]);
+
+export const RECENTLY_SHAPED = Object.freeze([
+  'Plain pawn-drop wording',
+  '1-second blindfold peek',
+  '8x8 blunder heatmap'
 ]);
 
 const MIN_MESSAGE_LEN = 5;
 const MAX_MESSAGE_LEN = 2000;
+
+export const FEEDBACK_LEAD = "Built solo for players — no ego here. If something feels clunky, broken, or missing, drop a quick note and I'll look at changing it.";
 
 function readPwaStandalone() {
   if (typeof window === 'undefined') return false;
@@ -23,19 +32,39 @@ function readPwaStandalone() {
   );
 }
 
-export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '' }) {
+function categoryLabelFor(id) {
+  return FEEDBACK_CATEGORIES.find((item) => item.id === id)?.label || 'Note';
+}
+
+function buildCopyNote({ category, message, contact, diagnostics }) {
+  const lines = [
+    `ChessCrate feedback — ${categoryLabelFor(category)}`,
+    '',
+    message
+  ];
+  if (contact) lines.push('', `Contact: ${contact}`);
+  lines.push('', `Route: ${diagnostics.route} · Viewport: ${diagnostics.viewport} · Version: ${diagnostics.appVersion}`);
+  return lines.join('\n');
+}
+
+export function FeedbackModal({ open, onClose, currentPath = '/' }) {
   const [category, setCategory] = useState('bug');
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState('');
-  const [includePgn, setIncludePgn] = useState(false);
   const [website, setWebsite] = useState(''); // hidden honeypot
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [copyNote, setCopyNote] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const textareaRef = useRef(null);
+  const copyRef = useRef(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const abortRef = useRef(null);
-
-  const hasLoadedGame = Boolean(String(currentPgn || '').trim());
 
   const diagnostics = useMemo(() => ({
     route: String(currentPath || '/'),
@@ -46,38 +75,63 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
 
   useEffect(() => {
     if (!open) return undefined;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setError('');
     setSent(false);
-    setIncludePgn(false);
     setWebsite('');
+    setCopyNote('');
+    setCopied(false);
+    setCopyError('');
     const focusTimer = window.setTimeout(() => textareaRef.current?.focus(), 30);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose?.();
+        event.stopPropagation();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = [...dialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
+      if (!focusable.length) { event.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       abortRef.current?.abort();
       abortRef.current = null;
+      const previous = previousFocusRef.current;
+      if (previous && previous.isConnected) previous.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
-  const trimmedLen = message.trim().length;
+  const trimmedMessage = message.trim();
+  const trimmedLen = trimmedMessage.length;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
     if (trimmedLen < MIN_MESSAGE_LEN) {
-      setError(`Please share at least ${MIN_MESSAGE_LEN} characters so we can act on your note.`);
+      setError('Add a few words first — one sentence is plenty.');
+      textareaRef.current?.focus();
       return;
     }
     if (trimmedLen > MAX_MESSAGE_LEN) {
@@ -87,30 +141,67 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
 
     setSubmitting(true);
     setError('');
+    setCopyNote('');
+    setCopied(false);
+    setCopyError('');
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
       await submitFeedback({
         category,
-        message: message.trim(),
+        message: trimmedMessage,
         contact: contact.trim() || undefined,
-        pgn: hasLoadedGame && includePgn ? String(currentPgn).trim() : undefined,
         website,
         metadata: diagnostics
       }, { signal: controller.signal });
       setSent(true);
       setMessage('');
-      setIncludePgn(false);
+      setContact('');
+      setCopyNote('');
     } catch (err) {
       if (err?.name !== 'AbortError') {
-        setError(err?.message || 'Could not send feedback right now. Please try again.');
+        setError(err?.message || 'Could not send feedback right now. Check your connection and try again.');
+        setCopyNote(buildCopyNote({
+          category,
+          message: trimmedMessage,
+          contact: contact.trim(),
+          diagnostics
+        }));
       }
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setSubmitting(false);
     }
   };
+
+  const handleCopyNote = async () => {
+    if (!copyNote) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(copyNote);
+      setCopied(true);
+      setCopyError('');
+      return;
+    } catch (_err) {
+      const field = copyRef.current;
+      if (field) {
+        field.focus();
+        field.select();
+      }
+      try {
+        if (typeof document.execCommand === 'function' && document.execCommand('copy')) {
+          setCopied(true);
+          setCopyError('');
+          return;
+        }
+      } catch (_execErr) { /* fall through to manual hint */ }
+      setCopied(false);
+      setCopyError('Select the text above and copy it manually.');
+    }
+  };
+
+  const catLabel = categoryLabelFor(category);
 
   return (
     <div
@@ -121,6 +212,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
       }}
     >
       <section
+        ref={dialogRef}
         className="occ-feedback-dialog panel"
         role="dialog"
         aria-modal="true"
@@ -131,8 +223,8 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
           <div className="occ-feedback-head-title">
             <MessageSquare size={17} aria-hidden="true" />
             <div>
-              <h2 id="occ-feedback-title">Send beta feedback</h2>
-              <small>Bug reports, move label questions, or ideas</small>
+              <h2 id="occ-feedback-title">Suggest a change</h2>
+              <small>Every note gets read — no ticket queue.</small>
             </div>
           </div>
           <button
@@ -150,8 +242,8 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
           {sent ? (
             <div className="occ-feedback-success" role="status" data-testid="feedback-success">
               <CheckCircle2 size={28} aria-hidden="true" />
-              <h3>Thanks — sent!</h3>
-              <p>Your feedback was received and will help sharpen OpenChessCoach during the beta.</p>
+              <h3 data-testid="feedback-success-title">Got it — thanks for helping shape ChessCrate</h3>
+              <p>I read every note and use it to decide what to fix next.</p>
               <div className="button-row">
                 <button
                   type="button"
@@ -185,8 +277,10 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
                 />
               </div>
 
+              <p className="occ-feedback-lead" data-testid="feedback-lead">{FEEDBACK_LEAD}</p>
+
               <div className="occ-feedback-field">
-                <span className="occ-feedback-label" id="occ-feedback-cat-label">Category</span>
+                <span className="occ-feedback-label" id="occ-feedback-cat-label">Quick pick</span>
                 <div className="occ-feedback-categories" role="radiogroup" aria-labelledby="occ-feedback-cat-label">
                   {FEEDBACK_CATEGORIES.map((item) => {
                     const active = category === item.id;
@@ -209,14 +303,14 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
 
               <div className="occ-feedback-field">
                 <div className="occ-feedback-label-row">
-                  <label className="occ-feedback-label" htmlFor="occ-feedback-message">What happened or what would help?</label>
+                  <label className="occ-feedback-label" htmlFor="occ-feedback-message">Your note</label>
                   <span className="occ-feedback-counter">{trimmedLen}/{MAX_MESSAGE_LEN}</span>
                 </div>
                 <textarea
                   ref={textareaRef}
                   id="occ-feedback-message"
                   data-testid="feedback-message"
-                  rows={4}
+                  rows={3}
                   required
                   minLength={MIN_MESSAGE_LEN}
                   maxLength={MAX_MESSAGE_LEN}
@@ -224,14 +318,15 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
                   onChange={(event) => {
                     setMessage(event.target.value);
                     if (error) setError('');
+                    if (copyNote) { setCopyNote(''); setCopied(false); setCopyError(''); }
                   }}
-                  placeholder="Describe the bug, confusing step, eval label, or idea…"
+                  placeholder="What would make this better? One sentence is plenty."
                 />
               </div>
 
               <div className="occ-feedback-field">
                 <label className="occ-feedback-label" htmlFor="occ-feedback-contact">
-                  Contact / Username <span className="occ-feedback-optional">(optional)</span>
+                  Contact <span className="occ-feedback-optional">(optional)</span>
                 </label>
                 <input
                   id="occ-feedback-contact"
@@ -240,39 +335,57 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
                   maxLength={120}
                   value={contact}
                   onChange={(event) => setContact(event.target.value)}
-                  placeholder="Reddit u/handle, Discord tag, or email if you want a reply"
+                  placeholder="Want a ping when it's fixed? Optional"
                 />
               </div>
 
-              {hasLoadedGame && (
-                <label className="occ-feedback-checkbox" data-testid="feedback-include-pgn-label">
-                  <input
-                    type="checkbox"
-                    data-testid="feedback-include-pgn"
-                    checked={includePgn}
-                    onChange={(event) => setIncludePgn(event.target.checked)}
-                  />
-                  <span>Include current game PGN <small>(unchecked by default)</small></span>
-                </label>
-              )}
+              <p className="occ-feedback-auto-note" data-testid="feedback-auto-attached">
+                Attached automatically: <code>{diagnostics.route}</code> · <code>{diagnostics.viewport}</code>
+              </p>
 
-              <details className="occ-feedback-diagnostics" data-testid="feedback-diagnostics">
-                <summary>
-                  <span>Technical info attached: route, viewport, PWA mode, beta version</span>
-                  <ChevronDown size={13} aria-hidden="true" />
-                </summary>
-                <div className="occ-feedback-diagnostics-grid">
-                  <span>Route: <code>{diagnostics.route}</code></span>
-                  <span>Viewport: <code>{diagnostics.viewport}</code></span>
-                  <span>PWA standalone: <code>{diagnostics.pwaStandalone ? 'yes' : 'no'}</code></span>
-                  <span>Version: <code>{diagnostics.appVersion}</code></span>
-                </div>
-              </details>
+              <div className="occ-feedback-shaped" data-testid="feedback-recently-shaped">
+                <span className="occ-feedback-shaped-title">Recently shaped by feedback</span>
+                <ul className="occ-feedback-shaped-list">
+                  {RECENTLY_SHAPED.map((item) => (
+                    <li key={item}>
+                      <CheckCircle2 size={12} aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
               {error && (
                 <p className="occ-feedback-error" role="alert" data-testid="feedback-error">
                   {error}
                 </p>
+              )}
+
+              {copyNote && (
+                <div className="occ-feedback-fallback" role="region" aria-label="Copy note fallback" data-testid="feedback-fallback">
+                  <div className="occ-feedback-fallback-head">
+                    <strong>Couldn&apos;t send that — your note is safe to copy.</strong>
+                    <span>Paste it to me when you&apos;re back online.</span>
+                  </div>
+                  <textarea
+                    ref={copyRef}
+                    className="occ-feedback-fallback-text"
+                    data-testid="feedback-copy-note"
+                    readOnly
+                    rows={4}
+                    value={copyNote}
+                    aria-label="Copyable feedback note"
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  <div className="occ-feedback-fallback-actions">
+                    <button type="button" className="secondary compact" data-testid="feedback-copy-btn" onClick={handleCopyNote}>
+                      {copied
+                        ? <><Check size={14} aria-hidden="true" /> Copied</>
+                        : <><Copy size={14} aria-hidden="true" /> Copy note</>}
+                    </button>
+                    {copyError && <span className="occ-feedback-copy-hint" data-testid="feedback-copy-hint">{copyError}</span>}
+                  </div>
+                </div>
               )}
 
               <div className="occ-feedback-actions">
@@ -287,7 +400,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/', currentPgn = '
                 >
                   {submitting
                     ? <><Loader2 size={14} className="gr-spin" aria-hidden="true" /> Sending…</>
-                    : <><Send size={14} aria-hidden="true" /> Send feedback</>}
+                    : <><Send size={14} aria-hidden="true" /> Send note</>}
                 </button>
               </div>
             </form>

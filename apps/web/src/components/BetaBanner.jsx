@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MessageSquare, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import './beta-feedback.css';
 
 export const BETA_NOTICE_STORAGE_KEY = 'occ_beta_notice_v1_dismissed';
@@ -40,25 +40,10 @@ export function BetaBanner({ onOpenFeedback }) {
       <div className="occ-beta-banner-inner">
         <span className="occ-beta-pill" aria-hidden="true">BETA</span>
         <p className="occ-beta-banner-text">
-          <span className="occ-beta-copy-full">
-            Early beta · Core Stockfish analysis runs free in your browser with no account required.
-          </span>
-          <span className="occ-beta-copy-compact">
-            Early beta · Free local analysis, no account needed.
-          </span>
+          <span className="occ-beta-copy-full">Early beta — Free local analysis, no account needed.</span>
+          <span className="occ-beta-copy-compact">Free local analysis, no account needed.</span>
         </p>
         <div className="occ-beta-banner-actions">
-          {typeof onOpenFeedback === 'function' && (
-            <button
-              type="button"
-              className="occ-beta-banner-link"
-              data-testid="beta-banner-feedback"
-              onClick={onOpenFeedback}
-            >
-              <MessageSquare size={13} aria-hidden="true" />
-              <span>Feedback</span>
-            </button>
-          )}
           <button
             type="button"
             className="occ-beta-banner-close"

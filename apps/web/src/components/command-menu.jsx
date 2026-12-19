@@ -15,6 +15,7 @@ import {
   readCurrentViewportState
 } from '../state/immersive-layout.js';
 import { PageIcon } from './topbar.jsx';
+import { prefetchRoute } from '../routes/lazy-pages.js';
 
 /**
  * Global Ctrl+K / Cmd+K Command Palette.
@@ -31,6 +32,10 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
   );
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const dragControls = useDragControls();
 
   const groups = useMemo(() => groupCommandPaletteResults(query), [query]);
@@ -57,16 +62,27 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
   }, []);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || typeof document === 'undefined') return undefined;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery('');
     setActive(0);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      const previous = previousFocusRef.current;
+      if (previous && previous.isConnected) previous.focus?.();
+    };
   }, [open]);
 
   useEffect(() => {
     setActive(0);
   }, [query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const entry = flat[active];
+    if (entry?.path) prefetchRoute(entry.path);
+  }, [open, active, flat]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -78,14 +94,16 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current?.();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    // Capture on document so Escape always closes on the first press, even
+    // when focus sits on the trigger button or inside the sheet.
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,7 +117,11 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
   };
 
   const onKeyDown = (event) => {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current?.();
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActive((index) => (flat.length ? (index + 1) % flat.length : 0));
     } else if (event.key === 'ArrowUp') {
@@ -109,13 +131,16 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
       event.preventDefault();
       choose(flat[active]);
     } else if (event.key === 'Tab') {
-      const dialog = inputRef.current?.closest('.occ-palette');
-      const focusable = dialog ? [...dialog.querySelectorAll('input, button')] : [];
-      if (!focusable.length) return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = [...dialog.querySelectorAll('input:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
+      if (!focusable.length) { event.preventDefault(); return; }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
     }
   };
 
@@ -134,6 +159,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
           onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
         >
           <motion.section
+            ref={dialogRef}
             className={`occ-palette${isMobile ? ' is-mobile-sheet' : ''}`}
             role="dialog"
             aria-modal="true"
@@ -168,8 +194,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                 </div>
                 <div className="occ-palette-mobile-head">
                   <div>
-                    <strong>Spotlight &amp; Workspace</strong>
-                    {ratingView?.label && <span className="occ-palette-mobile-meta">{ratingView.label}</span>}
+                    <strong>Search &amp; Jump</strong>
                   </div>
                   <div className="occ-palette-mobile-actions">
                     {onOpenFeedback && (
@@ -177,11 +202,12 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                         type="button"
                         className="occ-palette-mobile-btn"
                         data-testid="mobile-feedback-trigger"
-                        aria-label="Send feedback"
+                        aria-label="Suggest a change"
+                        title="Suggest a change"
                         onClick={() => { onClose(); onOpenFeedback(); }}
                       >
                         <MessageSquare size={15} aria-hidden="true" />
-                        <span>Feedback</span>
+                        <span>Suggest a change</span>
                       </button>
                     )}
                     {onOpenSettings && (
@@ -198,7 +224,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                     <button
                       type="button"
                       className="occ-palette-mobile-close"
-                      aria-label="Close Spotlight"
+                      aria-label="Close search"
                       onClick={onClose}
                     >
                       <X size={17} aria-hidden="true" />
@@ -243,25 +269,29 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                     const isActive = itemIndex === active;
                     const isCurrent = currentPath === entry.path;
                     return (
-                      <div
+                      <button
                         id={`occ-option-${entry.id}`}
                         key={`${entry.group}-${entry.id}`}
+                        type="button"
                         role="option"
+                        tabIndex={-1}
                         aria-selected={isActive}
                         data-active={isActive || undefined}
                         data-route={entry.path}
                         className={`occ-palette-row${isActive ? ' is-active' : ''}${isCurrent ? ' is-current' : ''}`}
-                        onPointerEnter={() => setActive(itemIndex)}
+                        style={{ width: '100%', border: 0, background: isActive ? 'var(--occ-mint-tint)' : 'transparent', font: 'inherit', color: 'inherit', textAlign: 'left' }}
+                        onPointerEnter={() => { setActive(itemIndex); prefetchRoute(entry.path); }}
+                        onFocus={() => { setActive(itemIndex); prefetchRoute(entry.path); }}
                         onPointerDown={(event) => event.preventDefault()}
                         onClick={() => choose(entry)}
                       >
                         <PageIcon name={entry.icon} size={16} />
-                        <div className="occ-palette-copy">
+                        <span className="occ-palette-copy">
                           <span className="occ-palette-label">{entry.title}</span>
                           <span className="occ-palette-subtitle">{entry.subtitle}</span>
-                        </div>
+                        </span>
                         <span className="occ-palette-path">{entry.path}</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

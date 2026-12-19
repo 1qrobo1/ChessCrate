@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
-  Folder, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, SlidersHorizontal, Trophy
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, ChevronUp,
+  Folder, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Trophy, X
 } from 'lucide-react';
 import { pageById, shortcutLabel } from '../state/navigation.js';
 import {
@@ -18,7 +19,19 @@ import {
 import { PageIcon, TopBar } from './topbar.jsx';
 import { BarEditStrip } from './bar-editor.jsx';
 import { BrandLogo, BrandMark } from './BrandLogo.jsx';
-import { MobileBottomNav } from './MobileBottomNav.jsx';
+import { SocialButtons } from './SocialButtons.jsx';
+import { prefetchRoute } from '../routes/lazy-pages.js';
+
+// The mobile tab bar owns the only WebGL/three.js import in the shell. Keep it
+// in its own chunk so desktop first loads never download that runtime, while
+// the fixed-position bar mounts as soon as its chunk arrives on phones.
+const loadMobileBottomNav = () => import('./MobileBottomNav.jsx');
+const MobileBottomNav = lazy(() => loadMobileBottomNav().then((module) => ({ default: module.MobileBottomNav })));
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  try {
+    if (window.matchMedia('(max-width: 768px)').matches) void loadMobileBottomNav();
+  } catch (_error) { /* The Suspense boundary still loads the tab bar on mount. */ }
+}
 
 function useOutsideDismiss(ref, active, onClose) {
   useEffect(() => {
@@ -63,7 +76,8 @@ function useFallbackMobileViewport(controlled) {
 export function AppShellNav(props) {
   const {
     layout, section, rating, ratingView, onNavigate, onOpenSearch, onOpenSettings, onOpenFeedback,
-    editing, onCustomise, onDone, onReset, onGridLock, onGridSize, onReplaceLayout,
+    editing, selectedKey, onSelectItem, onRemoveItem, onMoveItem,
+    onCustomise, onDone, onReset, onGridLock, onGridSize, onReplaceLayout,
     onRestore, announcement, isMobileViewport: controlledMobileViewport
   } = props;
 
@@ -71,6 +85,9 @@ export function AppShellNav(props) {
   const [shell, setShell] = useState(readNavShell);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [flyoutFolderId, setFlyoutFolderId] = useState(null);
+  const [flyoutTop, setFlyoutTop] = useState(140);
+  const [dockFlyoutLeft, setDockFlyoutLeft] = useState(null);
+  const [openFolders, setOpenFolders] = useState({});
   const flyoutRef = useRef(null);
 
   useOutsideDismiss(flyoutRef, Boolean(flyoutFolderId), () => setFlyoutFolderId(null));
@@ -96,6 +113,51 @@ export function AppShellNav(props) {
     applySidebarCollapsed(next, { persist: true });
   };
 
+  const toggleSidebarFolder = (folderId, event) => {
+    if (sidebarCollapsed) {
+      if (flyoutFolderId === folderId) {
+        setFlyoutFolderId(null);
+      } else {
+        const rect = event?.currentTarget?.getBoundingClientRect?.();
+        if (rect) {
+          const maxTop = Math.max(24, window.innerHeight - 280);
+          setFlyoutTop(Math.max(16, Math.min(maxTop, Math.round(rect.top))));
+        }
+        setFlyoutFolderId(folderId);
+      }
+      return;
+    }
+    setOpenFolders((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
+  };
+
+  const toggleDockFolder = (folderId, event) => {
+    if (flyoutFolderId === folderId) {
+      setFlyoutFolderId(null);
+      return;
+    }
+    const wrapRect = flyoutRef.current?.getBoundingClientRect?.();
+    const btnRect = event?.currentTarget?.getBoundingClientRect?.();
+    if (wrapRect && btnRect) {
+      const center = (btnRect.left - wrapRect.left) + (btnRect.width / 2);
+      const halfPopover = 120;
+      const clamped = Math.max(halfPopover, Math.min(wrapRect.width - halfPopover, center));
+      setDockFlyoutLeft(Math.round(clamped));
+    } else {
+      setDockFlyoutLeft(null);
+    }
+    setFlyoutFolderId(folderId);
+  };
+
+  const moveWithinGroup = (groupEntries, key, delta) => {
+    if (!onMoveItem) return;
+    const pos = groupEntries.findIndex((entry) => entry.key === key);
+    const targetPos = pos + delta;
+    if (pos < 0 || targetPos < 0 || targetPos >= groupEntries.length) return;
+    const targetKey = groupEntries[targetPos].key;
+    const targetLayoutIndex = layout.items.findIndex((item) => item.key === targetKey);
+    if (targetLayoutIndex >= 0) onMoveItem(key, targetLayoutIndex);
+  };
+
   const chrome = resolveSingleAxisChrome({
     isMobileViewport,
     isImmersiveMode: false,
@@ -109,12 +171,15 @@ export function AppShellNav(props) {
   // =========================================================================
   if (chrome.mountMobileTabBar && !chrome.mountDesktopChrome) {
     return (
-      <MobileBottomNav
-        section={section}
-        searchOpen={Boolean(props.searchOpen)}
-        onNavigate={onNavigate}
-        onOpenSearch={onOpenSearch}
-      />
+      <Suspense fallback={null}>
+        <MobileBottomNav
+          section={section}
+          searchOpen={Boolean(props.searchOpen)}
+          onNavigate={onNavigate}
+          onOpenSearch={onOpenSearch}
+          onOpenFeedback={onOpenFeedback}
+        />
+      </Suspense>
     );
   }
 
@@ -126,22 +191,27 @@ export function AppShellNav(props) {
     return <TopBar {...props} />;
   }
 
-  const pinnedPages = layout.items
-    .filter((item) => item.key.startsWith('pin:'))
-    .map((item) => pageById(item.key.slice(4)))
+  const navEntries = layout.items
+    .map((item) => {
+      if (item.key.startsWith('pin:')) {
+        const page = pageById(item.key.slice(4));
+        return page ? { kind: 'page', key: item.key, item, page } : null;
+      }
+      if (item.key.startsWith('folder:')) {
+        const folder = layout.folders.find((f) => f.id === item.key.split(':')[1]);
+        return folder ? { kind: 'folder', key: item.key, item, folder } : null;
+      }
+      return null;
+    })
     .filter(Boolean);
 
-  const folders = layout.items
-    .filter((item) => item.key.startsWith('folder:'))
-    .map((item) => layout.folders.find((f) => f.id === item.key.split(':')[1]))
-    .filter(Boolean);
+  const folders = navEntries
+    .filter((entry) => entry.kind === 'folder')
+    .map((entry) => entry.folder);
 
   const hint = shortcutLabel(layout.search.shortcut, typeof navigator !== 'undefined' ? navigator.platform : '');
   const view = ratingView || { state: 'estimated', label: `Estimated ${rating}`, title: 'Estimated training rating.' };
-  const openAccountOrSettings = () => onNavigate(
-    view.state === 'not-connected' ? 'settings' : 'account',
-    view.state === 'not-connected' ? 'accounts' : undefined
-  );
+  const openAccountOrSettings = () => onNavigate('settings', 'accounts');
 
   const editStripNode = editing ? (
     <div className="occ-shell-edit-wrap">
@@ -163,13 +233,19 @@ export function AppShellNav(props) {
   // =========================================================================
   if (shell === 'dock') {
     const activeFlyout = folders.find((f) => f.id === flyoutFolderId) || null;
+    const dockEntries = navEntries.filter((entry) => entry.kind === 'folder' || entry.page.id !== 'dashboard');
     return (
       <>
         {editStripNode}
 
         <nav className="occ-dock-wrap" aria-label="Floating workspace dock" data-testid="shell-dock" ref={flyoutRef}>
-          {activeFlyout && (
-            <div className="occ-dock-flyout" role="menu" aria-label={`${activeFlyout.name} pages`}>
+          {activeFlyout && !editing && (
+            <div
+              className="occ-dock-flyout"
+              role="menu"
+              aria-label={`${activeFlyout.name} pages`}
+              style={dockFlyoutLeft != null ? { left: `${dockFlyoutLeft}px` } : undefined}
+            >
               <span className="occ-menu-eyebrow">{activeFlyout.name}</span>
               {activeFlyout.pages.map((pageId) => {
                 const page = pageById(pageId);
@@ -180,6 +256,8 @@ export function AppShellNav(props) {
                     type="button"
                     role="menuitem"
                     className={`occ-menu-link${section === page.id ? ' is-active' : ''}`}
+                    onPointerEnter={() => prefetchRoute(page.id)}
+                    onFocus={() => prefetchRoute(page.id)}
                     onClick={() => { setFlyoutFolderId(null); onNavigate(page.id); }}
                   >
                     <PageIcon name={page.icon} size={15} />
@@ -189,13 +267,13 @@ export function AppShellNav(props) {
               })}
             </div>
           )}
-          <div className="occ-dock-bar">
+          <div className={`occ-dock-bar${editing ? ' is-editing' : ''}`}>
             <button
               type="button"
               className="occ-dock-brand"
               onClick={() => onNavigate('dashboard')}
-              title="OpenChessCoach — Today"
-              aria-label="OpenChessCoach home"
+              title="ChessCrate — Today"
+              aria-label="ChessCrate home"
             >
               <BrandMark size={24} />
             </button>
@@ -208,31 +286,120 @@ export function AppShellNav(props) {
               <PageIcon name="home" size={17} />
               <span>Today</span>
             </button>
-            {pinnedPages.filter((p) => p.id !== 'dashboard').map((page) => (
-              <button
-                key={page.id}
-                type="button"
-                className={`occ-dock-item${section === page.id ? ' is-active' : ''}`}
-                aria-current={section === page.id ? 'page' : undefined}
-                onClick={() => onNavigate(page.id)}
-              >
-                <PageIcon name={page.icon} size={17} />
-                <span>{page.label}</span>
-              </button>
-            ))}
+            {dockEntries.map((entry, idx) => {
+              const { key } = entry;
+              const isSelected = editing && selectedKey === key;
+              if (entry.kind === 'folder') {
+                const { folder } = entry;
+                const isOpen = !editing && flyoutFolderId === folder.id;
+                const hasActiveChild = folder.pages.includes(section);
+                return (
+                  <div key={key} className={`occ-dock-slot${editing ? ' is-editing' : ''}${isSelected ? ' is-selected' : ''}`} data-bar-item={key}>
+                    <button
+                      type="button"
+                      className={`occ-dock-item${isOpen || (hasActiveChild && !editing) ? ' is-active' : ''}`}
+                      aria-expanded={isOpen}
+                      aria-haspopup="menu"
+                      onClick={(event) => (editing ? onSelectItem?.(key) : toggleDockFolder(folder.id, event))}
+                    >
+                      <Folder size={16} aria-hidden="true" />
+                      <span>{folder.name}</span>
+                      {!editing && (
+                        <ChevronUp
+                          size={13}
+                          aria-hidden="true"
+                          className={`occ-dock-folder-chevron${isOpen ? ' is-open' : ''}`}
+                        />
+                      )}
+                    </button>
+                    {editing && (
+                      <span className="occ-nav-edit-controls" role="group" aria-label={`Edit ${folder.name} folder`}>
+                        <button
+                          type="button"
+                          className="occ-nav-edit-btn"
+                          disabled={idx === 0}
+                          aria-label={`Move ${folder.name} left`}
+                          title="Move left"
+                          onClick={() => moveWithinGroup(dockEntries, key, -1)}
+                        >
+                          <ArrowLeft size={12} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="occ-nav-edit-btn"
+                          disabled={idx === dockEntries.length - 1}
+                          aria-label={`Move ${folder.name} right`}
+                          title="Move right"
+                          onClick={() => moveWithinGroup(dockEntries, key, 1)}
+                        >
+                          <ArrowRight size={12} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="occ-nav-edit-btn is-danger"
+                          aria-label={`Remove ${folder.name}`}
+                          title="Remove from bar"
+                          onClick={() => onRemoveItem?.(key)}
+                        >
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                );
+              }
+              const { page } = entry;
+              return (
+                <div key={key} className={`occ-dock-slot${editing ? ' is-editing' : ''}${isSelected ? ' is-selected' : ''}`} data-bar-item={key}>
+                  <button
+                    type="button"
+                    className={`occ-dock-item${section === page.id && !editing ? ' is-active' : ''}`}
+                    data-guide-target={`nav-${page.id}`}
+                    aria-current={section === page.id ? 'page' : undefined}
+                    onPointerEnter={() => { if (!editing) prefetchRoute(page.id); }}
+                    onFocus={() => { if (!editing) prefetchRoute(page.id); }}
+                    onClick={() => (editing ? onSelectItem?.(key) : onNavigate(page.id))}
+                  >
+                    <PageIcon name={page.icon} size={17} />
+                    <span>{page.label}</span>
+                  </button>
+                  {editing && (
+                    <span className="occ-nav-edit-controls" role="group" aria-label={`Edit ${page.label}`}>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn"
+                        disabled={idx === 0}
+                        aria-label={`Move ${page.label} left`}
+                        title="Move left"
+                        onClick={() => moveWithinGroup(dockEntries, key, -1)}
+                      >
+                        <ArrowLeft size={12} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn"
+                        disabled={idx === dockEntries.length - 1}
+                        aria-label={`Move ${page.label} right`}
+                        title="Move right"
+                        onClick={() => moveWithinGroup(dockEntries, key, 1)}
+                      >
+                        <ArrowRight size={12} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn is-danger"
+                        aria-label={`Remove ${page.label}`}
+                        title="Remove from bar"
+                        onClick={() => onRemoveItem?.(key)}
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             <span className="occ-dock-divider" aria-hidden="true" />
-            {folders.map((folder) => (
-              <button
-                key={folder.id}
-                type="button"
-                className={`occ-dock-item${flyoutFolderId === folder.id ? ' is-active' : ''}`}
-                aria-expanded={flyoutFolderId === folder.id}
-                onClick={() => setFlyoutFolderId((cur) => (cur === folder.id ? null : folder.id))}
-              >
-                <Folder size={17} aria-hidden="true" />
-                <span>{folder.name}</span>
-              </button>
-            ))}
             <button
               type="button"
               className="occ-dock-item"
@@ -251,35 +418,30 @@ export function AppShellNav(props) {
             >
               <Trophy size={16} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              className={`occ-dock-item${section === 'settings' ? ' is-active' : ''}`}
-              onClick={onOpenSettings}
-              title="Settings"
-              aria-label="Settings"
-            >
-              <Settings size={17} aria-hidden="true" />
-            </button>
             {onOpenFeedback && (
               <button
                 type="button"
                 className="occ-dock-item"
                 data-testid="feedback-trigger"
                 onClick={onOpenFeedback}
-                title="Send feedback"
-                aria-label="Send feedback"
+                title="Suggest a change"
+                aria-label="Suggest a change"
               >
                 <MessageSquare size={16} aria-hidden="true" />
               </button>
             )}
+            <SocialButtons variant="dock" />
             <button
               type="button"
-              className="occ-dock-item"
-              onClick={onCustomise}
-              title="Customise layout"
-              aria-label="Customise layout"
+              className={`occ-dock-item${section === 'settings' ? ' is-active' : ''}`}
+              data-testid="dock-settings-btn"
+              data-guide-target="nav-settings"
+              onClick={onOpenSettings}
+              title="Settings & Customise"
+              aria-label="Settings"
+              aria-current={section === 'settings' ? 'page' : undefined}
             >
-              <SlidersHorizontal size={16} aria-hidden="true" />
+              <Settings size={17} aria-hidden="true" />
             </button>
           </div>
         </nav>
@@ -288,188 +450,45 @@ export function AppShellNav(props) {
   }
 
   // =========================================================================
-  // 2. COLLAPSIBLE LEFT SIDEBAR SHELL (Expands to 236px or collapses to 72px)
+  // 2. UNIFIED COLLAPSIBLE LEFT SIDEBAR SHELL (236px expanded <-> 68px icon rail)
+  // One component, same preset icons, same order & groups in both states.
   // =========================================================================
-  const activeFlyout = folders.find((f) => f.id === flyoutFolderId) || null;
-  const coreSidebarLinks = [
-    { id: 'dashboard', label: 'Dashboard', icon: 'home', onClick: () => onNavigate('dashboard') },
-    { id: 'review', label: 'Review', icon: 'chart', onClick: () => onNavigate('review') },
-    { id: 'settings', label: 'Settings', icon: 'settings', onClick: onOpenSettings }
-  ];
-
-  if (sidebarCollapsed) {
-    return (
-      <>
-        <aside
-          className="occ-sidebar is-collapsed"
-          aria-label="Workspace navigation"
-          data-testid="shell-sidebar"
-          data-collapsed="true"
-          ref={flyoutRef}
-        >
-          <div className="occ-sidebar-head is-collapsed">
-            <button
-              type="button"
-              className="occ-rail-brand"
-              onClick={() => onNavigate('dashboard')}
-              title="OpenChessCoach — Today"
-              aria-label="OpenChessCoach home"
-            >
-              <BrandMark size={26} />
-            </button>
-            <button
-              type="button"
-              className="occ-sidebar-collapse-btn"
-              data-testid="sidebar-collapse-toggle"
-              onClick={toggleSidebarCollapsed}
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-              aria-expanded="false"
-            >
-              <PanelLeftOpen size={17} aria-hidden="true" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="occ-rail-btn"
-            data-testid="sidebar-command-trigger"
-            onClick={onOpenSearch}
-            title={`Search (${hint})`}
-            aria-label={`Open Command Palette (${hint})`}
-          >
-            <Search size={18} aria-hidden="true" />
-          </button>
-
-          <nav className="occ-rail-nav" aria-label="Primary navigation">
-            <button
-              type="button"
-              className={`occ-rail-btn${section === 'dashboard' ? ' is-active' : ''}`}
-              title="Dashboard"
-              aria-label="Dashboard"
-              aria-current={section === 'dashboard' ? 'page' : undefined}
-              onClick={() => onNavigate('dashboard')}
-            >
-              <PageIcon name="home" size={18} />
-            </button>
-            {pinnedPages.filter((p) => p.id !== 'dashboard').map((page) => (
-              <button
-                key={page.id}
-                type="button"
-                className={`occ-rail-btn${section === page.id ? ' is-active' : ''}`}
-                title={page.label}
-                aria-label={page.label}
-                aria-current={section === page.id ? 'page' : undefined}
-                onClick={() => onNavigate(page.id)}
-              >
-                <PageIcon name={page.icon} size={18} />
-              </button>
-            ))}
-
-            {folders.length > 0 && <div className="occ-rail-sep" aria-hidden="true" />}
-
-            {folders.map((folder) => (
-              <button
-                key={folder.id}
-                type="button"
-                className={`occ-rail-btn${flyoutFolderId === folder.id ? ' is-active' : ''}`}
-                title={`${folder.name} folder`}
-                aria-label={`${folder.name} folder`}
-                aria-expanded={flyoutFolderId === folder.id}
-                onClick={() => setFlyoutFolderId((cur) => (cur === folder.id ? null : folder.id))}
-              >
-                <Folder size={18} aria-hidden="true" />
-              </button>
-            ))}
-          </nav>
-
-          <div className="occ-rail-foot">
-            {onOpenFeedback && (
-              <button
-                type="button"
-                className="occ-rail-btn"
-                data-testid="feedback-trigger"
-                onClick={onOpenFeedback}
-                title="Send feedback"
-                aria-label="Send feedback"
-              >
-                <MessageSquare size={17} aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              className="occ-rail-btn"
-              onClick={openAccountOrSettings}
-              title={view.label}
-              aria-label={view.label}
-            >
-              <Trophy size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`occ-rail-btn${section === 'settings' ? ' is-active' : ''}`}
-              onClick={onOpenSettings}
-              title="Settings"
-              aria-label="Settings"
-            >
-              <Settings size={18} aria-hidden="true" />
-            </button>
-          </div>
-
-          {activeFlyout && (
-            <div className="occ-rail-flyout" role="menu" aria-label={`${activeFlyout.name} pages`}>
-              <span className="occ-menu-eyebrow">{activeFlyout.name}</span>
-              {activeFlyout.pages.map((pageId) => {
-                const page = pageById(pageId);
-                if (!page) return null;
-                return (
-                  <button
-                    key={page.id}
-                    type="button"
-                    role="menuitem"
-                    className={`occ-menu-link${section === page.id ? ' is-active' : ''}`}
-                    onClick={() => { setFlyoutFolderId(null); onNavigate(page.id); }}
-                  >
-                    <PageIcon name={page.icon} size={15} />
-                    <span>{page.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </aside>
-        {editStripNode}
-      </>
-    );
-  }
+  const activeFlyout = sidebarCollapsed ? (folders.find((f) => f.id === flyoutFolderId) || null) : null;
+  const sidebarEntries = navEntries.filter(
+    (entry) => entry.kind === 'folder' || (entry.page.id !== 'dashboard' && entry.page.id !== 'settings')
+  );
 
   return (
     <>
       <aside
-        className="occ-sidebar"
+        className={`occ-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}${editing ? ' is-editing' : ''}`}
         aria-label="Workspace navigation"
         data-testid="shell-sidebar"
-        data-collapsed="false"
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        ref={flyoutRef}
       >
-        <div className="occ-sidebar-head">
+        <div className={`occ-sidebar-head${sidebarCollapsed ? ' is-collapsed' : ''}`}>
           <button
             type="button"
             className="occ-sidebar-brand"
             onClick={() => onNavigate('dashboard')}
-            aria-label="OpenChessCoach home"
+            title="ChessCrate — Today"
+            aria-label="ChessCrate home"
           >
-            <BrandLogo size={20} />
+            <BrandLogo size={24} />
           </button>
           <button
             type="button"
             className="occ-sidebar-collapse-btn"
             data-testid="sidebar-collapse-toggle"
             onClick={toggleSidebarCollapsed}
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-            aria-expanded="true"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!sidebarCollapsed}
           >
-            <PanelLeftClose size={17} aria-hidden="true" />
+            {sidebarCollapsed
+              ? <PanelLeftOpen size={17} aria-hidden="true" />
+              : <PanelLeftClose size={17} aria-hidden="true" />}
           </button>
         </div>
 
@@ -478,48 +497,275 @@ export function AppShellNav(props) {
           className="occ-sidebar-search"
           data-testid="sidebar-command-trigger"
           onClick={onOpenSearch}
+          title={`Search (${hint})`}
           aria-label={`Open Command Palette (${hint})`}
         >
-          <Search size={15} aria-hidden="true" />
-          <span>Jump to…</span>
-          <kbd className="occ-kbd">{hint}</kbd>
+          <Search size={17} aria-hidden="true" />
+          <span className="occ-sidebar-label">Jump to…</span>
+          <kbd className="occ-kbd occ-sidebar-label">{hint}</kbd>
         </button>
 
-        <nav className="occ-sidebar-nav" aria-label="Primary navigation">
-          <div className="occ-sidebar-group">
-            <span className="occ-sidebar-group-title">Core</span>
-            {coreSidebarLinks.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`occ-sidebar-link${section === item.id ? ' is-active' : ''}`}
-                aria-current={section === item.id ? 'page' : undefined}
-                onClick={item.onClick}
-              >
-                <PageIcon name={item.icon} size={16} />
-                <span>{item.label}</span>
-              </button>
-            ))}
+        <nav
+          className="occ-sidebar-nav"
+          aria-label="Primary navigation"
+          aria-expanded={!sidebarCollapsed}
+        >
+          <div className="occ-sidebar-group" data-testid="sidebar-group-primary">
+            <button
+              type="button"
+              className={`occ-sidebar-link${section === 'dashboard' ? ' is-active' : ''}`}
+              data-nav-id="dashboard"
+              data-nav-icon="home"
+              data-guide-target="nav-dashboard"
+              title="Dashboard"
+              aria-label="Dashboard"
+              aria-current={section === 'dashboard' ? 'page' : undefined}
+              onClick={() => onNavigate('dashboard')}
+            >
+              <PageIcon name="home" size={17} />
+              <span className="occ-sidebar-label">Dashboard</span>
+            </button>
+            {sidebarEntries.map((entry, idx) => {
+              const { key } = entry;
+              const isSelected = editing && selectedKey === key;
+              if (entry.kind === 'folder') {
+                const { folder } = entry;
+                const isOpen = sidebarCollapsed
+                  ? flyoutFolderId === folder.id
+                  : Boolean(openFolders[folder.id]);
+                const hasActiveChild = folder.pages.includes(section);
+                return (
+                  <div key={key} className="occ-sidebar-folder" data-bar-item={key}>
+                    <div className={`occ-sidebar-row${editing ? ' is-editing' : ''}${isSelected ? ' is-selected' : ''}`}>
+                      <button
+                        type="button"
+                        className={`occ-sidebar-link${(isOpen || hasActiveChild) && !editing ? ' is-active' : ''}`}
+                        data-nav-id={`folder-${folder.id}`}
+                        data-nav-icon="folder"
+                        title={`${folder.name} folder`}
+                        aria-label={`${folder.name} folder`}
+                        aria-expanded={isOpen}
+                        onClick={(event) => (editing ? onSelectItem?.(key) : toggleSidebarFolder(folder.id, event))}
+                      >
+                        <Folder size={17} aria-hidden="true" />
+                        <span className="occ-sidebar-label">{folder.name}</span>
+                        {!sidebarCollapsed && !editing && (
+                          <ChevronRight
+                            size={14}
+                            aria-hidden="true"
+                            className={`occ-sidebar-folder-chevron${isOpen ? ' is-open' : ''}`}
+                          />
+                        )}
+                      </button>
+                      {editing && !sidebarCollapsed && (
+                        <span className="occ-nav-edit-controls" role="group" aria-label={`Edit ${folder.name} folder`}>
+                          <button
+                            type="button"
+                            className="occ-nav-edit-btn"
+                            disabled={idx === 0}
+                            aria-label={`Move ${folder.name} up`}
+                            title="Move up"
+                            onClick={() => moveWithinGroup(sidebarEntries, key, -1)}
+                          >
+                            <ArrowUp size={12} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="occ-nav-edit-btn"
+                            disabled={idx === sidebarEntries.length - 1}
+                            aria-label={`Move ${folder.name} down`}
+                            title="Move down"
+                            onClick={() => moveWithinGroup(sidebarEntries, key, 1)}
+                          >
+                            <ArrowDown size={12} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="occ-nav-edit-btn is-danger"
+                            aria-label={`Remove ${folder.name}`}
+                            title="Remove from sidebar"
+                            onClick={() => onRemoveItem?.(key)}
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    {!sidebarCollapsed && isOpen && !editing && (
+                      <div className="occ-sidebar-sub" role="group" aria-label={`${folder.name} pages`}>
+                        {folder.pages.map((pageId) => {
+                          const page = pageById(pageId);
+                          if (!page) return null;
+                          return (
+                            <button
+                              key={page.id}
+                              type="button"
+                              className={`occ-sidebar-sub-link${section === page.id ? ' is-active' : ''}`}
+                              aria-current={section === page.id ? 'page' : undefined}
+                              onPointerEnter={() => prefetchRoute(page.id)}
+                              onFocus={() => prefetchRoute(page.id)}
+                              onClick={() => onNavigate(page.id)}
+                            >
+                              <PageIcon name={page.icon} size={15} />
+                              <span>{page.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              const { page } = entry;
+              return (
+                <div
+                  key={key}
+                  className={`occ-sidebar-row${editing ? ' is-editing' : ''}${isSelected ? ' is-selected' : ''}`}
+                  data-bar-item={key}
+                >
+                  <button
+                    type="button"
+                    className={`occ-sidebar-link${section === page.id && !editing ? ' is-active' : ''}`}
+                    data-nav-id={page.id}
+                    data-nav-icon={page.icon}
+                    data-guide-target={`nav-${page.id}`}
+                    title={page.label}
+                    aria-label={page.label}
+                    aria-current={section === page.id ? 'page' : undefined}
+                    onPointerEnter={() => { if (!editing) prefetchRoute(page.id); }}
+                    onFocus={() => { if (!editing) prefetchRoute(page.id); }}
+                    onClick={() => (editing ? onSelectItem?.(key) : onNavigate(page.id))}
+                  >
+                    <PageIcon name={page.icon} size={17} />
+                    <span className="occ-sidebar-label">{page.label}</span>
+                  </button>
+                  {editing && !sidebarCollapsed && (
+                    <span className="occ-nav-edit-controls" role="group" aria-label={`Edit ${page.label}`}>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn"
+                        disabled={idx === 0}
+                        aria-label={`Move ${page.label} up`}
+                        title="Move up"
+                        onClick={() => moveWithinGroup(sidebarEntries, key, -1)}
+                      >
+                        <ArrowUp size={12} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn"
+                        disabled={idx === sidebarEntries.length - 1}
+                        aria-label={`Move ${page.label} down`}
+                        title="Move down"
+                        onClick={() => moveWithinGroup(sidebarEntries, key, 1)}
+                      >
+                        <ArrowDown size={12} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="occ-nav-edit-btn is-danger"
+                        aria-label={`Remove ${page.label}`}
+                        title="Remove from sidebar"
+                        onClick={() => onRemoveItem?.(key)}
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </nav>
 
         <div className="occ-sidebar-foot">
+          <button
+            type="button"
+            className={`occ-sidebar-link${section === 'settings' ? ' is-active' : ''}`}
+            data-testid="sidebar-settings-btn"
+            data-nav-id="settings"
+            data-nav-icon="settings"
+            data-guide-target="nav-settings"
+            title="Settings & Customise"
+            aria-label="Settings"
+            aria-current={section === 'settings' ? 'page' : undefined}
+            onPointerEnter={() => prefetchRoute('settings')}
+            onFocus={() => prefetchRoute('settings')}
+            onClick={onOpenSettings}
+          >
+            <Settings size={17} aria-hidden="true" />
+            <span className="occ-sidebar-label">Settings</span>
+          </button>
           {onOpenFeedback && (
             <button
               type="button"
               className="occ-sidebar-link occ-feedback-nav-btn"
               data-testid="feedback-trigger"
+              data-nav-id="feedback"
+              data-nav-icon="feedback"
+              title="Suggest a change"
+              aria-label="Suggest a change"
               onClick={onOpenFeedback}
             >
-              <MessageSquare size={15} aria-hidden="true" />
-              <span>Feedback</span>
+              <MessageSquare size={17} aria-hidden="true" />
+              <span className="occ-sidebar-label">Suggest a change</span>
             </button>
           )}
-          <button type="button" className="occ-sidebar-rating" onClick={openAccountOrSettings} title={view.title}>
-            <Trophy size={15} aria-hidden="true" />
-            <span>{view.label}</span>
+          <SocialButtons variant="sidebar" />
+          <button
+            type="button"
+            className="occ-sidebar-rating"
+            data-nav-id="rating"
+            data-nav-icon="trophy"
+            onPointerEnter={() => prefetchRoute('settings-accounts')}
+            onFocus={() => prefetchRoute('settings-accounts')}
+            onClick={openAccountOrSettings}
+            title={view.title || view.label}
+            aria-label={view.label}
+          >
+            <Trophy size={17} aria-hidden="true" />
+            <span className="occ-sidebar-label">{view.label}</span>
           </button>
         </div>
+
+        {activeFlyout && !editing && (
+          <div
+            className="occ-rail-flyout"
+            role="menu"
+            aria-label={`${activeFlyout.name} pages`}
+            style={{ top: `${flyoutTop}px` }}
+          >
+            <span className="occ-menu-eyebrow">{activeFlyout.name}</span>
+            {activeFlyout.pages.map((pageId) => {
+              const page = pageById(pageId);
+              if (!page) return null;
+              return (
+                <button
+                  key={page.id}
+                  type="button"
+                  role="menuitem"
+                  className={`occ-menu-link${section === page.id ? ' is-active' : ''}`}
+                  onPointerEnter={() => prefetchRoute(page.id)}
+                  onFocus={() => prefetchRoute(page.id)}
+                  onClick={() => { setFlyoutFolderId(null); onNavigate(page.id); }}
+                >
+                  <PageIcon name={page.icon} size={15} />
+                  <span>{page.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="occ-sidebar-edge-toggle"
+          data-testid="sidebar-edge-toggle"
+          onClick={toggleSidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!sidebarCollapsed}
+          title={sidebarCollapsed ? 'Click edge to expand sidebar' : 'Click edge to collapse sidebar'}
+        />
       </aside>
       {editStripNode}
     </>

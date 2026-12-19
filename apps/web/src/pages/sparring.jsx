@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import {
   Activity, ArrowUpDown, BarChart2, ChevronLeft, ChevronRight, Cpu,
@@ -6,6 +7,7 @@ import {
 } from 'lucide-react';
 import { requestBotMove } from '../api/client.js';
 import { START_FEN } from '../state/library.js';
+import { parseSparringHandoff } from '../state/analysis-board.js';
 import {
   BOARD_ORIENTATION_EVENT, BOARD_ORIENTATION_KEY,
   normalizeBoardOrientation, readBoardOrientation, readInteractionPreferences,
@@ -25,13 +27,95 @@ import {
 } from '../state/sparring-adaptive.js';
 import {
   PIECE_SYMBOLS, buildSparringPgn, computeMaterialBalance,
-  computeTakebackState, resolvePlayerColor
+  computeTakebackState, pickLegalFallbackMove, resolvePlayerColor
 } from '../state/sparring-game.js';
 import { Board, BoardAppearanceControl, BoardSoundControl } from '../components/Board.jsx';
+import { BentoCard, BoardFrame, BoardPageLayout, FilterBar, MetricTile } from '../components/ui/Primitives.jsx';
 import { useGlobalBoardShortcuts } from '../utils/board-shortcuts.js';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+import { canUseClientWorkerEngine, clientEnginePool } from '../engine/stockfish-worker-pool.js';
 import './sparring.css';
 
 export { BOT_PERSONAS, ADAPTIVE_BOT_PERSONAS };
+
+// Browser-only fallback used when the primary bot helper fails offline. It
+// first asks the local Stockfish worker for a move, then falls back to a legal
+// chess.js move so the game never stalls after the player moves.
+async function requestLocalFallbackBotMove({ fen, signal }) {
+  const chess = new Chess(fen);
+  let played = null;
+  if (canUseClientWorkerEngine()) {
+    let engineTimer = null;
+    try {
+      const analysis = await Promise.race([
+        clientEnginePool.analyze(fen, 10, null, signal, 1, 'interactive'),
+        new Promise((_, reject) => {
+          engineTimer = window.setTimeout(() => {
+            const timeoutError = new Error('Local engine reply took too long.');
+            timeoutError.name = 'LocalEngineTimeout';
+            reject(timeoutError);
+          }, 1800);
+        })
+      ]);
+      const uci = String(analysis?.bestMoveUci || analysis?.bestMove || analysis?.uci || '').toLowerCase();
+      if (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+        try {
+          played = chess.move({
+            from: uci.slice(0, 2),
+            to: uci.slice(2, 4),
+            ...(uci[4] ? { promotion: uci[4] } : {})
+          });
+        } catch (_err) {
+          played = null;
+        }
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError' || signal?.aborted) throw error;
+    } finally {
+      if (engineTimer !== null) window.clearTimeout(engineTimer);
+    }
+  }
+  if (!played) {
+    const fallback = pickLegalFallbackMove(fen);
+    if (!fallback) throw new Error('No legal move is available in this position.');
+    const resultChess = new Chess(fen);
+    const resultMove = resultChess.move({
+      from: fallback.from,
+      to: fallback.to,
+      ...(fallback.promotion ? { promotion: fallback.promotion } : {})
+    });
+    if (!resultMove) throw new Error('Could not choose a legal move.');
+    return {
+      move: {
+        uci: fallback.uci,
+        san: resultMove.san,
+        from: resultMove.from,
+        to: resultMove.to,
+        ...(resultMove.promotion ? { promotion: resultMove.promotion } : {}),
+        ...(resultMove.captured ? { captured: resultMove.captured } : {})
+      },
+      fen: resultChess.fen(),
+      rawCp: 0,
+      maiaSource: 'local-fallback',
+      runtime: 'browser-local-fallback'
+    };
+  }
+  const uci = `${played.from}${played.to}${played.promotion || ''}`;
+  return {
+    move: {
+      uci,
+      san: played.san,
+      from: played.from,
+      to: played.to,
+      ...(played.promotion ? { promotion: played.promotion } : {}),
+      ...(played.captured ? { captured: played.captured } : {})
+    },
+    fen: chess.fen(),
+    rawCp: 0,
+    maiaSource: 'local-fallback',
+    runtime: 'browser-local-fallback'
+  };
+}
 
 function BotAvatar({ id, size = 44 }) {
   const isAdaptive = typeof id === 'string' && id.startsWith('adapt-');
@@ -150,13 +234,52 @@ function PlayerStrip({ isBot, persona, displayElo, sideColor, captured, advantag
   );
 }
 
+function buildSparringPgnFromFen(startFen, { history = [], playerColor = 'w', persona = null, resignedBy = null } = {}) {
+  const chess = new Chess(startFen || START_FEN);
+  for (const entry of history) {
+    if (!entry?.from || !entry?.to) continue;
+    try {
+      chess.move({
+        from: entry.from,
+        to: entry.to,
+        ...(entry.promotion ? { promotion: entry.promotion } : {})
+      });
+    } catch (_error) {
+      break;
+    }
+  }
+  let result = '*';
+  if (resignedBy === 'w') result = '0-1';
+  else if (resignedBy === 'b') result = '1-0';
+  else if (chess.isCheckmate()) result = chess.turn() === 'w' ? '0-1' : '1-0';
+  else if (chess.isDraw()) result = '1/2-1/2';
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+  const whiteName = playerColor === 'w' ? 'You' : (persona?.name || 'Maia Bot');
+  const blackName = playerColor === 'b' ? 'You' : (persona?.name || 'Maia Bot');
+  chess.setHeader('Event', 'ChessCrate Sparring');
+  chess.setHeader('Site', 'ChessCrate');
+  chess.setHeader('Date', date);
+  chess.setHeader('White', whiteName);
+  chess.setHeader('Black', blackName);
+  if (persona?.elo) chess.setHeader(playerColor === 'w' ? 'BlackElo' : 'WhiteElo', String(persona.elo));
+  chess.setHeader('Result', result);
+  if (startFen && startFen !== START_FEN) {
+    chess.setHeader('SetUp', '1');
+    chess.setHeader('FEN', startFen);
+  }
+  return chess.pgn();
+}
+
 export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
-  const [fen, setFen] = useState(START_FEN);
+  const location = useLocation();
+  const initialHandoff = useMemo(() => parseSparringHandoff(location.search), []);
+  const [handoffFen, setHandoffFen] = useState(initialHandoff.loaded ? initialHandoff.fen : '');
+  const [fen, setFen] = useState(initialHandoff.loaded ? initialHandoff.fen : START_FEN);
   const [history, setHistory] = useState([]);
   const [viewIndex, setViewIndex] = useState(null);
-  const [sideChoice, setSideChoice] = useState('w'); // 'w' | 'random' | 'b'
-  const [playerColor, setPlayerColor] = useState('w');
-  const [orientation, setOrientation] = useState('w');
+  const [sideChoice, setSideChoice] = useState(initialHandoff.loaded ? initialHandoff.sideChoice : 'w'); // 'w' | 'random' | 'b'
+  const [playerColor, setPlayerColor] = useState(initialHandoff.loaded ? initialHandoff.playerColor : 'w');
+  const [orientation, setOrientation] = useState(initialHandoff.loaded ? initialHandoff.orientation : 'w');
   const [rosterMode, setRosterMode] = useState('fixed'); // 'fixed' | 'adaptive'
   const [persona, setPersona] = useState(BOT_PERSONAS[1]);
   const [adaptiveRatings, setAdaptiveRatings] = useState(readAdaptiveRatings);
@@ -169,6 +292,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
   const [timelineMove, setTimelineMove] = useState(null);
   const [failedBotFen, setFailedBotFen] = useState(null);
   const [resignedBy, setResignedBy] = useState(null);
+  const [confirmResign, setConfirmResign] = useState(false);
   const [boardResetKey, setBoardResetKey] = useState(0);
 
   const boardRef = useRef(null);
@@ -192,6 +316,34 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
       focusRafRef.current = null;
     }
   }, []);
+
+  const appliedHandoffSearchRef = useRef(initialHandoff.loaded ? location.search : '');
+  useEffect(() => {
+    if (appliedHandoffSearchRef.current === location.search) return;
+    appliedHandoffSearchRef.current = location.search;
+    const handoff = parseSparringHandoff(location.search);
+    botControllerRef.current?.abort();
+    botControllerRef.current = null;
+    sessionTokenRef.current += 1;
+    setHandoffFen(handoff.loaded ? handoff.fen : '');
+    setFen(handoff.loaded ? handoff.fen : START_FEN);
+    setHistory([]);
+    setViewIndex(null);
+    setTimelineMove(null);
+    setResignedBy(null);
+    setConfirmResign(false);
+    setMessage('');
+    setTalk([]);
+    setTilt(0);
+    setThinking(false);
+    setFailedBotFen(null);
+    if (handoff.loaded) {
+      setPlayerColor(handoff.playerColor);
+      setSideChoice(handoff.sideChoice);
+      setOrientation(handoff.orientation);
+    }
+    setBoardResetKey((value) => value + 1);
+  }, [location.search]);
 
   const isAdaptivePersona = Boolean(persona?.adaptive);
   const activeAdaptiveRecord = isAdaptivePersona
@@ -345,19 +497,40 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
     setThinking(true);
     setMessage('');
     try {
-      const data = await requestBotMove({
-        fen: targetFen,
-        personaId: activePersona.id,
-        tilt: currentTilt,
-        ...(activePersona.adaptive && Number.isFinite(targetElo) ? { targetElo } : {})
-      }, { signal: controller.signal });
+      let data;
+      let helperTimer = null;
+      try {
+        const helperTimeout = new Promise((_, reject) => {
+          helperTimer = window.setTimeout(() => {
+            const timeoutError = new Error('The bot helper took too long.');
+            timeoutError.name = 'BotHelperTimeout';
+            reject(timeoutError);
+          }, 4500);
+        });
+        data = await Promise.race([
+          requestBotMove({
+            fen: targetFen,
+            personaId: activePersona.id,
+            tilt: currentTilt,
+            ...(activePersona.adaptive && Number.isFinite(targetElo) ? { targetElo } : {})
+          }, { signal: controller.signal }),
+          helperTimeout
+        ]);
+      } catch (primaryError) {
+        if (controller.signal.aborted || primaryError?.name === 'AbortError') throw primaryError;
+        // Offline, slow, or failed online helper: choose a legal reply locally in the browser.
+        data = await requestLocalFallbackBotMove({ fen: targetFen, signal: controller.signal });
+      } finally {
+        if (helperTimer !== null) window.clearTimeout(helperTimer);
+      }
       if (controller.signal.aborted || sessionTokenRef.current !== token) return;
       applyBotResponse(data, activePersona, activeBotColor, nextPly, currentTilt);
       setFailedBotFen(null);
+      setMessage('');
     } catch (error) {
       if (controller.signal.aborted || error?.name === 'AbortError' || sessionTokenRef.current !== token) return;
       setFailedBotFen(targetFen);
-      setMessage(`Could not fetch ${activePersona.name}'s reply: ${error.message}`);
+      setMessage(`Could not fetch ${activePersona.name}'s reply: ${friendlyErrorMessage(error, 'The bot could not answer right now. Please try again.')}`);
     } finally {
       if (botControllerRef.current === controller) botControllerRef.current = null;
       if (sessionTokenRef.current === token) setThinking(false);
@@ -389,12 +562,14 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
     setSideChoice(nextChoice);
     setPlayerColor(resolvedSide);
     setOrientation(saveBoardOrientation(resolvedSide));
-    setFen(START_FEN);
+    const baseFen = handoffFen || START_FEN;
+    setFen(baseFen);
     setHistory([]);
     setViewIndex(null);
     setTimelineMove(null);
     setFailedBotFen(null);
     setResignedBy(null);
+    setConfirmResign(false);
     setMessage('');
     setTalk([]);
     setTilt(0);
@@ -405,7 +580,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
 
     if (resolvedSide === 'b') {
       triggerBotMove({
-        targetFen: START_FEN,
+        targetFen: baseFen,
         activePersona: nextPersona,
         activeBotColor: 'w',
         nextPly: 1,
@@ -414,7 +589,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
         targetElo: initialAdaptiveElo
       });
     }
-  }, [triggerBotMove]);
+  }, [triggerBotMove, handoffFen]);
 
   const switchRosterMode = (nextMode) => {
     if (nextMode === rosterMode || thinking) return;
@@ -518,12 +693,13 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
     botControllerRef.current = null;
     sessionTokenRef.current += 1;
     setHistory(next.history);
-    setFen(next.fen);
+    setFen(next.history.length === 0 && handoffFen ? handoffFen : next.fen);
     setTimelineMove(next.timelineMove);
     setTalk(next.talk);
     setViewIndex(null);
     setFailedBotFen(null);
     setResignedBy(null);
+    setConfirmResign(false);
     setMessage('');
     setTilt((value) => Math.max(0, value - 1));
     if (persona.adaptive && next.history.length === 0) {
@@ -536,6 +712,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
 
   const resign = () => {
     if (thinking || gameOver || history.length === 0) return;
+    setConfirmResign(false);
     botControllerRef.current?.abort();
     botControllerRef.current = null;
     sessionTokenRef.current += 1;
@@ -564,7 +741,10 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
 
   const handleReviewGame = () => {
     if (!onReviewGame || history.length === 0) return;
-    const pgn = buildSparringPgn({ history, playerColor, persona: effectivePersonaForPgn, resignedBy });
+    const baseFen = handoffFen || START_FEN;
+    const pgn = baseFen !== START_FEN
+      ? buildSparringPgnFromFen(baseFen, { history, playerColor, persona: effectivePersonaForPgn, resignedBy })
+      : buildSparringPgn({ history, playerColor, persona: effectivePersonaForPgn, resignedBy });
     onReviewGame(pgn, {
       white: playerColor === 'w' ? 'You' : persona.name,
       black: playerColor === 'b' ? 'You' : persona.name
@@ -573,7 +753,10 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
 
   const handleAnalyzeGame = () => {
     if (!onAnalyzeGame || history.length === 0) return;
-    const pgn = buildSparringPgn({ history, playerColor, persona: effectivePersonaForPgn, resignedBy });
+    const baseFen = handoffFen || START_FEN;
+    const pgn = baseFen !== START_FEN
+      ? buildSparringPgnFromFen(baseFen, { history, playerColor, persona: effectivePersonaForPgn, resignedBy })
+      : buildSparringPgn({ history, playerColor, persona: effectivePersonaForPgn, resignedBy });
     onAnalyzeGame({
       pgn,
       orientation: playerColor,
@@ -633,37 +816,26 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
       : 'Matched';
 
   return (
+    <BoardPageLayout className="sparring-layout" eyebrow="Practice" title="Sparring">
     <div className="sp-screen" data-testid="sparring-page">
       <div className="sp-roster-shell">
-        <div className="sp-roster-head">
-          <div className="sp-seg sp-mode-switch" role="group" aria-label="Bot category">
-            <button
-              type="button"
-              data-testid="sparring-mode-fixed"
-              className={rosterMode === 'fixed' ? 'is-active' : ''}
-              aria-pressed={rosterMode === 'fixed'}
-              disabled={thinking}
-              onClick={() => switchRosterMode('fixed')}
-            >
-              Fixed Maia
-            </button>
-            <button
-              type="button"
-              data-testid="sparring-mode-adaptive"
-              className={rosterMode === 'adaptive' ? 'is-active' : ''}
-              aria-pressed={rosterMode === 'adaptive'}
-              disabled={thinking}
-              onClick={() => switchRosterMode('adaptive')}
-            >
-              Adaptive (400–2000)
-            </button>
-          </div>
-          <span className="sp-roster-note">
-            {rosterMode === 'adaptive'
-              ? 'Scales strength move by move and across matches from each base rating.'
-              : 'Steady Maia human play at each fixed rating band.'}
-          </span>
-        </div>
+        <FilterBar
+          className="sp-roster-head"
+          segmentLabel="Bot category"
+          segments={[
+            { id: 'fixed', label: 'Fixed Maia', testId: 'sparring-mode-fixed', disabled: thinking },
+            { id: 'adaptive', label: 'Adaptive (400–2000)', testId: 'sparring-mode-adaptive', disabled: thinking }
+          ]}
+          activeSegment={rosterMode}
+          onSegmentChange={switchRosterMode}
+          actions={
+            <span className="sp-roster-note">
+              {rosterMode === 'adaptive'
+                ? 'Scales strength move by move and across matches from each base rating.'
+                : 'Steady Maia human play at each fixed rating band.'}
+            </span>
+          }
+        />
 
         <section className="sp-roster" aria-label={rosterMode === 'adaptive' ? 'Choose an adaptive sparring bot' : 'Choose a Maia sparring bot'}>
           {visibleRoster.map((bot) => {
@@ -695,28 +867,34 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
 
       <div className="sp-workspace">
         <div className="sp-board-col">
+          {handoffFen && history.length === 0 && (
+            <div className="sp-history-banner" data-testid="sparring-handoff-note" role="status">
+              <span>Practice position loaded from your review.</span>
+            </div>
+          )}
           <PlayerStrip {...stripProps(topIsBot, topSideColor)} />
 
-          <div
-            ref={boardRef}
-            className="sp-board-host"
-            data-testid="sparring-board-focus"
-            tabIndex={0}
-            role="group"
-            aria-label="Sparring board. Click or drag pieces to play, or use Left and Right arrow keys to step through positions."
-            onClick={(event) => event.currentTarget.focus()}
-          >
-            <Board
-              fen={displayedFen}
-              orientation={orientation}
-              resetKey={boardResetKey}
-              timelineMove={displayedTimeline}
-              showFooter={false}
-              arrowNavigation
-              keyboardTabIndex={-1}
-              onMove={thinking || gameOver || failedBotFen || viewingHistory || currentTurn !== playerColor ? undefined : play}
-            />
-          </div>
+          <BoardFrame className="sp-board-host">
+            <div
+              ref={boardRef}
+              data-testid="sparring-board-focus"
+              tabIndex={0}
+              role="group"
+              aria-label="Sparring board. Click or drag pieces to play, or use Left and Right arrow keys to step through positions."
+              onClick={(event) => event.currentTarget.focus()}
+            >
+              <Board
+                fen={displayedFen}
+                orientation={orientation}
+                resetKey={boardResetKey}
+                timelineMove={displayedTimeline}
+                showFooter={false}
+                arrowNavigation
+                keyboardTabIndex={-1}
+                onMove={thinking || gameOver || failedBotFen || viewingHistory || currentTurn !== playerColor ? undefined : play}
+              />
+            </div>
+          </BoardFrame>
 
           <PlayerStrip {...stripProps(!topIsBot, bottomSideColor)} />
 
@@ -747,7 +925,7 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
           <div className="sp-sidebar-head">
             <BotAvatar id={persona.id} size={44} />
             <div className="sp-sidebar-title">
-              <h1>{persona.name}</h1>
+              <h2>{persona.name}</h2>
               <span>
                 {isAdaptivePersona
                   ? `${persona.subtitle} · Base ${persona.baseElo} · Adaptive ${activeDisplayElo}`
@@ -757,69 +935,63 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
           </div>
 
           {isAdaptivePersona && activeAdaptiveRecord && (
-            <div className="sp-adaptive-card" data-testid="sparring-adaptive-panel">
-              <div className="sp-adaptive-row">
-                <span className="sp-adaptive-label">
-                  <Activity size={13} aria-hidden="true" />
-                  Adaptive level
-                </span>
+            <BentoCard
+              compact
+              className="sp-adaptive-card"
+              testId="sparring-adaptive-panel"
+              eyebrow={<><Activity size={13} aria-hidden="true" /> Adaptive level</>}
+              action={
                 <span className={`sp-adaptive-gear is-${adaptiveLive.gear}`}>
                   {adaptiveGearLabel}
                 </span>
-              </div>
-              <div className="sp-adaptive-metrics">
-                <div>
-                  <span className="sp-adaptive-k">Base</span>
-                  <strong className="sp-adaptive-v">{persona.baseElo}</strong>
-                </div>
-                <div>
-                  <span className="sp-adaptive-k">Playing now</span>
-                  <strong className="sp-adaptive-v" data-testid="sparring-adaptive-elo">{activeDisplayElo}</strong>
-                </div>
-                <div>
-                  <span className="sp-adaptive-k">Record</span>
-                  <strong className="sp-adaptive-v">
-                    {activeAdaptiveRecord.games > 0
+              }
+              footer={
+                (activeAdaptiveRecord.currentElo !== persona.baseElo || activeAdaptiveRecord.games > 0) ? (
+                  <button
+                    type="button"
+                    className="sp-adaptive-reset"
+                    data-testid="sparring-adaptive-reset"
+                    disabled={thinking}
+                    onClick={resetAdaptiveBot}
+                  >
+                    Reset to base {persona.baseElo}
+                  </button>
+                ) : null
+              }
+            >
+              <div className="occ-metric-grid">
+                <MetricTile inset label="Base" value={persona.baseElo} />
+                <MetricTile
+                  inset
+                  label="Playing now"
+                  tone="accent"
+                  value={<span data-testid="sparring-adaptive-elo">{activeDisplayElo}</span>}
+                />
+                <MetricTile
+                  inset
+                  label="Record"
+                  value={
+                    activeAdaptiveRecord.games > 0
                       ? `${activeAdaptiveRecord.wins}W–${activeAdaptiveRecord.losses}L${activeAdaptiveRecord.draws > 0 ? `–${activeAdaptiveRecord.draws}D` : ''}`
-                      : 'New'}
-                  </strong>
-                </div>
+                      : 'New'
+                  }
+                />
               </div>
-              {(activeAdaptiveRecord.currentElo !== persona.baseElo || activeAdaptiveRecord.games > 0) && (
-                <button
-                  type="button"
-                  className="sp-adaptive-reset"
-                  data-testid="sparring-adaptive-reset"
-                  disabled={thinking}
-                  onClick={resetAdaptiveBot}
-                >
-                  Reset to base {persona.baseElo}
-                </button>
-              )}
-            </div>
+            </BentoCard>
           )}
 
           <div className="sp-side-row">
             <span className="sp-field-label">Play as</span>
-            <div className="sp-seg" role="group" aria-label="Choose your color">
-              {[
-                { id: 'w', label: 'White' },
-                { id: 'random', label: 'Random' },
-                { id: 'b', label: 'Black' }
-              ].map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  data-testid={`sparring-side-${option.id}`}
-                  className={sideChoice === option.id ? 'is-active' : ''}
-                  aria-pressed={sideChoice === option.id}
-                  disabled={thinking}
-                  onClick={() => startMatch(persona, option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <FilterBar
+              segmentLabel="Choose your color"
+              segments={[
+                { id: 'w', label: 'White', testId: 'sparring-side-w', disabled: thinking },
+                { id: 'random', label: 'Random', testId: 'sparring-side-random', disabled: thinking },
+                { id: 'b', label: 'Black', testId: 'sparring-side-b', disabled: thinking }
+              ]}
+              activeSegment={sideChoice}
+              onSegmentChange={(nextSide) => startMatch(persona, nextSide)}
+            />
           </div>
 
           <div
@@ -855,8 +1027,27 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
           ) : message && <div className="error" role="alert">{message}</div>}
 
           {gameOver && (
-            <div className="sp-outcome-card" data-testid="sparring-outcome" role="status">
-              <strong>{outcomeTitle}</strong>
+            <BentoCard
+              compact
+              className="sp-outcome-card"
+              testId="sparring-outcome"
+              eyebrow="Match complete"
+              title={outcomeTitle}
+              footer={
+                <div className="button-row">
+                  {onReviewGame && (
+                    <button type="button" className="sp-action-btn is-primary" data-testid="sparring-review-game" onClick={handleReviewGame}>
+                      <BarChart2 size={14} aria-hidden="true" /> Review game
+                    </button>
+                  )}
+                  {onAnalyzeGame && (
+                    <button type="button" className="sp-action-btn" data-testid="sparring-analyze-game" onClick={handleAnalyzeGame}>
+                      <Cpu size={14} aria-hidden="true" /> Analysis
+                    </button>
+                  )}
+                </div>
+              }
+            >
               {lastAdaptiveUpdate && lastAdaptiveUpdate.botId === persona.id && (
                 <p className="sp-adaptive-delta" data-testid="sparring-adaptive-delta">
                   Adaptive rating: {lastAdaptiveUpdate.previousElo} → {lastAdaptiveUpdate.nextElo}
@@ -864,24 +1055,12 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
                 </p>
               )}
               <p>Inspect the turning points with our move classifier or rematch right away.</p>
-              <div className="sp-flow-row" style={{ paddingTop: 0, borderTop: 0 }}>
-                {onReviewGame && (
-                  <button type="button" className="sp-action-btn is-primary" data-testid="sparring-review-game" onClick={handleReviewGame}>
-                    <BarChart2 size={14} aria-hidden="true" /> Review game
-                  </button>
-                )}
-                {onAnalyzeGame && (
-                  <button type="button" className="sp-action-btn" data-testid="sparring-analyze-game" onClick={handleAnalyzeGame}>
-                    <Cpu size={14} aria-hidden="true" /> Analysis
-                  </button>
-                )}
-              </div>
-            </div>
+            </BentoCard>
           )}
 
           {!gameOver && history.length === 0 && !thinking && !failedBotFen && (
             <p className="sp-start-hint">
-              Play your opening move on the board. Live engine scores and move hints stay hidden during play.
+              Play your opening move on the board.
             </p>
           )}
 
@@ -889,13 +1068,23 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
             <button type="button" className="sp-action-btn" data-testid="sparring-takeback" onClick={takeback} disabled={!canTakeback}>
               <Undo2 size={14} aria-hidden="true" /> Takeback
             </button>
-            <button type="button" className="sp-action-btn" data-testid="sparring-resign" onClick={resign} disabled={!canResign}>
+            <button type="button" className="sp-action-btn" data-testid="sparring-resign" onClick={() => setConfirmResign(true)} disabled={!canResign || confirmResign}>
               <Flag size={14} aria-hidden="true" /> Resign
             </button>
             <button type="button" className="sp-action-btn" data-testid="sparring-new-game" onClick={() => startMatch(persona, sideChoice)} disabled={thinking}>
               <RotateCcw size={14} aria-hidden="true" /> New game
             </button>
           </div>
+
+          {confirmResign && canResign && (
+            <div className="sp-resign-confirm" role="alertdialog" aria-label="Confirm resignation" data-testid="sparring-resign-confirm">
+              <p>Resign this game? This ends the match now.</p>
+              <div className="button-row">
+                <button type="button" className="primary compact" data-testid="sparring-confirm-resign" onClick={resign}>Yes, resign</button>
+                <button type="button" className="secondary compact" data-testid="sparring-cancel-resign" onClick={() => setConfirmResign(false)}>Keep playing</button>
+              </div>
+            </div>
+          )}
 
           {!gameOver && history.length >= 2 && (onReviewGame || onAnalyzeGame) && (
             <div className="sp-flow-row">
@@ -914,5 +1103,6 @@ export function SparringPage({ onReviewGame, onAnalyzeGame } = {}) {
         </aside>
       </div>
     </div>
+    </BoardPageLayout>
   );
 }

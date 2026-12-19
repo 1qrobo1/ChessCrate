@@ -303,7 +303,8 @@ export function analyzeTimeManagement(games, { username = '', timeControl = 'all
   const tanks = [];
   const perGame = [];
 
-  for (const game of filtered) {
+  for (let gameIndex = 0; gameIndex < filtered.length; gameIndex += 1) {
+    const game = filtered[gameIndex];
     const headers = parsePgnHeaders(game.pgn);
     const white = String(game.white || headers.White || 'White');
     const black = String(game.black || headers.Black || 'Black');
@@ -363,6 +364,9 @@ export function analyzeTimeManagement(games, { username = '', timeControl = 'all
       if (spent >= 15) {
         tanks.push({
           gameTitle: `${white} vs ${black}`,
+          gameKey: String(game.sourceKey || game.key || game.id || ''),
+          gameIndex,
+          ply: m.ply,
           moveNumber: m.moveNumber,
           color: playerColor,
           san: m.san,
@@ -387,6 +391,7 @@ export function analyzeTimeManagement(games, { username = '', timeControl = 'all
 
     perGame.push({
       title: `${white} vs ${black}`,
+      gameKey: String(game.sourceKey || game.key || game.id || ''),
       result,
       color: playerColor,
       avgSec: gameCount ? Math.round((gameSpent / gameCount) * 10) / 10 : 0,
@@ -653,7 +658,7 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
 /**
  * Compute detailed per-endgame-type statistics across solved drills and bank items.
  */
-export function computeEndgameTypeStats(bank = [], solvedMap = {}) {
+export function computeEndgameTypeStats(bank = [], solvedMap = {}, conversionBank = []) {
   const types = [
     { id: 'pawn', label: 'Pawn & Opposition', description: 'Key squares, opposition, breakthroughs, and races' },
     { id: 'rook', label: 'Rook Endgames', description: 'Lucena bridges, cutoffs, 7th-rank activity, and skewers' },
@@ -661,9 +666,15 @@ export function computeEndgameTypeStats(bank = [], solvedMap = {}) {
     { id: 'queen', label: 'Queen & Promotion', description: 'Tempo checks, perpetual avoidance, and pawn escorts' },
     { id: 'conversion', label: 'Conversion Technique', description: 'Simplifying material edges cleanly without counterplay' }
   ];
+  const safeBank = Array.isArray(bank) ? bank : [];
+  const conversionItems = Array.isArray(conversionBank) && conversionBank.length
+    ? conversionBank
+    : safeBank.filter((item) => item?.category === 'conversion');
 
   return types.map((type) => {
-    const items = bank.filter((item) => (item.category || 'conversion') === type.id);
+    const items = type.id === 'conversion'
+      ? conversionItems
+      : safeBank.filter((item) => (item?.category || 'conversion') === type.id);
     const solved = items.filter((item) => Boolean(solvedMap?.[item.puzzleKey])).length;
     const total = items.length;
     const avgRating = total

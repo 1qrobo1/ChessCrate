@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import {
-  Check, ChevronLeft, ChevronRight, Copy, Cpu, Eye, FileInput, Loader2, Play,
-  Power, Repeat, RotateCcw, SkipBack, SkipForward, SlidersHorizontal, Target, X
+  Check, ChevronLeft, ChevronRight, Copy, Cpu, Download, Eye, FileInput, Loader2, Play,
+  Power, Repeat, RotateCcw, Send, SkipBack, SkipForward, SlidersHorizontal, Target, X
 } from 'lucide-react';
 import { analyzeTopLines } from '../api/client.js';
 import {
@@ -15,22 +16,30 @@ import {
   RATING_PRESETS,
   START_FEN,
   applyMoveToHistory,
+  buildAnalysisPgn,
+  buildSparringPath,
   classifyAnalysisHistory,
   groupMovesIntoRows,
   normalizeEngineLines,
+  parseAnalysisHandoffSearch,
   parseAnalysisInput,
   pickNextBackfillFen,
   putBoundedEval,
   summarizeClassifications
 } from '../state/analysis-board.js';
+import { readAISettings } from '../state/library.js';
+import { ExplainMoreButton } from '../components/ui/ExplainMoreButton.jsx';
 import { Board, BoardAppearanceControl, BoardSoundControl } from '../components/Board.jsx';
+import { MobilePgnDial } from '../components/ui/MobilePgnDial.jsx';
 import { MoveQualityIcon, moveQualityIcon } from '../components/MoveQualityIcon.jsx';
 import {
   MOVE_QUALITY_PRESENTATION,
   describeEvaluation
 } from '../components/review-presentation.js';
 import { playMoveFeedback } from '../utils/audio.js';
+import { formatPawns, pawnUnit } from '../utils/player-copy.js';
 import { useSheetSwipeDismiss } from '../utils/sheet-gesture.js';
+import { BoardFrame, BoardPageLayout, EmptyState, RailSection } from '../components/ui/Primitives.jsx';
 import './analysis-board.css';
 
 const DEPTH_OPTIONS = [14, 18, 22];
@@ -97,7 +106,7 @@ function qualitySummaryLabel(classification) {
     parts.push(`−${classification.winDrop.toFixed(1)}% win`);
   }
   if (Number.isFinite(classification.centipawnLoss) && classification.centipawnLoss > 0) {
-    parts.push(`${Math.round(classification.centipawnLoss)} cp`);
+    parts.push(`drops ${formatPawns(classification.centipawnLoss)} ${pawnUnit(classification.centipawnLoss)}`);
   }
   if (classification.ratingPolicy?.active) {
     parts.push(`${classification.ratingPolicy.playerElo} Elo · ${classification.ratingPolicy.tier}`);
@@ -105,9 +114,14 @@ function qualitySummaryLabel(classification) {
   return parts.join(' · ');
 }
 
-export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
+export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToReview = null, variant = 'analysis' } = {}) {
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const aiSettings = useMemo(() => readAISettings(), []);
   const [startFen, setStartFen] = useState(START_FEN);
+  const [positionLabel, setPositionLabel] = useState(variant === 'sandbox' ? 'Sandbox' : 'Analysis');
   const [moves, setMoves] = useState([]);
+  const [pgnHeaders, setPgnHeaders] = useState({});
   const [currentPly, setCurrentPly] = useState(-1);
   const [orientation, setOrientation] = useState(() => readBoardOrientation() || 'w');
   const [puzzleContext, setPuzzleContext] = useState(null);
@@ -146,6 +160,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
   const [inputText, setInputText] = useState('');
   const [inputError, setInputError] = useState('');
   const [copiedFen, setCopiedFen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [copiedPgn, setCopiedPgn] = useState(false);
+  const [sentNotice, setSentNotice] = useState('');
   const [boardResetKey, setBoardResetKey] = useState(0);
 
   const searchAbortRef = useRef(null);
@@ -153,12 +170,31 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
   const backfilledFensRef = useRef(new Set());
   const classifiedCacheRef = useRef([]);
   const copyTimerRef = useRef(null);
+  const pgnTimerRef = useRef(null);
+  const sentTimerRef = useRef(null);
   const moveListRef = useRef(null);
+
+  useEffect(() => {
+    if (!exportOpen && !loaderOpen) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const panel = document.querySelector('.ab-export-panel, .ab-loader-panel');
+      panel?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [exportOpen, loaderOpen]);
 
   useEffect(() => () => {
     if (copyTimerRef.current) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
+    }
+    if (pgnTimerRef.current) {
+      window.clearTimeout(pgnTimerRef.current);
+      pgnTimerRef.current = null;
+    }
+    if (sentTimerRef.current) {
+      window.clearTimeout(sentTimerRef.current);
+      sentTimerRef.current = null;
     }
   }, []);
 
@@ -203,7 +239,8 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     }
 
     const cached = evalByFenRef.current[activeFen];
-    if (cached && Number(cached.depth) >= targetDepth && (cached.alternatives?.length || 0) >= 1) {
+    const cachedAtTarget = cached && Number(cached.depth) === targetDepth && (cached.alternatives?.length || 0) >= 1;
+    if (cachedAtTarget) {
       setSearching(false);
       setSearchDepth(Number(cached.depth));
       setEngineError('');
@@ -213,7 +250,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     const controller = new AbortController();
     searchAbortRef.current = controller;
     setSearching(true);
-    setSearchDepth(cached ? Number(cached.depth || 0) : 0);
+    setSearchDepth(0);
     setEngineError('');
 
     let lastPublish = 0;
@@ -423,7 +460,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     setCurrentPly(Math.max(-1, Math.min(moves.length - 1, nextPly)));
   }, [moves.length]);
 
-  const loadPosition = useCallback((nextStartFen, nextMoves = [], nextPly = -1) => {
+  const loadPosition = useCallback((nextStartFen, nextMoves = [], nextPly = -1, nextHeaders = {}, nextLabel = '') => {
     backfilledFensRef.current.clear();
     classifiedCacheRef.current = [];
     setLockedPreview(null);
@@ -432,29 +469,32 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     setStartFen(nextStartFen);
     setMoves(nextMoves);
     setCurrentPly(nextPly);
+    setPgnHeaders(nextHeaders && typeof nextHeaders === 'object' ? nextHeaders : {});
+    setPositionLabel(nextLabel || (nextStartFen === START_FEN ? (variant === 'sandbox' ? 'Sandbox' : 'Analysis') : 'Custom position'));
     setBoardResetKey((k) => k + 1);
-  }, []);
+  }, [variant]);
 
   const consumedHandoffRef = useRef(null);
-  useEffect(() => {
-    if (!handoff?.id || consumedHandoffRef.current === handoff.id) return;
-    consumedHandoffRef.current = handoff.id;
+  const consumedLocationRef = useRef('');
+
+  const applyHandoff = useCallback((payload) => {
+    if (!payload) return;
 
     // Rich puzzle handoff: load starting puzzle FEN + replay solution moves so
     // the user starts at the exact puzzle position and can step forward through
     // the entire solution with live Stockfish MultiPV & move classifications.
-    if (handoff.puzzle && handoff.fen) {
+    if (payload.puzzle && payload.fen) {
       let board;
       try {
-        board = new Chess(handoff.fen);
+        board = new Chess(payload.fen);
       } catch (_error) {
         board = null;
       }
       if (board) {
-        const uciList = Array.isArray(handoff.solutionLine) && handoff.solutionLine.length
-          ? handoff.solutionLine.map((step) => step.uci).filter(Boolean)
-          : Array.isArray(handoff.solution)
-            ? handoff.solution
+        const uciList = Array.isArray(payload.solutionLine) && payload.solutionLine.length
+          ? payload.solutionLine.map((step) => step.uci).filter(Boolean)
+          : Array.isArray(payload.solution)
+            ? payload.solution
             : [];
         let builtMoves = [];
         for (const uci of uciList) {
@@ -481,25 +521,56 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
           });
           builtMoves = applied.moves;
         }
-        if (handoff.orientation === 'w' || handoff.orientation === 'b') {
-          setOrientation(saveBoardOrientation(handoff.orientation));
+        if (payload.orientation === 'w' || payload.orientation === 'b') {
+          setOrientation(saveBoardOrientation(payload.orientation));
         }
-        setPuzzleContext(handoff.puzzle);
-        loadPosition(handoff.fen, builtMoves, -1);
+        setPuzzleContext(payload.puzzle);
+        loadPosition(payload.fen, builtMoves, -1, {}, payload.puzzle?.title || 'Puzzle position');
         return;
       }
     }
 
-    const raw = handoff.pgn || handoff.fen;
-    if (!raw) return;
-    const parsed = parseAnalysisInput(raw);
+    const rawPgn = String(payload.pgn || '').trim();
+    const rawFen = String(payload.fen || '').trim();
+    if (!rawPgn && !rawFen) return;
+    const parsed = parseAnalysisInput(rawPgn || rawFen);
     if (!parsed.ok) return;
-    if (handoff.orientation === 'w' || handoff.orientation === 'b') {
-      setOrientation(saveBoardOrientation(handoff.orientation));
+    if (payload.orientation === 'w' || payload.orientation === 'b') {
+      setOrientation(saveBoardOrientation(payload.orientation));
     }
     setPuzzleContext(null);
-    loadPosition(parsed.startFen, parsed.moves, parsed.currentPly);
-  }, [handoff, loadPosition]);
+    const headers = { ...(parsed.headers || {}) };
+    if (payload.opening) headers.Opening = payload.opening;
+    if (payload.eco) headers.ECO = payload.eco;
+    if (payload.title && !headers.Event) headers.Event = payload.title;
+    let targetPly = parsed.currentPly;
+    if (payload.ply !== undefined && payload.ply !== null && payload.ply !== '') {
+      const wanted = Number(payload.ply);
+      if (Number.isFinite(wanted)) targetPly = Math.max(-1, Math.min(parsed.moves.length - 1, Math.floor(wanted)));
+    }
+    const derivedLabel = payload.title
+      || (headers.White && headers.Black ? `${headers.White} vs ${headers.Black}` : '')
+      || headers.Event
+      || (parsed.kind === 'fen' ? 'Custom position' : 'Loaded game');
+    loadPosition(parsed.startFen, parsed.moves, targetPly, headers, derivedLabel);
+  }, [loadPosition]);
+
+  // Consume a handoff passed through the URL query (used by review, opening
+  // drills, the AI sheet and command links) and load the exact position/ply.
+  useEffect(() => {
+    const query = parseAnalysisHandoffSearch(location.search);
+    if (!query) return;
+    const key = `${location.key}:${location.pathname}${location.search}`;
+    if (consumedLocationRef.current === key) return;
+    consumedLocationRef.current = key;
+    applyHandoff(query);
+  }, [location.key, location.pathname, location.search, applyHandoff]);
+
+  useEffect(() => {
+    if (!handoff?.id || consumedHandoffRef.current === handoff.id) return;
+    consumedHandoffRef.current = handoff.id;
+    applyHandoff(handoff);
+  }, [handoff, applyHandoff]);
 
   const handleLoadInput = (event) => {
     event.preventDefault();
@@ -510,12 +581,82 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     }
     setInputError('');
     setLoaderOpen(false);
-    loadPosition(parsed.startFen, parsed.moves, parsed.currentPly);
+    const derivedLabel = parsed.kind === 'fen'
+      ? 'Custom position'
+      : ((parsed.headers?.White && parsed.headers?.Black ? `${parsed.headers.White} vs ${parsed.headers.Black}` : '') || parsed.headers?.Event || 'Loaded game');
+    loadPosition(parsed.startFen, parsed.moves, parsed.currentPly, parsed.headers, derivedLabel);
+  };
+
+  const exportPgnText = useMemo(
+    () => buildAnalysisPgn({ startFen, moves, headers: pgnHeaders }),
+    [startFen, moves, pgnHeaders]
+  );
+
+  const handleCopyPgn = () => {
+    try {
+      Promise.resolve(navigator.clipboard?.writeText(exportPgnText)).catch(() => {
+        /* Clipboard permission denied or unavailable. */
+      });
+      setCopiedPgn(true);
+      if (pgnTimerRef.current) window.clearTimeout(pgnTimerRef.current);
+      pgnTimerRef.current = window.setTimeout(() => {
+        pgnTimerRef.current = null;
+        setCopiedPgn(false);
+      }, 1600);
+    } catch (_error) {
+      /* Clipboard unavailable. */
+    }
+  };
+
+  const handleDownloadPgn = () => {
+    try {
+      const blob = new Blob([`${exportPgnText}\n`], { type: 'application/x-chess-pgn' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `chesscrate-analysis-${Date.now()}.pgn`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+    } catch (_error) {
+      /* Download unavailable. */
+    }
+  };
+
+  const handleSendToReview = () => {
+    if (!moves.length || !onSendToReview) return;
+    const result = onSendToReview({
+      pgn: exportPgnText,
+      headers: pgnHeaders,
+      startFen,
+      moves,
+      variant
+    });
+    if (result?.ok === false) {
+      setSentNotice(result.error || 'This game could not be sent to review.');
+      return;
+    }
+    setSentNotice('');
+  };
+
+  const handleSparFromHere = () => {
+    const fen = displayedFen;
+    let side = 'w';
+    try { side = new Chess(fen).turn(); } catch (_error) { side = 'w'; }
+    const path = buildSparringPath({ fen, orientation: side });
+    if (routerNavigate) routerNavigate(path);
+    else if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
   };
 
   const handleCopyFen = () => {
     try {
-      navigator.clipboard?.writeText(displayedFen);
+      Promise.resolve(navigator.clipboard?.writeText(displayedFen)).catch(() => {
+        /* Clipboard permission denied or unavailable. */
+      });
       setCopiedFen(true);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => {
@@ -603,7 +744,31 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
     ? describeEvaluation({ rawCp: activeClassifiedMove.classification.afterCp })
     : null;
 
+  const explainContext = useMemo(() => ({
+    fen: displayedFen,
+    playedMove: activeClassifiedMove
+      ? `${activeClassifiedMove.moveNumber}${activeClassifiedMove.color === 'w' ? '.' : '…'} ${activeClassifiedMove.san}`
+      : '',
+    bestMove: topLines[0]?.bestMoveSan || '',
+    stockfishPv: topLines[0]?.steps?.map((step) => step.san).join(' ') || '',
+    engineDepth: Number(currentEval?.depth || searchDepth || 0),
+    engineScore: describeEvaluation(currentEval)?.label || '',
+    opening: pgnHeaders.Opening || '',
+    openingStats: pgnHeaders.Opening || '',
+    headers: pgnHeaders,
+    title: pgnHeaders.White && pgnHeaders.Black ? `${pgnHeaders.White} vs ${pgnHeaders.Black}` : 'Analysis board',
+    pgn: exportPgnText,
+    ply: currentPly,
+    orientation,
+    record: activeClassifiedMove || null
+  }), [displayedFen, activeClassifiedMove, topLines, currentEval, searchDepth, pgnHeaders, exportPgnText, currentPly, orientation]);
+
   return (
+    <BoardPageLayout
+      className={`analysis-layout${variant === 'sandbox' ? ' is-sandbox' : ''}`}
+      eyebrow={variant === 'sandbox' ? 'Free Play' : 'Engine'}
+      title={positionLabel || (variant === 'sandbox' ? 'Sandbox' : 'Analysis')}
+    >
     <div className="ab-screen" data-testid="analysis-board-page">
       {puzzleContext && (
         <section className="ab-puzzle-banner" data-testid="analysis-puzzle-banner" aria-label="Puzzle analysis context">
@@ -663,7 +828,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                 {isPreviewing
                   ? `Previewing Line #${previewLine.rank}`
                   : currentPly < 0
-                    ? 'Starting position'
+                    ? (startFen === START_FEN && !pgnHeaders.Event && !pgnHeaders.White && !pgnHeaders.Black
+                      ? 'Starting position'
+                      : (positionLabel || 'Custom position'))
                     : `Move ${activeClassifiedMove.moveNumber}${activeClassifiedMove.color === 'w' ? '.' : '…'} ${activeClassifiedMove.san}`}
               </span>
             </div>
@@ -703,44 +870,69 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
 
           <EvalBarHorizontal evaluation={currentEval} orientation={orientation} />
 
-          {loaderOpen && (
-            <form className="ab-loader-panel" data-testid="ab-loader-panel" onSubmit={handleLoadInput}>
-              <div className="ab-loader-presets" role="group" aria-label="Sample positions">
-                {ANALYSIS_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className="ab-preset-btn"
-                    title={preset.description}
-                    onClick={() => {
-                      setLoaderOpen(false);
-                      setInputError('');
-                      loadPosition(preset.fen, [], -1);
-                    }}
-                  >
-                    {preset.label}
+          {sentNotice && (
+            <p className="ab-inline-error ab-send-notice" role="alert">{sentNotice}</p>
+          )}
+
+          {exportOpen && (
+            <RailSection divided compact className="ab-loader-panel ab-export-panel" testId="ab-export-panel" eyebrow="Export" title="Export PGN">
+              <div className="ab-export-body">
+                <p className="ab-export-hint">Standard PGN with headers, move list{startFen !== START_FEN ? ', and the custom starting FEN' : ''}.</p>
+                <div className="ab-loader-actions">
+                  <button type="button" className="secondary compact" data-testid="ab-export-copy" onClick={handleCopyPgn}>
+                    {copiedPgn ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                    {copiedPgn ? 'Copied PGN' : 'Copy PGN'}
                   </button>
-                ))}
+                  <button type="button" className="primary compact" data-testid="ab-export-download" onClick={handleDownloadPgn}>
+                    <Download size={14} aria-hidden="true" />
+                    Download .pgn
+                  </button>
+                  <button type="button" className="ghost compact" onClick={() => setExportOpen(false)}>Close</button>
+                </div>
               </div>
-              <label className="sr-only" htmlFor="ab-fen-pgn-input">FEN or PGN</label>
-              <textarea
-                id="ab-fen-pgn-input"
-                rows={3}
-                value={inputText}
-                onChange={(e) => { setInputText(e.target.value); if (inputError) setInputError(''); }}
-                placeholder="Paste a FEN string or PGN movetext (e.g. 1. e4 e5 2. Nf3 Nc6 3. Bb5)"
-              />
-              {inputError && <p className="ab-inline-error" role="alert">{inputError}</p>}
-              <div className="ab-loader-actions">
-                <button type="submit" className="primary compact">Load position</button>
-                <button type="button" className="ghost compact" onClick={() => setLoaderOpen(false)}>Cancel</button>
-              </div>
-            </form>
+            </RailSection>
+          )}
+
+          {loaderOpen && (
+            <RailSection divided compact className="ab-loader-panel" testId="ab-loader-panel" eyebrow="Position loader" title="Load FEN or PGN">
+              <form onSubmit={handleLoadInput}>
+                <div className="ab-loader-presets" role="group" aria-label="Sample positions">
+                  {ANALYSIS_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className="ab-preset-btn"
+                      title={preset.description}
+                      onClick={() => {
+                        setLoaderOpen(false);
+                        setInputError('');
+                        loadPosition(preset.fen, [], -1, {}, preset.label);
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="sr-only" htmlFor="ab-fen-pgn-input">FEN or PGN</label>
+                <textarea
+                  id="ab-fen-pgn-input"
+                  rows={3}
+                  value={inputText}
+                  onChange={(e) => { setInputText(e.target.value); if (inputError) setInputError(''); }}
+                  placeholder="Paste a FEN string or PGN movetext (e.g. 1. e4 e5 2. Nf3 Nc6 3. Bb5)"
+                />
+                {inputError && <p className="ab-inline-error" role="alert">{inputError}</p>}
+                <div className="ab-loader-actions">
+                  <button type="submit" className="primary compact">Load position</button>
+                  <button type="button" className="ghost compact" onClick={() => setLoaderOpen(false)}>Cancel</button>
+                </div>
+              </form>
+            </RailSection>
           )}
 
           <div className="ab-board-stage-row">
             <EvalBarVertical evaluation={currentEval} orientation={orientation} />
-            <div className={`ab-board-host${isPreviewing ? ' is-previewing' : ''}`} data-testid="ab-board-host">
+            <BoardFrame className={`ab-board-host${isPreviewing ? ' is-previewing' : ''}`} testId="ab-board-host">
               <Board
                 fen={displayedFen}
                 orientation={orientation}
@@ -754,7 +946,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                 showFooter={false}
                 arrowNavigation
               />
-            </div>
+            </BoardFrame>
           </div>
 
           {isPreviewing && (
@@ -831,6 +1023,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                 className={`analysis-tool analysis-tool-wide${showBestArrow ? ' is-active' : ''}`}
                 data-testid="ab-arrow-toggle"
                 aria-pressed={showBestArrow}
+                aria-label="Show top engine move arrows"
                 title="Show top engine move arrows"
                 onClick={() => setShowBestArrow((v) => !v)}
               >
@@ -840,7 +1033,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               <button type="button" className="analysis-tool" data-testid="ab-flip" title="Flip board (F)" aria-label="Flip board" aria-pressed={orientation === 'b'} onClick={flipBoard}>
                 <Repeat size={16} aria-hidden="true" />
               </button>
-              <button type="button" className="analysis-tool ab-desktop-only" data-testid="ab-reset" title="Reset to starting position" aria-label="Reset board" onClick={() => loadPosition(START_FEN, [], -1)}>
+              <button type="button" className="analysis-tool ab-desktop-only" data-testid="ab-reset" title="Reset to starting position" aria-label="Reset board"                 onClick={() => loadPosition(START_FEN, [], -1, {}, variant === 'sandbox' ? 'Sandbox' : 'Analysis')}>
                 <RotateCcw size={15} aria-hidden="true" />
               </button>
               <span className="ab-desktop-only">
@@ -849,6 +1042,51 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               <span className="ab-desktop-only">
                 <BoardAppearanceControl />
               </span>
+            </div>
+            <div className="ab-toolbar-group ab-toolbar-export">
+              <button
+                type="button"
+                className={`ab-ghost-btn${exportOpen ? ' is-active' : ''}`}
+                data-testid="ab-export-toggle"
+                aria-label="Export PGN"
+                aria-expanded={exportOpen}
+                onClick={() => { setExportOpen((v) => !v); setLoaderOpen(false); }}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Export PGN</span>
+              </button>
+              <button
+                type="button"
+                className="ab-ghost-btn ab-send-review-btn"
+                data-testid="ab-send-to-review"
+                aria-label="Send to Game Review"
+                disabled={!moves.length || !onSendToReview}
+                title={moves.length ? 'Save this game to your library and open it in Game Review' : 'Play or load moves first'}
+                onClick={handleSendToReview}
+              >
+                <Send size={14} aria-hidden="true" />
+                <span>Send to Game Review</span>
+              </button>
+              <button
+                type="button"
+                className="ab-ghost-btn"
+                data-testid="ab-spar-from-here"
+                aria-label="Spar from this position"
+                title="Play this position against a sparring bot"
+                onClick={handleSparFromHere}
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>Spar from Here</span>
+              </button>
+              <ExplainMoreButton
+                aiSettings={aiSettings}
+                context={explainContext}
+                testId="analysis-explain-more"
+                compact
+                className="ab-explain-more"
+                onOpenInAnalysis={(handoff) => applyHandoff(handoff)}
+                onNavigate={(target) => routerNavigate(target === 'coach' ? '/coach' : `/${target}`)}
+              />
             </div>
           </div>
         </section>
@@ -888,12 +1126,22 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               )}
             </button>
           </div>
+          {classifiedMoves.length > 0 && (
+            <MobilePgnDial
+              moves={classifiedMoves}
+              currentPly={currentPly}
+              onSelectPly={jumpToPly}
+              className="ab-mobile-pgn-dial"
+              testId="analysis-board-pgn-dial"
+              ariaLabel="Analysis move timeline. Swipe left or right to scrub through moves."
+            />
+          )}
           {/* Header & Controls */}
           <header className="ab-panel-head">
             <div className="ab-panel-title-row">
               <div className="ab-panel-heading">
                 <Cpu size={16} aria-hidden="true" />
-                <h1>Analysis</h1>
+                <h2>Analysis</h2>
               </div>
               <div className="ab-engine-meta">
                 <span
@@ -901,7 +1149,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                   aria-live="polite"
                 >
                   <span className="ab-live-dot" aria-hidden="true" />
-                  <span>{!engineEnabled ? 'Paused' : searching ? 'Analyzing…' : 'Ready'}</span>
+                  <span>{!engineEnabled ? 'Paused' : searching ? (searchDepth ? 'Analyzing…' : 'Loading engine…') : (engineError ? 'Engine unavailable' : 'Ready')}</span>
                 </span>
                 <button
                   type="button"
@@ -964,18 +1212,34 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               {engineError && <p className="ab-inline-error" role="alert">{engineError}</p>}
 
               {!engineEnabled && topLines.length === 0 && (
-                <p className="ab-empty-note">Turn the engine on to calculate the top 3 lines for this position.</p>
+                <EmptyState
+                  compact
+                  icon={Power}
+                  title="Engine paused"
+                  description="Turn the engine on to calculate the top 3 Stockfish lines for this position."
+                  actions={
+                    <button type="button" className="secondary compact" onClick={() => setEngineEnabled(true)}>
+                      Turn engine on
+                    </button>
+                  }
+                />
               )}
 
-              {engineEnabled && topLines.length === 0 && searching && (
-                <div className="ab-lines-loading" role="status">
-                  <Loader2 size={15} className="gr-spin" aria-hidden="true" />
-                  <span>Calculating top 3 Stockfish lines…</span>
-                </div>
+              {engineEnabled && topLines.length === 0 && !engineError && !gameOverStatus && (
+                <EmptyState
+                  compact
+                  loading
+                  title={searchDepth === 0 ? 'Loading Stockfish engine…' : 'Calculating top 3 lines…'}
+                  description={searchDepth === 0 ? 'The first engine load can take a moment on slow connections.' : `Stockfish is searching toward depth ${targetDepth}.`}
+                />
               )}
 
               {gameOverStatus && (
-                <p className="ab-empty-note">{gameOverStatus} — no further legal continuations.</p>
+                <EmptyState
+                  compact
+                  title={gameOverStatus}
+                  description="No further legal continuations from this position."
+                />
               )}
 
               {topLines.length > 0 && (
@@ -1033,8 +1297,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                               <button
                                 key={`${line.rank}-${step.index}-${step.uci}`}
                                 type="button"
-                                className={`ab-pv-step${isLockedStep ? ' is-locked' : isHovered ? ' is-hovered' : ''}`}
+                                className={`ab-pv-step${isLockedStep ? ' is-active' : isHovered ? ' is-hovered' : ''}`}
                                 data-testid={`ab-pv-step-${line.rank}-${step.index}`}
+                                aria-pressed={isLockedStep}
                                 onMouseEnter={() => setHoverPreview({ lineRank: line.rank, stepIndex: step.index })}
                                 onFocus={() => setHoverPreview({ lineRank: line.rank, stepIndex: step.index })}
                                 onBlur={() => setHoverPreview(null)}
@@ -1042,7 +1307,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                                   setHoverPreview(null);
                                   setLockedPreview({ lineRank: line.rank, stepIndex: step.index });
                                 }}
-                                title="Hover to preview on board · Click to lock preview"
+                                title="Hover to preview on board · Click to step through this line"
                               >
                                 {step.prefix && <span className="ab-pv-num">{step.prefix}</span>}
                                 <span>{step.san}</span>
@@ -1067,9 +1332,13 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               </div>
 
               {!activeClassifiedMove ? (
-                <div className="ab-verdict-empty" data-testid="ab-verdict-empty">
-                  <p>Play any move on the board or click <strong>Play</strong> on a top line above to classify it live.</p>
-                </div>
+                <EmptyState
+                  compact
+                  icon={Cpu}
+                  testId="ab-verdict-empty"
+                  title="Ready to classify"
+                  description="Play any move on the board or click Play on a top engine line above to classify it live."
+                />
               ) : !activeClassifiedMove.classification ? (
                 <div className="ab-verdict-card is-pending" data-testid="ab-verdict-pending" role="status">
                   <Loader2 size={16} className="gr-spin" aria-hidden="true" />
@@ -1126,7 +1395,11 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
 
                 <div className="ab-move-list" ref={moveListRef} data-testid="ab-move-list" role="list">
                   {moveRows.length === 0 ? (
-                    <p className="ab-empty-note">No moves played yet. Drag a piece, click a legal move, or try a preset position.</p>
+                    <EmptyState
+                      compact
+                      title="No moves played yet"
+                      description="Drag a piece, click a legal move, or load a FEN/PGN position."
+                    />
                   ) : (
                     moveRows.map((row) => (
                       <div className="ab-move-row" key={`ab-row-${row.number}-${row.white?.index ?? row.black?.index}`} role="listitem">
@@ -1208,7 +1481,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
               <div>
                 <h2>Analysis settings</h2>
                 <span className="occ-mobile-sheet-meta">
-                  {!engineEnabled ? 'Engine paused' : searching ? `Analyzing depth ${searchDepth}/${targetDepth}` : `Stockfish · Depth ${searchDepth || targetDepth}`}
+                  {!engineEnabled ? 'Engine paused' : searching ? (searchDepth ? `Analyzing depth ${searchDepth}/${targetDepth}` : 'Loading engine…') : (engineError ? 'Engine unavailable' : `Stockfish · Depth ${searchDepth || targetDepth}`)}
                 </span>
               </div>
               <button
@@ -1273,7 +1546,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
                 <button
                   type="button"
                   className="occ-mobile-quick-btn"
-                  onClick={() => { loadPosition(START_FEN, [], -1); setMobileSettingsOpen(false); }}
+                  onClick={() => { loadPosition(START_FEN, [], -1, {}, variant === 'sandbox' ? 'Sandbox' : 'Analysis'); setMobileSettingsOpen(false); }}
                 >
                   <RotateCcw size={15} aria-hidden="true" />
                   <span>Reset board</span>
@@ -1285,5 +1558,6 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null } = {}) {
         document.querySelector('.app-shell.occ') || document.body
       )}
     </div>
+    </BoardPageLayout>
   );
 }

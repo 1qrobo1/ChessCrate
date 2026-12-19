@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { PIECE_NAMES, sanForUci } from './chess.js';
 import { LICHESS_TACTIC_THEMES, detectCapturingDefender, detectExtendedTactics } from './tactics.js';
+import { sanitizeFeedbackClaims } from './grounded-commentary.js';
 
 export { LICHESS_TACTIC_THEMES };
 
@@ -62,19 +63,19 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
   forcedMate: {
     headlines: [
       '{san} puts the opponent in a forced mate in {mate}.',
-      '{san} locks the king into a mating net — mate in {mate} is unavoidable.',
+      '{san} starts a forced mate in {mate} — there is no defense.',
       'Clinical strike: {san} sets up a forced checkmate in {mate}.'
     ],
     followups: [
       'Keep the checks coming — every quiet move now would let the king breathe.',
       'Calculate the forcing sequence to the end; there is no defense left.',
-      'Stay concrete move by move — the mating net is completely airtight.'
+      'Stay concrete move by move — every check keeps the forced mate on track.'
     ]
   },
   missedMate: {
     headlines: [
       '{san} lets a forced checkmate slip through your fingers.',
-      'You had a mating net here, but {san} lets the enemy king escape.',
+      'You had a forced mate here, but {san} lets the enemy king escape.',
       '{san} misses the knockout — {best} forced checkmate.'
     ],
     followups: [
@@ -90,7 +91,7 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
     ],
     followups: [
       'Before moving away from your king, scan opponent checks — {best} kept the back door shut.',
-      '{best} held the king safe; after {san}, the mating net snaps closed.'
+      '{best} held the king safe; after {san}, the forced mate is unavoidable.'
     ]
   },
   doubleCheck: {
@@ -403,7 +404,7 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
       'Textbook rook play: {san} stacks the rooks on the {file}-file.'
     ],
     followups: [
-      'Doubled rooks on an open file dominate the board — look to break into the 7th or 8th rank next.',
+      'Doubled rooks on the same file — look to break into the 7th or 8th rank next.',
       'Heavy pieces work best in pairs; your opponent will struggle to contest the {file}-file now.'
     ]
   },
@@ -709,11 +710,11 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
   hookMate: {
     headlines: [
       'Hook checkmate! {san} lands next to the king, backed up by the pawn-protected knight on {knightSquare}.',
-      'Textbook hook mate — {san} completes the rook, knight, and pawn mating net!'
+      'Textbook hook mate — {san} completes the rook, knight, and pawn checkmate!'
     ],
     followups: [
       'The rook, knight, and pawn lock together into an unbreakable chain around the king.',
-      'Recognizing classic mating nets like the hook mate lets you spot forced finishes several moves early.'
+      'Recognizing classic mating patterns like the hook mate lets you spot forced finishes several moves early.'
     ]
   },
   queenSupportMate: {
@@ -1868,7 +1869,7 @@ function selectForkBucket(fork) {
 // Builds unique, context-aware headline + follow-up commentary + optional motif
 // badge for a reviewed move using both single-move tactics and multi-move
 // sequence patterns.
-export function generateCoachFeedback(record, context = {}) {
+function generateCoachFeedbackRaw(record, context = {}) {
   if (!record) {
     return {
       headline: 'Choose a move to see the coach note.',
@@ -2595,3 +2596,60 @@ export function generateCoachFeedback(record, context = {}) {
 
   return build('played', '', `${m.san} was played.`, m.bestSan ? `Compare this with ${m.bestSan}.` : '');
 }
+
+// Public entry point: runs the detector/templates above, then rewrites any
+// positional claim the actual board does not support (bishop pair, passed
+// pawns, forced-mate wording) so deterministic comments stay factually true.
+export function generateCoachFeedback(record, context = {}) {
+  const result = generateCoachFeedbackRaw(record, context);
+  if (!result || typeof result !== 'object') return result;
+  const san = String(record?.san || '');
+  const uci = String(record?.uci || '');
+  const piece = /^[a-h]/.test(san) ? 'p'
+    : /^N/.test(san) ? 'n'
+      : /^B/.test(san) ? 'b'
+        : /^R/.test(san) ? 'r'
+          : /^Q/.test(san) ? 'q'
+            : (/^K/.test(san) || /^O-O/.test(san)) ? 'k' : '';
+  const to = /^[a-h][1-8][a-h][1-8]/.test(uci) ? uci.slice(2, 4) : '';
+  const move = { color: record?.color, san, piece, to };
+  const options = { fenBefore: record?.prevFen || '', fenAfter: record?.fen || '', move };
+  const headline = sanitizeFeedbackClaims(result.headline, options);
+  const followup = sanitizeFeedbackClaims(result.followup, options);
+  const summary = followup ? `${headline} ${followup}` : headline;
+  return { ...result, headline, followup, summary };
+}
+
+// Plain chess-concept answers for the built-in offline coach. These keep the
+// local coach useful for general chess questions without pretending they are
+// data lookups or returning a profile status sentence.
+export const LOCAL_CHESS_CONCEPTS = Object.freeze([
+  { pattern: /\bfork(s|ing|ed)?\b/i, answer: 'A fork is a move that attacks two or more enemy pieces at once. Because the opponent can usually save only one of them, a fork often wins material. Knights are especially good at forks because their attacks cannot be blocked.' },
+  { pattern: /\bpin(s|ned|ning)?\b/i, answer: 'A pin attacks a piece that cannot move without exposing something more valuable behind it. An absolute pin targets a piece shielding the king, so that piece cannot legally move. A relative pin lets the piece move, but at a cost.' },
+  { pattern: /\bskewer(s|ing|ed)?\b/i, answer: 'A skewer attacks a valuable piece and forces it to move, revealing a less valuable piece behind it. Think of it as a pin in reverse: the bigger piece is in front.' },
+  { pattern: /\bdiscovered (attack|check)s?\b/i, answer: 'A discovered attack happens when you move one piece out of the way so another piece behind it suddenly attacks the enemy. If the moving piece also creates a threat, the opponent may not be able to meet both.' },
+  { pattern: /\bdouble check\b/i, answer: 'A double check is a check from two pieces at the same time. The opponent cannot block or capture both attackers with one move, so the king must move. It is one of the strongest tactical patterns.' },
+  { pattern: /\bcheckmate\b|\bwhat is mate\b/i, answer: 'Checkmate is a position where the king is in check and has no legal way to escape: it cannot move to safety, block the check, or capture the checking piece. The game ends immediately.' },
+  { pattern: /\bcastl(e|ing)\b/i, answer: 'Castling is a special king move where the king moves two squares toward a rook and the rook jumps to the square the king crossed. You need clear squares between them, and neither the king nor that rook may have moved yet.' },
+  { pattern: /\ben passant\b/i, answer: 'En passant is a special pawn capture. If an enemy pawn moves two squares forward and lands beside your pawn on the fifth rank, your pawn may capture it as if it had moved only one square.' },
+  { pattern: /\bpromot(e|ion|ing)\b/i, answer: 'Promotion happens when a pawn reaches the far rank. You replace it with a queen, rook, bishop, or knight. A queen is usually best, but a knight can sometimes give an immediate check or fork.' },
+  { pattern: /\bopposition\b/i, answer: 'The opposition is a king-and-pawn endgame idea. The kings face each other with one square between them, and the side that must move away first gives ground. Put your opponent in opposition to escort your pawn forward.' },
+  { pattern: /\bprophylaxis\b/i, answer: 'Prophylaxis means stopping your opponent’s plan before it starts. Ask what they would play if they moved again, then choose a move that prevents it while improving your own position.' },
+  { pattern: /\bzugzwang\b/i, answer: 'Zugzwang is a position where a player would prefer to pass, because every legal move makes their position worse. It is most common in king-and-pawn endgames.' },
+  { pattern: /\boutpost\b/i, answer: 'An outpost is a safe square for a knight, usually on the opponent’s half of the board, protected by your pawn and impossible for enemy pawns to attack. A knight on an outpost can dominate the position.' },
+  { pattern: /\bopen file\b/i, answer: 'An open file is a file with no pawns on it. A rook placed on an open file can attack along the whole file and is often strongest when it can enter the seventh rank.' },
+  { pattern: /\btempo\b/i, answer: 'A tempo is one unit of time, or one move. Gaining a tempo means making a useful move while forcing your opponent to spend a move responding.' },
+  { pattern: /\bgambit\b/i, answer: 'A gambit is an opening where one side offers material, usually a pawn, to gain faster development or open lines. Accepting the material can be dangerous if you fall behind in development.' }
+]);
+
+export function answerLocalChessConcept(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return '';
+  const wantsData = /\b(my|saved|review|reviewed|recent|mistake|blunders?|accuracy|train|practice|next|weakness|weaknesses|progress|rating|account|profile|overview|games?)\b/i.test(text);
+  if (wantsData) return '';
+  for (const concept of LOCAL_CHESS_CONCEPTS) {
+    if (concept.pattern.test(text)) return concept.answer;
+  }
+  return '';
+}
+

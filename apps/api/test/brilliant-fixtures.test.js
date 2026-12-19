@@ -115,7 +115,10 @@ const CASES = [
   }
 ];
 
-const evaluable = () => Boolean(process.env.STOCKFISH_PATH) || fs.existsSync(binary);
+const evaluable = () => {
+  const configured = process.env.STOCKFISH_PATH;
+  return configured ? fs.existsSync(configured) : fs.existsSync(binary);
+};
 const cache = new Map();
 const key = (fen, depth, multiPv) => `${fen}|${depth}|${multiPv}`;
 

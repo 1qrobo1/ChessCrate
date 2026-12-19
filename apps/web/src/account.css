@@ -55,6 +55,9 @@
   font-size: 18px;
 }
 .account-mark.chesscom { color: var(--occ-warn); }
+.account-mark.lichess { color: var(--occ-text); }
+.platform-icon { display: inline-block; flex: none; vertical-align: -0.18em; }
+.account-mark .platform-icon { display: block; vertical-align: 0; }
 .account-row-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .account-row-name strong { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--occ-text); font-size: 14px; font-weight: 600; }
 .account-row-name > span { overflow: hidden; color: var(--occ-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
@@ -182,19 +185,22 @@
 .account-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-tile);
-  background: var(--occ-line);
+  gap: 12px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .account-stat {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 162px;
-  padding: 22px;
+  min-height: 148px;
+  padding: 20px;
   background: var(--occ-tile);
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 .account-stat-label {
   color: var(--occ-muted);
@@ -228,15 +234,16 @@
   font-size: 13px;
 }
 .account-selectors select:focus-visible { outline: 2px solid var(--occ-mint); outline-offset: 2px; }
-.account-chart { padding: 2px 18px 0; }
-.account-chart svg { display: block; width: 100%; height: auto; }
-.account-chart-grid { stroke: var(--occ-line); stroke-width: 1; }
-.account-chart-axis { fill: var(--occ-muted); font: 12px var(--font-sans); font-variant-numeric: tabular-nums; }
+.account-chart { padding: 4px 18px 0; }
+.account-chart svg { display: block; width: 100%; height: auto; shape-rendering: geometricPrecision; }
+.account-chart-grid { stroke: var(--occ-line); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
+.account-chart-axis { fill: var(--occ-muted); font: 11.5px var(--font-sans); font-variant-numeric: tabular-nums; }
+.account-chart-area { stroke: none; pointer-events: none; }
 .account-chart-line { fill: none; stroke: var(--occ-mint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.account-chart-band { fill: color-mix(in srgb, var(--occ-mint) 11%, transparent); }
-.account-chart-band-edge { fill: none; stroke: color-mix(in srgb, var(--occ-mint) 55%, transparent); stroke-width: 1.3; stroke-dasharray: 5 5; }
-.account-chart-fit { fill: none; stroke: var(--occ-muted); stroke-width: 1.1; stroke-dasharray: 2 5; opacity: .8; }
-.account-chart-point { stroke: var(--occ-tile); stroke-width: 2; }
+.account-chart-band { fill: color-mix(in srgb, var(--occ-mint) 9%, transparent); }
+.account-chart-band-edge { fill: none; stroke: color-mix(in srgb, var(--occ-mint) 48%, transparent); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.account-chart-fit { fill: none; stroke: var(--occ-muted); stroke-width: 1.1; stroke-dasharray: 2 5; opacity: .72; }
+.account-chart-point { stroke: var(--occ-tile); stroke-width: 1.5; }
 .account-chart-point.win { fill: var(--occ-mint); }
 .account-chart-point.loss { fill: var(--occ-error); }
 .account-chart-point.draw { fill: var(--occ-warn); }

@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
-import { ArrowRight, BookOpen, Compass, ShieldAlert, Target, Trophy } from 'lucide-react';
+import { ArrowRight, Compass, ShieldAlert, Target, Trophy } from 'lucide-react';
 import { TrainingAccountScope } from '../components/training-account-scope.jsx';
+import {
+  BentoCard,
+  EmptyState,
+  HubPageLayout,
+  RailSection
+} from '../components/ui/Primitives.jsx';
 import {
   blunderRepeatSummary, readBlunderRepeat, trainingCandidates
 } from '../state/training.js';
@@ -118,91 +124,116 @@ export function CoursesPage({ library = [], accountSync, onNavigate, onOpenRevie
       title: 'Advantage Conversion',
       description: conversions.length
         ? `${conversions.length} winning position${conversions.length === 1 ? '' : 's'} where your advantage slipped. Practice closing them cleanly with Stockfish.`
-        : 'No slipped winning positions recorded yet. Reviewed games with +1.5 advantages land here automatically.',
+        : 'No slipped winning positions yet.',
       available: conversions.length > 0,
       cta: conversions.length ? 'Practice conversions' : 'Open Blunder Shield',
       route: conversions.length ? 'conversion' : 'shield'
     }
   ];
 
-  return <div className="page" data-testid="courses-page">
-    <section className="hero">
-      <div>
-        <span className="eyebrow">Personal courses · built from your reviewed games</span>
-        <h1>Turn your own games into structured lessons.</h1>
-        <p>{library.length
-          ? `Generated locally from ${library.length} reviewed game${library.length === 1 ? '' : 's'}${importedStudies.length ? ` and ${importedStudies.length} imported Lichess study chapter${importedStudies.length === 1 ? '' : 's'}` : ''}. Every track launches straight into active recall.`
-          : 'Review a few games from Chess.com, Lichess, or PGN to unlock personalized blunder, opening, and conversion courses.'}</p>
-      </div>
-      <BookOpen size={40} aria-hidden="true" />
-    </section>
+  return (
+    <HubPageLayout
+      className="courses-page"
+      testId="courses-page"
+      eyebrow="Personal courses"
+      title="Courses"
+    >
+      <TrainingAccountScope accountSync={accountSync} library={library} />
 
-    <TrainingAccountScope accountSync={accountSync} library={library} />
+      <section className="opening-grid courses-core-grid" aria-label="Core personal courses">
+        {coreCourses.map((course) => {
+          const Icon = course.icon;
+          return (
+            <BentoCard
+              compact
+              className="opening-card"
+              key={course.id}
+              testId={`course-card-${course.id}`}
+              eyebrow={<><Icon size={13} aria-hidden="true" /> {course.eyebrow}</>}
+              title={course.title}
+              footer={
+                <button type="button" className={course.available ? 'primary compact' : 'secondary compact'} onClick={() => onNavigate(course.route)}>
+                  {course.cta} <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              }
+            >
+              <p>{course.description}</p>
+            </BentoCard>
+          );
+        })}
+      </section>
 
-    <section className="opening-grid courses-core-grid" aria-label="Core personal courses">
-      {coreCourses.map((course) => {
-        const Icon = course.icon;
-        return <article className="panel opening-card" key={course.id} data-testid={`course-card-${course.id}`}>
-          <span className="eyebrow"><Icon size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.3rem' }} />{course.eyebrow}</span>
-          <h3>{course.title}</h3>
-          <p>{course.description}</p>
-          <div className="button-row">
-            <button type="button" className={course.available ? 'primary compact' : 'secondary compact'} onClick={() => onNavigate(course.route)}>
-              {course.cta} <ArrowRight size={14} aria-hidden="true" />
-            </button>
+      <RailSection
+        divided
+        className="opening-library-section"
+        eyebrow="Game-derived modules"
+        title="Openings you played"
+        meta={`${openingTracks.length} track${openingTracks.length === 1 ? '' : 's'}`}
+      >
+        {openingTracks.length ? (
+          <div className="opening-grid">
+            {openingTracks.map((track) => (
+              <BentoCard
+                compact
+                className="opening-card"
+                key={track.name}
+                eyebrow={`${track.games.length} game${track.games.length === 1 ? '' : 's'}${track.avgAccuracy !== null ? ` · ${track.avgAccuracy}% avg accuracy` : ''}`}
+                title={track.name}
+                footer={
+                  <div className="button-row">
+                    <button type="button" className="primary compact" onClick={() => onOpenReview?.(track.games[0])}>Open latest review</button>
+                    <button type="button" className="secondary compact" onClick={() => onNavigate(track.openingErrors > 0 ? 'openings' : 'training')}>
+                      {track.openingErrors > 0 ? 'Drill opening' : 'Fix blunders'}
+                    </button>
+                  </div>
+                }
+              >
+                <p>{track.mistakes} critical mistake{track.mistakes === 1 ? '' : 's'} ({track.openingErrors} in the first 5 moves). Latest: {track.games[0].title}.</p>
+              </BentoCard>
+            ))}
           </div>
-        </article>;
-      })}
-    </section>
+        ) : (
+          <EmptyState
+            icon={<ShieldAlert size={20} aria-hidden="true" />}
+            title="No reviewed games yet"
+            description="Open Game Review to sync and analyze your games."
+            action={
+              <button type="button" className="primary compact" onClick={() => onNavigate('review')}>
+                Open Game Review
+              </button>
+            }
+          />
+        )}
+      </RailSection>
 
-    <section className="opening-library-section" aria-label="Opening study tracks from your games">
-      <div className="opening-section-heading">
-        <div>
-          <span className="eyebrow">Game-derived modules</span>
-          <h3>Openings you played</h3>
-        </div>
-        <span>{openingTracks.length} track{openingTracks.length === 1 ? '' : 's'}</span>
-      </div>
-      {openingTracks.length ? <div className="opening-grid">
-        {openingTracks.map((track) => <article className="panel opening-card" key={track.name}>
-          <span className="eyebrow">{track.games.length} game{track.games.length === 1 ? '' : 's'}{track.avgAccuracy !== null ? ` · ${track.avgAccuracy}% avg accuracy` : ''}</span>
-          <h3>{track.name}</h3>
-          <p>{track.mistakes} critical mistake{track.mistakes === 1 ? '' : 's'} ({track.openingErrors} in the first 5 moves). Latest: {track.games[0].title}.</p>
-          <div className="button-row">
-            <button type="button" className="primary compact" onClick={() => onOpenReview?.(track.games[0])}>Open latest review</button>
-            <button type="button" className="secondary compact" onClick={() => onNavigate(track.openingErrors > 0 ? 'openings' : 'training')}>
-              {track.openingErrors > 0 ? 'Drill opening' : 'Fix blunders'}
-            </button>
+      {importedStudies.length > 0 && (
+        <RailSection
+          divided
+          className="opening-library-section"
+          eyebrow="Lichess repertoire"
+          title="Imported study chapters"
+          meta={`${importedStudies.length} chapter${importedStudies.length === 1 ? '' : 's'}`}
+        >
+          <div className="opening-grid">
+            {importedStudies.slice(0, 6).map((study) => (
+              <BentoCard
+                compact
+                className="opening-card"
+                key={study.id}
+                eyebrow={study.variation || study.lichessStudyName || 'Study chapter'}
+                title={study.name}
+                footer={
+                  <button type="button" className="secondary compact" onClick={() => onNavigate('openings')}>
+                    Study in Opening Trainer →
+                  </button>
+                }
+              >
+                <p>{study.moves?.length || 0} moves saved locally for spaced recall.</p>
+              </BentoCard>
+            ))}
           </div>
-        </article>)}
-      </div> : <div className="empty-state" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.65rem', textAlign: 'center' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-          <ShieldAlert size={18} aria-hidden="true" /> No reviewed games yet. Open Game Review to sync and analyze your games.
-        </span>
-        <div className="button-row" style={{ justifyContent: 'center' }}>
-          <button type="button" className="primary compact" onClick={() => onNavigate('review')}>Open Game Review</button>
-        </div>
-      </div>}
-    </section>
-
-    {importedStudies.length > 0 && <section className="opening-library-section" aria-label="Imported Lichess studies">
-      <div className="opening-section-heading">
-        <div>
-          <span className="eyebrow">Lichess repertoire</span>
-          <h3>Imported study chapters</h3>
-        </div>
-        <span>{importedStudies.length} chapter{importedStudies.length === 1 ? '' : 's'}</span>
-      </div>
-      <div className="opening-grid">
-        {importedStudies.slice(0, 6).map((study) => <article className="panel opening-card" key={study.id}>
-          <span className="eyebrow">{study.variation || study.lichessStudyName || 'Study chapter'}</span>
-          <h3>{study.name}</h3>
-          <p>{study.moves?.length || 0} moves saved locally for spaced recall.</p>
-          <div className="button-row">
-            <button type="button" className="secondary compact" onClick={() => onNavigate('openings')}>Study in Opening Trainer →</button>
-          </div>
-        </article>)}
-      </div>
-    </section>}
-  </div>;
+        </RailSection>
+      )}
+    </HubPageLayout>
+  );
 }

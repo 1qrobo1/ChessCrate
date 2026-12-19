@@ -1,0 +1,537 @@
+/* Consolidated hub tabs, embedded tools, and mobile spacing fixes. */
+
+.occ-hub-tabs-wrap {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.occ-hub-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.occ-hub-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.occ-hub-tabs button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.occ-hub-tabs button:hover {
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.occ-hub-tabs button.is-active,
+.occ-hub-tabs button[aria-selected="true"] {
+  border-color: var(--border);
+  color: var(--foreground);
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 14%, transparent);
+}
+
+.occ-hub-scroll-hint {
+  display: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.occ-hub-embedded {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.occ-hub-embedded .occ-board-workspace {
+  margin-top: 0;
+}
+
+.occ-hub-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.occ-hub-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.occ-hub-section-head h2,
+.occ-hub-section-head h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.occ-hub-section-head small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.occ-hub-legend {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Opening Models embedded rows are real buttons, not dead text rows. */
+.occ-model-row {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.occ-model-row:hover {
+  border-color: var(--ring);
+}
+
+.occ-model-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.occ-models-embedded .occ-models-list {
+  max-height: none;
+}
+
+.occ-models-embedded .occ-drill-board-frame {
+  margin-inline: auto;
+}
+
+.occ-model-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 45%, var(--border));
+  border-radius: var(--radius-md);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.occ-model-eco-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--foreground);
+  background: var(--secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Endgame conversion and lightweight drills */
+.occ-conversion-panel,
+.occ-endgame-drill-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.occ-conversion-source {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.occ-conversion-prompt {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--secondary);
+}
+
+.occ-conversion-prompt strong {
+  font-size: 14px;
+}
+
+.occ-conversion-prompt span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.occ-conversion-feedback {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.occ-conversion-feedback strong {
+  font-size: 13px;
+}
+
+.occ-conversion-feedback small {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+.occ-conversion-feedback.is-good {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.occ-conversion-feedback.is-bad {
+  border-color: color-mix(in srgb, var(--destructive) 50%, var(--border));
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+}
+
+.occ-conversion-actions,
+.occ-conversion-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.occ-conversion-actions button,
+.occ-conversion-nav button {
+  flex: 1 1 auto;
+  justify-content: center;
+  white-space: normal;
+  line-height: 1.25;
+  min-height: 40px;
+}
+
+.occ-conversion-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Blunder Fix queue and clue drawer */
+.occ-blunder-queue-list {
+  display: grid;
+  gap: 8px;
+}
+
+.occ-blunder-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.occ-blunder-queue-item.is-active {
+  border-color: var(--ring);
+  background: var(--secondary);
+}
+
+.occ-blunder-queue-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ-blunder-queue-copy strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.occ-blunder-queue-copy small {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+.occ-blunder-queue-status {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--muted-foreground);
+  background: var(--secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.occ-blunder-queue-status.is-due {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.occ-blunder-queue-status.is-mastered {
+  color: var(--foreground);
+}
+
+.occ-blunder-clue {
+  display: grid;
+  gap: 8px;
+}
+
+.occ-blunder-clue p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Pacing mobile fixes */
+.occ-pacing-page .occ-lookup-bar {
+  align-items: stretch;
+}
+
+.occ-pacing-page .occ-lookup-bar .occ-filter-segments {
+  flex-wrap: wrap;
+}
+
+.occ-pacing-page .occ-tank-row {
+  align-items: flex-start;
+}
+
+.occ-pacing-page .occ-tank-row .button-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.occ-pacing-page .occ-tank-row button,
+.occ-pacing-page .occ-report-card .button-row button {
+  white-space: normal;
+  line-height: 1.25;
+  min-height: 40px;
+  text-align: center;
+  padding: 8px 12px;
+}
+
+.occ-pacing-page .occ-report-card .button-row {
+  flex-wrap: wrap;
+}
+
+.dash-plan-inline-note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* DNA activity cells are tooltips, not inert buttons. */
+.occ .dna-heat-cell {
+  cursor: default;
+}
+
+.occ .dna-heat-cell:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Mobile sheets stay above the bottom navigation and close on Escape. */
+@media (max-width: 760px) {
+  .occ-hub-scroll-hint {
+    display: block;
+  }
+
+  .occ-hub-tabs {
+    margin-inline: -2px;
+    padding: 4px;
+  }
+
+  .occ-hub-tabs button {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  .occ-hub-embedded .occ-board-workspace {
+    gap: 12px;
+  }
+
+  .occ-pacing-page .occ-lookup-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .occ-pacing-page .occ-lookup-bar .occ-filter-segments {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .occ-pacing-page .occ-lookup-bar .occ-filter-segments::-webkit-scrollbar {
+    display: none;
+  }
+
+  .occ-pacing-page .occ-lookup-bar input,
+  .occ-pacing-page .occ-lookup-bar select,
+  .occ-pacing-page .occ-lookup-bar > button {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .occ-pacing-page .occ-tank-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .occ-pacing-page .occ-tank-row .button-row {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .occ-pacing-page .occ-tank-row .button-row button {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+
+  .occ-pacing-page .occ-report-card .button-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .occ-pacing-page .occ-report-card .button-row button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .occ-sheet-root {
+    padding-bottom: calc(var(--occ-mobile-nav-clearance, 84px) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .occ-sheet-root .occ-sheet {
+    height: 100%;
+    max-height: calc(100dvh - var(--occ-mobile-nav-clearance, 84px) - env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  }
+
+  .occ-conversion-actions,
+  .occ-conversion-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .occ-conversion-actions > button:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .occ-conversion-actions button,
+  .occ-conversion-nav button {
+    width: 100%;
+    padding-inline: 8px;
+    font-size: 12.5px;
+  }
+}
+
+/* Endgame workspaces: keep the shorter column pinned or stretched so the
+   board and its controls never leave a tall empty column beside each other. */
+@media (min-width: 1024px) {
+  .occ .occ-board-workspace[data-testid="endgame-classic-arena"] > .occ-board-workspace-main,
+  .occ .occ-board-workspace[data-testid="endgame-maia-arena"] > .occ-board-workspace-main {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+
+  .occ .occ-conversion-workspace > .occ-board-workspace-rail,
+  .occ .occ-endgame-drills-workspace > .occ-board-workspace-rail {
+    align-self: stretch;
+    position: sticky;
+    top: 12px;
+  }
+
+  .occ .occ-conversion-workspace .occ-conversion-nav,
+  .occ .occ-endgame-drills-workspace .occ-conversion-nav {
+    margin-top: auto;
+  }
+
+  .occ .occ-board-workspace-rail .occ-filter-segments {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .occ .occ-board-workspace-rail .occ-filter-seg-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* Endgame mastery cards: a balanced 6-track bento (3 x span-2 over 2 x span-3)
+   instead of a 4+1 orphan row. */
+@media (min-width: 1024px) {
+  .occ .occ-endgame-stats-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .occ .occ-endgame-stats-grid > .occ-endgame-stat-card:nth-child(-n+3) {
+    grid-column: span 2;
+  }
+  .occ .occ-endgame-stats-grid > .occ-endgame-stat-card:nth-child(n+4) {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 1023px) {
+  .occ .occ-endgame-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .occ .occ-endgame-stats-grid > .occ-endgame-stat-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .occ .occ-endgame-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .occ .occ-endgame-stats-grid > .occ-endgame-stat-card:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}

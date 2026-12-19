@@ -1,0 +1,449 @@
+{
+  "created": "2026-12-14",
+  "completedConfigs": 8,
+  "totalConfigs": 12,
+  "perPositionTimeoutMs": 20000,
+  "results": [
+    {
+      "id": "d14-clear-mpv1",
+      "depth": 14,
+      "hashMode": "clear",
+      "multiPv": 1,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.774,
+        "rmse": 4.426,
+        "bias": -0.006
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.288,
+        "rmse": 4.824,
+        "bias": 1.31
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        },
+        "context": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        }
+      },
+      "timing": {
+        "wallSec": 13.79,
+        "cpuSec": 141.19,
+        "positions": 549,
+        "msPerPos": 257.2,
+        "secPerGame": 11.77
+      },
+      "holdoutEfficiency": 2.5849
+    },
+    {
+      "id": "d14-clear-mpv3",
+      "depth": 14,
+      "hashMode": "clear",
+      "multiPv": 3,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.199,
+        "rmse": 3.844,
+        "bias": -0.747
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.437,
+        "rmse": 4.483,
+        "bias": 1.077
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        },
+        "context": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        }
+      },
+      "timing": {
+        "wallSec": 41.1,
+        "cpuSec": 418.93,
+        "positions": 549,
+        "msPerPos": 763.1,
+        "secPerGame": 34.91
+      },
+      "holdoutEfficiency": 0.8334
+    },
+    {
+      "id": "d14-warm-mpv1",
+      "depth": 14,
+      "hashMode": "warm",
+      "multiPv": 1,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.897,
+        "rmse": 3.475,
+        "bias": -0.164
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.182,
+        "rmse": 4.248,
+        "bias": 0.652
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 376.08,
+          "p95Cp": 96,
+          "maxCp": 8601,
+          "exactPct": 8.3
+        },
+        "context": {
+          "meanCp": 379.83,
+          "p95Cp": 94,
+          "maxCp": 8602,
+          "exactPct": 0
+        }
+      },
+      "timing": {
+        "wallSec": 7.41,
+        "cpuSec": 71.36,
+        "positions": 549,
+        "msPerPos": 130,
+        "secPerGame": 5.95
+      },
+      "holdoutEfficiency": 5.2845
+    },
+    {
+      "id": "d14-warm-mpv3",
+      "depth": 14,
+      "hashMode": "warm",
+      "multiPv": 3,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.949,
+        "rmse": 3.832,
+        "bias": -1.131
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.308,
+        "rmse": 3.152,
+        "bias": 0.793
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 15.17,
+          "p95Cp": 39,
+          "maxCp": 72,
+          "exactPct": 16.7
+        },
+        "context": {
+          "meanCp": 19.54,
+          "p95Cp": 44,
+          "maxCp": 119,
+          "exactPct": 4.2
+        }
+      },
+      "timing": {
+        "wallSec": 50.99,
+        "cpuSec": 458.54,
+        "positions": 549,
+        "msPerPos": 835.2,
+        "secPerGame": 38.21
+      },
+      "holdoutEfficiency": 1.1339
+    },
+    {
+      "id": "d18-clear-mpv1",
+      "depth": 18,
+      "hashMode": "clear",
+      "multiPv": 1,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.998,
+        "rmse": 4.426,
+        "bias": 0.369
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.772,
+        "rmse": 4.259,
+        "bias": 1.81
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        },
+        "context": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        }
+      },
+      "timing": {
+        "wallSec": 80.27,
+        "cpuSec": 841.48,
+        "positions": 549,
+        "msPerPos": 1532.8,
+        "secPerGame": 70.12
+      },
+      "holdoutEfficiency": 0.5144
+    },
+    {
+      "id": "d18-clear-mpv3",
+      "depth": 18,
+      "hashMode": "clear",
+      "multiPv": 3,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 4.058,
+        "rmse": 4.799,
+        "bias": -0.706
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.57,
+        "rmse": 3.432,
+        "bias": 0.893
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        },
+        "context": {
+          "meanCp": 0,
+          "p95Cp": 0,
+          "maxCp": 0,
+          "exactPct": 100
+        }
+      },
+      "timing": {
+        "wallSec": 231.66,
+        "cpuSec": 2223.83,
+        "positions": 549,
+        "msPerPos": 4050.7,
+        "secPerGame": 185.32
+      },
+      "holdoutEfficiency": 0.21
+    },
+    {
+      "id": "d18-warm-mpv1",
+      "depth": 18,
+      "hashMode": "warm",
+      "multiPv": 1,
+      "timeouts": 0,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.299,
+        "rmse": 3.515,
+        "bias": 0.219
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.357,
+        "rmse": 3.229,
+        "bias": 0.96
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 12.21,
+          "p95Cp": 34,
+          "maxCp": 78,
+          "exactPct": 4.2
+        },
+        "context": {
+          "meanCp": 14.33,
+          "p95Cp": 44,
+          "maxCp": 70,
+          "exactPct": 12.5
+        }
+      },
+      "timing": {
+        "wallSec": 79.03,
+        "cpuSec": 743.63,
+        "positions": 549,
+        "msPerPos": 1354.5,
+        "secPerGame": 61.97
+      },
+      "holdoutEfficiency": 0.6846
+    },
+    {
+      "id": "d18-warm-mpv3",
+      "depth": 18,
+      "hashMode": "warm",
+      "multiPv": 3,
+      "timeouts": 0,
+      "dev": {
+        "games": 6,
+        "sides": 12,
+        "mae": 3.929,
+        "rmse": 4.207,
+        "bias": 0.686
+      },
+      "holdout": {
+        "games": 6,
+        "sides": 12,
+        "mae": 2.302,
+        "rmse": 3.257,
+        "bias": 1.293
+      },
+      "noiseFloor": {
+        "repeat": {
+          "meanCp": 9.88,
+          "p95Cp": 27,
+          "maxCp": 33,
+          "exactPct": 12.5
+        },
+        "context": {
+          "meanCp": 10.88,
+          "p95Cp": 31,
+          "maxCp": 44,
+          "exactPct": 12.5
+        }
+      },
+      "timing": {
+        "wallSec": 240.38,
+        "cpuSec": 2405.8,
+        "positions": 549,
+        "msPerPos": 4382.1,
+        "secPerGame": 200.48
+      },
+      "holdoutEfficiency": 0.2167
+    }
+  ],
+  "winner": {
+    "id": "d14-warm-mpv1",
+    "reason": "Highest holdout accuracy efficiency per unit of time (100 / (holdoutMAE * secPerGame))",
+    "holdout": {
+      "games": 6,
+      "sides": 12,
+      "mae": 3.182,
+      "rmse": 4.248,
+      "bias": 0.652
+    },
+    "timing": {
+      "wallSec": 7.41,
+      "cpuSec": 71.36,
+      "positions": 549,
+      "msPerPos": 130,
+      "secPerGame": 5.95
+    },
+    "noiseFloor": {
+      "repeat": {
+        "meanCp": 376.08,
+        "p95Cp": 96,
+        "maxCp": 8601,
+        "exactPct": 8.3
+      },
+      "context": {
+        "meanCp": 379.83,
+        "p95Cp": 94,
+        "maxCp": 8602,
+        "exactPct": 0
+      }
+    }
+  },
+  "fastModeRefit": {
+    "configId": "d14-warm-mpv1",
+    "fittedOn": "dev split only",
+    "fastModeAdjustment": {
+      "scale": 1.0189062499999966,
+      "bias": -2.05078125
+    },
+    "devBefore": {
+      "mae": 2.897,
+      "rmse": 3.475,
+      "bias": -0.164
+    },
+    "devAfterFastMode": {
+      "mae": 2.799,
+      "rmse": 3.555,
+      "bias": -0.748
+    },
+    "holdoutBefore": {
+      "mae": 3.182,
+      "rmse": 4.248,
+      "bias": 0.652
+    },
+    "holdoutAfterFastMode": {
+      "mae": 3.347,
+      "rmse": 4.113,
+      "bias": 0.027
+    }
+  },
+  "full180WinnerFastModeRefit": {
+    "configId": "d14-warm-mpv1",
+    "wallSec": 177.7,
+    "fittedOn": "full 130-game dev split (260 sides)",
+    "fastModeAdjustment": {
+      "scale": 1.0064990234375022,
+      "bias": -1.3079833984375
+    },
+    "devRaw": {
+      "games": 130,
+      "sides": 260,
+      "mae": 2.75,
+      "rmse": 3.912,
+      "bias": 1.065
+    },
+    "devOldFastMode": {
+      "mae": 2.739,
+      "rmse": 3.802,
+      "bias": -0.437
+    },
+    "devNewFastMode": {
+      "mae": 2.645,
+      "rmse": 3.773,
+      "bias": 0.258
+    },
+    "holdoutRaw": {
+      "games": 50,
+      "sides": 100,
+      "mae": 3.182,
+      "rmse": 4.432,
+      "bias": 0.634
+    },
+    "holdoutOldFastMode": {
+      "mae": 3.482,
+      "rmse": 4.423,
+      "bias": -0.859
+    },
+    "holdoutNewFastMode": {
+      "mae": 3.304,
+      "rmse": 4.404,
+      "bias": -0.185
+    }
+  }
+}

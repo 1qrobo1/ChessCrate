@@ -22,10 +22,10 @@ test('parseArchiveFilename extracts safe .zip filenames and rejects traversal or
   );
   assert.equal(
     parseArchiveFilename('attachment; filename="script.exe"'),
-    'openchesscoach-codebase.zip'
+    'chesscrate-codebase.zip'
   );
   assert.equal(
     parseArchiveFilename(''),
-    'openchesscoach-codebase.zip'
+    'chesscrate-codebase.zip'
   );
 });

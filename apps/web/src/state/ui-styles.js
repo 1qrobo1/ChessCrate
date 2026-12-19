@@ -1,7 +1,6 @@
-// Multi-Style UI/UX Design, Navigation Shell, Collapsible Sidebar, Density & Glass Registry.
-// Combines 10 curated niche visual systems + 1 full Custom Theme Studio
-// with 3 structural navigation shells (Collapsible Sidebar, Top Bar, Floating Dock),
-// theme-paired chessboard & piece presets, 3 spacing densities, and 3 surface finishes.
+// Style Studio registry: 10 curated themes + 1 Custom Theme builder,
+// 3 navigation shells (Sidebar, Top Bar, Dock), 3 spacing densities,
+// and 3 glass finishes, each paired with a board and piece set.
 
 import { BOARD_APPEARANCE_PRESETS, saveBoardAppearance } from './appearance.js';
 import {
@@ -57,7 +56,7 @@ export const UI_DENSITIES = Object.freeze([
 export const UI_GLASS_MODES = Object.freeze([
   { id: 'solid', name: 'Solid Matte', description: 'Crisp opaque cards with zero backdrop blur.' },
   { id: 'frosted', name: 'Frosted Glass', description: 'Subtle translucent panels with soft satin blur.' },
-  { id: 'liquid-glass', name: 'Apple Liquid Glass', description: 'Refractive translucent glass with specular rim highlights and deep fluid blur.' }
+  { id: 'liquid-glass', name: 'Liquid Glass', description: 'Translucent glass with bright rim highlights and deep blur.' }
 ]);
 
 export const UI_STYLES = Object.freeze([
@@ -74,11 +73,11 @@ export const UI_STYLES = Object.freeze([
     boardPreset: 'obsidianSlate',
     pieceSet: 'cburnett',
     architectureTag: 'Sidebar · Pure Obsidian',
-    inspiration: 'OpenChessCoach Signature',
-    tagline: 'Pure-neutral obsidian surfaces with 1px hairline borders, crisp off-white ink, and balanced darker mint.',
-    typography: 'Fraunces Display + Tabular Sans',
+    inspiration: 'ChessCrate Signature',
+    tagline: 'Pure neutral obsidian tones, hairline borders, crisp off-white ink, and balanced mint.',
+    typography: 'Fraunces Display + Clean Sans',
     radius: '12px hairline tiles',
-    swatches: { bg: '#090A0B', surface: '#111214', accent: '#4CC88E', secondary: '#7A8478', text: '#EDEDED' }
+    swatches: { bg: '#090A0B', surface: '#111214', accent: '#7EE3B0', secondary: '#7A8478', text: '#FFFFFF' }
   },
   {
     id: 'y2k-chrome',
@@ -94,8 +93,8 @@ export const UI_STYLES = Object.freeze([
     pieceSet: 'rhosgfx',
     architectureTag: 'Floating Dock · Liquid Mercury',
     inspiration: '2000s Sony MiniDisc · Liquid Chrome',
-    tagline: 'Brushed titanium surfaces, liquid-silver bevel highlights, electric ice-cyan accents, and floating cyber dock.',
-    typography: 'Outfit Geometric + Tabular Mono',
+    tagline: 'Brushed titanium panels, liquid-silver bevel highlights, electric ice-cyan accents, and a floating dock.',
+    typography: 'Outfit Geometric + Clean Mono',
     radius: '20px chrome bevel',
     swatches: { bg: '#0C1018', surface: '#161C28', accent: '#38E8FF', secondary: '#5CFFB8', text: '#ECF6FF' }
   },
@@ -151,7 +150,7 @@ export const UI_STYLES = Object.freeze([
     pieceSet: 'merida',
     architectureTag: 'Top Bar · Duotone Press',
     inspiration: 'Tokyo Indie Zine · 2-Drum Riso Ink',
-    tagline: 'Warm rice-paper stock with fluorescent-coral and riso-cobalt duotone offset ink registers and crisp editorial rhythm.',
+    tagline: 'Warm rice-paper stock with bright crimson and cobalt duotone ink registers and crisp editorial rhythm.',
     typography: 'Fraunces Press + Public Sans',
     radius: '3px cut-sheet',
     swatches: { bg: '#F6EFE2', surface: '#FFFDF8', accent: '#E11D48', secondary: '#1D4ED8', text: '#1C1917' }
@@ -227,8 +226,8 @@ export const UI_STYLES = Object.freeze([
     pieceSet: 'celtic',
     architectureTag: 'Top Bar · Postmodern Gallery',
     inspiration: 'Ettore Sottsass · 1984 Milanese Studio',
-    tagline: 'Gallery chalk canvas with crisp 2px ink borders, vivid teal offset shadows, and playful postmodern coral hits.',
-    typography: 'Bricolage Grotesque + Tabular Sans',
+    tagline: 'Gallery chalk canvas with crisp 2px ink borders, vivid teal offset shadows, and playful pink accents.',
+    typography: 'Bricolage Grotesque + Clean Sans',
     radius: '10px studio block',
     swatches: { bg: '#FBF7EE', surface: '#FFFFFF', accent: '#008F80', secondary: '#E8436A', text: '#16161A' }
   },

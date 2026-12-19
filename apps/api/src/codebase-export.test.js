@@ -4,13 +4,55 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Writable } = require('node:stream');
-const { execFileSync } = require('node:child_process');
+const zlib = require('node:zlib');
 const {
   shouldExcludePath,
   collectExportFiles,
   streamZipArchive,
   buildArchiveFilename
 } = require('./codebase-export');
+
+function readAndVerifyZip(zipBuf) {
+  let eocdOffset = -1;
+  for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i -= 1) {
+    if (zipBuf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  assert.notEqual(eocdOffset, -1, 'Missing ZIP End of Central Directory record');
+
+  const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
+  const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+  const entries = new Map();
+
+  let pos = cdOffset;
+  for (let n = 0; n < totalEntries; n += 1) {
+    assert.equal(zipBuf.readUInt32LE(pos), 0x02014b50, 'Invalid Central Directory header');
+    const method = zipBuf.readUInt16LE(pos + 10);
+    const expectedCrc = zipBuf.readUInt32LE(pos + 16);
+    const compSize = zipBuf.readUInt32LE(pos + 20);
+    const uncompSize = zipBuf.readUInt32LE(pos + 24);
+    const nameLen = zipBuf.readUInt16LE(pos + 28);
+    const extraLen = zipBuf.readUInt16LE(pos + 30);
+    const commentLen = zipBuf.readUInt16LE(pos + 32);
+    const localOffset = zipBuf.readUInt32LE(pos + 42);
+    const name = zipBuf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
+    pos += 46 + nameLen + extraLen + commentLen;
+
+    assert.equal(zipBuf.readUInt32LE(localOffset), 0x04034b50, `Invalid local header for ${name}`);
+    const localNameLen = zipBuf.readUInt16LE(localOffset + 26);
+    const localExtraLen = zipBuf.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    const raw = zipBuf.subarray(dataStart, dataStart + compSize);
+    const content = method === 8 ? zlib.inflateRawSync(raw) : raw;
+
+    assert.equal(content.length, uncompSize, `Size mismatch for ${name}`);
+    assert.equal(zlib.crc32(content) >>> 0, expectedCrc, `CRC32 mismatch for ${name}`);
+    entries.set(name, content);
+  }
+  return entries;
+}
 
 test('shouldExcludePath blocks secrets, dependencies, protected data, and huge dumps while keeping source and skills', () => {
   assert.equal(shouldExcludePath('.env'), true);
@@ -71,29 +113,17 @@ test('collectExportFiles skips symlinks and excluded files, and streamZipArchive
     assert.equal(result.aborted, false);
     assert.equal(result.writtenFiles, 3);
 
-    const zipPath = path.join(tempRoot, 'out.zip');
-    fs.writeFileSync(zipPath, Buffer.concat(chunks));
-
-    // Verify full ZIP CRC32, headers, and UTF-8 extraction via Python zipfile.
-    const verifyOut = execFileSync('python3', [
-      '-c',
-      `import json, zipfile, sys
-with zipfile.ZipFile(sys.argv[1], 'r') as zf:
-  bad = zf.testzip()
-  assert bad is None, f"corrupt member: {bad}"
-  names = sorted(zf.namelist())
-  content = zf.read('openchesscoach/apps/web/café.txt').decode('utf-8')
-  print(json.dumps({"names": names, "len": len(content)}))`,
-      zipPath
-    ], { encoding: 'utf8' });
-
-    const parsed = JSON.parse(verifyOut);
-    assert.deepEqual(parsed.names, [
+    const zipBuf = Buffer.concat(chunks);
+    const entries = readAndVerifyZip(zipBuf);
+    assert.deepEqual([...entries.keys()].sort(), [
       'openchesscoach/.env.example',
       'openchesscoach/apps/web/café.txt',
       'openchesscoach/package.json'
     ]);
-    assert.equal(parsed.len, 'Hello OpenChessCoach! '.repeat(40).length);
+    assert.equal(
+      entries.get('openchesscoach/apps/web/café.txt').toString('utf8'),
+      'Hello OpenChessCoach! '.repeat(40)
+    );
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
     fs.rmSync(outsideFile, { force: true });

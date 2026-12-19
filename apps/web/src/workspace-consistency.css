@@ -1,45 +1,6 @@
 /* Workspace UI Consistency Layer
- * Unifies hero proportions, removes dated thick left accent bars, fits Puzzles
- * cleanly above the fold on 1440x900, and harmonizes controls across workspaces. */
-
-/* 1. Eliminate thick left vertical accent stripe on .hero across all workspaces */
-.occ.app-shell:not(.review-app) .page > .hero::before,
-.page > .hero::before {
-  display: none;
-}
-
-.occ.app-shell:not(.review-app) .page > .hero,
-.page > .hero {
-  padding: 10px 0 14px;
-  gap: 18px;
-  align-items: center;
-}
-
-.occ.app-shell:not(.review-app) .page > .hero h1,
-.occ.app-shell:not(.review-app) .page > .hero h2,
-.page > .hero h1,
-.page > .hero h2 {
-  max-width: 28ch;
-  margin: 4px 0 5px;
-  font-size: clamp(22px, 2.3vw, 32px);
-  line-height: 1.08;
-  text-wrap: balance;
-}
-
-.occ.app-shell:not(.review-app) .page > .hero p,
-.page > .hero p {
-  font-size: 13px;
-  line-height: 1.48;
-}
-
-.occ.app-shell:not(.review-app) .page > .hero .eyebrow::before,
-.page > .hero .eyebrow::before {
-  display: none;
-}
-
-:root {
-  --occ-desktop-board-size: min(560px, calc(100dvh - 200px));
-}
+ * Fits Puzzles cleanly above the fold on 1440x900 and harmonizes controls across workspaces.
+ * Board geometry tokens live canonically in styles/tokens.css (--occ-board-size-desktop). */
 
 /* 2. Training & Openings workspaces: compact vertical rhythm so full 8x8 boards
    fit cleanly above the 900px desktop fold without clipping or excessive scroll. */
@@ -49,39 +10,14 @@
   gap: 10px;
 }
 
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero {
-  min-height: 0;
-  padding: 2px 0 8px;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero h1,
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero h2 {
-  font-size: clamp(22px, 2.1vw, 28px);
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero .puzzle-rating {
-  width: auto;
-  min-width: 340px;
-  padding: 6px 0 6px 24px;
-  gap: 4px 12px;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero .puzzle-rating strong {
-  font-size: 40px;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero .puzzle-rating .puzzle-source-toggle {
-  grid-column: 1 / -1;
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-source-toggle {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
 }
 
-.occ.app-shell:not(.review-app) .puzzle-page > .hero .puzzle-rating .puzzle-source-toggle button {
-  grid-column: auto;
-  margin-top: 0;
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-source-toggle button {
   white-space: nowrap;
   flex: 0 0 auto;
   padding: 0 11px;
@@ -94,11 +30,82 @@
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 {
   gap: 6px;
-  padding: 10px 14px;
+  padding: 0;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .occ-rail-section-body {
+  gap: 6px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics {
+  gap: 8px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-tile {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  gap: 8px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-value {
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-sub {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session .puzzle-session-head,
+  .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session .training-meta {
+    display: none;
+  }
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .training-command-strip {
+  gap: 6px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .training-command-strip .occ-rail-section-body {
+  gap: 6px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session {
+  padding: 0;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .puzzle-session-head {
+  padding: 0;
+  gap: 8px;
+  min-height: 0;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .puzzle-session-head h2,
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .puzzle-session-head h3 {
+  font-size: 16px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .training-meta {
+  min-height: 0;
+  padding: 0 !important;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .puzzle-content {
+  margin-top: 2px;
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2-time {
-  font-size: 24px;
+  font-size: 20px;
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2-time small {
@@ -149,7 +156,7 @@
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .training-board {
-  width: min(var(--occ-desktop-board-size, 560px), 100%);
+  width: min(var(--occ-board-size-desktop), 100%);
   min-width: 340px;
   max-width: 100%;
 }
@@ -157,7 +164,7 @@
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .training-board .board-wrap,
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-board-col .board-wrap,
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-solver-board .board-wrap {
-  --board-size: min(var(--occ-desktop-board-size, 560px), 100%);
+  --board-size: min(var(--occ-board-size-desktop), 100%);
   max-width: var(--board-size);
 }
 
@@ -170,7 +177,7 @@
 .occ.app-shell:not(.review-app) .puzzle-page .puzzle-solver-board .board-wrap,
 .occ.app-shell:not(.review-app) .puzzle-page .shield-v2-board .board-wrap,
 .occ.app-shell:not(.review-app) .puzzle-page .blunder-fix-v2-board .board-wrap {
-  --board-size: min(var(--occ-desktop-board-size, 560px), 100%);
+  --board-size: min(var(--occ-board-size-desktop), 100%);
   max-width: var(--board-size);
 }
 
@@ -184,7 +191,7 @@
 .occ.app-shell:not(.review-app) .openings-page .listudy-board-col .board-wrap,
 .occ.app-shell:not(.review-app) .opening-page .opening-study-board .board-wrap,
 .occ.app-shell:not(.review-app) .opening-page .listudy-board-col .board-wrap {
-  --board-size: min(var(--occ-desktop-board-size, 560px), 100%);
+  --board-size: min(var(--occ-board-size-desktop), 100%);
   max-width: var(--board-size);
 }
 
@@ -482,7 +489,7 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
 .occ .dna-tab,
 .occ .opening-mode-tabs button,
 .occ .puzzles-external-card .external-link {
-  min-height: 36px;
+  min-height: var(--occ-control-h);
 }
 
 .occ .board-toolbar button,
@@ -490,15 +497,15 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
 .occ .board-footer button,
 .occ .board-footer-actions button,
 .occ .board-appearance-trigger {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: var(--occ-control-h);
+  min-height: var(--occ-control-h);
 }
 
 html[data-viewport-mode="mobile"] {
   .occ .dna-v2-seg button,
   .occ .gr-sync,
   .occ .puzzles-external-card .external-link {
-    min-height: 44px;
+    min-height: var(--occ-control-h-mobile);
   }
 
   .occ .board-toolbar button,
@@ -506,8 +513,8 @@ html[data-viewport-mode="mobile"] {
   .occ .board-footer-actions button,
   .occ .board-footer-actions .board-appearance-trigger,
   .occ .board-appearance-control .board-appearance-trigger {
-    min-width: 44px !important;
-    min-height: 44px !important;
+    min-width: var(--occ-control-h-mobile) !important;
+    min-height: var(--occ-control-h-mobile) !important;
     width: 44px !important;
     height: 44px !important;
   }
@@ -659,152 +666,12 @@ html[data-viewport-mode="mobile"] {
 }
 
 /* 9. Compact Utility Headers & Live Game Review Evaluation Readout
- *    Removes redundant giant display titles, verbose multi-line blurbs, and
- *    oversized hero icons across workspaces since navigation tabs already
- *    establish context — keeping boards and primary controls front and center. */
+ *    Legacy .hero / .occ-drill-header / .style-studio-head patches pruned
+ *    now that routes use canonical <PageShell> headers. */
 
-/* Hide purely decorative hero banners on pages that already have top mode tabs */
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:not(:has(.puzzle-rating)):not(:has(button)),
-.occ.app-shell:not(.review-app) .opening-page > .hero.opening-hero,
-.occ .gm-page-head,
-.occ .settings-head:not(:has(button)) {
-  display: none !important;
-}
-
-/* Collapse remaining .hero sections into a whisper-quiet single-line utility bar */
-.occ.app-shell:not(.review-app) .page > .hero,
-.occ .page > .hero {
-  min-height: 0;
-  padding: 2px 0 8px !important;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--occ-line);
-}
-
-.occ.app-shell:not(.review-app) .page > .hero > svg,
-.occ .page > .hero > svg,
-.occ.app-shell:not(.review-app) .page > .hero .eyebrow,
-.occ .page > .hero .eyebrow,
-.occ.app-shell:not(.review-app) .page > .hero p,
-.occ .page > .hero p {
-  display: none !important;
-}
-
-.occ.app-shell:not(.review-app) .page > .hero h1,
-.occ.app-shell:not(.review-app) .page > .hero h2,
-.occ .page > .hero h1,
-.occ .page > .hero h2 {
-  max-width: none;
-  margin: 0 !important;
-  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-size: 13px !important;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  color: var(--occ-muted);
-}
-
-.occ.app-shell:not(.review-app) .page > .hero .primary,
-.occ .page > .hero .primary {
-  margin-top: 0;
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 12.5px;
-}
-
-/* Puzzles desktop header: drop redundant left title, turn rating/source into a slim single-row bar */
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:has(.puzzle-rating) {
-  padding: 0 0 6px !important;
-  border-bottom: 0;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero:has(.puzzle-rating) > div:first-child {
-  display: none !important;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-width: 0;
-  padding: 8px 12px;
-  gap: 8px 14px;
-  border-radius: var(--occ-radius-control, 10px);
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating strong {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating .public-puzzle-status {
-  display: none;
-}
-
-.occ.app-shell:not(.review-app) .puzzle-page > .hero.training-hero .puzzle-rating .puzzle-source-toggle {
-  margin-top: 0;
-  margin-left: auto;
-}
-
-/* Drill & analytics modules (.occ-drill-header): remove big title + blurb, keep compact label or tabs */
 .occ .occ-drill-page {
   padding-top: 10px;
   gap: 12px;
-}
-
-.occ .occ-drill-header {
-  padding: 0 0 6px;
-  gap: 10px;
-  align-items: center;
-  border-bottom: 1px solid var(--occ-line);
-}
-
-.occ .occ-drill-header > div > .eyebrow,
-.occ .occ-drill-header .occ-drill-sub {
-  display: none !important;
-}
-
-.occ .occ-drill-header:has(.occ-drill-tabs) {
-  padding-bottom: 4px;
-  border-bottom: 0;
-}
-
-.occ .occ-drill-header:has(.occ-drill-tabs) > div:first-child {
-  display: none !important;
-}
-
-.occ .occ-drill-header h1 {
-  margin: 0 !important;
-  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-size: 13px !important;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  color: var(--occ-muted);
-}
-
-/* Style Studio standalone header: compact bar keeping Pin + Light/Dark toggle */
-.occ .style-studio-head {
-  padding: 0 0 8px;
-  gap: 10px;
-  align-items: center;
-  border-bottom: 1px solid var(--occ-line);
-}
-
-.occ .style-studio-head .dash-eyebrow,
-.occ .style-studio-head p {
-  display: none !important;
-}
-
-.occ .style-studio-head h1 {
-  margin: 0 !important;
-  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-size: 13.5px !important;
-  font-weight: 600;
-  color: var(--occ-muted);
 }
 
 /* DNA, Dashboard, and Review headers: compact proportions without losing metadata */

@@ -149,8 +149,8 @@ export function buildSparringPgn({
   else if (chess.isDraw()) result = '1/2-1/2';
 
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
-  chess.setHeader('Event', 'OpenChessCoach Sparring');
-  chess.setHeader('Site', 'OpenChessCoach');
+  chess.setHeader('Event', 'ChessCrate Sparring');
+  chess.setHeader('Site', 'ChessCrate');
   chess.setHeader('Date', date);
   chess.setHeader('White', whiteName);
   chess.setHeader('Black', blackName);
@@ -160,4 +160,37 @@ export function buildSparringPgn({
   chess.setHeader('Result', result);
 
   return chess.pgn();
+}
+
+/**
+ * Browser-only fallback bot move: prefer a check, then a capture, then the
+ * first legal move. Used only when the primary bot helper fails offline.
+ */
+export function pickLegalFallbackMove(fen) {
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch (_error) {
+    return null;
+  }
+  const legal = chess.moves({ verbose: true });
+  if (!legal.length) return null;
+  const checks = legal.filter((move) => move.san.includes('+') || move.san.includes('#'));
+  const captures = legal.filter((move) => move.captured);
+  const pool = checks.length ? checks : captures.length ? captures : legal;
+  const chosen = pool[0];
+  const played = chess.move({
+    from: chosen.from,
+    to: chosen.to,
+    ...(chosen.promotion ? { promotion: chosen.promotion } : {})
+  });
+  if (!played) return null;
+  return {
+    from: played.from,
+    to: played.to,
+    ...(played.promotion ? { promotion: played.promotion } : {}),
+    san: played.san,
+    uci: `${played.from}${played.to}${played.promotion || ''}`,
+    captured: played.captured || null
+  };
 }

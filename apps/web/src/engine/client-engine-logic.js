@@ -12,6 +12,8 @@ import {
   performanceRatingFromResult,
   shouldRecheckMove,
   CLASSIFICATION_THRESHOLDS,
+  CLASSIFICATION_PROFILES,
+  isBookMove,
   estimateMaiaMoves,
   selectMaiaBotMove,
   clampElo,
@@ -20,6 +22,7 @@ import {
   countPiecesFromFen,
   MAX_SYZYGY_PIECES
 } from '@openchesscoach/core';
+import { normalizeTranspositionFen } from './review-position-cache.js';
 
 export const CLIENT_BOT_PERSONAS = Object.freeze({
   beginner: Object.freeze({ id: 'beginner', name: 'Maia 600', style: 'learning and adventurous', elo: 600, depth: 6, candidateDepth: 3, variationCp: 140, mistakeChance: 0.28, maxMistakeLossCp: 450 }),
@@ -152,7 +155,7 @@ export function finalizeUciSearch({
   fallbackMate = undefined,
   reachedDepth = 0,
   requestedDepth = 14,
-  engineName = 'Stockfish 19 WASM (WebWorker)'
+  engineName = 'Stockfish 19 (Browser)'
 }) {
   const turn = String(fen || '').split(/\s+/)[1] === 'b' ? 'b' : 'w';
   const topLine = linesByPv.get(1) || {
@@ -197,13 +200,70 @@ export function finalizeUciSearch({
   };
 }
 
-function hasSingleLegalMove(fen) {
+function getSingleLegalMoveUci(fen) {
   try {
     const board = new Chess(fen);
-    return board.moves().length === 1;
+    const moves = board.moves({ verbose: true });
+    if (moves.length !== 1) return null;
+    const only = moves[0];
+    return `${only.from}${only.to}${only.promotion || ''}`;
   } catch (_error) {
-    return false;
+    return null;
   }
+}
+
+function hasSingleLegalMove(fen) {
+  return getSingleLegalMoveUci(fen) !== null;
+}
+
+function buildBookSkippedEvaluation(uci, depth) {
+  const bestMoveUci = String(uci || '').trim();
+  const pv = bestMoveUci ? [bestMoveUci] : [];
+  return {
+    rawCp: 0,
+    score: '0.0',
+    bestMove: bestMoveUci,
+    bestMoveUci,
+    pv,
+    alternatives: bestMoveUci ? [{ rank: 1, rawCp: 0, bestMoveUci, depth, pv }] : [],
+    depth,
+    consistentDepth: depth,
+    multiPvCount: 1,
+    bookSkipped: true,
+    engineName: 'Opening Book (Zero-Cost Skip)'
+  };
+}
+
+function deriveForcedMoveEvaluation(afterEval, forcedUci, depth) {
+  if (!afterEval) return null;
+  const rawCp = Number.isFinite(afterEval.rawCp) ? afterEval.rawCp : 0;
+  let mate = afterEval.mate;
+  if (Number.isFinite(mate) && mate !== 0) {
+    mate = mate > 0 ? mate + 1 : mate - 1;
+  }
+  const pv = [forcedUci, ...(Array.isArray(afterEval.pv) ? afterEval.pv : [])];
+  const reportedDepth = Number(afterEval.depth) || depth;
+  return {
+    rawCp,
+    ...(mate !== undefined ? { mate } : {}),
+    score: formatEvalScore(rawCp, mate, 1),
+    bestMove: forcedUci,
+    bestMoveUci: forcedUci,
+    pv,
+    alternatives: [{
+      rank: 1,
+      rawCp,
+      ...(mate !== undefined ? { mate } : {}),
+      bestMoveUci: forcedUci,
+      depth: reportedDepth,
+      pv
+    }],
+    depth: reportedDepth,
+    consistentDepth: reportedDepth,
+    multiPvCount: 1,
+    forcedMoveDerived: true,
+    engineName: afterEval.engineName || 'Stockfish 19 (Browser)'
+  };
 }
 
 async function runWorkQueue(items, concurrency, workerFn, signal) {
@@ -607,7 +667,9 @@ export async function reviewGameInClient(
     onSyzygyUpdate = null,
     syzygyOptions = null,
     positionCache = null,
-    engineVersion = 'sf19-wasm-v1'
+    engineVersion = 'sf19-wasm-v1',
+    skipBookPlies = true,
+    skipForcedMoves = true
   } = {}
 ) {
   if (typeof analyzeFn !== 'function') throw new TypeError('An analysis function is required');
@@ -628,10 +690,49 @@ export async function reviewGameInClient(
   });
   const initialResults = [];
 
+  // Precompute verified opening-book plies (strictly interior to curated theory,
+  // preserving full Stockfish evaluation on the last book ply + first out-of-book
+  // transition ply so `prev_opp_*` and transition evals stay 100% lossless).
+  const bookConfig = profile ? (CLASSIFICATION_PROFILES?.[profile]?.book || null) : null;
+  const canSkipTheoryBook = Boolean(skipBookPlies) && (!bookConfig || bookConfig.requireTheory !== false);
+  const bookPlyFlags = records.map((_, idx) => (
+    canSkipTheoryBook ? Boolean(isBookMove(records, idx, 0, bookConfig)) : false
+  ));
+  const bookSkippedFens = new Map(); // normalizedFen -> uci
+  let bookPliesSkipped = 0;
+  for (let idx = 0; idx < records.length; idx += 1) {
+    const interiorBook = bookPlyFlags[idx]
+      && (idx === 0 || bookPlyFlags[idx - 1])
+      && (idx + 1 < records.length && bookPlyFlags[idx + 1]);
+    if (interiorBook) {
+      bookSkippedFens.set(normalizeTranspositionFen(records[idx].prevFen), records[idx].uci);
+      bookPliesSkipped += 1;
+    }
+  }
+
+  // Precompute 1-legal-move forced positions so Stockfish never wastes search
+  // time on positions with only one legal reply; their exact evaluation is
+  // derived directly from the resulting child FEN.
+  const forcedMoveByNormFen = new Map(); // normalizedPrevFen -> { nextFen, uci }
+  let forcedPliesSkipped = 0;
+  if (skipForcedMoves) {
+    for (let idx = 0; idx < records.length; idx += 1) {
+      const rec = records[idx];
+      const normPrev = normalizeTranspositionFen(rec.prevFen);
+      if (bookSkippedFens.has(normPrev)) continue;
+      const onlyUci = getSingleLegalMoveUci(rec.prevFen);
+      if (onlyUci && onlyUci === rec.uci) {
+        forcedMoveByNormFen.set(normPrev, { nextFen: rec.fen, uci: onlyUci });
+        forcedPliesSkipped += 1;
+      }
+    }
+  }
+
   const searchCache = new Map();
-  const cacheKey = (fen, searchDepth, multiPv) => `${fen}|${searchDepth}|${multiPv}`;
+  const cacheKey = (fen, searchDepth, multiPv) => `${normalizeTranspositionFen(fen)}|${searchDepth}|${multiPv}`;
   const memoAnalyze = (fen, searchDepth, multiPv = 1, workerIndex = null) => {
-    const key = cacheKey(fen, searchDepth, multiPv);
+    const normFen = normalizeTranspositionFen(fen);
+    const key = `${normFen}|${searchDepth}|${multiPv}`;
     if (searchCache.has(key)) return searchCache.get(key);
     const terminal = terminalPositionEvaluation(fen, searchDepth);
     if (terminal) {
@@ -639,9 +740,23 @@ export async function reviewGameInClient(
       searchCache.set(key, resolved);
       return resolved;
     }
+    if (bookSkippedFens.has(normFen)) {
+      const resolved = Promise.resolve(buildBookSkippedEvaluation(bookSkippedFens.get(normFen), searchDepth));
+      searchCache.set(key, resolved);
+      return resolved;
+    }
+    if (forcedMoveByNormFen.has(normFen)) {
+      const forced = forcedMoveByNormFen.get(normFen);
+      const derived = Promise.resolve().then(async () => {
+        const afterEval = await memoAnalyze(forced.nextFen, searchDepth, 1, workerIndex);
+        return deriveForcedMoveEvaluation(afterEval, forced.uci, searchDepth);
+      });
+      searchCache.set(key, derived);
+      return derived;
+    }
     if (multiPv < 3) {
       for (let widerPv = 3; widerPv > multiPv; widerPv -= 1) {
-        const widerKey = cacheKey(fen, searchDepth, widerPv);
+        const widerKey = `${normFen}|${searchDepth}|${widerPv}`;
         if (searchCache.has(widerKey)) {
           const projected = searchCache.get(widerKey).then((result) => ({ ...result }));
           searchCache.set(key, projected);
@@ -654,8 +769,7 @@ export async function reviewGameInClient(
         const cached = await positionCache.get({ fen, depth: searchDepth, multiPv, engineVersion });
         if (cached) return cached;
       }
-      const effectiveMultiPv = multiPv > 1 && hasSingleLegalMove(fen) ? 1 : multiPv;
-      const result = await analyzeFn(fen, searchDepth, undefined, signal, effectiveMultiPv, workerIndex);
+      const result = await analyzeFn(fen, searchDepth, undefined, signal, multiPv, workerIndex);
       if (positionCache && typeof positionCache.set === 'function' && !signal?.aborted) {
         await positionCache.set({ fen, depth: searchDepth, multiPv, engineVersion }, result);
       }
@@ -672,14 +786,14 @@ export async function reviewGameInClient(
   let finalRecords;
   let recheckedMoves = 0;
   let uncertainMoves = 0;
-  let engineName = 'Stockfish 19 WASM (WebWorker)';
+  let engineName = 'Stockfish 19 (Browser)';
 
   try {
     let completedPositions = 0;
     // Stage 1: Fast 1-PV full-game scan across all parallel workers.
     // Every position gets exact depth-14 rank-1 rawCp and bestMoveUci while
     // warming each worker's Hash table for its contiguous slice of the game.
-    const pass1Tasks = [
+    const allPass1Tasks = [
       ...records.map((record, idx) => {
         const prev = idx > 0 ? records[idx - 1] : null;
         return {
@@ -702,6 +816,13 @@ export async function reviewGameInClient(
         uci: records[records.length - 1]?.uci || ''
       }
     ];
+    // Exclude zero-cost skipped FENs (interior opening book + 1-legal-move forced
+    // positions) before contiguous chunk partitioning so all worker lanes share
+    // real Stockfish work evenly.
+    const pass1Tasks = allPass1Tasks.filter((task) => {
+      const norm = normalizeTranspositionFen(task.fen);
+      return !bookSkippedFens.has(norm) && !forcedMoveByNormFen.has(norm);
+    });
     const totalPositions = pass1Tasks.length;
     await runWorkQueue(pass1Tasks, concurrency, async (task, _idx, lane) => {
       fenToLane.set(task.fen, lane);
@@ -991,14 +1112,20 @@ export async function reviewGameInClient(
     }
 
     finalRecords = records.map((record) => ({ ...record }));
+    let prevPlyChanged = false;
     for (let index = 0; index < finalRecords.length; index += 1) {
       const record = finalRecords[index];
       const verification = verificationResults.get(index);
       const before = verification?.before || initialResults[index].before;
       const after = verification?.after || initialResults[index].after;
-      let classification = classifyMove(record, index, finalRecords, before, after, profile);
       const initialClassification = initialResults[index].classification;
       const initialType = initialClassification.type;
+      // Lossless skip: if this ply had no Pass 2 verification and the previous
+      // ply's classification did not change, `before`, `after`, and opponent
+      // previous-error context are identical to initialResults[index].
+      let classification = (!verification && !prevPlyChanged)
+        ? initialClassification
+        : classifyMove(record, index, finalRecords, before, after, profile);
 
       if (initialType === 'brilliant' || classification.type === 'brilliant') {
         if (initialType !== 'brilliant' || classification.type !== 'brilliant') {
@@ -1015,6 +1142,7 @@ export async function reviewGameInClient(
         }
       }
       const changed = classification.type !== initialType;
+      prevPlyChanged = changed;
       if (verification) recheckedMoves += 1;
       if (changed) uncertainMoves += 1;
       finalRecords[index] = {
@@ -1035,7 +1163,7 @@ export async function reviewGameInClient(
       };
     }
 
-    engineName = initialResults.find((result) => result?.before?.engineName)?.before.engineName || 'Stockfish 19 WASM (WebWorker)';
+    engineName = initialResults.find((result) => result?.before?.engineName && !result.before.bookSkipped)?.before.engineName || 'Stockfish 19 (Browser)';
   } finally {
     searchCache.clear();
     verificationResults.clear();
@@ -1109,7 +1237,11 @@ export async function reviewGameInClient(
       classifierProfile: classifierProfile && classifierProfile !== 'none' ? classifierProfile : (profile || 'none'),
       ratingAdaptive: profile === 'chesscom' || classifierProfile === 'chesscom-hybrid',
       recheckedMoves,
-      uncertainMoves
+      uncertainMoves,
+      zeroCostSkips: {
+        bookPliesSkipped,
+        forcedPliesSkipped
+      }
     },
     records: finalRecords,
     summaries
@@ -1232,7 +1364,7 @@ export async function deepAnalyzeInClient(
     lines,
     reclassification,
     sacrificeShape,
-    engineName: afterResult.engineName || 'Stockfish 19 WASM (WebWorker)',
+    engineName: afterResult.engineName || 'Stockfish 19 (Browser)',
     runtime: 'browser-worker'
   };
 }

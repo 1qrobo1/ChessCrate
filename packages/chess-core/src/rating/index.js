@@ -109,10 +109,12 @@ function computeGameAccuracy(records, color, options = {}) {
   const gamma = Number(params.gamma);
   const geoEps = Number(params.geoEps);
   const wVol = Number(params.wVol);
+  const wPos = Number(params.wPos ?? 0);
   const volFloor = Number(params.volFloor);
   const volWindow = Math.max(1, Number(params.volWindow ?? 4));
   const mateDropFloor = Number(params.mateDropFloor ?? 0.08);
   const includeBookAs100 = params.includeBookAs100 !== false;
+  const topMoveForce100 = params.topMoveForce100 !== false;
 
   const sigma = Math.max(0.005, sigma0 * ((r / 2300) ** alphaS));
   const sign = color === 'w' ? 1 : -1;
@@ -130,20 +132,23 @@ function computeGameAccuracy(records, color, options = {}) {
 
   const moveAccs = [];
   const weights = [];
+  const posWeights = [];
 
   for (let idx = 0; idx < plies.length; idx += 1) {
     const p = plies[idx];
     if (p.color !== color) continue;
     if (p.isBook && !includeBookAs100) continue;
 
+    const beforeCp = p.beforeCp * sign;
+    const afterCp = p.afterCp * sign;
+    const epBefore = eloExpectedPoints(beforeCp, r, { kBase, alpha: alphaK });
     const w = Math.max(volFloor, idx + 1 < volSeries.length ? volSeries[idx + 1] : volFloor);
+    const posW = wPos !== 0 ? Math.max(0.05, 1 + wPos * (epBefore - 0.5)) : 1;
+
     let mAcc;
-    if (p.isBook || p.isTop) {
+    if (p.isBook || (topMoveForce100 && p.isTop)) {
       mAcc = 100;
     } else {
-      const beforeCp = p.beforeCp * sign;
-      const afterCp = p.afterCp * sign;
-      const epBefore = eloExpectedPoints(beforeCp, r, { kBase, alpha: alphaK });
       const epAfter = eloExpectedPoints(afterCp, r, { kBase, alpha: alphaK });
       let deltaEp = Math.max(0, epBefore - epAfter);
       if (beforeCp >= 9000 && afterCp < 9000) {
@@ -159,23 +164,27 @@ function computeGameAccuracy(records, color, options = {}) {
 
     moveAccs.push(mAcc);
     weights.push(w);
+    posWeights.push(posW);
   }
 
   if (!moveAccs.length) return 100;
 
   let wSum = 0;
   let weightedAccSum = 0;
+  let posWSum = 0;
   let logSum = 0;
   for (let i = 0; i < moveAccs.length; i += 1) {
     const a = moveAccs[i];
     const w = weights[i];
+    const pw = posWeights[i];
     wSum += w;
     weightedAccSum += a * w;
-    logSum += Math.log(Math.max(geoEps, a + geoEps));
+    posWSum += pw;
+    logSum += pw * Math.log(Math.max(geoEps, a + geoEps));
   }
 
   const volMean = wSum > 0 ? weightedAccSum / wSum : moveAccs.reduce((s, a) => s + a, 0) / moveAccs.length;
-  const geoMean = Math.exp(logSum / moveAccs.length) - geoEps;
+  const geoMean = Math.exp(logSum / (posWSum > 0 ? posWSum : moveAccs.length)) - geoEps;
 
   let raw = wVol * volMean + (1 - wVol) * geoMean;
   if (fastMode && params.fastModeAdjustment) {

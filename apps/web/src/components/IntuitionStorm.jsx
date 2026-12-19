@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Flame, Play, RotateCcw, Timer, Trophy } from 'lucide-react';
+import { Flame, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react';
 import { Board } from './Board.jsx';
-import { STARTER_WOODPECKER_SET } from '../data/training-presets.js';
-import { ENDGAME_TRAINER_BANK } from '../data/endgame-bank.js';
-import { QUIET_MOVES_BANK } from '../data/advanced-drills-bank.js';
+import { BoardFrame, BoardPageLayout, EmptyState } from './ui/Primitives.jsx';
+import { INTUITION_STORM_POOL } from '../data/human-cc0-pools.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
+import { formatSourceAttribution } from '../utils/player-copy.js';
+import '../pages/puzzles-hub.css';
 
 const STORM_SECONDS = 180;
 const BEST_SCORE_KEY = 'openchesscoach.intuitionStormBest';
@@ -19,13 +20,13 @@ function formatClock(sec) {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
 
-export function IntuitionStorm() {
+export function IntuitionStorm({ embedded = false }) {
   const pool = useMemo(
-    () => [...STARTER_WOODPECKER_SET, ...ENDGAME_TRAINER_BANK, ...QUIET_MOVES_BANK].filter((p) => p?.prevFen && p?.answerUci),
+    () => INTUITION_STORM_POOL.filter((p) => p?.prevFen && p?.answerUci),
     []
   );
 
-  const [phase, setPhase] = useState('ready'); // 'ready' | 'running' | 'finished'
+  const [phase, setPhase] = useState('ready'); // 'ready' | 'running' | 'paused' | 'finished'
   const [secondsLeft, setSecondsLeft] = useState(STORM_SECONDS);
   const [cursor, setCursor] = useState(0);
   const [goodMoves, setGoodMoves] = useState(0);
@@ -34,15 +35,16 @@ export function IntuitionStorm() {
   const [bestStreak, setBestStreak] = useState(0);
   const [bestScore, setBestScore] = useState(readBestScore);
   const [flash, setFlash] = useState(null); // null | 'good' | 'miss'
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [boardRev, setBoardRev] = useState(0);
   const advanceTimerRef = useRef(null);
 
-  const current = pool[cursor % pool.length];
+  const current = pool.length ? pool[cursor % pool.length] : null;
 
   useEffect(() => () => { window.clearTimeout(advanceTimerRef.current); }, []);
 
   useEffect(() => {
-    if (phase !== 'running') return undefined;
+    if (phase !== 'running' || confirmEnd) return undefined;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -53,7 +55,7 @@ export function IntuitionStorm() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [phase]);
+  }, [phase, confirmEnd]);
 
   useEffect(() => {
     if (phase === 'finished' && goodMoves > bestScore) {
@@ -63,6 +65,7 @@ export function IntuitionStorm() {
   }, [phase, goodMoves, bestScore]);
 
   const startStorm = () => {
+    if (!pool.length) return;
     window.clearTimeout(advanceTimerRef.current);
     setPhase('running');
     setSecondsLeft(STORM_SECONDS);
@@ -72,11 +75,34 @@ export function IntuitionStorm() {
     setStreak(0);
     setBestStreak(0);
     setFlash(null);
+    setConfirmEnd(false);
     setBoardRev((r) => r + 1);
   };
 
+  const pauseStorm = () => {
+    if (phase === 'running') {
+      window.clearTimeout(advanceTimerRef.current);
+      setConfirmEnd(false);
+      setPhase('paused');
+    } else if (phase === 'paused') {
+      setPhase('running');
+    }
+  };
+
+  const requestEndRun = () => {
+    if (phase === 'finished' || phase === 'ready') return;
+    window.clearTimeout(advanceTimerRef.current);
+    setConfirmEnd(true);
+  };
+
+  const confirmEndRun = () => {
+    window.clearTimeout(advanceTimerRef.current);
+    setConfirmEnd(false);
+    setPhase('finished');
+  };
+
   const handleMove = (move, nextFen) => {
-    if (phase !== 'running' || !current || flash) return;
+    if (phase !== 'running' || confirmEnd || !current || flash) return;
     const playedUci = `${move.from}${move.to}${move.promotion || ''}`.toLowerCase();
     const expectedUci = String(current.answerUci || current.solution?.[0] || '').toLowerCase();
     let isMate = false;
@@ -104,99 +130,171 @@ export function IntuitionStorm() {
     }, 340);
   };
 
+  const skipPosition = () => {
+    if (phase !== 'running' || confirmEnd) return;
+    setCursor((c) => (c + 1) % pool.length);
+    setBoardRev((r) => r + 1);
+  };
+
   const accuracy = attempts ? Math.round((goodMoves / attempts) * 100) : 0;
 
-  return (
-    <section className="page occ-drill-page" data-testid="intuition-storm-page">
-      <header className="occ-drill-head panel">
-        <div className="occ-drill-head-top">
-          <div>
-            <span className="eyebrow"><Flame size={13} aria-hidden="true" /> Intuition Storm · 3-Minute Blitz</span>
-            <h1>Trust your instincts against the clock.</h1>
-            <p className="occ-drill-sub">Find as many strong moves across random tactical, quiet, and endgame positions as you can in 3 minutes.</p>
-          </div>
-          <div className="occ-drill-stats-strip">
-            <div><span><Timer size={12} aria-hidden="true" /> Clock</span><strong data-testid="storm-clock">{formatClock(secondsLeft)}</strong></div>
-            <div><span>Good Moves</span><strong data-testid="storm-score">{goodMoves}</strong></div>
-            <div><span>Streak</span><strong>{streak}</strong></div>
-            <div><span><Trophy size={12} aria-hidden="true" /> Best</span><strong>{bestScore}</strong></div>
-          </div>
+  const content = (
+    <section className="intuition-storm-hub" data-testid="intuition-storm-page">
+      <div className="storm-stats-strip" aria-label="Intuition Storm live stats">
+        <div className="storm-stat">
+          <span><Timer size={11} aria-hidden="true" /> Clock</span>
+          <strong data-testid="storm-clock">{formatClock(secondsLeft)}</strong>
         </div>
-      </header>
+        <div className="storm-stat is-score">
+          <span>Score</span>
+          <strong data-testid="storm-score">{goodMoves}</strong>
+        </div>
+        <div className="storm-stat">
+          <span>Streak</span>
+          <strong data-testid="storm-streak">{streak}</strong>
+        </div>
+        <div className="storm-stat">
+          <span><Trophy size={11} aria-hidden="true" /> Best</span>
+          <strong>{bestScore}</strong>
+        </div>
+      </div>
 
-      <div className="occ-drill-grid">
-        <div className="occ-drill-board-col">
-          <div className={`occ-drill-board-frame${flash === 'good' ? ' is-flash-good' : flash === 'miss' ? ' is-flash-miss' : ''}`}>
+      {current ? (
+        <div className="storm-grid">
+          <BoardFrame className={`storm-board-frame${flash === 'good' ? ' is-flash-good' : flash === 'miss' ? ' is-flash-miss' : ''}`}>
             <Board
               key={`${current.puzzleKey}-${boardRev}`}
               fen={current.prevFen}
               orientation={current.color === 'b' ? 'b' : 'w'}
-              interactive={phase === 'running' && !flash}
-              onMove={handleMove}
+              interactive={phase === 'running' && !confirmEnd && !flash}
+              onMove={phase === 'running' && !confirmEnd ? handleMove : undefined}
             />
-          </div>
-        </div>
+          </BoardFrame>
 
-        <div className="occ-drill-panel panel">
-          {phase === 'ready' && (
-            <div className="occ-tp-step" data-testid="storm-ready">
-              <span className="eyebrow">3:00 Rapid Challenge</span>
-              <h2>Ready to test your intuition?</h2>
-              <p>
-                Every move immediately scores and jumps to the next random position. Aim for fast, accurate pattern recognition across {pool.length} positions.
-              </p>
-              <div className="button-row">
-                <button type="button" className="primary compact" data-testid="storm-start-btn" onClick={startStorm}>
-                  <Play size={15} aria-hidden="true" /> Start 3:00 Storm
-                </button>
-              </div>
-            </div>
-          )}
-
-          {phase === 'running' && (
-            <div className="occ-tp-step" data-testid="storm-running">
-              <span className="eyebrow">{current.color === 'b' ? 'Black' : 'White'} to play</span>
-              <h2>Find the strongest move</h2>
-              <p className="occ-drill-sub">{current.source || 'Random training position'}</p>
-              <div className="occ-tp-compare-grid">
-                <div className="occ-tp-metric-card">
-                  <span>Accuracy</span>
-                  <strong>{accuracy}%</strong>
-                  <small>{goodMoves} / {attempts}</small>
-                </div>
-                <div className="occ-tp-metric-card">
-                  <span>Best Streak</span>
-                  <strong>{bestStreak}</strong>
-                  <small>current: {streak}</small>
+          <aside className="storm-panel">
+            {phase === 'ready' && (
+              <div data-testid="storm-ready">
+                <span className="eyebrow">3:00 Blitz</span>
+                <h2>Ready to start?</h2>
+                <p>Find the best move in {pool.length} random positions before the clock runs out.</p>
+                <div className="button-row">
+                  <button type="button" className="primary compact" data-testid="storm-start-btn" onClick={startStorm}>
+                    <Play size={15} aria-hidden="true" /> Start 3:00 Storm
+                  </button>
                 </div>
               </div>
-              <div className="button-row">
-                <button type="button" className="secondary compact" onClick={() => { setCursor((c) => (c + 1) % pool.length); setBoardRev((r) => r + 1); }}>
-                  Skip Position
-                </button>
-                <button type="button" className="ghost compact" onClick={() => setPhase('finished')}>
-                  End Run
-                </button>
-              </div>
-            </div>
-          )}
+            )}
 
-          {phase === 'finished' && (
-            <div className="occ-tp-step" data-testid="storm-finished">
-              <span className="eyebrow">Storm Complete</span>
-              <h2>{goodMoves} good moves in 3 minutes</h2>
-              <p>
-                Accuracy: <strong>{accuracy}%</strong> ({goodMoves} of {attempts} attempts) · Best streak: <strong>{bestStreak}</strong> · All-time best: <strong>{bestScore}</strong>.
-              </p>
-              <div className="button-row">
-                <button type="button" className="primary compact" data-testid="storm-restart-btn" onClick={startStorm}>
-                  <RotateCcw size={15} aria-hidden="true" /> Play Again
-                </button>
+            {phase === 'running' && (
+              <div data-testid="storm-running">
+                <span className="eyebrow">{current.color === 'b' ? 'Black' : 'White'} to play</span>
+                <h2>Find the strongest move</h2>
+                <p>{current.source ? formatSourceAttribution(current).caption : 'Random training position'}</p>
+                <div className="storm-metrics">
+                  <div className="storm-metric">
+                    <span>Accuracy</span>
+                    <strong>{accuracy}%</strong>
+                    <small>{goodMoves} / {attempts}</small>
+                  </div>
+                  <div className="storm-metric">
+                    <span>Best Streak</span>
+                    <strong>{bestStreak}</strong>
+                    <small>current: {streak}</small>
+                  </div>
+                </div>
+                {confirmEnd ? (
+                  <div className="storm-confirm" role="alertdialog" aria-label="End this run?">
+                    <p>End this run now? Your score will be saved.</p>
+                    <div className="button-row">
+                      <button type="button" className="primary compact" data-testid="storm-confirm-end-btn" onClick={confirmEndRun}>
+                        End run
+                      </button>
+                      <button type="button" className="secondary compact" data-testid="storm-keep-playing-btn" onClick={() => setConfirmEnd(false)}>
+                        Keep playing
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="button-row">
+                    <button type="button" className="secondary compact" data-testid="storm-pause-btn" onClick={pauseStorm}>
+                      <Pause size={14} aria-hidden="true" /> Pause
+                    </button>
+                    <button type="button" className="secondary compact" onClick={skipPosition}>
+                      Skip position
+                    </button>
+                    <button type="button" className="ghost compact" data-testid="storm-end-btn" onClick={requestEndRun}>
+                      End Run
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )}
+
+            {phase === 'paused' && (
+              <div data-testid="storm-paused">
+                <span className="eyebrow">Paused</span>
+                <h2>Storm paused</h2>
+                <p>Your clock is stopped. Resume when you are ready.</p>
+                {confirmEnd ? (
+                  <div className="storm-confirm" role="alertdialog" aria-label="End this run?">
+                    <p>End this run now? Your score will be saved.</p>
+                    <div className="button-row">
+                      <button type="button" className="primary compact" data-testid="storm-confirm-end-btn" onClick={confirmEndRun}>
+                        End run
+                      </button>
+                      <button type="button" className="secondary compact" data-testid="storm-keep-playing-btn" onClick={() => setConfirmEnd(false)}>
+                        Keep playing
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="button-row">
+                    <button type="button" className="primary compact" data-testid="storm-resume-btn" onClick={pauseStorm}>
+                      <Play size={14} aria-hidden="true" /> Resume
+                    </button>
+                    <button type="button" className="ghost compact" data-testid="storm-end-btn" onClick={requestEndRun}>
+                      End Run
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {phase === 'finished' && (
+              <div data-testid="storm-finished">
+                <span className="eyebrow">Storm Complete</span>
+                <h2>{goodMoves} good moves in 3 minutes</h2>
+                <p>
+                  Accuracy: <strong>{accuracy}%</strong> ({goodMoves} of {attempts} attempts) · Best streak: <strong>{bestStreak}</strong> · All-time best: <strong>{bestScore}</strong>.
+                </p>
+                <div className="button-row">
+                  <button type="button" className="primary compact" data-testid="storm-restart-btn" onClick={startStorm}>
+                    <RotateCcw size={15} aria-hidden="true" /> Play Again
+                  </button>
+                </div>
+              </div>
+            )}
+          </aside>
         </div>
-      </div>
+      ) : (
+        <EmptyState
+          icon={Flame}
+          title="No intuition puzzles available"
+          description="The puzzle database returned no playable positions."
+        />
+      )}
     </section>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <BoardPageLayout
+      className="occ-drill-page puzzle-page puzzle-mode-storm"
+      eyebrow={<><Flame size={13} aria-hidden="true" /> 3-Minute Blitz</>}
+      title="Intuition Storm"
+    >
+      {content}
+    </BoardPageLayout>
   );
 }

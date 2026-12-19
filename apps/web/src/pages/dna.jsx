@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Activity, BookOpen, Bomb, Crown, Flame, Hourglass, Minus, Puzzle,
+  Activity, BookOpen, Bomb, Crown, Flame, Hourglass, Loader2, Minus, Puzzle,
   Sparkles, Swords, Target, TrendingDown, TrendingUp, Trophy
 } from 'lucide-react';
 import { Board } from '../components/Board.jsx';
@@ -9,7 +9,8 @@ import {
   BlundersReportView,
   TacticsReportView,
   ConversionReportView,
-  ClockReportView
+  ClockReportView,
+  balancedGridColumns
 } from '../components/DnaDeepReports.jsx';
 import { buildDnaEloProfile } from '../state/dna-elo.js';
 import { buildAnalyzedGameDataset } from '../state/dna-game-analyzer.js';
@@ -23,6 +24,28 @@ import {
 import { BAND_LABELS } from '../state/dna.js';
 import { readAISettings } from '../state/library.js';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
+import { BentoCard,
+  EmptyState,
+  FilterBar,
+  HubPageLayout,
+  RailSection
+} from '../components/ui/Primitives.jsx';
+import { ExplainMoreButton } from '../components/ui/ExplainMoreButton.jsx';
+import {
+  navigateToPath,
+  openingWeaknessPath,
+  trainingDrillPath
+} from '../components/drill-handoffs.js';
+import '../components/hubs/hubs.css';
+import './dna-fixes.css';
+
+const DNA_PRACTICE_PATHS = Object.freeze({
+  opening: () => openingWeaknessPath(),
+  blunders: () => trainingDrillPath({ theme: 'critical' }),
+  tactics: () => trainingDrillPath({ theme: 'tactics' }),
+  conversion: () => '/endgames?tab=conversion',
+  clock: () => '/pacing'
+});
 
 const REPORT_TABS = [
   { id: 'overview', label: 'Overview', icon: Activity },
@@ -56,9 +79,9 @@ const TIME_CONTROL_OPTIONS = [
 ];
 
 const RANGE_OPTIONS = [
+  { days: 0, label: 'All time' },
   { days: 90, label: 'Last 90 days' },
-  { days: 365, label: 'Last year' },
-  { days: 0, label: 'All time' }
+  { days: 365, label: 'Last year' }
 ];
 
 function EloGauge({ elo = null, max = 3000 }) {
@@ -224,11 +247,13 @@ function trendTone(delta) {
   return delta > 0 ? 'up' : 'down';
 }
 
-export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, aiSettings = null, onOpenGame, onNavigate }) {
+export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, aiSettings = null, onOpenGame, onNavigate, onLoadDemoGames = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
+  const [demoBusy, setDemoBusy] = useState(false);
   const [activeReport, setActiveReport] = useState('overview');
   const [timeControl, setTimeControl] = useState('all');
-  const [rangeDays, setRangeDays] = useState(90);
+  // All time is the default so older saved games are never hidden on first load.
+  const [rangeDays, setRangeDays] = useState(0);
   const [tacticTab, setTacticTab] = useState('tactics');
   const [hoveredCell, setHoveredCell] = useState(null);
 
@@ -259,6 +284,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
 
   const hasBaseline = profile.hasAnyGames || profile.rating.now !== null;
   const activeTactics = profile.tacticsCollection[tacticTab] || [];
+  const overviewTactics = activeTactics.slice(0, 4);
   const baselineMin = Math.max(400, profile.baselineElo - 350);
   const baselineMax = Math.min(2900, profile.baselineElo + 350);
   const pillarPercent = (elo) => {
@@ -272,28 +298,21 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     return Math.max(8, Math.min(100, ((elo - 400) / (2600 - 400)) * 100));
   };
 
+  const rangeSegments = RANGE_OPTIONS.map((opt) => ({ id: String(opt.days), label: opt.label }));
+  const loadDemoGames = async () => {
+    if (demoBusy || !onLoadDemoGames) return;
+    setDemoBusy(true);
+    try { await onLoadDemoGames(); } finally { setDemoBusy(false); }
+  };
+
   return (
-    <div className="page dna-v2" data-testid="dna-elo-page">
-      {/* Top Player Performance Header */}
-      <header className="dna-v2-header">
-        <div className="dna-v2-identity">
-          <div className="dna-v2-avatar" aria-hidden="true">
-            {String(profile.playerName || 'P').slice(0, 1).toUpperCase()}
-          </div>
-          <div>
-            <h1>{profile.playerName}</h1>
-            <p className="dna-v2-subline">
-              <span>{profile.totalGames} game{profile.totalGames === 1 ? '' : 's'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{profile.providerLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span title={profile.algorithmicGames > 0 ? `${profile.stockfishGames} engine-reviewed · ${profile.algorithmicGames} analyzed from PGN` : undefined}>
-                {profile.reviewedGames} analyzed
-              </span>
-            </p>
-          </div>
-        </div>
-        <div className="dna-v2-filters">
+    <HubPageLayout
+      className="dna-v2"
+      testId="dna-elo-page"
+      eyebrow={`Chess DNA · ${profile.providerLabel} · ${profile.totalGames} game${profile.totalGames === 1 ? '' : 's'} · ${profile.reviewedGames} analyzed`}
+      title={profile.playerName}
+      actions={
+        <div className="button-row" style={{ flexWrap: 'wrap', gap: 10 }}>
           <AiExplainButton
             aiSettings={resolvedAi}
             prompt={`Analyze my Chess DNA profile for ${profile.playerName} (baseline ${profile.baselineElo} Elo across ${profile.totalGames} games): ${(profile.weakestFirst || []).map((d) => `${d.displayLabel} ${d.elo ?? 'unrated'}`).join(', ')}. Give me a concise improvement plan.`}
@@ -302,32 +321,31 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
             testId="ai-explain-more-dna-page"
             compact
           />
-          <div className="dna-v2-seg" role="group" aria-label="Filter by time control">
-            {TIME_CONTROL_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={timeControl === opt.id ? 'is-active' : ''}
-                onClick={() => setTimeControl(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          <div className="dna-v2-seg" role="group" aria-label="Filter by date range">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.days}
-                type="button"
-                className={rangeDays === opt.days ? 'is-active' : ''}
-                onClick={() => setRangeDays(opt.days)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <FilterBar
+            segments={TIME_CONTROL_OPTIONS}
+            activeSegment={timeControl}
+            onSegmentChange={setTimeControl}
+            segmentLabel="Filter by time control"
+          />
+          <FilterBar
+            segments={rangeSegments}
+            activeSegment={String(rangeDays)}
+            onSegmentChange={(val) => setRangeDays(Number(val))}
+            segmentLabel="Filter by date range"
+          />
         </div>
-      </header>
+      }
+    >
+
+      {library.length === 0 && games.length === 0 && onLoadDemoGames && (
+        <div className="occ-empty-demo-strip" data-testid="dna-empty-demo">
+          <span>No games yet. Load five demo games to explore Chess DNA.</span>
+          <button type="button" className="secondary compact" data-testid="dna-load-demo" onClick={loadDemoGames} disabled={demoBusy}>
+            {demoBusy ? <Loader2 size={14} className="gr-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+            {demoBusy ? 'Loading demo…' : 'Load Demo Games'}
+          </button>
+        </div>
+      )}
 
       {/* Deep-Dive Report Sub-Navigation */}
       <nav className="dna-subnav" aria-label="Chess DNA reports" data-testid="dna-report-tabs">
@@ -364,10 +382,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       ) : <>
 
       {/* Panel 1: How you are playing (Gauge + Win rate / Accuracy / Rating + Sparkline) */}
-      <section className="panel dna-overview" aria-label="How you are playing">
-        <div className="dna-panel-head">
-          <h3>How you are playing</h3>
-        </div>
+      <BentoCard className="dna-overview" title="How you are playing">
         <div className="dna-overview-grid">
           <EloGauge elo={profile.estimatedElo} />
 
@@ -414,12 +429,14 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
 
           <RatingSparkChart rating={profile.rating} />
         </div>
-      </section>
+      </BentoCard>
 
-      {/* Panel 2: Your last 30 games */}
-      <section className="panel dna-last30" aria-label="Your last 30 games">
-        <div className="dna-panel-head">
-          <h3>Your last 30 games</h3>
+      {/* Panel 2: Your last 30 games (Flat RailSection) */}
+      <RailSection
+        divided
+        className="dna-last30"
+        title="Your last 30 games"
+        meta={
           <div className="dna-last30-summary">
             <span><b className="dot is-win" /> {profile.last30.won} won</span>
             <span><b className="dot is-draw" /> {profile.last30.drawn} drawn</span>
@@ -428,7 +445,8 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
               <span className="dna-streak-count"><Flame size={14} aria-hidden="true" /> {profile.last30.bestStreak}</span>
             )}
           </div>
-        </div>
+        }
+      >
         {profile.last30.items.length > 0 ? (
           <div className="dna-last30-tiles" data-testid="dna-last30-strip">
             {profile.last30.items.map((item, idx) => (
@@ -442,19 +460,27 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
             ))}
           </div>
         ) : (
-          <p className="dna-empty-line">Import or review games to populate your last 30 results and win streaks.</p>
+          <EmptyState
+            icon={<Activity size={18} aria-hidden="true" />}
+            title="No recent games yet"
+            description="Review a game to fill your last 30 results."
+            action={onNavigate ? (
+              <button type="button" className="primary compact" onClick={() => onNavigate('review')}>
+                Review a game
+              </button>
+            ) : null}
+          />
         )}
-      </section>
+      </RailSection>
 
       {/* Panel 3: Your Elos (5 vertical pillars) + Activity Heatmap */}
       <div className="dna-middle-grid">
-        <section className="panel dna-pillars-card" aria-label="Your Elos" data-testid="dna-elo-pillars">
-          <div className="dna-panel-head">
-            <h3>Your Elos</h3>
-            <span className="dna-panel-sub">
-              {hasBaseline ? `Baseline ${profile.baselineElo} Elo` : 'Import games to establish baseline'}
-            </span>
-          </div>
+        <BentoCard
+          className="dna-pillars-card"
+          testId="dna-elo-pillars"
+          title="Your Elos"
+          meta={hasBaseline ? `Baseline ${profile.baselineElo} Elo` : 'Import games to establish baseline'}
+        >
           <div className="dna-pillars-stage">
             <div className="dna-pillars-baseline-label">
               <span>Rating</span>
@@ -480,7 +506,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                     key={dim.id}
                     data-pillar={dim.id}
                     onClick={() => setActiveReport(dim.id)}
-                    title={`Open ${dim.displayLabel} Elo deep-dive report`}
+                    title={`Open ${dim.displayLabel} report`}
                   >
                     <span className={`dna-pillar-elo${dim.elo === null ? ' is-empty' : above ? ' is-above' : ' is-below'}`}>
                       {dim.elo !== null ? dim.elo : '—'}
@@ -498,29 +524,32 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
               })}
             </div>
           </div>
-        </section>
+        </BentoCard>
 
-        <section className="panel dna-activity-card" aria-label="Activity">
-          <div className="dna-panel-head">
-            <h3>Activity</h3>
+        <BentoCard
+          className="dna-activity-card"
+          title="Activity"
+          meta={
             <div className="dna-activity-totals">
               <span><strong>{profile.activity.totalPlayed}</strong> games</span>
               <span aria-hidden="true">·</span>
               <span><strong>{profile.activity.totalReviewed}</strong> analyzed</span>
             </div>
-          </div>
+          }
+        >
           <div className="dna-heatmap" role="grid" aria-label="12-week chess activity">
             {profile.activity.weeks.map((week, wIdx) => (
               <div className="dna-heatmap-col" key={wIdx}>
                 {week.map((cell) => (
-                  <button
-                    type="button"
+                  <span
+                    role="gridcell"
+                    tabIndex={0}
                     key={cell.date}
                     className={`dna-heat-cell lvl-${cell.level}${cell.isToday ? ' is-today' : ''}${cell.reviewed > 0 ? ' has-review' : ''}`}
+                    title={`${cell.label}: ${cell.played} games, ${cell.reviewed} analyzed`}
                     aria-label={`${cell.label}: ${cell.played} games, ${cell.reviewed} analyzed`}
                     onMouseEnter={() => setHoveredCell(cell)}
                     onFocus={() => setHoveredCell(cell)}
-                    onClick={() => setHoveredCell(cell)}
                   />
                 ))}
               </div>
@@ -533,24 +562,18 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                 : 'Last 12 weeks · dot = analyzed game'}
             </span>
           </div>
-        </section>
+        </BentoCard>
       </div>
 
-      {/* Panel 4: Chess DNA Report — Your five parts, weakest first (ALL IN ELO) */}
-      <section className="panel dna-report-v2" aria-label="Chess DNA report" data-testid="dna-weakest-first">
-        <header className="dna-report-head">
-          <div className="dna-report-title">
-            <span className="dna-report-mark" aria-hidden="true"><Activity size={20} /></span>
-            <div>
-              <span className="eyebrow">Chess DNA report</span>
-              <h3>Your five parts, weakest first</h3>
-            </div>
-          </div>
-          <span className="dna-report-count">
-            {profile.reviewedGames} analyzed game{profile.reviewedGames === 1 ? '' : 's'}
-            {profile.commonControl ? ` · ${profile.commonControl}` : ''}
-          </span>
-        </header>
+      {/* Panel 4: Chess DNA Report — Your five parts, weakest first (Flat RailSection) */}
+      <RailSection
+        divided
+        className="dna-report-v2"
+        testId="dna-weakest-first"
+        eyebrow="Chess DNA report"
+        title="Your five parts, weakest first"
+        meta={`${profile.reviewedGames} analyzed game${profile.reviewedGames === 1 ? '' : 's'}${profile.commonControl ? ` · ${profile.commonControl}` : ''}`}
+      >
 
         <div className="dna-rows">
           {profile.weakestFirst.map((dim) => {
@@ -570,7 +593,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                       <span className="dna-row-label">{dim.displayLabel}</span>
                       <span className="dna-row-open-hint">View report →</span>
                     </button>
-                    <span className={`dna-band ${dim.band}`}>{BAND_LABELS[dim.band] || dim.band}</span>
+                    <span className={`dna-band ${dim.band}`}>{dim.band === 'insufficient' ? 'Not enough data' : (BAND_LABELS[dim.band] || dim.band)}</span>
                     <span className="dna-row-score" data-testid={`dna-elo-${dim.id}`}>
                       {dim.elo === null ? '—' : dim.elo}
                       <small>{dim.elo === null ? 'no data' : ' Elo'}</small>
@@ -579,7 +602,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                   <div
                     className="dna-track"
                     role="img"
-                    aria-label={`${dim.displayLabel}: ${dim.elo === null ? 'insufficient evidence' : `${dim.elo} Elo`}`}
+                    aria-label={`${dim.displayLabel}: ${dim.elo === null ? 'not enough data yet' : `${dim.elo} Elo`}`}
                   >
                     <i style={{ width: `${eloBarPercent(dim.elo)}%` }} />
                   </div>
@@ -588,6 +611,34 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                     {dim.sample.games} game{dim.sample.games === 1 ? '' : 's'} · {dim.sample.moves} move{dim.sample.moves === 1 ? '' : 's'}
                     {dim.estimatedFromSmallSample ? ' · early estimate' : ` · confidence: ${dim.confidence}`}
                   </small>
+                  <div className="button-row" data-testid={`dna-actions-${dim.id}`}>
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid={`dna-practice-${dim.id}`}
+                      onClick={() => navigateToPath((DNA_PRACTICE_PATHS[dim.id] || (() => '/audit?tab=queue'))(), onNavigate)}
+                    >
+                      Train {dim.displayLabel.toLowerCase()}
+                    </button>
+                    {dim.evidence.length > 0 && (
+                      <ExplainMoreButton
+                        compact
+                        testId={`explain-more-dna-${dim.id}`}
+                        sheetTitle={`Explain your ${dim.displayLabel.toLowerCase()} report`}
+                        onNavigate={onNavigate}
+                        context={{
+                          fen: dim.evidence[0]?.fen || dim.evidence[0]?.prevFen || '',
+                          opening: `Chess DNA · ${dim.displayLabel}`,
+                          openingStats: dim.elo === null ? 'Not enough rated moves yet.' : `${dim.elo} Elo from ${dim.sample.games} games and ${dim.sample.moves} moves.`,
+                          threat: dim.detail,
+                          title: `Chess DNA · ${dim.displayLabel}`,
+                          playedMove: dim.evidence[0]?.san || '',
+                          bestMove: dim.evidence[0]?.bestMoveSan || dim.evidence[0]?.bestMove || '',
+                          stockfishPv: dim.evidence[0]?.bestMoveSan || dim.evidence[0]?.bestMove || ''
+                        }}
+                      />
+                    )}
+                  </div>
                   {dim.evidence.length > 0 && (
                     <details className="dna-evidence">
                       <summary>Key moves ({dim.evidence.length})</summary>
@@ -616,17 +667,19 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
         </div>
         <p className="dna-caption">
           {hasBaseline
-            ? `Each Chess DNA part is expressed as an estimated Elo anchored to your rating baseline (${profile.baselineElo} Elo). Trend badges compare your newest games against earlier ones in Elo points.`
-            : 'Import or play games to compute your Elo baseline and per-part performance breakdown.'}
+            ? `Estimated from your games, anchored to ${profile.baselineElo} Elo.`
+            : 'Review games to build your Elo baseline.'}
         </p>
-      </section>
+      </RailSection>
 
-      {/* Panel 5: Tactics collection */}
-      <section className="panel dna-tactics-card" aria-label="Tactics collection" data-testid="dna-tactics-collection">
-        <div className="dna-panel-head">
-          <h3>Tactics collection</h3>
-          <span className="dna-panel-sub">Pulled automatically from your analyzed games</span>
-        </div>
+      {/* Panel 5: Tactics collection (Flat RailSection so thumbnail boards never sit inside a card) */}
+      <RailSection
+        divided
+        className="dna-tactics-card"
+        testId="dna-tactics-collection"
+        title="Tactics collection"
+        meta="From analyzed games"
+      >
         <div className="dna-tactics-layout">
           <div className="dna-tactics-tabs" role="tablist" aria-label="Tactics categories">
             {TACTICS_TABS.map((tab) => {
@@ -648,8 +701,14 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
               );
             })}
           </div>
-          <div className="dna-tactics-grid">
-            {activeTactics.length > 0 ? activeTactics.slice(0, 4).map((entry) => (
+          <div
+            className={`dna-tactics-grid${overviewTactics.length === 1 ? ' is-single' : ''}`}
+            style={{
+              '--dna-cols': balancedGridColumns(overviewTactics.length, 4),
+              '--dna-cols-sm': balancedGridColumns(overviewTactics.length, 2)
+            }}
+          >
+            {overviewTactics.length > 0 ? overviewTactics.map((entry) => (
               <button
                 type="button"
                 key={entry.id}
@@ -671,19 +730,21 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                   </div>
                 </button>
               )) : (
-                <div className="dna-tactics-empty">
-                  <p>No {tacticTab} moments found in your analyzed games yet.</p>
-                  {onNavigate && (
-                    <button type="button" className="secondary compact" onClick={() => onNavigate('review')}>
+                <EmptyState
+                  icon={<Puzzle size={20} aria-hidden="true" />}
+                  title={`No ${tacticTab} moments yet`}
+                  description={`No ${tacticTab} moments in your games yet.`}
+                  action={onNavigate ? (
+                    <button type="button" className="primary compact" onClick={() => onNavigate('review')}>
                       Review a game
                     </button>
-                  )}
-                </div>
+                  ) : null}
+                />
               )}
             </div>
           </div>
-        </section>
+      </RailSection>
       </>}
-    </div>
+    </HubPageLayout>
   );
 }

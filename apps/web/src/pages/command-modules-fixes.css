@@ -1,0 +1,122 @@
+/* Phase 2 layout fixes for command-module routes (gm-games, pacing, eval-drill,
+   openings play). Imported after command-modules.css so these rules win. */
+
+/* ── /gm-games ─────────────────────────────────────────────────────────── */
+.occ .gm-game-list {
+  max-height: none;
+}
+
+.occ .gm-list-items {
+  min-height: 0;
+}
+
+.occ .gm-score-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 768px) {
+  .occ .gm-stage {
+    align-items: stretch;
+  }
+
+  .occ .gm-stage > .occ-board-workspace-secondary {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .occ .gm-stage .gm-game-list {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .occ .gm-stage .gm-game-list .gm-list-items {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: visible !important;
+  }
+
+  .occ .gm-stage .gm-game-list .gm-list-items .gm-game-item {
+    flex: none !important;
+    width: 100% !important;
+  }
+}
+
+/* ── /pacing ───────────────────────────────────────────────────────────── */
+.occ .occ-pacing-page .occ-two-col-grid {
+  align-items: start;
+}
+
+.occ .occ-pacing-page .occ-dist-strip {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.occ .occ-pacing-page .occ-dist-strip > :nth-child(-n + 3) {
+  grid-column: span 2;
+}
+
+.occ .occ-pacing-page .occ-dist-strip > :nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+@media (max-width: 640px) {
+  .occ .occ-pacing-page .occ-dist-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ .occ-pacing-page .occ-dist-strip > :nth-child(-n + 3),
+  .occ .occ-pacing-page .occ-dist-strip > :nth-child(n + 4) {
+    grid-column: auto;
+  }
+
+  .occ .occ-pacing-page .occ-dist-strip > :nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
+.occ .occ-pacing-page .occ-tank-row > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ .occ-pacing-page .occ-tank-row > div:first-child small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.occ .occ-pacing-page .occ-tank-row > div:last-child {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── /eval-drill ───────────────────────────────────────────────────────── */
+@media (min-width: 1300px) {
+  .occ .occ-eval-big-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .occ .occ-eval-big-grid > :nth-child(-n + 4) {
+    grid-column: span 3;
+  }
+
+  .occ .occ-eval-big-grid > :nth-child(n + 5) {
+    grid-column: span 4;
+  }
+}
+
+@media (max-width: 1299px) {
+  .occ .occ-eval-big-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ .occ-eval-big-grid > :nth-child(7) {
+    grid-column: 1 / -1;
+  }
+}
+

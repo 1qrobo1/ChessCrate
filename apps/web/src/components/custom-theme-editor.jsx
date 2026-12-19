@@ -193,7 +193,7 @@ export function CustomThemeEditor({ onThemeUpdated }) {
       <div className="custom-theme-head">
         <div className="custom-theme-head-copy">
           <span className="dash-eyebrow">Custom Theme Studio</span>
-          <h3>Customize every surface, background, and board detail</h3>
+          <h3>Customize backgrounds, cards, and boards</h3>
         </div>
         <div className="custom-theme-head-actions">
           <select

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { COACH_FEEDBACK_DATASET, detectMoveMotifs, generateCoachFeedback } from './coach-feedback.js';
+import { COACH_FEEDBACK_DATASET, answerLocalChessConcept, detectMoveMotifs, generateCoachFeedback } from './coach-feedback.js';
 
 function recordFromMove(fen, san, extra = {}) {
   const chess = new Chess(fen);
@@ -307,4 +307,15 @@ test('detects missed skewer and allowed pin on mistakes/blunders', () => {
   assert.equal(apFb.motif, 'allowed-pin');
   assert.equal(apFb.badge, 'Allows pin');
   assert.match(apFb.headline, /Bg4/);
+});
+
+test('built-in local coach answers chess concepts instead of returning profile status', () => {
+  const fork = answerLocalChessConcept('What is a fork?');
+  assert.match(fork, /fork/i);
+  assert.match(fork, /two or more enemy pieces/i);
+  assert.match(answerLocalChessConcept('Explain a pin'), /pin/i);
+  assert.match(answerLocalChessConcept('How does castling work?'), /king moves two squares/i);
+  assert.match(answerLocalChessConcept('What is en passant?'), /special pawn capture/i);
+  assert.equal(answerLocalChessConcept('What was my biggest mistake?'), '');
+  assert.equal(answerLocalChessConcept('How did my opening go?'), '');
 });

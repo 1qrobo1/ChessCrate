@@ -69,7 +69,7 @@ function buildMoveComment(record, index, records, reviewHeaders = {}) {
 }
 
 function buildGameSummaryComment(review) {
-  const parts = ['Analyzed by OpenChessCoach'];
+  const parts = ['Analyzed by ChessCrate'];
   const wAcc = Number(review?.summaries?.w?.accuracy);
   const bAcc = Number(review?.summaries?.b?.accuracy);
   if (Number.isFinite(wAcc) || Number.isFinite(bAcc)) {
@@ -90,7 +90,7 @@ export function buildAnnotatedCoachPgn(review, options = {}) {
     throw new TypeError('A reviewed game with at least one move is required to export PGN.');
   }
   const headers = review.headers && typeof review.headers === 'object' ? review.headers : {};
-  const headerExtras = { Annotator: 'OpenChessCoach' };
+  const headerExtras = { Annotator: 'ChessCrate' };
   const wAcc = Number(review?.summaries?.w?.accuracy);
   const bAcc = Number(review?.summaries?.b?.accuracy);
   if (Number.isFinite(wAcc)) headerExtras.WhiteAccuracy = wAcc.toFixed(1);
@@ -117,7 +117,7 @@ export function suggestedPgnFilename(review) {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 96);
-  return `${safe || 'openchesscoach-review'}.pgn`;
+  return `${safe || 'chesscrate-review'}.pgn`;
 }
 
 /**

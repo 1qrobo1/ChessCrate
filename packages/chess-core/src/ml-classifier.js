@@ -667,13 +667,23 @@ function classifyGameHybrid(records, helpers, {
     const after = afterArr[i] || {};
     const isWhite = rec.color === 'w';
     const sign = isWhite ? 1 : -1;
-    const playerElo = Number(rec.playerElo) || (isWhite ? (Number(whiteElo) || 1200) : (Number(blackElo) || 1200));
+    const rawPlayerElo = rec.playerElo ?? (isWhite ? whiteElo : blackElo);
+    const v2PlayerElo = Number.isFinite(Number(rawPlayerElo)) && Number(rawPlayerElo) > 0 ? Number(rawPlayerElo) : null;
+    const playerElo = v2PlayerElo ?? 1200;
     const oppElo = isWhite ? (Number(blackElo) || 1200) : (Number(whiteElo) || 1200);
     const maxElo = Math.max(playerElo, oppElo, maxGameElo);
     const kMaxPly = maxElo === maxGameElo ? kMax : chesscomExpectedPointsK(maxElo);
     const kPl = chesscomExpectedPointsK(playerElo);
 
-    const v2 = helpers.classifyMoveWithProfile(rec, i, enriched, before, after, 'chesscom', { playerElo });
+    const existingV2 = rec.classification;
+    const canReuseV2 = Boolean(
+      existingV2
+      && existingV2.profile === 'chesscom'
+      && (existingV2.ratingPolicy?.playerElo ?? null) === (v2PlayerElo === null ? null : Math.round(v2PlayerElo))
+    );
+    const v2 = canReuseV2
+      ? existingV2
+      : helpers.classifyMoveWithProfile(rec, i, enriched, before, after, 'chesscom', { playerElo: v2PlayerElo });
     rec.classification = v2;
 
     let legalMoves = 20;

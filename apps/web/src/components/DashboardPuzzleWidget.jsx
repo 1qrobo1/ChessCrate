@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ArrowRight, Check, Lightbulb, RotateCcw, SkipForward } from 'lucide-react';
 import { Board } from './Board.jsx';
-import { readWoodpeckerPool } from '../state/library.js';
+import { isDatabaseBackedPoolItem, readWoodpeckerPool } from '../state/library.js';
 import { solutionLineForPuzzle } from '../state/training.js';
-import { STARTER_WOODPECKER_SET } from '../data/training-presets.js';
 import {
   describePuzzleCorrectStep,
   describePuzzleOpeningCue,
@@ -18,8 +17,11 @@ function moveToUci(move) {
 }
 
 function normalizePool(pool) {
-  const source = Array.isArray(pool) && pool.length > 0 ? pool : STARTER_WOODPECKER_SET;
-  return source.filter((item) => item && item.prevFen && (item.answerUci || (Array.isArray(item.solution) && item.solution.length > 0)));
+  if (!Array.isArray(pool) || pool.length === 0) return [];
+  return pool.filter((item) => (
+    isDatabaseBackedPoolItem(item)
+    && (item.answerUci || (Array.isArray(item.solution) && item.solution.length > 0))
+  ));
 }
 
 export function DashboardPuzzleWidget({ progress, onAttempt, onOpenPuzzles }) {
@@ -196,7 +198,7 @@ export function DashboardPuzzleWidget({ progress, onAttempt, onOpenPuzzles }) {
       <section className="dash-card dash-puzzle-interactive" aria-labelledby="dash-puzzle-title" data-testid="dash-puzzle-widget">
         <span className="dash-eyebrow">Daily Tactic</span>
         <h2 id="dash-puzzle-title">Open Puzzles to load tactics.</h2>
-        <p className="dash-muted">Your local offline bank unlocks right away once loaded.</p>
+        <p className="dash-muted">Load puzzles from the Lichess database to start a daily tactic.</p>
         <div className="dash-puzzle-controls">
           <button type="button" className="primary dash-puzzle-cta" onClick={onOpenPuzzles}>
             Open Puzzles <ArrowRight size={14} aria-hidden="true" />

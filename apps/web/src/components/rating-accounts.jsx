@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, RefreshCw, Trash2, UserRound } from 'lucide-react';
 import {
   RATING_ACCOUNT_TAGS, RATING_PROVIDERS, RATING_TIME_CONTROLS, accountTagLabel, labelError,
   timeControlLabel, usernameError
 } from '../state/rating.js';
 import { SettingsGroup, SettingsRow, SettingsToggle } from './settings-controls.jsx';
+import { EmptyState } from './ui/Primitives.jsx';
+import { PlatformIcon } from './ui/PlatformIcon.jsx';
 
 function StatusPill({ row }) {
   return (
@@ -143,14 +145,16 @@ export function RatingAccountsSettings({ accountSync }) {
           )}
         </form>
 
-        {error && <p className="occ-set-status-banner is-error" role="alert" style={{ margin: '10px 14px' }}>{error}</p>}
+        {error && <p className="occ-set-status-banner is-error occ-account-error-banner" role="alert">{error}</p>}
 
         {rows.length ? (
           rows.map((row) => (
             <article className={`occ-account-item ${row.provider}`} key={row.id} data-testid={`rating-account-${row.id}`}>
               <div className="occ-account-item-head">
                 <div className="occ-account-item-id">
-                  <span className={`account-mark ${row.provider}`} aria-hidden="true">{row.providerLabel.slice(0, 1)}</span>
+                  <span className={`account-mark ${row.provider}`} aria-hidden="true">
+                    <PlatformIcon platform={row.provider} size={18} decorative />
+                  </span>
                   <div className="occ-account-item-meta">
                     <strong>
                       {row.label}
@@ -187,7 +191,7 @@ export function RatingAccountsSettings({ accountSync }) {
                   {RATING_ACCOUNT_TAGS.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
                 </select>
               </div>
-              {labelErrors[row.id] && <p className="occ-set-status-banner is-error" role="alert" style={{ margin: '0 16px 10px' }}>{labelErrors[row.id]}</p>}
+              {labelErrors[row.id] && <p className="occ-set-status-banner is-error occ-account-label-error" role="alert">{labelErrors[row.id]}</p>}
 
               <div className="occ-account-item-toggles">
                 <SettingsToggle
@@ -224,7 +228,11 @@ export function RatingAccountsSettings({ accountSync }) {
             </article>
           ))
         ) : (
-          <p className="occ-set-empty">No accounts connected yet. Add a public Chess.com or Lichess username above.</p>
+          <EmptyState
+            icon={UserRound}
+            title="No accounts connected yet"
+            description="Add a public Chess.com or Lichess username above."
+          />
         )}
       </SettingsGroup>
       <p className="occ-set-footnote">Read-only public usernames stored locally in this browser. No passwords or cookies used.</p>

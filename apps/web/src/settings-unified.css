@@ -13,18 +13,29 @@
   padding: 20px 20px 108px;
 }
 
+/* FocusedColumnLayout sets a single-column grid with higher specificity.
+   Settings keeps its section nav in a separate column so the nav can never
+   sit on top of the panel content while the page scrolls. Below 901px the
+   mobile block below takes over, matching the existing settings breakpoint. */
+@media (min-width: 901px) {
+  .occ.app-shell .page.occ-layout.settings-shell {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+}
+
 .occ .settings-subnav {
   position: sticky;
-  top: 76px;
+  top: calc(var(--occ-bar-height, 0px) + 20px);
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  border-radius: var(--occ-radius-tile, 14px);
+  border-radius: var(--occ-radius-tile, 12px);
   background-color: var(--occ-tile, #14171c);
   background-image: var(--occ-card-bg-image, none);
   border: var(--occ-card-border, 1px solid var(--occ-line));
-  box-shadow: var(--occ-card-shadow, none);
+  box-shadow: var(--occ-card-shadow, 0 1px 2px rgba(0, 0, 0, 0.14));
 }
 
 .occ .settings-subnav-item {
@@ -1072,11 +1083,12 @@
 }
 
 /* ==========================================================================
-   Responsive Mobile Breakpoint (<= 860px)
+   Responsive Mobile Breakpoint (<= 900px)
    Same cards, same switches, same visual language — zero horizontal overflow.
    ========================================================================== */
-@media (max-width: 860px) {
-  .occ .settings-shell {
+@media (max-width: 900px) {
+  .occ .settings-shell,
+  .occ.app-shell .page.occ-layout.settings-shell {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     padding: 12px 14px 88px;
@@ -1094,10 +1106,19 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    scroll-padding-inline: 18px;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
   }
 
   .occ .settings-subnav::-webkit-scrollbar {
     display: none;
+  }
+
+  .occ .settings-subnav-item {
+    scroll-snap-align: center;
   }
 
   .occ .settings-subnav-item {
@@ -1107,6 +1128,9 @@
     padding: 8px 14px;
     white-space: nowrap;
     font-size: 13px;
+  }
+  .occ .settings-subnav-item.is-active {
+    scroll-snap-align: center;
   }
 
   .occ .occ-set-group-head {
@@ -1278,6 +1302,235 @@
   .occ .occ-piece-import-feedback {
     padding: 0 14px 12px;
   }
+
+  .occ .settings-shell .settings-subnav-item,
+  .occ .settings-shell .occ-icon-btn,
+  .occ .settings-shell .occ-seg button,
+  .occ .settings-shell .occ-toggle-chip,
+  .occ .settings-shell .occ-stepper-btn,
+  .occ .settings-shell .occ-board-preset-btn,
+  .occ .settings-shell .occ-piece-set-btn,
+  .occ .settings-shell button.compact,
+  .occ .settings-shell .occ-set-select,
+  .occ .settings-shell .occ-set-input,
+  .occ .settings-shell .occ-switch-wrap {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .occ .settings-shell .occ-icon-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .occ .settings-shell .occ-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .occ .settings-shell .occ-pin-row {
+    gap: 6px;
+  }
+
+  .occ .settings-shell .occ-pin-actions {
+    gap: 4px;
+  }
+}
+
+/* The two-column settings shell is narrow between 901px and 950px. Keep the
+   embedded appearance grid in one column and let the theme filter wrap so its
+   buttons do not clip. */
+@media (max-width: 950px) {
+  .occ .style-studio.is-embedded .style-studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .occ .occ-set-group-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
+/* Phase 2 layout fixes: appearance theme grid, board preview, data metrics */
+@media (min-width: 951px) {
+  .occ .style-studio.is-embedded .style-studio-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .occ .occ-set-card:has(.occ-board-prefs-preview-row) {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .occ .occ-board-prefs-preview-row {
+    align-items: start;
+  }
+
+  .occ .occ-board-prefs-stage {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+
+  .occ [data-testid="storage-telemetry-metrics"].occ-metric-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .occ [data-testid="storage-telemetry-metrics"].occ-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ [data-testid="storage-telemetry-metrics"].occ-metric-grid > :nth-child(7) {
+    grid-column: 1 / -1;
+  }
+}
+
+.occ .occ-token-row {
+  width: 100%;
+}
+
+.occ .occ-token-input {
+  flex: 1 1 200px;
+}
+
+.occ .occ-folder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.occ .occ-folder-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+  width: 100%;
+}
+
+.occ .occ-nav-folder-block {
+  border-bottom: 1px solid var(--occ-line, rgba(255, 255, 255, 0.07));
+}
+
+.occ .occ-nav-folder-block:last-child {
+  border-bottom: none;
+}
+
+.occ .occ-nav-folder-row {
+  border-bottom: none;
+}
+
+.occ .occ-nav-folder-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: none;
+  border-radius: var(--occ-radius-sm, 8px);
+  background: transparent;
+  color: var(--occ-text, #f8fafc);
+  text-align: left;
+  cursor: pointer;
+}
+
+.occ .occ-nav-folder-toggle:hover {
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.occ .occ-nav-folder-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.occ .occ-nav-folder-contents {
+  padding: 10px 14px 14px 40px;
+  background: rgba(128, 128, 128, 0.04);
+  border-top: 1px solid var(--occ-line, rgba(255, 255, 255, 0.06));
+}
+
+.occ .occ-folder-name-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.occ .occ-folder-items-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--occ-line, rgba(255, 255, 255, 0.07));
+  border-radius: var(--occ-radius-sm, 8px);
+  overflow: hidden;
+}
+
+.occ .occ-folder-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--occ-line, rgba(255, 255, 255, 0.06));
+}
+
+.occ .occ-folder-item-row:last-child {
+  border-bottom: none;
+}
+
+.occ .occ-folder-empty-hint {
+  display: block;
+  padding: 10px 12px;
+}
+
+.occ .occ-folder-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.occ .occ-folder-add-btn {
+  color: var(--occ-accent, #7c9cff);
+}
+
+.occ .occ-palette-row.is-added {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.occ .occ-picker-added-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--occ-muted, #94a3b8);
+}
+
+.occ .occ-picker-add-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--occ-accent, #7c9cff);
+}
+
+.occ .occ-account-error-banner {
+  margin: 10px 14px;
+}
+
+.occ .occ-account-label-error {
+  margin: 0 16px 10px;
 }
 
 @media (prefers-reduced-motion: reduce) {

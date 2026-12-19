@@ -1,0 +1,200 @@
+/* ============================================================================
+   OpenChessCoach — Canonical Design Token Contract (Single Source of Truth)
+   Imported FIRST in apps/web/src/main.jsx before all other stylesheets.
+   Theme presets in ui-styles.css override only semantic theme tokens inside
+   their scoped [data-ui-style="..."] selectors.
+   ============================================================================ */
+
+:root {
+  color-scheme: dark;
+
+  /* ── Typography ─────────────────────────────────────────────────────────── */
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, "Cascadia Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-body: 14px;
+  --text-md: 16px;
+  --text-title: 20px;
+  --text-xl: 24px;
+
+  /* ── Spacing Scale (8px base, 4px half-step) ────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* ── Canonical shadcn Semantic Color Tokens (Obsidian Default) ──────────── */
+  --background: #090A0B;
+  --foreground: #FFFFFF;
+  --card: #111214;
+  --card-foreground: #FFFFFF;
+  --popover: #111214;
+  --popover-foreground: #FFFFFF;
+  --primary: #7EE3B0;
+  --primary-foreground: #090A0B;
+  --secondary: #17181B;
+  --secondary-foreground: #FFFFFF;
+  --muted: #17181B;
+  --muted-foreground: #A1A1AA;
+  --accent: #17181B;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FF7570;
+  --destructive-foreground: #090A0B;
+  --border: #272A2F;
+  --input: #363A42;
+  --ring: #7EE3B0;
+
+  /* ── Canonical shadcn Radius Scale ──────────────────────────────────────── */
+  --radius: 12px;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-board: 10px;
+  --radius-pill: 9999px;
+
+  /* ── --occ-* Compatibility Aliases (point at canonical shadcn vars) ─────── */
+  --occ-bg: var(--background);
+  --occ-surface: var(--card);
+  --occ-surface-2: var(--secondary);
+  --occ-line: var(--border);
+  --occ-line-strong: var(--input);
+  --occ-text: var(--foreground);
+  --occ-muted: var(--muted-foreground);
+  --occ-accent: var(--primary);
+  --occ-accent-ink: var(--primary-foreground);
+  --occ-danger: var(--destructive);
+  --occ-highlight: #F285B5;
+
+  /* ── Canonical Layout & Page Shell Tokens ───────────────────────────────── */
+  --occ-page-max: 1280px;
+  --occ-page-max-wide: 1380px;
+  --occ-page-pad-x: clamp(16px, 2.2vw, 28px);
+  --occ-page-pad-y: clamp(16px, 2vw, 24px);
+  --occ-section-gap: 20px;
+  --occ-rail-width: clamp(320px, 34vw, 420px);
+  --occ-mobile-nav-clearance: 84px;
+  --occ-bar-height: 80px;
+
+  /* ── Canonical Unified Chessboard Geometry ──────────────────────────────── */
+  /* Fits 100% above the 900px desktop fold on every board route */
+  --occ-board-size-desktop: min(540px, calc(100dvh - 216px));
+  --occ-board-size-mobile: min(100%, calc(100vw - 24px));
+
+  /* ── Canonical Radii (aliases derived from the shadcn radius scale) ─────── */
+  --occ-radius-board: 10px;
+  --occ-radius-sheet: 24px;
+  --occ-radius-card: var(--radius-lg);
+  --occ-radius-control: var(--radius-md);
+  --occ-radius-chip: var(--radius-pill);
+  --occ-radius-sm: 6px;
+  --occ-radius-xs: 4px;
+
+  /* ── Canonical Interactive Control Heights ──────────────────────────────── */
+  --occ-control-h: 36px;
+  --occ-control-h-mobile: 44px;
+
+  /* ── Motion Curves ──────────────────────────────────────────────────────── */
+  --occ-ease-out: cubic-bezier(.23, 1, .32, 1);
+  --occ-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --occ-ease-spring: cubic-bezier(0.22, 1.4, 0.36, 1);
+  --occ-spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── Backwards-Compatible Semantic Aliases (derived from canonical tokens) ─ */
+  --occ-bg-deep: var(--occ-bg);
+  --occ-tile: var(--occ-surface);
+  --occ-tile-2: var(--occ-surface-2);
+  --occ-text-soft: #E4E4E7;
+  --occ-dim: #8E929B;
+  --occ-mint: var(--occ-accent);
+  --occ-mint-ink: var(--occ-accent-ink);
+  --occ-mint-tint: rgba(126, 227, 176, 0.14);
+  --occ-coral: var(--occ-danger);
+  --occ-magenta: var(--occ-highlight);
+  --occ-secondary-accent: var(--occ-highlight);
+  --occ-warn: #F4CA64;
+  --occ-error: var(--occ-danger);
+  --occ-steel: #7FBBB3;
+  --occ-maia: var(--occ-highlight);
+  --occ-stockfish: var(--occ-accent);
+  --occ-radius-tile: var(--occ-radius-card);
+  --occ-radius-pill: var(--occ-radius-chip);
+  --occ-board-radius: var(--occ-radius-board);
+  --occ-desktop-board-size: var(--occ-board-size-desktop);
+  --occ-mobile-board-size: var(--occ-board-size-mobile);
+  --occ-border-width: 1px;
+  --occ-card-border: 1px solid var(--occ-line);
+  --occ-control-border: 1px solid var(--occ-line-strong);
+  --occ-card-shadow: none;
+  --occ-control-shadow: none;
+  --occ-card-bg-image: none;
+  --occ-canvas-bg-image: none;
+  --occ-primary-bg: var(--occ-accent);
+  --occ-primary-color: var(--occ-accent-ink);
+  --occ-primary-border: 1px solid transparent;
+  --occ-primary-shadow: none;
+  --occ-secondary-bg: var(--occ-surface-2);
+  --occ-secondary-color: var(--occ-text);
+  --occ-secondary-border: 1px solid var(--occ-line-strong);
+  --occ-secondary-shadow: none;
+  --occ-eyebrow-color: var(--occ-dim);
+  --occ-heading-shadow: none;
+  --occ-content-max: 1280px;
+  --occ-page-gutter: clamp(22px, 4vw, 52px);
+
+  /* ── Legacy Variable Bridges ────────────────────────────────────────────── */
+  --bg-inset: var(--occ-bg);
+  --bg-deep: var(--occ-bg);
+  --bg-app: var(--occ-bg);
+  --bg-panel: var(--occ-surface);
+  --bg-panel-2: var(--occ-surface);
+  --bg-raise: var(--occ-surface-2);
+  --bg-well: var(--occ-bg);
+  --bg-avatar: var(--occ-text);
+  --stroke: var(--occ-line);
+  --stroke-strong: var(--occ-line-strong);
+  --stroke-soft: rgba(255, 255, 255, 0.06);
+  --text-hi: var(--occ-text);
+  --text: var(--occ-text);
+  --text-soft: var(--occ-text-soft);
+  --text-muted: var(--occ-muted);
+  --text-dim: var(--occ-dim);
+  --accent-hi: #96EBC0;
+  --accent-deep: #52C98F;
+  --accent-tint: var(--occ-mint-tint);
+  --radius-xl: var(--occ-radius-card);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --status-ok: var(--occ-accent);
+  --clr-danger: var(--occ-danger);
+  --clr-danger-text: var(--occ-danger);
+
+  /* ── Move-Quality Classification Palette (WCAG AA+ glyph inks) ──────────── */
+  --clr-brilliant: #26C2A3;
+  --clr-brilliant-ink: #000000;
+  --clr-great: #5C8BB0;
+  --clr-great-ink: #000000;
+  --clr-only-move: #5B9BD5;
+  --clr-only-move-ink: #000000;
+  --clr-best: #81B64C;
+  --clr-best-ink: #000000;
+  --clr-excellent: #96BC4B;
+  --clr-excellent-ink: #000000;
+  --clr-good: #96AF8B;
+  --clr-good-ink: #000000;
+  --clr-book: #A88865;
+  --clr-book-ink: #000000;
+  --clr-inaccuracy: #F7C631;
+  --clr-inaccuracy-ink: #000000;
+  --clr-mistake: #E6912C;
+  --clr-mistake-ink: #000000;
+  --clr-miss: #FF7769;
+  --clr-miss-ink: #000000;
+  --clr-blunder: #CA3431;
+  --clr-blunder-ink: #FFFFFF;
+}

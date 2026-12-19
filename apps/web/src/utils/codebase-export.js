@@ -6,7 +6,7 @@ export function formatByteSize(bytes) {
   return `${(num / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function parseArchiveFilename(contentDisposition, fallback = 'openchesscoach-codebase.zip') {
+export function parseArchiveFilename(contentDisposition, fallback = 'chesscrate-codebase.zip') {
   const raw = String(contentDisposition || '');
   const match = raw.match(/filename="?([^";\r\n]+)"?/i);
   if (!match?.[1]) return fallback;

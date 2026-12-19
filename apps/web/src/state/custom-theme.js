@@ -112,8 +112,12 @@ function relativeLuminance([r, g, b]) {
 }
 
 export function contrastInkForHex(hex) {
+  const darkInk = '#090A0B';
   const lum = relativeLuminance(hexToRgb(hex));
-  return lum > 0.34 ? '#090A0B' : '#FFFFFF';
+  const darkLum = relativeLuminance(hexToRgb(darkInk));
+  const lightContrast = (1 + 0.05) / (lum + 0.05);
+  const darkContrast = (lum + 0.05) / (darkLum + 0.05);
+  return darkContrast >= lightContrast ? darkInk : '#FFFFFF';
 }
 
 export function sanitizeBackgroundImageUrl(raw) {
@@ -256,7 +260,36 @@ export function buildCustomThemeCssVars(rawTheme) {
   const scrimAlpha = (t.backgroundOverlay / 100).toFixed(2);
   const customBgScrim = `rgba(${bgRgb}, ${scrimAlpha})`;
 
+  const destructive = t.tone === 'light' ? '#C81E1E' : '#F87171';
+
   return {
+    // Canonical shadcn semantic variables
+    '--background': t.bg,
+    '--foreground': t.text,
+    '--card': t.surface,
+    '--card-foreground': t.text,
+    '--popover': t.surface,
+    '--popover-foreground': t.text,
+    '--primary': t.accent,
+    '--primary-foreground': accentInk,
+    '--secondary': t.surfaceRaised,
+    '--secondary-foreground': t.text,
+    '--muted': t.surfaceRaised,
+    '--muted-foreground': t.muted,
+    '--accent': t.surfaceRaised,
+    '--accent-foreground': t.text,
+    '--destructive': destructive,
+    '--destructive-foreground': t.tone === 'light' ? '#FFFFFF' : '#090A0B',
+    '--border': t.border,
+    '--input': lineStrong,
+    '--ring': t.accent,
+    '--radius': `${rTile}px`,
+    '--radius-sm': `${rSm}px`,
+    '--radius-md': `${rControl}px`,
+    '--radius-lg': `${rTile}px`,
+    '--radius-board': '10px',
+    '--radius-pill': '9999px',
+    // --occ-* compatibility aliases
     '--occ-bg': t.bg,
     '--occ-bg-deep': t.tone === 'light'
       ? `color-mix(in srgb, ${t.bg} 92%, #000000)`
@@ -273,7 +306,7 @@ export function buildCustomThemeCssVars(rawTheme) {
     '--occ-mint-ink': accentInk,
     '--occ-mint-tint': `rgba(${accentRgb}, 0.16)`,
     '--occ-eyebrow-color': t.accent,
-    '--occ-error': t.tone === 'light' ? '#C81E1E' : '#F87171',
+    '--occ-error': destructive,
     '--occ-radius-tile': `${rTile}px`,
     '--occ-radius-control': `${rControl}px`,
     '--occ-radius-sm': `${rSm}px`,

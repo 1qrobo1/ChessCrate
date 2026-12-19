@@ -1,0 +1,357 @@
+{
+  "created": "2026-12-14",
+  "note": "Frozen 50-game holdout split locked before engine evaluation or parameter fitting. Do not tune on these games.",
+  "count": 50,
+  "games": [
+    {
+      "id": "185940914106",
+      "url": "https://www.chess.com/game/live/185940914106",
+      "stratum": "low",
+      "avgRating": 691,
+      "time_class": "rapid"
+    },
+    {
+      "id": "186045298230",
+      "url": "https://www.chess.com/game/live/186045298230",
+      "stratum": "low",
+      "avgRating": 982,
+      "time_class": "bullet"
+    },
+    {
+      "id": "186111396602",
+      "url": "https://www.chess.com/game/live/186111396602",
+      "stratum": "low",
+      "avgRating": 1179,
+      "time_class": "rapid"
+    },
+    {
+      "id": "186226344408",
+      "url": "https://www.chess.com/game/live/186226344408",
+      "stratum": "low",
+      "avgRating": 825,
+      "time_class": "rapid"
+    },
+    {
+      "id": "186474759830",
+      "url": "https://www.chess.com/game/live/186474759830",
+      "stratum": "low",
+      "avgRating": 455,
+      "time_class": "rapid"
+    },
+    {
+      "id": "187077794648",
+      "url": "https://www.chess.com/game/live/187077794648",
+      "stratum": "low",
+      "avgRating": 1179,
+      "time_class": "rapid"
+    },
+    {
+      "id": "187272340096",
+      "url": "https://www.chess.com/game/live/187272340096",
+      "stratum": "low",
+      "avgRating": 926,
+      "time_class": "rapid"
+    },
+    {
+      "id": "187450741656",
+      "url": "https://www.chess.com/game/live/187450741656",
+      "stratum": "low",
+      "avgRating": 838,
+      "time_class": "rapid"
+    },
+    {
+      "id": "187685751406",
+      "url": "https://www.chess.com/game/live/187685751406",
+      "stratum": "low",
+      "avgRating": 876,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188253340094",
+      "url": "https://www.chess.com/game/live/188253340094",
+      "stratum": "low",
+      "avgRating": 1166,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188576537454",
+      "url": "https://www.chess.com/game/live/188576537454",
+      "stratum": "low",
+      "avgRating": 833,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188711029954",
+      "url": "https://www.chess.com/game/live/188711029954",
+      "stratum": "low",
+      "avgRating": 913,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188997796334",
+      "url": "https://www.chess.com/game/live/188997796334",
+      "stratum": "low",
+      "avgRating": 1023,
+      "time_class": "rapid"
+    },
+    {
+      "id": "189091837556",
+      "url": "https://www.chess.com/game/live/189091837556",
+      "stratum": "low",
+      "avgRating": 885,
+      "time_class": "rapid"
+    },
+    {
+      "id": "189339945296",
+      "url": "https://www.chess.com/game/live/189339945296",
+      "stratum": "low",
+      "avgRating": 701,
+      "time_class": "blitz"
+    },
+    {
+      "id": "189357250550",
+      "url": "https://www.chess.com/game/live/189357250550",
+      "stratum": "low",
+      "avgRating": 887,
+      "time_class": "rapid"
+    },
+    {
+      "id": "189426267168",
+      "url": "https://www.chess.com/game/live/189426267168",
+      "stratum": "low",
+      "avgRating": 897,
+      "time_class": "rapid"
+    },
+    {
+      "id": "105758430121",
+      "url": "https://www.chess.com/game/live/105758430121",
+      "stratum": "mid",
+      "avgRating": 1229,
+      "time_class": "blitz"
+    },
+    {
+      "id": "106078309681",
+      "url": "https://www.chess.com/game/live/106078309681",
+      "stratum": "mid",
+      "avgRating": 1219,
+      "time_class": "blitz"
+    },
+    {
+      "id": "174015959928",
+      "url": "https://www.chess.com/game/live/174015959928",
+      "stratum": "mid",
+      "avgRating": 1840,
+      "time_class": "blitz"
+    },
+    {
+      "id": "184077503360",
+      "url": "https://www.chess.com/game/live/184077503360",
+      "stratum": "mid",
+      "avgRating": 1302,
+      "time_class": "blitz"
+    },
+    {
+      "id": "185612317414",
+      "url": "https://www.chess.com/game/live/185612317414",
+      "stratum": "mid",
+      "avgRating": 1964,
+      "time_class": "blitz"
+    },
+    {
+      "id": "185847627626",
+      "url": "https://www.chess.com/game/live/185847627626",
+      "stratum": "mid",
+      "avgRating": 1657,
+      "time_class": "bullet"
+    },
+    {
+      "id": "186601660386",
+      "url": "https://www.chess.com/game/live/186601660386",
+      "stratum": "mid",
+      "avgRating": 1225,
+      "time_class": "rapid"
+    },
+    {
+      "id": "187071754568",
+      "url": "https://www.chess.com/game/live/187071754568",
+      "stratum": "mid",
+      "avgRating": 1562,
+      "time_class": "blitz"
+    },
+    {
+      "id": "187368488872",
+      "url": "https://www.chess.com/game/live/187368488872",
+      "stratum": "mid",
+      "avgRating": 1773,
+      "time_class": "bullet"
+    },
+    {
+      "id": "187656066124",
+      "url": "https://www.chess.com/game/live/187656066124",
+      "stratum": "mid",
+      "avgRating": 1819,
+      "time_class": "blitz"
+    },
+    {
+      "id": "187884087396",
+      "url": "https://www.chess.com/game/live/187884087396",
+      "stratum": "mid",
+      "avgRating": 1997,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188378811236",
+      "url": "https://www.chess.com/game/live/188378811236",
+      "stratum": "mid",
+      "avgRating": 1253,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188507116620",
+      "url": "https://www.chess.com/game/live/188507116620",
+      "stratum": "mid",
+      "avgRating": 1784,
+      "time_class": "blitz"
+    },
+    {
+      "id": "188509820522",
+      "url": "https://www.chess.com/game/live/188509820522",
+      "stratum": "mid",
+      "avgRating": 1796,
+      "time_class": "blitz"
+    },
+    {
+      "id": "189206212256",
+      "url": "https://www.chess.com/game/live/189206212256",
+      "stratum": "mid",
+      "avgRating": 1824,
+      "time_class": "blitz"
+    },
+    {
+      "id": "189389702846",
+      "url": "https://www.chess.com/game/live/189389702846",
+      "stratum": "mid",
+      "avgRating": 1961,
+      "time_class": "rapid"
+    },
+    {
+      "id": "988650026",
+      "url": "https://www.chess.com/game/daily/988650026",
+      "stratum": "mid",
+      "avgRating": 1234,
+      "time_class": "daily"
+    },
+    {
+      "id": "143457726520",
+      "url": "https://www.chess.com/game/live/143457726520",
+      "stratum": "high",
+      "avgRating": 2156,
+      "time_class": "bullet"
+    },
+    {
+      "id": "172289384404",
+      "url": "https://www.chess.com/game/live/172289384404",
+      "stratum": "high",
+      "avgRating": 2029,
+      "time_class": "bullet"
+    },
+    {
+      "id": "187659695200",
+      "url": "https://www.chess.com/game/live/187659695200",
+      "stratum": "high",
+      "avgRating": 2503,
+      "time_class": "bullet"
+    },
+    {
+      "id": "187660003780",
+      "url": "https://www.chess.com/game/live/187660003780",
+      "stratum": "high",
+      "avgRating": 2468,
+      "time_class": "bullet"
+    },
+    {
+      "id": "187732169712",
+      "url": "https://www.chess.com/game/live/187732169712",
+      "stratum": "high",
+      "avgRating": 2206,
+      "time_class": "blitz"
+    },
+    {
+      "id": "187733375782",
+      "url": "https://www.chess.com/game/live/187733375782",
+      "stratum": "high",
+      "avgRating": 2071,
+      "time_class": "blitz"
+    },
+    {
+      "id": "187857572504",
+      "url": "https://www.chess.com/game/live/187857572504",
+      "stratum": "high",
+      "avgRating": 2524,
+      "time_class": "bullet"
+    },
+    {
+      "id": "187859281804",
+      "url": "https://www.chess.com/game/live/187859281804",
+      "stratum": "high",
+      "avgRating": 2018,
+      "time_class": "blitz"
+    },
+    {
+      "id": "188664912226",
+      "url": "https://www.chess.com/game/live/188664912226",
+      "stratum": "high",
+      "avgRating": 2095,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188760237092",
+      "url": "https://www.chess.com/game/live/188760237092",
+      "stratum": "high",
+      "avgRating": 2106,
+      "time_class": "rapid"
+    },
+    {
+      "id": "188953111572",
+      "url": "https://www.chess.com/game/live/188953111572",
+      "stratum": "high",
+      "avgRating": 2106,
+      "time_class": "rapid"
+    },
+    {
+      "id": "189204126534",
+      "url": "https://www.chess.com/game/live/189204126534",
+      "stratum": "high",
+      "avgRating": 2012,
+      "time_class": "rapid"
+    },
+    {
+      "id": "189395864444",
+      "url": "https://www.chess.com/game/live/189395864444",
+      "stratum": "high",
+      "avgRating": 2982,
+      "time_class": "blitz"
+    },
+    {
+      "id": "189397494820",
+      "url": "https://www.chess.com/game/live/189397494820",
+      "stratum": "high",
+      "avgRating": 3144,
+      "time_class": "bullet"
+    },
+    {
+      "id": "189398863660",
+      "url": "https://www.chess.com/game/live/189398863660",
+      "stratum": "high",
+      "avgRating": 3063,
+      "time_class": "bullet"
+    },
+    {
+      "id": "189399303234",
+      "url": "https://www.chess.com/game/live/189399303234",
+      "stratum": "high",
+      "avgRating": 3066,
+      "time_class": "bullet"
+    }
+  ]
+}

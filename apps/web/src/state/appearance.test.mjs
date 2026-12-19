@@ -48,11 +48,30 @@ test('readBoardOrientation and saveBoardOrientation persist orientation cleanly'
 
 test('saveInteractionPreferences merges partial updates without losing sibling keys', () => {
   withMockStorage((store) => {
-    assert.deepEqual(readInteractionPreferences(), { sounds: false, haptics: false, externalLinks: true });
+    assert.deepEqual(readInteractionPreferences(), { sounds: false, haptics: false, externalLinks: true, githubButton: true, discordButton: true });
     const afterSound = saveInteractionPreferences({ sounds: true });
-    assert.deepEqual(afterSound, { sounds: true, haptics: false, externalLinks: true });
+    assert.deepEqual(afterSound, { sounds: true, haptics: false, externalLinks: true, githubButton: true, discordButton: true });
     assert.equal(JSON.parse(store.get(INTERACTION_PREFERENCES_KEY)).sounds, true);
     const afterHaptics = saveInteractionPreferences({ haptics: true });
-    assert.deepEqual(afterHaptics, { sounds: true, haptics: true, externalLinks: true });
+    assert.deepEqual(afterHaptics, { sounds: true, haptics: true, externalLinks: true, githubButton: true, discordButton: true });
+    const afterGithub = saveInteractionPreferences({ githubButton: false });
+    assert.deepEqual(afterGithub, { sounds: true, haptics: true, externalLinks: true, githubButton: false, discordButton: true });
+    assert.equal(JSON.parse(store.get(INTERACTION_PREFERENCES_KEY)).githubButton, false);
+    assert.equal(readInteractionPreferences().githubButton, false);
+    const afterDiscord = saveInteractionPreferences({ discordButton: false });
+    assert.deepEqual(afterDiscord, { sounds: true, haptics: true, externalLinks: true, githubButton: false, discordButton: false });
+    assert.equal(JSON.parse(store.get(INTERACTION_PREFERENCES_KEY)).discordButton, false);
+    assert.equal(readInteractionPreferences().discordButton, false);
+  });
+});
+
+test('older saved interaction preferences keep the GitHub and Discord buttons on by default', () => {
+  withMockStorage((store) => {
+    store.set(INTERACTION_PREFERENCES_KEY, JSON.stringify({ sounds: true, externalLinks: false }));
+    const loaded = readInteractionPreferences();
+    assert.equal(loaded.sounds, true);
+    assert.equal(loaded.externalLinks, false);
+    assert.equal(loaded.githubButton, true);
+    assert.equal(loaded.discordButton, true);
   });
 });

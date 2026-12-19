@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ClientEnginePool,
   STOCKFISH_SINGLE_WORKER_URL,
   STOCKFISH_THREADED_WORKER_URL,
   StockfishWebWorker,
+  computeBackgroundReviewConcurrency,
   computeInteractiveThreads,
   computeSafeReviewConcurrency,
   computeWorkerHashMb,
@@ -88,4 +90,38 @@ test('estimateReviewDurationSeconds decreases monotonically with higher concurre
   assert.ok(std8 < std4, 'More workers must estimate a faster review');
   assert.ok(fast4 < std4, 'Fast mode must estimate faster than standard mode');
   assert.notEqual(STOCKFISH_THREADED_WORKER_URL, STOCKFISH_SINGLE_WORKER_URL);
+});
+
+test('computeBackgroundReviewConcurrency follows min(4, max(2, floor(cores/2))) with mobile memory caps', () => {
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 2, deviceMemory: 8, isMobile: false }), 2);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 6, deviceMemory: 8, isMobile: false }), 3);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 16, isMobile: false }), 4);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 16, deviceMemory: 32, isMobile: false }), 4);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 2, isMobile: false }), 1);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 4, isMobile: true }), 2);
+  assert.equal(computeBackgroundReviewConcurrency({ hardwareConcurrency: 8, deviceMemory: 2, isMobile: true }), 1);
+});
+
+test('ClientEnginePool.createReviewSession terminates workers on cancel/dispose', async () => {
+  let terminated = 0;
+  const fakeFactory = () => {
+    const w = {
+      onmessage: null,
+      onerror: null,
+      terminate() { terminated += 1; },
+      postMessage(msg) {
+        if (msg === 'uci') queueMicrotask(() => w.onmessage?.({ data: 'id name SF19\nuciok' }));
+        else if (msg === 'isready') queueMicrotask(() => w.onmessage?.({ data: 'readyok' }));
+      }
+    };
+    return w;
+  };
+  const pool = new ClientEnginePool({ createWorker: fakeFactory, isSupported: () => true });
+  const ac = new AbortController();
+  const session = pool.createReviewSession({ background: true, concurrency: 2, signal: ac.signal, terminateOnDispose: true });
+  await session.prewarm();
+  assert.equal(pool.reviewWorkers.length, 2);
+  ac.abort();
+  assert.equal(terminated, 2);
+  assert.equal(pool.reviewWorkers.length, 0);
 });

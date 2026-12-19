@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js';
 import { generateCoachFeedback } from './coach-feedback.js';
 import { detectExtendedTactics } from './tactics.js';
+import { computeBoardFacts, sanitizeFeedbackClaims } from './grounded-commentary.js';
+import { describeEngineScoreForPlayer } from './player-copy.js';
 
 const PIECE_NAMES = Object.freeze({
   p: 'pawn',
@@ -33,7 +35,7 @@ const THEME_LABELS = Object.freeze({
   hangingPiece: 'Hanging Piece',
   trappedPiece: 'Trapped Piece',
   promotion: 'Promotion',
-  advancedPawn: 'Passed Pawn',
+  advancedPawn: 'Advanced Pawn',
   quietMove: 'Quiet Move',
   zugzwang: 'Zugzwang',
   defensiveMove: 'Defensive Resource',
@@ -122,6 +124,18 @@ function normalizeCoachSentence(text) {
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
+function pieceFromSan(san) {
+  const text = String(san || '').trim();
+  if (!text) return '';
+  if (/^[a-h]/.test(text)) return 'p';
+  if (/^N/.test(text)) return 'n';
+  if (/^B/.test(text)) return 'b';
+  if (/^R/.test(text)) return 'r';
+  if (/^Q/.test(text)) return 'q';
+  if (/^K/.test(text) || /^O-O/.test(text)) return 'k';
+  return '';
+}
+
 function stripEngineBoilerplate(text) {
   return String(text || '')
     .replace(/\bthe engine['’]s top choice\b/gi, 'the winning continuation')
@@ -166,12 +180,14 @@ export function describePuzzleOpeningCue({ puzzle, fen, playerColor, stepIndex =
   } catch (_error) {
     return {
       badge: `${side} to move`,
-      headline: `Find the cleanest winning move for ${side.toLowerCase()}.`,
+      headline: `Find the strongest move for ${side.toLowerCase()}.`,
       detail: 'Check forcing moves first: checks, captures, and undefended targets.'
     };
   }
 
   const legalMoves = chess.moves({ verbose: true });
+  const facts = computeBoardFacts(fen);
+  const hasPassedPawn = Boolean(facts?.passedPawns?.[color]?.length);
   const checks = legalMoves.filter((m) => m.san.includes('+') || m.san.includes('#'));
   const captures = legalMoves.filter((m) => Boolean(m.captured));
   const promotions = legalMoves.filter((m) => Boolean(m.promotion));
@@ -227,15 +243,17 @@ export function describePuzzleOpeningCue({ puzzle, fen, playerColor, stepIndex =
   if (promotions.length > 0) {
     return {
       badge: 'Promotion tactic',
-      headline: `A passed pawn is on the doorstep — calculate the winning move for ${side.toLowerCase()}.`,
+      headline: hasPassedPawn
+        ? `A passed pawn is on the board — calculate the strongest move for ${side.toLowerCase()}.`
+        : `A pawn can promote — calculate the strongest move for ${side.toLowerCase()}.`,
       detail: 'Check if pushing right away works or if a preparatory forcing move clears the path.'
     };
   }
 
   if (themes.some((t) => t.includes('mate')) || (enemyKingEscapes <= 1 && checks.length > 0)) {
     return {
-      badge: 'Mating net',
-      headline: `The ${sideName(opponent).toLowerCase()} king is tightly boxed in (${enemyKingEscapes} safe escape square${enemyKingEscapes === 1 ? '' : 's'}).`,
+      badge: 'King under pressure',
+      headline: `The ${sideName(opponent).toLowerCase()} king has ${enemyKingEscapes} safe escape square${enemyKingEscapes === 1 ? '' : 's'} on the board.`,
       detail: `Start with your ${checks.length} available check${checks.length === 1 ? '' : 's'} and look for forcing sequences around the king.`
     };
   }
@@ -329,6 +347,7 @@ export function describePuzzleCorrectStep({ prevFen, fenAfter, move, puzzle, ste
   }
 
   const remaining = Math.max(0, totalSteps - (stepIndex + 1));
+  const factOptions = { fenBefore: prevFen, fenAfter, move: { color, san, piece: pieceFromSan(san), to: uci.slice(2, 4) } };
   const headline = normalizeCoachSentence(stripEngineBoilerplate(feedback?.headline))
     || (san ? `${san} keeps the winning tactic on track!` : 'Accurate move!');
 
@@ -339,13 +358,13 @@ export function describePuzzleCorrectStep({ prevFen, fenAfter, move, puzzle, ste
     } else if (remaining > 0) {
       detail = 'That keeps maximum pressure on your opponent — watch their forced reply.';
     } else {
-      detail = 'Clean execution — the opponent has no defense left.';
+      detail = 'Clean execution — the line is complete.';
     }
   }
 
   return {
-    headline,
-    detail,
+    headline: sanitizeFeedbackClaims(headline, factOptions),
+    detail: sanitizeFeedbackClaims(detail, factOptions),
     motif: feedback?.motif || extended?.motif || ''
   };
 }
@@ -423,11 +442,12 @@ export function describePuzzleWrongMove({ prevFen, fenAfter, move, refutation = 
       refMove = null;
     }
 
-    const scoreSuffix = refutation.score ? ` (${refutation.score})` : '';
+    const scoreNote = describeEngineScoreForPlayer(refutation.score, color);
+    const scoreSuffix = scoreNote ? ` (${scoreNote})` : '';
     if (afterRef?.isCheckmate()) {
       refutationNote = `Opponent answers with ${refutation.san} — checkmate${scoreSuffix}.`;
     } else if (refMove?.captured) {
-      refutationNote = `Opponent punishes it with ${refutation.san}${scoreSuffix}, winning the ${PIECE_NAMES[refMove.captured]} on ${refMove.to}.`;
+      refutationNote = `Opponent punishes it with ${refutation.san}, winning the ${PIECE_NAMES[refMove.captured]} on ${refMove.to}${scoreSuffix}.`;
     } else if (afterRef?.inCheck()) {
       refutationNote = `Opponent seizes the initiative with ${refutation.san}${scoreSuffix}, forcing your king to respond.`;
     } else {
@@ -468,15 +488,20 @@ export function describePuzzleWrongMove({ prevFen, fenAfter, move, refutation = 
     }
   }
 
+  const headlineScoreNote = refutation?.san ? describeEngineScoreForPlayer(refutation.score, color) : '';
   const headline = reasons[0]
     || (refutation?.san
-      ? `${san} lets your opponent reply ${refutation.san}${refutation.score ? ` (${refutation.score})` : ''}.`
+      ? `${san} lets your opponent reply ${refutation.san}${headlineScoreNote ? ` (${headlineScoreNote})` : ''}.`
       : `${san} misses the forcing winning line.`);
   const detail = refutationNote && !headline.includes(refutation?.san || '___')
     ? refutationNote
     : 'Retry the position and scan forcing checks, captures, and undefended pieces first.';
+  const factOptions = { fenBefore: prevFen, fenAfter, move: { color, san, piece: pieceFromSan(san), to: (move?.to || uci.slice(2, 4)) } };
 
-  return { headline, detail };
+  return {
+    headline: sanitizeFeedbackClaims(headline, factOptions),
+    detail: sanitizeFeedbackClaims(detail, factOptions)
+  };
 }
 
 /**
@@ -552,8 +577,11 @@ export function describePuzzleSolutionSummary({ puzzle, line = [], solved = true
     if (label && !detectedMotifs.includes(label)) detectedMotifs.push(label);
   }
 
+  const solutionShown = !solved && reason === 'solution-shown';
   let headline;
-  if (solved && reason === 'alternate-mate') {
+  if (solutionShown) {
+    headline = 'Solution shown — study the line, then retry.';
+  } else if (solved && reason === 'alternate-mate') {
     headline = 'Alternate checkmate found! Any forced mating move solves the puzzle.';
   } else if (endsInMate) {
     headline = lastFeedback?.headline || firstFeedback.headline;
@@ -562,9 +590,9 @@ export function describePuzzleSolutionSummary({ puzzle, line = [], solved = true
   }
 
   const detailParts = [];
-  if (lastFeedback && lastFeedback.headline && lastFeedback.headline !== headline) {
+  if (!solutionShown && lastFeedback && lastFeedback.headline && lastFeedback.headline !== headline) {
     detailParts.push(`Finish: ${lastFeedback.headline}`);
-  } else if (firstFeedback.detail) {
+  } else if (!solutionShown && firstFeedback.detail) {
     detailParts.push(firstFeedback.detail);
   }
 
@@ -577,8 +605,8 @@ export function describePuzzleSolutionSummary({ puzzle, line = [], solved = true
   }
 
   return {
-    headline,
-    detail: detailParts.filter(Boolean).slice(0, 2).join(' '),
+    headline: sanitizeFeedbackClaims(headline, { fenAfter: lastStep?.fenAfter || firstStep?.fenAfter || '' }),
+    detail: sanitizeFeedbackClaims(detailParts.filter(Boolean).slice(0, 2).join(' '), { fenAfter: lastStep?.fenAfter || firstStep?.fenAfter || '' }),
     motifs: detectedMotifs.slice(0, 3)
   };
 }

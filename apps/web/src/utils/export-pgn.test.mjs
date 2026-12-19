@@ -67,10 +67,10 @@ test('buildAnnotatedCoachPgn embeds classifications, NAGs, tactical motifs, eval
   const pgn = buildAnnotatedCoachPgn(review);
 
   // Headers include Annotator and accuracy tags
-  assert.match(pgn, /\[Annotator "OpenChessCoach"\]/);
+  assert.match(pgn, /\[Annotator "ChessCrate"\]/);
   assert.match(pgn, /\[WhiteAccuracy "96\.4"\]/);
   assert.match(pgn, /\[BlackAccuracy "61\.8"\]/);
-  assert.match(pgn, /\{Analyzed by OpenChessCoach \| White accuracy: 96\.4% \| Black accuracy: 61\.8%\}/);
+  assert.match(pgn, /\{Analyzed by ChessCrate \| White accuracy: 96\.4% \| Black accuracy: 61\.8%\}/);
 
   // Move classifications + NAGs + coach comments are embedded
   assert.match(pgn, /1\. e4\s+\{\[Book/);

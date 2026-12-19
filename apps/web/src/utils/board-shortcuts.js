@@ -20,6 +20,19 @@ export function isButtonOrListElement(element) {
   return Boolean(element.closest('button, a, [role="button"], [role="list"]'));
 }
 
+// cm-chessboard keeps an empty promotion-dialog group in the SVG at all times.
+// It is not an open dialog, so it must not disable global keyboard shortcuts.
+export function hasBlockingDialogOpen(root = document) {
+  if (!root?.querySelector) return false;
+  if (root.querySelector('.occ-palette, .gr-modal-backdrop, .ai-onboarding-backdrop, .occ-sheet-root, .occ-popover')) return true;
+  return [...root.querySelectorAll('[role="dialog"]')].some((dialog) => {
+    if (dialog.matches?.('g.promotion-dialog-group') && dialog.childElementCount === 0) return false;
+    const style = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(dialog) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+    return true;
+  });
+}
+
 export function isBoardInFocus(activeElement, container, controls = null) {
   if (!activeElement) return false;
   if (container && typeof container.contains === 'function' && container.contains(activeElement)) return true;

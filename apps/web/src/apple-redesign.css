@@ -1,0 +1,1129 @@
+/* ============================================================================
+ * OPENCHESSCOACH — APPLE HIG PRECISION DESIGN SYSTEM
+ * Grounded in Apple Human Interface Guidelines (Clarity, Deference, Depth;
+ * Accessibility, Layout, Typography, Color, Buttons, Liquid Glass).
+ * Preserves Precision Dark SaaS tokens (#090A0B base, #7EE3B0 Mint,
+ * #FFFFFF crisp ink, #FF7570 Coral, #F285B5 Magenta) and adaptive Style Studio.
+ * ============================================================================ */
+
+/* Canonical tokens (including --occ-spring-snappy, --occ-board-size-desktop,
+ * --occ-danger, --occ-highlight) live in styles/tokens.css. */
+
+/* ── 1. FOCUS & TACTILE FEEDBACK (accessibility.md, buttons.md) ──────────── */
+.occ button:focus-visible,
+.occ a:focus-visible,
+.occ input:focus-visible,
+.occ select:focus-visible,
+.occ textarea:focus-visible,
+.occ [role="tab"]:focus-visible,
+.occ [tabindex]:focus-visible {
+  outline: 2px solid var(--occ-mint, #7EE3B0);
+  outline-offset: 2px;
+}
+
+.occ button:not(:disabled),
+.occ [role="tab"]:not(:disabled) {
+  touch-action: manipulation;
+  transition:
+    background-color 90ms var(--occ-spring-snappy),
+    border-color 90ms var(--occ-spring-snappy),
+    color 90ms var(--occ-spring-snappy),
+    transform 80ms var(--occ-spring-snappy),
+    opacity 90ms ease;
+}
+
+.occ button:active:not(:disabled),
+.occ [role="tab"]:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Never sluggish on high-frequency chessboard / move navigation controls (Linear + Lichess speed) */
+.occ .board-controls button:active:not(:disabled),
+.occ .analysis-controls button:active:not(:disabled),
+.occ .cm-chessboard * {
+  transition-duration: 45ms;
+}
+
+/* ── 1B. STRIPE & VERCEL DATA TRUST: UNIVERSAL TABULAR-NUMS & TABLE DISCIPLINE ── */
+.occ table,
+.occ th,
+.occ td,
+.occ [class*="kpi"],
+.occ [class*="stat"],
+.occ [class*="metric"],
+.occ [class*="rating"],
+.occ [class*="score"],
+.occ [class*="clock"],
+.occ [class*="eval"],
+.occ [class*="elo"],
+.occ .occ-mono-accent,
+.occ .woodpecker-v2-time,
+.occ .gr-games-count,
+.occ .gm-score-strip,
+.occ .dash-kpi-value,
+.occ .dna-v2-elo {
+  font-variant-numeric: tabular-nums;
+}
+
+.occ table {
+  border-collapse: collapse;
+}
+
+.occ tbody tr {
+  border-bottom: 1px solid color-mix(in srgb, var(--occ-line, #272A2F) 65%, transparent);
+  transition: background-color 80ms ease;
+}
+
+.occ tbody tr:hover {
+  background: color-mix(in srgb, var(--occ-text, #FFFFFF) 4%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .occ button,
+  .occ [role="tab"] {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ── 2. CONCENTRIC SURFACES & QUIET CHROME (layout.md, liquid-glass.md) ─── */
+.occ .dash-card,
+.occ .panel,
+.occ .settings-section,
+.occ .dna-v2-card,
+.occ .occ-drill-card,
+.occ .occ-module-header,
+.occ .occ-module-spec-item,
+.occ .ab-panel,
+.occ .sparring-panel {
+  border-radius: var(--occ-radius-tile, 16px);
+  border-color: color-mix(in srgb, var(--occ-line, #272A2F) 82%, transparent);
+}
+
+.occ button.primary,
+.occ button.secondary,
+.occ button.ghost,
+.occ .gr-primary,
+.occ .gr-secondary,
+.occ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.occ select {
+  border-radius: var(--occ-radius-control, 10px);
+}
+
+/* Crisp primary button contrast across dark & light modes */
+html[data-ui-style="forest-club"] .occ button.primary,
+html[data-ui-style="forest-club"] .occ .gr-primary {
+  background: var(--occ-mint, #7EE3B0);
+  color: #090A0B;
+  font-weight: 600;
+}
+
+html[data-ui-style="forest-club"] .occ button.primary:hover:not(:disabled),
+html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
+  background: #96EBC0;
+}
+
+/* Subtle sidebar refinement: quiet chrome, crisp active pill */
+.occ .occ-sidebar {
+  border-right-color: color-mix(in srgb, var(--occ-line, #272A2F) 72%, transparent);
+}
+
+.occ .occ-sidebar-link.is-active,
+.occ .occ-sidebar-link[aria-current="page"] {
+  background: var(--occ-mint-tint, rgba(126, 227, 176, 0.14));
+  color: var(--occ-text, #FFFFFF);
+}
+
+/* ── 3. UNIFIED TYPOGRAPHY & HEADER HIERARCHY (typography.md) ────────────── */
+.occ .dash-hero-title {
+  font-size: clamp(20px, 1.9vw, 24px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--occ-text);
+}
+
+.occ .gr-games-heading h1 {
+  font-size: clamp(20px, 1.9vw, 24px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--occ-text);
+}
+
+.occ .dna-v2-identity h1,
+.occ .dna-v2-identity h2 {
+  font-size: clamp(20px, 1.8vw, 23px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--occ-text);
+}
+
+/* Board-first command modules: compact single-row header so 8x8 board owns viewport */
+.occ .gm-telemetry-page,
+.occ .occ-drill-page {
+  padding-top: 10px;
+  gap: 12px;
+}
+
+.occ .occ-drill-head h1 {
+  margin: 2px 0 0;
+  font-size: clamp(18px, 1.6vw, 21px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--occ-text);
+}
+
+.occ .occ-drill-head {
+  padding: 12px 16px;
+  gap: 10px;
+}
+
+.occ .occ-drill-head .occ-drill-sub {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--occ-muted);
+}
+
+/* ── 4. BOARD ABOVE-THE-FOLD DEFERENCE ON DESKTOP (1440x900) ─────────────── */
+@media (min-width: 901px) {
+  /* Keep Woodpecker, Mate Drill, and Quiet Moves cleanly inside 900px fold with unified board size */
+  .occ .puzzle-page:has(.woodpecker-v2) {
+    padding-top: 6px;
+    padding-bottom: 12px;
+    gap: 8px;
+  }
+
+  .occ .puzzle-page:has(.woodpecker-v2) .puzzle-panel,
+  .occ .puzzle-page:has(.woodpecker-v2) .panel.puzzle-stage {
+    padding: 10px 16px;
+  }
+
+  .occ .puzzle-page:has(.woodpecker-v2) .woodpecker-v2 {
+    padding: 8px 14px;
+    gap: 5px;
+  }
+
+  .occ .puzzle-page:has(.woodpecker-v2) .woodpecker-v2-time {
+    font-size: 18px;
+  }
+
+  /* Grandmaster Telemetry HUD: 2x2 stat grid prevents cramped 3-line label wrapping */
+  .occ .gm-score-strip {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px 12px !important;
+  }
+
+  /* Centered workspace anchoring — eliminate unanchored wide-screen voids */
+  .occ.app-shell:not(.review-app) .page,
+  .occ .dash,
+  .occ .settings-shell {
+    margin-inline: auto;
+  }
+
+  .occ .review-workspace {
+    max-width: 1380px;
+    margin-inline: auto;
+  }
+
+  .occ .review-stage {
+    align-items: center;
+  }
+
+  .occ .review-board-column {
+    width: min(68vh, 660px);
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  .occ .puzzle-page {
+    max-width: 1080px;
+    margin-inline: auto;
+  }
+
+  .occ .occ-drill-page,
+  .occ .gm-telemetry-page {
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+}
+
+/* Semantic color accuracy: Reliable Weapons use Mint, Weaknesses use Coral */
+.occ .occ-weakness-score.is-good {
+  color: var(--occ-mint, #7EE3B0) !important;
+}
+
+/* Endgame category chips wrap cleanly inside the left sidebar without clipping */
+.occ [data-testid="endgame-maia-arena"] .occ-chip-row {
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+/* ── 5. RAYCAST-SPEED COMMAND PALETTE & MODAL POLISH (modality.md, sheets.md) */
+.occ-palette {
+  border-radius: var(--occ-radius-sheet, 18px) !important;
+  border: 1px solid color-mix(in srgb, var(--occ-line-strong, #363A42) 85%, transparent);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+  animation: none !important;
+}
+
+.occ-palette-item,
+.occ-palette-row {
+  border-radius: var(--occ-radius-control, 10px);
+  transition: none !important;
+}
+
+.occ-palette-row.is-active {
+  box-shadow: inset 2px 0 0 var(--occ-mint, #7EE3B0);
+}
+
+/* Linear-style compact filter pills & segmented controls */
+.occ .occ-segmented,
+.occ .gr-segmented,
+.occ .dna-v2-tabs {
+  border-radius: var(--occ-radius-control, 10px);
+  border-color: color-mix(in srgb, var(--occ-line, #272A2F) 82%, transparent);
+}
+
+/* ── 6. MOBILE 390x844 NATIVE iOS PWA ERGONOMICS (accessibility.md) ──────── */
+@media (max-width: 768px) {
+  /* Respect floating Liquid Glass bottom tab bar + safe area across all pages */
+  .occ .page,
+  .occ .dash,
+  .occ .settings-shell,
+  .occ .gr-home,
+  .occ .dna-v2-page {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* BetaBanner: slim height yet comfortable 40px touch hit regions */
+  .occ-beta-banner-inner {
+    padding: 2px 10px;
+    gap: 6px;
+  }
+
+  .occ-beta-banner-link {
+    min-height: 40px;
+    padding: 0 12px !important;
+    font-size: 12px;
+  }
+
+  .occ-beta-banner-close {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  /* Ensure primary interactive controls meet >=44x44px Apple HIG thumb-zone tap targets */
+  .occ .puzzle-source-toggle button,
+  .occ .woodpecker-v2 button,
+  .occ .woodpecker-v2-actions button,
+  .occ .woodpecker-submodes button,
+  .occ .puzzle-mobile-hud-actions button,
+  .occ .puzzle-mobile-source,
+  .occ .puzzle-mobile-refresh,
+  .occ .board-sound-trigger,
+  .occ .board-appearance-trigger,
+  .occ .gr-phone-add-btn,
+  .occ .gr-segmented button,
+  .occ .gr-home button:not(.gr-game-row),
+  .occ .gr-filter-pill,
+  .occ .board-controls button,
+  .occ .board-toolbar button,
+  .occ .board-util-btn,
+  .occ .dna-v2-filters button,
+  .occ .dna-v2-tabs button,
+  .occ .occ-pin-actions .occ-icon-btn,
+  .occ .occ-icon-btn,
+  .occ .settings-section button:not(.settings-switch) {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+
+  /* Inline external links in Settings Accounts get >=44px touch height */
+  .occ .settings-section a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 6px;
+  }
+
+  /* Board-first mobile pages: keep headers tight so the board fits above the bottom bar */
+  .occ .occ-drill-head {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .occ .occ-drill-head .occ-drill-sub {
+    display: none;
+  }
+
+  .occ .occ-drill-head h1 {
+    font-size: 17px;
+  }
+
+  .occ .occ-drill-stats-strip {
+    gap: 8px;
+  }
+
+  .occ .occ-drill-stats-strip > div {
+    padding: 4px 10px;
+  }
+
+  /* /audit mobile: compact lookup bar so the blunder board appears above the fold */
+  .occ .occ-lookup-bar {
+    gap: 6px;
+  }
+
+  .occ .occ-lookup-bar input,
+  .occ .occ-lookup-bar select,
+  .occ .occ-lookup-bar button {
+    min-height: 44px;
+  }
+}
+
+/* Reduced transparency accessibility fallback (liquid-glass.md) */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-viewport-mode="mobile"] .occ-mobile-tabbar.liqui-glass,
+  .occ-palette {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--occ-tile, #111214) !important;
+  }
+}
+
+/* ============================================================================
+   7. UNIFIED ADJUSTABLE BOARD ROUNDING ACROSS EVERY PAGE
+   Driven by --board-radius set on .cm-board from Board Appearance settings.
+   ============================================================================ */
+.occ .cm-board .cm-chessboard,
+.occ .occ-board-frame .cm-chessboard,
+.occ .analysis-screen .analysis-board .cm-chessboard,
+.occ .ab-board-host .cm-chessboard,
+.occ .training-board .cm-chessboard,
+.occ .gr-board-frame .cm-chessboard {
+  border-radius: var(--occ-radius-board) !important;
+  overflow: hidden !important;
+  box-shadow: 0 0 0 1px var(--occ-line);
+}
+
+.occ .ab-screen {
+  --ab-eval-gap: 8px;
+}
+
+.occ .ab-eval-bar.eval-bar,
+.occ .analysis-screen .analysis-eval-bar.eval-bar {
+  border-radius: var(--occ-radius-sm, 6px);
+  border: 1px solid var(--occ-line);
+}
+
+.occ .analysis-screen .analysis-board {
+  gap: 8px;
+}
+
+/* Board Corners control inside Board Appearance popover & Settings */
+.board-appearance-radius {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stroke-strong, var(--occ-line));
+}
+
+.board-appearance-radius-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-soft, var(--occ-muted));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.board-appearance-radius-header output {
+  color: var(--text-hi, var(--occ-text));
+  font-variant-numeric: tabular-nums;
+}
+
+.board-appearance-radius input[type="range"],
+.occ-board-radius-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--occ-mint, var(--accent-hi));
+  cursor: pointer;
+}
+
+.board-appearance-radius-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.board-appearance-radius-presets .board-appearance-piece {
+  justify-content: center;
+  text-align: center;
+  padding: 5px 4px;
+}
+
+.occ-board-radius-controls {
+  display: grid;
+  gap: 8px;
+}
+
+/* ── Puzzle workspaces: board-first fit inside the desktop fold ───────────── */
+@media (min-width: 1101px) {
+  .occ.app-shell:not(.review-app) .page.puzzle-page,
+  .occ.app-shell:not(.review-app) .page.puzzle-page:has(.woodpecker-v2) {
+    --occ-puzzle-banner-h: 0px;
+    --occ-puzzle-content-w: calc(100vw - var(--occ-sidebar-w, 0px) - 2 * clamp(22px, 4vw, 52px));
+    --occ-puzzle-board-size: min(
+      540px,
+      max(320px, calc(100dvh - 198px - var(--occ-puzzle-banner-h))),
+      max(340px, calc(var(--occ-puzzle-content-w) - 310px))
+    );
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px;
+  }
+
+  html:has(.occ-beta-banner) .occ.app-shell:not(.review-app) .page.puzzle-page {
+    --occ-puzzle-banner-h: 39px;
+  }
+
+  /* Header + filter controls */
+  .occ.app-shell:not(.review-app) .page.puzzle-page > .occ-layout-head {
+    min-height: 34px;
+    max-height: 36px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .occ-layout-title {
+    font-size: 21px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .occ-layout-actions .occ-metric-tile {
+    padding: 3px 9px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-controls {
+    min-height: 0;
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-controls .occ-filter-bar {
+    gap: 6px;
+    min-height: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-source-toggle {
+    gap: 3px;
+    padding: 2px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-controls .occ-filter-segments {
+    padding: 2px;
+    gap: 2px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-controls .occ-filter-seg-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-source-toggle button,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-controls button.compact,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-actions button.compact {
+    min-height: 28px;
+    height: 28px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .public-puzzle-status {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  /* Woodpecker summary: compact cycle header */
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 {
+    padding: 0 !important;
+    gap: 4px;
+    border: 0 !important;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .occ-rail-section-body {
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-top {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-kicker {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-actions {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-cycle-badge {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .woodpecker-v2-metrics {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-tile {
+    padding: 3px 9px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-label {
+    font-size: 9px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-value {
+    font-size: 13px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-bar {
+    height: 3px;
+    border-radius: var(--occ-radius-xs, 4px);
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-submodes {
+    gap: 4px 8px;
+    margin-top: 0 !important;
+    min-height: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-submodes .occ-filter-segments,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .endgame-cat-bar .occ-filter-segments {
+    padding: 2px;
+    gap: 2px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-submodes .occ-filter-seg-btn,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .endgame-cat-bar .occ-filter-seg-btn {
+    min-height: 26px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-chips {
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-chip {
+    padding: 2px 6px;
+    font-size: 10px;
+    border-radius: var(--occ-radius-sm, 6px);
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .endgame-cat-bar {
+    margin-top: 0;
+    gap: 4px;
+  }
+
+  /* Puzzle solver: board left, coach and source stacked on the right */
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-session.puzzle-sequence {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head {
+    align-items: center;
+    padding: 0;
+    border: 0;
+    gap: 8px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head > div {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head .eyebrow {
+    font-size: 10px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head h3 {
+    font-size: 16px;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .training-meta {
+    min-height: 20px;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0;
+    align-items: center;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-turn-lead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-turn-copy {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-turn-desktop-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-sequence-clock {
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-content {
+    display: grid;
+    grid-template-columns: var(--occ-puzzle-board-size) minmax(0, 1fr);
+    gap: clamp(22px, 3.4vw, 46px);
+    align-items: start;
+    margin: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-content[hidden] {
+    display: none;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-content > .training-board {
+    grid-column: 1;
+    width: var(--occ-puzzle-board-size) !important;
+    max-width: var(--occ-puzzle-board-size) !important;
+    min-width: 0 !important;
+    margin: 0;
+    align-self: start;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-content > .training-board > .occ-board-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-content > .puzzle-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    align-self: start;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-side > .puzzle-coach {
+    margin: 0;
+    padding: 4px 0 4px 22px !important;
+    gap: 10px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-side > .puzzle-source {
+    margin: 0;
+    padding-top: 8px;
+    gap: 6px;
+    font-size: 10.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    min-height: 22px;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence-progress .eyebrow {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-line-chips {
+    gap: 4px;
+    min-height: 22px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-line-chips span {
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+
+  /* Blunder Shield / Blunder Fix shared board sizing */
+  .occ.app-shell:not(.review-app) .page.puzzle-page .shield-v2-layout,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .blunder-fix-v2-layout {
+    grid-template-columns: var(--occ-puzzle-board-size) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 32px);
+    align-items: start;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .shield-v2-board,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .blunder-fix-v2-board {
+    width: var(--occ-puzzle-board-size) !important;
+    max-width: 100% !important;
+    margin: 0;
+  }
+
+  /* Conversion trainer */
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-session:not(.puzzle-sequence) .puzzle-content > .training-board {
+    width: var(--occ-puzzle-board-size) !important;
+    max-width: var(--occ-puzzle-board-size) !important;
+  }
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-session:not(.puzzle-sequence) .puzzle-content {
+    grid-template-columns: var(--occ-puzzle-board-size) minmax(0, 1fr);
+    gap: clamp(22px, 3.4vw, 46px);
+  }
+}
+
+@media (min-width: 1101px) and (max-height: 839px) {
+  .occ.app-shell:not(.review-app) .page.puzzle-page > .puzzles-external-card {
+    display: none;
+  }
+}
+/* ── Analysis board & Sparring: compact desktop fit inside the fold ───────── */
+@media (min-width: 1101px) {
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen),
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) {
+    --occ-boardfit-banner-h: 0px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px;
+  }
+  html:has(.occ-beta-banner) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen),
+  html:has(.occ-beta-banner) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) {
+    --occ-boardfit-banner-h: 39px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) > .occ-layout-head,
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) > .occ-layout-head {
+    min-height: 34px;
+    max-height: 36px;
+  }
+
+  /* Analysis board */
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-screen {
+    min-height: 0 !important;
+    padding: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-column {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-topstrip {
+    min-height: 34px;
+    height: 34px;
+    padding: 3px 10px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-topstrip .ab-turn-meta {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-topstrip .ab-ghost-btn {
+    min-height: 28px;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar-group {
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .analysis-tool,
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .board-sound-toggle,
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .board-appearance-trigger {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    gap: 0;
+    justify-content: center;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .board-appearance-control {
+    width: 34px;
+    height: 32px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .analysis-tool-wide {
+    width: 34px !important;
+    padding: 0 !important;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .analysis-tool span,
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .ab-ghost-btn span {
+    display: none;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .ab-ghost-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  /* Sparring */
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-screen {
+    --sp-board-size: min(540px, max(320px, calc(100dvh - 260px - var(--occ-boardfit-banner-h))));
+    --board-size: var(--sp-board-size);
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-shell {
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-head {
+    gap: 6px;
+    min-height: 0;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-head .occ-filter-segments {
+    padding: 2px;
+    gap: 2px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-head .occ-filter-seg-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-note {
+    font-size: 11px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill {
+    min-height: 44px;
+    padding: 4px 10px;
+    gap: 8px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill .bot-avatar-svg {
+    width: 28px;
+    height: 28px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill-copy {
+    gap: 1px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill-copy strong {
+    font-size: 12.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill-copy span {
+    font-size: 10.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill-elo {
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-workspace {
+    gap: 20px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-board-col {
+    width: var(--sp-board-size);
+    max-width: 100%;
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-board-host {
+    width: var(--sp-board-size) !important;
+    max-width: 100% !important;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-player-strip {
+    min-height: 30px;
+    padding: 2px 8px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-player-id {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-player-id .bot-avatar-svg {
+    width: 22px;
+    height: 22px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-player-name {
+    font-size: 12.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-player-meta {
+    font-size: 11px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar {
+    min-height: 32px;
+    padding-top: 0;
+    gap: 8px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-status-text {
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar-nav {
+    gap: 4px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar .sp-icon-btn,
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar .board-appearance-trigger {
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-sidebar {
+    gap: 10px;
+    padding: 12px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-sidebar-head {
+    gap: 10px;
+    padding-bottom: 8px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-sidebar-head .bot-avatar-svg {
+    width: 36px;
+    height: 36px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-sidebar-title h2 {
+    font-size: 19px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-chat-card {
+    padding: 8px 10px;
+    gap: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-chat-latest {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-side-row .occ-filter-segments {
+    padding: 2px;
+    gap: 2px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-side-row .occ-filter-seg-btn {
+    min-height: 28px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-actions-grid {
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-action-btn {
+    min-height: 32px;
+    font-size: 11.5px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-start-hint {
+    font-size: 11.5px;
+  }
+}
+
+/* Compact page frame for every desktop board workspace */
+@media (min-width: 1101px) {
+  .occ.app-shell:not(.review-app) .page.occ-layout-board {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px;
+  }
+  .occ.app-shell:not(.review-app) .page.occ-layout-board > .occ-layout-head {
+    min-height: 34px;
+    max-height: 36px;
+  }
+  /* Woodpecker Endgame Trainer adds a category filter row; reserve its height. */
+  .occ.app-shell:not(.review-app) .page.puzzle-page:has(.endgame-cat-bar) {
+    --occ-puzzle-board-size: min(
+      540px,
+      max(320px, calc(100dvh - 234px - var(--occ-puzzle-banner-h))),
+      max(340px, calc(var(--occ-puzzle-content-w) - 310px))
+    );
+  }
+}
+
+/* ============================================================================
+   WAVE 1 MOBILE SAFE-AREA & PGN DIAL INTEGRATION
+   Bottom nav + background review dock clearance, header wrapping/visual fixes,
+   and spacing for the inertial mobile PGN dial.
+   ============================================================================ */
+@media (max-width: 768px) {
+  /* Keep scrollable page content above the fixed bottom tab bar + review pill. */
+  html[data-viewport-mode="mobile"] .occ .page,
+  html[data-viewport-mode="mobile"] .occ .dash,
+  html[data-viewport-mode="mobile"] .occ .settings-shell,
+  html[data-viewport-mode="mobile"] .occ .gr-home,
+  html[data-viewport-mode="mobile"] .occ .dna-v2-page,
+  html[data-viewport-mode="mobile"] .occ .occ-drill-page,
+  html[data-viewport-mode="mobile"] .occ .puzzle-page,
+  html[data-viewport-mode="mobile"] .occ .analysis-board-page,
+  html[data-viewport-mode="mobile"] .occ .ab-screen {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html[data-viewport-mode="mobile"] .occ .main:has(.puzzle-page),
+  html[data-viewport-mode="mobile"] .occ .main:has(.occ-drill-page),
+  html[data-viewport-mode="mobile"] .occ .main:has(.ab-screen),
+  html[data-viewport-mode="mobile"] .occ .main:has(.review-screen) {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Drill / Endgames / Prophylaxis headers: keep the shared 48px board header
+     height, but let header controls scroll horizontally instead of wrapping
+     into a taller row or letting the title layer intercept taps. */
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head {
+    max-height: 48px !important;
+    min-height: 40px !important;
+    overflow: visible !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head > .occ-layout-head-titles {
+    position: relative !important;
+    z-index: 0 !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head > .occ-layout-actions {
+    position: relative !important;
+    z-index: 1 !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 62% !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head > .occ-layout-actions > * {
+    flex: 0 0 auto;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head > .occ-layout-actions::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-filter-bar,
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-filter-segments {
+    flex-wrap: nowrap !important;
+    max-width: none !important;
+    overflow: visible !important;
+    scrollbar-width: none;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-filter-seg-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-filter-search,
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head select {
+    min-height: 34px !important;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .opening-header-kpis,
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-drill-stats-strip,
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-metric-grid {
+    flex-wrap: nowrap !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-drill-stats-strip > div,
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-metric-tile {
+    flex: 0 0 auto;
+    min-height: 0 !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    line-height: 1.1;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .opening-header-kpis .occ-metric-tile {
+    min-width: 0;
+    padding: 2px 7px !important;
+  }
+
+  /* Settings data reset confirmation: wrap buttons and keep them clear. */
+  .occ .settings-page .occ-set-confirm {
+    padding-bottom: 12px;
+  }
+  .occ .settings-page .occ-set-confirm .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .occ .settings-page .occ-set-confirm .button-row > button {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+
+  /* Mobile PGN dial spacing inside review active deck and analysis move list. */
+  .occ .analysis-mobile-deck {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .occ .analysis-mobile-deck .occ-mobile-pgn-dial {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 366px;
+    margin: 0 auto;
+  }
+  html[data-viewport-mode="mobile"] .occ .ab-moves-wrap .occ-mobile-pgn-dial {
+    margin: 2px 0 6px;
+  }
+  html[data-viewport-mode="mobile"] .occ .occ-mobile-pgn-dial + .ab-move-list {
+    max-height: 190px;
+  }
+}

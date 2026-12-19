@@ -5,8 +5,10 @@ import { Chess } from 'chess.js';
 import {
   BOARD_APPEARANCE_PRESETS,
   BOARD_PIECE_SETS,
+  DEFAULT_BOARD_RADIUS,
   normalizeBoardAppearance,
-  normalizeBoardPieceSet
+  normalizeBoardPieceSet,
+  normalizeBoardRadius
 } from '../src/state/appearance.js';
 import {
   queueCoachQuestion,
@@ -26,9 +28,7 @@ import {
   openingIntervalLabel,
   openingPositionAt,
   lichessStudyIdFromInput,
-  playOpeningMove,
-  youtubeSearchUrl,
-  youtubeVideoId
+  playOpeningMove
 } from '../src/state/openings.js';
 import {
   trainingCandidates,
@@ -44,7 +44,8 @@ test('normalizeBoardAppearance falls back to the classic preset for empty input'
   assert.deepEqual(normalizeBoardAppearance(), {
     preset: 'classic',
     ...BOARD_APPEARANCE_PRESETS.classic,
-    pieceSet: 'cburnett'
+    pieceSet: 'cburnett',
+    boardRadius: DEFAULT_BOARD_RADIUS
   });
   assert.deepEqual(normalizeBoardAppearance(null), normalizeBoardAppearance({}));
 });
@@ -81,6 +82,17 @@ test('normalizeBoardAppearance clamps custom shadow and rejects invalid colors',
     normalizeBoardAppearance({ preset: 'custom', pieceShadow: 'wide' }).pieceShadow,
     BOARD_APPEARANCE_PRESETS.classic.pieceShadow
   );
+});
+
+test('normalizeBoardRadius clamps values between 0 and 20 and preserves radius across presets', () => {
+  assert.equal(normalizeBoardRadius(), DEFAULT_BOARD_RADIUS);
+  assert.equal(normalizeBoardRadius(0), 0);
+  assert.equal(normalizeBoardRadius(16), 16);
+  assert.equal(normalizeBoardRadius(-5), 0);
+  assert.equal(normalizeBoardRadius(99), 20);
+  assert.equal(normalizeBoardRadius('invalid'), DEFAULT_BOARD_RADIUS);
+  assert.equal(normalizeBoardAppearance({ preset: 'ocean', boardRadius: 14 }).boardRadius, 14);
+  assert.equal(normalizeBoardAppearance({ preset: 'custom', boardRadius: 0 }).boardRadius, 0);
 });
 
 // --- coach handoff ---------------------------------------------------------
@@ -195,22 +207,6 @@ test('lichessStudyIdFromInput accepts an id or a Lichess study URL only', () => 
   assert.equal(lichessStudyIdFromInput('https://example.org/study/abcd1234'), '');
   assert.equal(lichessStudyIdFromInput('short'), '');
   assert.equal(lichessStudyIdFromInput(undefined), '');
-});
-
-test('youtubeVideoId extracts ids from the supported YouTube URL shapes', () => {
-  assert.equal(youtubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(youtubeVideoId('https://youtu.be/dQw4w9WgXcQ?t=10'), 'dQw4w9WgXcQ');
-  assert.equal(youtubeVideoId('https://www.youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(youtubeVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(youtubeVideoId('https://vimeo.com/dQw4w9WgXcQ'), '');
-  assert.equal(youtubeVideoId('not a url'), '');
-});
-
-test('youtubeSearchUrl encodes the opening name into a YouTube search', () => {
-  assert.equal(
-    youtubeSearchUrl('London System & friends'),
-    'https://www.youtube.com/results?search_query=London%20System%20%26%20friends%20chess%20opening%20lesson'
-  );
 });
 
 // --- training --------------------------------------------------------------

@@ -1,4 +1,4 @@
-// Bespoke geometric OpenChessCoach brand emblem — architectural knight silhouette
+// Bespoke geometric ChessCrate brand emblem — architectural knight silhouette
 // set inside a precision chamfered board-square frame. Adapts automatically to
 // every dark and light UI style via currentColor and --occ-mint.
 
@@ -51,7 +51,7 @@ export function BrandLogo({ compact = false, size = 24, className = '', showBeta
       <BrandMark size={size} />
       {!compact && (
         <span className="occ-brand-word">
-          OpenChess<span className="occ-brand-word-accent">Coach</span>
+          Chess<span className="occ-brand-word-accent">Crate</span>
           {showBeta && <span className="occ-beta-badge" data-testid="beta-badge">BETA</span>}
         </span>
       )}

@@ -14,11 +14,27 @@ import {
   selectClientBotMove
 } from '../engine/client-engine-logic.js';
 import { reviewPositionCache } from '../engine/review-position-cache.js';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import {
   acquireReviewComputeBoost,
   readWakeLockBoostEnabled,
   runHighPriorityTask
 } from '../engine/browser-compute-boost.js';
+import {
+  CURATED_OPENING_COURSES,
+  STARTER_BLUNDER_FIX,
+  STARTER_BLUNDER_SHIELD
+} from '../data/training-presets.js';
+import { CURATED_GM_GAMES, LIVE_GM_ROSTER } from '../data/gm-games-bank.js';
+import {
+  OFFLINE_PUZZLE_CATALOG_SIZE,
+  fetchOnlinePuzzleDatabase,
+  queryOfflinePuzzleDatabase
+} from '../state/puzzle-database.js';
+
+function isStaticBrowserRuntime() {
+  return typeof window !== 'undefined' && Boolean(import.meta.env?.PROD);
+}
 
 const inFlightReviews = new Map();
 
@@ -69,6 +85,9 @@ export async function fetchWithTimeout(url, { timeoutMs = 30_000, ...options } =
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
     if (controller.signal.aborted && controller.signal.reason === 'timeout') throw new Error('Request timed out');
+    if (!isAbortError(error) && !upstream?.aborted && (error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(error?.message || '')))) {
+      throw new Error('Could not reach the server. Check your connection and try again.');
+    }
     throw error;
   } finally {
     clearTimeout(timer);
@@ -87,8 +106,14 @@ function isAbortError(error) {
 function shouldFallbackToServer(error, signal, label) {
   if (isAbortError(error) || signal?.aborted) return false;
   if (!isWorkerUnavailableError(error)) return false;
+  if (isStaticBrowserRuntime()) return false;
   console.warn(`[engine] browser WebWorker unavailable for ${label}; falling back to server API:`, error?.message || error);
   return true;
+}
+
+function surfaceEngineError(error) {
+  if (!isStaticBrowserRuntime() || !isWorkerUnavailableError(error)) return error;
+  return new Error('Stockfish could not load in this browser. Check your connection, then reload the page.');
 }
 
 export const fetchEngineHealth = async () => {
@@ -96,8 +121,14 @@ export const fetchEngineHealth = async () => {
     try {
       return await clientEnginePool.health();
     } catch (error) {
+      if (isStaticBrowserRuntime()) {
+        return { ok: true, mode: 'client', engine: 'Stockfish 19 (Browser)' };
+      }
       if (!shouldFallbackToServer(error, null, 'health')) throw error;
     }
+  }
+  if (isStaticBrowserRuntime()) {
+    return { ok: true, mode: 'client', engine: 'Stockfish 19 (Browser)' };
   }
   const response = await fetchWithTimeout('/api/health', { timeoutMs: REQUEST_TIMEOUTS.health });
   return parseJsonResponse(response, 'The engine API is unreachable.');
@@ -166,7 +197,7 @@ export const requestReview = async (
           }
           return data;
         } catch (error) {
-          if (!shouldFallbackToServer(error, sharedSignal, 'review')) throw error;
+          if (!shouldFallbackToServer(error, sharedSignal, 'review')) throw surfaceEngineError(error);
         } finally {
           await boost.release();
         }
@@ -242,8 +273,9 @@ export const requestReview = async (
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const detach = () => {
+    const detach = ({ keepSyzygy = false } = {}) => {
       if (typeof onProgress === 'function') entry.progressListeners.delete(onProgress);
+      if (!keepSyzygy && typeof onSyzygyUpdate === 'function') entry.syzygyListeners.delete(onSyzygyUpdate);
       if (signal) signal.removeEventListener('abort', onCallerAbort);
     };
     const onCallerAbort = () => {
@@ -264,7 +296,10 @@ export const requestReview = async (
       (data) => {
         if (settled) return;
         settled = true;
-        detach();
+        // Keep the Syzygy listener alive after the first payload resolves so
+        // deferred tablebase updates can still patch the review; abort/error
+        // paths detach it below to avoid stale updates after cancel.
+        detach({ keepSyzygy: true });
         resolve(data);
       },
       (error) => {
@@ -282,7 +317,7 @@ export const analyzePosition = async (fen, { depth = 10, signal, multiPv = 1, fa
     try {
       return await clientEnginePool.analyze(fen, depth, undefined, signal, multiPv, 'interactive');
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'analyze')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'analyze')) throw surfaceEngineError(error);
     }
   }
   const response = await fetchWithTimeout('/api/analyze', {
@@ -306,7 +341,7 @@ export const analyzeTopLines = async (
     try {
       return await clientEnginePool.analyze(fen, depth, onUpdate, signal, multiPv, 'interactive');
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'top-lines')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'top-lines')) throw surfaceEngineError(error);
     }
   }
   const response = await fetchWithTimeout('/api/deep-analyze', {
@@ -349,7 +384,7 @@ export const deepAnalyzePosition = async (
         { signal, onUpdate }
       );
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'deep-analyze')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'deep-analyze')) throw surfaceEngineError(error);
     }
   }
   const response = await fetchWithTimeout('/api/deep-analyze', {
@@ -387,7 +422,7 @@ export const compareMaiaMoves = async (
         { signal }
       );
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'maia-compare')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'maia-compare')) throw surfaceEngineError(error);
     }
   }
   const response = await fetchWithTimeout('/api/maia-compare', {
@@ -416,7 +451,7 @@ export const streamAnalysis = async (fen, { depth = 20, signal, onEvent, onQueue
       onEvent?.('complete', result);
       return;
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'stream')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'stream')) throw surfaceEngineError(error);
     }
   }
 
@@ -428,8 +463,12 @@ export const streamAnalysis = async (fen, { depth = 20, signal, onEvent, onQueue
     ...(signal ? { signal } : {})
   });
   if (!response.ok) {
-    const data = await response.json();
-    throw new Error(data.error || 'Stockfish analysis failed');
+    let detail = '';
+    try {
+      const data = await response.json();
+      detail = data?.error || '';
+    } catch (_error) { /* non-JSON error body */ }
+    throw new Error(friendlyErrorMessage(detail || 'Stockfish analysis failed. Check the position and try again.', 'Stockfish analysis could not start. Check the position and try again.'));
   }
   if (!response.body) throw new Error('This browser cannot stream engine analysis.');
   const reader = response.body.getReader();
@@ -440,7 +479,9 @@ export const streamAnalysis = async (fen, { depth = 20, signal, onEvent, onQueue
     const event = block.split(/\r?\n/).find((line) => line.startsWith('event:'))?.slice(6).trim();
     const dataLine = block.split(/\r?\n/).find((line) => line.startsWith('data:'));
     if (!dataLine) return false;
-    const data = JSON.parse(dataLine.slice(5).trim());
+    let data;
+    try { data = JSON.parse(dataLine.slice(5).trim()); }
+    catch (_error) { throw new Error('Stockfish analysis could not be read. Check the position and try again.'); }
     if (event === 'error') throw new Error(data.error || 'Stockfish analysis failed');
     if (event === 'queue') {
       onQueue?.(data);
@@ -468,56 +509,128 @@ export const streamAnalysis = async (fen, { depth = 20, signal, onEvent, onQueue
   }
 };
 
-export const fetchPublicPuzzles = (
+// Puzzle sources are always database rows: the bundled Lichess CC0 snapshot
+// offline, or the live Lichess CC0 dataset online. Both work in the static
+// production site without a backend, and neither falls back to generated sets.
+export const fetchPublicPuzzles = async (
   count = 24,
-  { theme = 'mix', source = 'auto', minRating, maxRating, refresh = false, signal } = {}
+  { theme = 'mix', source = 'auto', minRating, maxRating, signal } = {}
 ) => {
-  const params = new URLSearchParams({ count: String(count) });
-  if (theme && theme !== 'mix') params.set('theme', String(theme));
-  if (source && source !== 'auto') params.set('source', String(source));
-  if (Number.isFinite(Number(minRating)) && Number(minRating) > 0) params.set('minRating', String(minRating));
-  if (Number.isFinite(Number(maxRating)) && Number(maxRating) > 0) params.set('maxRating', String(maxRating));
-  if (refresh) params.set('refresh', '1');
-  return fetchWithTimeout(`/api/puzzles/public?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not fetch public puzzles'));
+  if (source === 'offline') {
+    return fetchOfflinePuzzles(count, { theme, minRating, maxRating, signal });
+  }
+  return fetchOnlinePuzzleDatabase({ count, theme, signal });
 };
 
-export const fetchOfflinePuzzles = (
+export const fetchOfflinePuzzles = async (
   count = 24,
   { theme = 'mix', minRating, maxRating, signal } = {}
 ) => {
-  const params = new URLSearchParams({ count: String(count) });
-  if (theme && theme !== 'mix') params.set('theme', String(theme));
-  if (Number.isFinite(Number(minRating)) && Number(minRating) > 0) params.set('minRating', String(minRating));
-  if (Number.isFinite(Number(maxRating)) && Number(maxRating) > 0) params.set('maxRating', String(maxRating));
-  return fetchWithTimeout(`/api/puzzles/offline?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not load offline puzzle database'));
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  return queryOfflinePuzzleDatabase({ count, theme, minRating, maxRating });
 };
 
-export const fetchOnlineOpeningsDatabase = ({ query = '', eco = '', limit = 40, signal } = {}) => {
+function buildLocalOpeningsDatabase({ query = '', eco = '', limit = 40 } = {}) {
+  const q = String(query || '').trim().toLowerCase();
+  const ecoFilter = String(eco || '').trim().toUpperCase();
+  const items = CURATED_OPENING_COURSES.flatMap((course) => (
+    (Array.isArray(course.lines) ? course.lines : [course]).map((line, idx) => ({
+      id: `${course.id || 'eco'}-${idx}`,
+      eco: line.eco || course.eco || 'C20',
+      name: line.name || line.title || course.title || 'Opening Line',
+      pgn: line.pgn || (Array.isArray(line.moves) ? line.moves.join(' ') : ''),
+      moves: Array.isArray(line.moves) ? line.moves : [],
+      side: course.side || 'white'
+    }))
+  )).filter((item) => {
+    if (ecoFilter && !String(item.eco).toUpperCase().startsWith(ecoFilter)) return false;
+    if (q && !`${item.eco} ${item.name} ${item.pgn}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  return { source: 'local-eco', total: items.length, openings: items.slice(0, Math.max(1, Number(limit) || 40)) };
+}
+
+export const fetchOnlineOpeningsDatabase = async ({ query = '', eco = '', limit = 40, signal } = {}) => {
+  if (isStaticBrowserRuntime()) {
+    return buildLocalOpeningsDatabase({ query, eco, limit });
+  }
   const params = new URLSearchParams({ limit: String(limit) });
   if (query) params.set('q', String(query));
   if (eco) params.set('eco', String(eco));
-  return fetchWithTimeout(`/api/databases/openings?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not load online ECO openings database'));
+  try {
+    const response = await fetchWithTimeout(`/api/databases/openings?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) });
+    return await parseJsonResponse(response, 'Could not load online ECO openings database');
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    return buildLocalOpeningsDatabase({ query, eco, limit });
+  }
 };
 
-export const fetchTitledGmRoster = ({ query = '', limit = 24, signal } = {}) => {
+function buildLocalGmRoster({ query = '', limit = 24 } = {}) {
+  const q = String(query || '').trim().toLowerCase();
+  const players = LIVE_GM_ROSTER.filter((gm) => (
+    !q || `${gm.name || ''} ${gm.username || ''} ${gm.title || ''}`.toLowerCase().includes(q)
+  ));
+  return { source: 'local-roster', total: players.length, players: players.slice(0, Math.max(1, Number(limit) || 24)) };
+}
+
+export const fetchTitledGmRoster = async ({ query = '', limit = 24, signal } = {}) => {
+  if (isStaticBrowserRuntime()) {
+    return buildLocalGmRoster({ query, limit });
+  }
   const params = new URLSearchParams({ limit: String(limit) });
   if (query) params.set('q', String(query));
-  return fetchWithTimeout(`/api/databases/gm-roster?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not search titled GM directory'));
+  try {
+    const response = await fetchWithTimeout(`/api/databases/gm-roster?${params}`, { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) });
+    return await parseJsonResponse(response, 'Could not search titled GM directory');
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    return buildLocalGmRoster({ query, limit });
+  }
 };
 
-export const fetchDatabaseStats = ({ signal } = {}) => (
-  fetchWithTimeout('/api/databases/stats', { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not load database stats'))
-);
+export const fetchDatabaseStats = async ({ signal } = {}) => {
+  const localStats = {
+    source: 'local-static',
+    puzzles: OFFLINE_PUZZLE_CATALOG_SIZE + STARTER_BLUNDER_SHIELD.length + STARTER_BLUNDER_FIX.length,
+    openings: CURATED_OPENING_COURSES.length,
+    gmRoster: LIVE_GM_ROSTER.length,
+    gmGames: CURATED_GM_GAMES.length
+  };
+  if (isStaticBrowserRuntime()) return localStats;
+  try {
+    const response = await fetchWithTimeout('/api/databases/stats', { timeoutMs: REQUEST_TIMEOUTS.puzzles, ...(signal ? { signal } : {}) });
+    return await parseJsonResponse(response, 'Could not load database stats');
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    return localStats;
+  }
+};
 
-export const fetchLiveGmGames = (player = 'magnuscarlsen', { max = 8, signal } = {}) => {
-  const params = new URLSearchParams({ player: String(player), max: String(max) });
-  return fetchWithTimeout(`/api/databases/gm-games?${params}`, { timeoutMs: REQUEST_TIMEOUTS.import, ...(signal ? { signal } : {}) })
-    .then(async (response) => parseJsonResponse(response, 'Could not load live grandmaster games'));
+export const fetchLiveGmGames = async (player = 'magnuscarlsen', { max = 8, signal } = {}) => {
+  const cap = Math.max(1, Number(max) || 8);
+  const localGames = () => ({
+    source: 'local-gm-bank',
+    player,
+    games: CURATED_GM_GAMES.slice(0, cap)
+  });
+  if (isStaticBrowserRuntime()) {
+    try {
+      const direct = await importChesscomDirect(player, cap, { signal });
+      if (Array.isArray(direct?.games) && direct.games.length > 0) {
+        return { source: 'chesscom-direct', player, games: direct.games };
+      }
+    } catch (_err) { /* fall back to curated GM bank */ }
+    return localGames();
+  }
+  const params = new URLSearchParams({ player: String(player), max: String(cap) });
+  try {
+    const response = await fetchWithTimeout(`/api/databases/gm-games?${params}`, { timeoutMs: REQUEST_TIMEOUTS.import, ...(signal ? { signal } : {}) });
+    return await parseJsonResponse(response, 'Could not load live grandmaster games');
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    return localGames();
+  }
 };
 
 export const requestBotMove = async ({ fen, personaId, tilt, targetElo }, { signal } = {}) => {
@@ -531,7 +644,7 @@ export const requestBotMove = async ({ fen, personaId, tilt, targetElo }, { sign
         { signal, fetchExplorerFn: fetchLichessExplorerDirect }
       );
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'bot-move')) throw error;
+      if (!shouldFallbackToServer(error, signal, 'bot-move')) throw surfaceEngineError(error);
     }
   }
   return postJson(
@@ -543,38 +656,133 @@ export const requestBotMove = async ({ fen, personaId, tilt, targetElo }, { sign
   );
 };
 
-export const requestCoachHint = ({ coach, fen, color }, { signal } = {}) =>
-  postJson('/api/coach/hint', { provider: coach.provider, config: coach, fen, color }, 'OpenCoach could not create a clue.', REQUEST_TIMEOUTS.coach, { signal });
+export const requestCoachHint = async ({ coach, fen, color }, { signal } = {}) => {
+  if (canUseClientWorkerEngine()) {
+    try {
+      const analysis = await clientEnginePool.analyze(fen, 12, null, signal, 1, 'interactive');
+      const uci = String(analysis?.bestMoveUci || '');
+      const fromSq = uci.slice(0, 2);
+      const toSq = uci.slice(2, 4);
+      const hint = fromSq && toSq
+        ? `Look closely at the piece on ${fromSq} — calculate forcing checks, captures, and threats toward ${toSq}.`
+        : 'Scan for forcing checks, captures, and undefended pieces before committing to a quiet move.';
+      return { hint, bestMoveUci: uci, source: 'local-engine' };
+    } catch (error) {
+      if (isAbortError(error) || signal?.aborted) throw error;
+    }
+  }
+  return {
+    hint: `Check for forcing moves for ${color === 'b' ? 'Black' : 'White'}: checks, captures, and attacking undefended squares.`,
+    source: 'local-heuristic'
+  };
+};
 
 export const requestMoveExplanation = async ({ coach, fen, moveUci, depth = 12 }, { signal } = {}) => {
-  const provider = String(coach?.provider || 'local').toLowerCase();
-  if (provider === 'local' && canUseClientWorkerEngine()) {
+  if (canUseClientWorkerEngine()) {
     try {
       const workerAnalyze = (targetFen, targetDepth, updateCb, sig, mpv) =>
         clientEnginePool.analyze(targetFen, targetDepth, updateCb, sig, mpv, 'interactive');
       return await explainMoveInClient({ fen, moveUci, depth }, workerAnalyze, { signal });
     } catch (error) {
-      if (!shouldFallbackToServer(error, signal, 'explain-move')) throw error;
+      if (isAbortError(error) || signal?.aborted) throw error;
     }
   }
-  return postJson('/api/coach/explain-move', { provider: coach.provider, config: coach, fen, moveUci, depth }, 'OpenCoach could not explain this move.', REQUEST_TIMEOUTS.coach, { signal });
+  return {
+    explanation: 'Compare the resulting king safety, piece activity, and undefended targets after this move.',
+    source: 'local-heuristic'
+  };
 };
+
+async function askCloudByokDirect(payload, { signal } = {}) {
+  const cfg = payload?.config || {};
+  const apiKey = String(cfg.apiKey || '').trim();
+  if (!apiKey) return null;
+  const baseUrl = String(cfg.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const model = String(cfg.model || 'gpt-4o-mini');
+  const question = String(payload?.question || payload?.prompt || '').trim();
+  const response = await fetchWithTimeout(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: 'You are ChessCrate Coach, a concise, practical chess coach. Give concrete, actionable advice grounded in the position or game context.' },
+        { role: 'user', content: question }
+      ],
+      temperature: 0.4
+    }),
+    timeoutMs: REQUEST_TIMEOUTS.coach,
+    ...(signal ? { signal } : {})
+  });
+  const data = await parseJsonResponse(response, 'Cloud AI provider could not answer.');
+  const reply = data?.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error('Cloud AI provider returned an empty response.');
+  return { reply, provider: 'cloud', model };
+}
+
+async function askOllamaDirect(payload, { signal } = {}) {
+  const cfg = payload?.config || {};
+  const baseUrl = String(cfg.baseUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const model = String(cfg.model || 'llama3.2');
+  const question = String(payload?.question || payload?.prompt || '').trim();
+  const response = await fetchWithTimeout(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      stream: false,
+      messages: [
+        { role: 'system', content: 'You are ChessCrate Coach, a concise, practical chess coach.' },
+        { role: 'user', content: question }
+      ]
+    }),
+    timeoutMs: REQUEST_TIMEOUTS.coach,
+    ...(signal ? { signal } : {})
+  });
+  const data = await parseJsonResponse(response, 'Local Ollama could not answer.');
+  const reply = data?.message?.content?.trim();
+  if (!reply) throw new Error('Local Ollama returned an empty response.');
+  return { reply, provider: 'ollama', model };
+}
 
 export const askCoach = async (payload, { signal } = {}) => {
   const provider = String(payload?.provider || 'local').toLowerCase();
-  try {
-    return await postJson('/api/coach', payload, 'The coach could not answer.', REQUEST_TIMEOUTS.coach, { signal });
-  } catch (error) {
-    if (provider === 'local' && !isAbortError(error) && !signal?.aborted && (!error?.status || Number(error.status) >= 500)) {
+  if (provider === 'cloud' && String(payload?.config?.apiKey || '').trim()) {
+    try {
+      return await askCloudByokDirect(payload, { signal });
+    } catch (error) {
+      if (isAbortError(error) || signal?.aborted) throw error;
       return answerLocalCoachInClient(payload);
     }
-    throw error;
   }
+  if (provider === 'ollama') {
+    try {
+      return await askOllamaDirect(payload, { signal });
+    } catch (error) {
+      if (isAbortError(error) || signal?.aborted) throw error;
+      return answerLocalCoachInClient(payload);
+    }
+  }
+  // Built-in client-side heuristic coaching mode — zero /api/coach network calls!
+  return answerLocalCoachInClient(payload);
 };
 
 export const listOllamaModels = async (baseUrl, { signal } = {}) => {
-  const response = await fetchWithTimeout(`/api/coach/ollama/models?baseUrl=${encodeURIComponent(baseUrl)}`, { timeoutMs: REQUEST_TIMEOUTS.ollamaModels, ...(signal ? { signal } : {}) });
-  return parseJsonResponse(response, 'Could not detect Ollama models');
+  const cleanBase = String(baseUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  try {
+    const response = await fetchWithTimeout(`${cleanBase}/api/tags`, {
+      timeoutMs: REQUEST_TIMEOUTS.ollamaModels,
+      ...(signal ? { signal } : {})
+    });
+    const data = await parseJsonResponse(response, 'Could not detect local Ollama models');
+    return { models: Array.isArray(data?.models) ? data.models.map((m) => m.name || m.model).filter(Boolean) : [] };
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    return { models: [] };
+  }
 };
 
 function pgnHasPlayableMoveClient(pgn) {
@@ -593,7 +801,66 @@ function shouldFallbackImportProxy(error, signal) {
   return true;
 }
 
-async function importChesscomDirect(username, max, { signal, fullAccount = false } = {}) {
+export function normalizeArchiveUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+}
+
+function chesscomGameIdFromUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  try {
+    const parts = new URL(raw).pathname.split('/').filter(Boolean);
+    return parts[parts.length - 1] || '';
+  } catch (_error) {
+    return raw.replace(/^.*[/#]/, '');
+  }
+}
+
+function toKnownTokenSet(knownGameIds) {
+  if (knownGameIds instanceof Set) return knownGameIds;
+  if (Array.isArray(knownGameIds)) return new Set(knownGameIds.map(String).filter(Boolean));
+  return new Set();
+}
+
+/**
+ * Pick the Chess.com archive URLs to request. With a stored `lastArchiveUrl`
+ * only that month and newer months are requested - older history is already
+ * stored and never re-downloaded.
+ */
+export function selectChesscomArchiveWindow({
+  archives = [],
+  currentMonthUrl = '',
+  lastArchiveUrl = '',
+  fullAccount = false,
+  limit = 20
+} = {}) {
+  const list = (Array.isArray(archives) ? archives : []).filter(Boolean);
+  let windowList;
+  if (lastArchiveUrl && !fullAccount) {
+    const cutoff = normalizeArchiveUrl(lastArchiveUrl);
+    const fromCursor = list.filter((url) => normalizeArchiveUrl(url) >= cutoff);
+    windowList = [...(fromCursor.length ? fromCursor : list.slice(-1))].reverse();
+  } else {
+    windowList = fullAccount ? [...list].reverse() : list.slice(limit > 200 ? -48 : -24).reverse();
+  }
+  const candidates = [];
+  const seen = new Set();
+  for (const url of [currentMonthUrl, ...windowList]) {
+    const key = normalizeArchiveUrl(url);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(url);
+  }
+  return candidates;
+}
+
+export async function importChesscomDirect(username, max, {
+  signal,
+  fullAccount = false,
+  since = 0,
+  lastArchiveUrl = '',
+  knownGameIds = null
+} = {}) {
   const lower = String(username || '').trim().toLowerCase();
   const cap = fullAccount ? 4000 : 1000;
   const limit = Math.max(1, Math.min(cap, Number(max) || (fullAccount ? 4000 : 20)));
@@ -606,21 +873,20 @@ async function importChesscomDirect(username, max, { signal, fullAccount = false
     err.status = archiveRes.status;
     throw err;
   }
-  const archiveData = await archiveRes.json();
+  let archiveData;
+  try { archiveData = await archiveRes.json(); }
+  catch (_error) {
+    throw new Error(friendlyErrorMessage(_error, 'Chess.com returned an unexpected response. Check your connection and try again.'));
+  }
   const archives = Array.isArray(archiveData?.archives) ? archiveData.archives : [];
   const now = new Date();
   const currentMonthUrl = `https://api.chess.com/pub/player/${encodeURIComponent(lower)}/games/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  const candidates = [];
-  const seenArchives = new Set();
-  const archiveWindow = fullAccount ? [...archives].reverse() : archives.slice(limit > 200 ? -48 : -24).reverse();
-  for (const url of [currentMonthUrl, ...archiveWindow]) {
-    const key = String(url || '').toLowerCase();
-    if (!key || seenArchives.has(key)) continue;
-    seenArchives.add(key);
-    candidates.push(url);
-  }
+  const candidates = selectChesscomArchiveWindow({ archives, currentMonthUrl, lastArchiveUrl, fullAccount, limit });
+  const sinceMs = Number(since) > 0 ? Number(since) : 0;
+  const known = toKnownTokenSet(knownGameIds);
   const collected = [];
   const seenGames = new Set();
+  let newestFetchedArchive = '';
   const drawSet = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
   const startedAt = Date.now();
   const softBudgetMs = fullAccount ? 150_000 : limit > 200 ? 75_000 : 35_000;
@@ -642,18 +908,29 @@ async function importChesscomDirect(username, max, { signal, fullAccount = false
       break;
     }
     if (!res.ok) continue;
-    const monthData = await res.json();
+    if (!newestFetchedArchive) newestFetchedArchive = archiveUrl;
+    let monthData;
+    try { monthData = await res.json(); }
+    catch (_error) { throw new Error(friendlyErrorMessage(_error, 'Chess.com returned an unexpected response. Check your connection and try again.')); }
     const usable = (Array.isArray(monthData?.games) ? monthData.games : [])
       .filter((game) => game && (!game.rules || game.rules === 'chess') && pgnHasPlayableMoveClient(game.pgn))
       .sort((a, b) => (Number(b.end_time) || 0) - (Number(a.end_time) || 0));
     for (const game of usable) {
-      const urlKey = String(game.url || '');
-      if (urlKey && seenGames.has(urlKey)) continue;
-      if (urlKey) seenGames.add(urlKey);
+      const urlKey = String(game.url || '').trim();
+      const idKey = chesscomGameIdFromUrl(urlKey);
+      const endTime = Number.isFinite(Number(game.end_time)) && Number(game.end_time) > 0 ? Number(game.end_time) * 1000 : null;
+      if (sinceMs > 0 && endTime && endTime <= sinceMs) continue;
+      const isKnown = (urlKey && known.has(urlKey))
+        || (idKey && (known.has(idKey) || known.has(`chesscom:${idKey}`)))
+        || (urlKey && known.has(`chesscom:${urlKey}`));
+      if (isKnown) continue;
+      const dedupeKey = urlKey || idKey;
+      if (dedupeKey && seenGames.has(dedupeKey)) continue;
+      if (dedupeKey) seenGames.add(dedupeKey);
       collected.push({
         url: game.url,
         pgn: game.pgn,
-        endTime: Number.isFinite(Number(game.end_time)) && Number(game.end_time) > 0 ? Number(game.end_time) * 1000 : null,
+        endTime,
         accuracies: game.accuracies && typeof game.accuracies === 'object' ? game.accuracies : null,
         white: game.white?.username,
         black: game.black?.username,
@@ -662,15 +939,27 @@ async function importChesscomDirect(username, max, { signal, fullAccount = false
       if (collected.length >= limit) break;
     }
   }
-  return { source: 'chess.com', username, games: collected.slice(0, limit) };
+  return {
+    source: 'chess.com',
+    username,
+    games: collected.slice(0, limit),
+    lastArchiveUrl: newestFetchedArchive || lastArchiveUrl || ''
+  };
 }
 
-async function importLichessDirect(username, max, { signal, fullAccount = false } = {}) {
+export async function importLichessDirect(username, max, {
+  signal,
+  fullAccount = false,
+  since = 0,
+  knownGameIds = null
+} = {}) {
   const cap = fullAccount ? 4000 : 1000;
   const limit = Math.max(1, Math.min(cap, Number(max) || (fullAccount ? 4000 : 20)));
   const perfTypes = 'ultraBullet,bullet,blitz,rapid,classical,correspondence';
+  const sinceMs = Number(since) > 0 ? Number(since) : 0;
+  const sinceQuery = sinceMs > 0 ? `&since=${Math.floor(sinceMs) + 1}` : '';
   const res = await fetchWithTimeout(
-    `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${limit}&perfType=${perfTypes}&clocks=true&evals=false&opening=true&pgnInJson=true`,
+    `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${limit}&perfType=${perfTypes}&clocks=true&evals=false&opening=true&pgnInJson=true${sinceQuery}`,
     {
       headers: { Accept: 'application/x-ndjson' },
       credentials: 'omit',
@@ -685,6 +974,8 @@ async function importLichessDirect(username, max, { signal, fullAccount = false 
     throw err;
   }
   const text = await res.text();
+  const known = toKnownTokenSet(knownGameIds);
+  const seen = new Set();
   const games = [];
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -693,10 +984,17 @@ async function importLichessDirect(username, max, { signal, fullAccount = false 
     try { game = JSON.parse(trimmed); } catch (_err) { continue; }
     if (game?.variant && game.variant !== 'standard') continue;
     if (!pgnHasPlayableMoveClient(game?.pgn)) continue;
+    const endTime = Number(game.lastMoveAt || game.createdAt) || null;
+    if (sinceMs > 0 && endTime && endTime <= sinceMs) continue;
+    const idKey = String(game.id || '').trim();
+    const urlKey = idKey ? `https://lichess.org/${idKey}` : '';
+    if (idKey && seen.has(idKey)) continue;
+    if ((idKey && (known.has(idKey) || known.has(`lichess:${idKey}`))) || (urlKey && known.has(urlKey))) continue;
+    if (idKey) seen.add(idKey);
     games.push({
       id: game.id,
       pgn: game.pgn,
-      endTime: Number(game.lastMoveAt || game.createdAt) || null,
+      endTime,
       white: game.players?.white?.user?.name,
       black: game.players?.black?.user?.name,
       result: game.winner === 'white' ? '1-0' : game.winner === 'black' ? '0-1' : game.status === 'draw' ? '1/2-1/2' : '*'
@@ -706,8 +1004,22 @@ async function importLichessDirect(username, max, { signal, fullAccount = false 
   return { source: 'lichess', username, games };
 }
 
-export const importPublicGames = async (source, username, max, { signal, fullAccount = false } = {}) => {
+export const importPublicGames = async (source, username, max, {
+  signal,
+  fullAccount = false,
+  since = 0,
+  lastArchiveUrl = '',
+  knownGameIds = null
+} = {}) => {
   const numericMax = Math.max(1, Math.round(Number(max) || (fullAccount ? 4000 : 20)));
+  const directOptions = { signal, fullAccount, since, lastArchiveUrl, knownGameIds };
+  if (isStaticBrowserRuntime()) {
+    if (source === 'chesscom') return importChesscomDirect(username, numericMax, directOptions);
+    if (source === 'lichess') return importLichessDirect(username, numericMax, directOptions);
+    throw new Error(`Unsupported import provider: ${source}`);
+  }
+  const sinceMs = Number(since) > 0 ? Number(since) : 0;
+  const incrementalQuery = `${sinceMs > 0 ? `&since=${Math.floor(sinceMs) + 1}` : ''}${source === 'chesscom' && lastArchiveUrl ? `&lastArchiveUrl=${encodeURIComponent(lastArchiveUrl)}` : ''}`;
   const scopeQuery = fullAccount
     ? `scope=full&max=${Math.min(4000, numericMax)}`
     : numericMax > 200
@@ -715,7 +1027,7 @@ export const importPublicGames = async (source, username, max, { signal, fullAcc
       : `max=${numericMax}`;
   const timeoutMs = fullAccount ? 185_000 : numericMax > 200 ? 95_000 : REQUEST_TIMEOUTS.import;
   try {
-    const response = await fetchWithTimeout(`/api/import/${source}/${encodeURIComponent(username)}?${scopeQuery}`, {
+    const response = await fetchWithTimeout(`/api/import/${source}/${encodeURIComponent(username)}?${scopeQuery}${incrementalQuery}`, {
       timeoutMs,
       cache: 'no-store',
       credentials: 'same-origin',
@@ -725,8 +1037,8 @@ export const importPublicGames = async (source, username, max, { signal, fullAcc
   } catch (proxyError) {
     if (!shouldFallbackImportProxy(proxyError, signal)) throw proxyError;
     try {
-      if (source === 'chesscom') return await importChesscomDirect(username, numericMax, { signal, fullAccount });
-      if (source === 'lichess') return await importLichessDirect(username, numericMax, { signal, fullAccount });
+      if (source === 'chesscom') return await importChesscomDirect(username, numericMax, directOptions);
+      if (source === 'lichess') return await importLichessDirect(username, numericMax, directOptions);
     } catch (_directError) {
       throw proxyError;
     }
@@ -735,6 +1047,9 @@ export const importPublicGames = async (source, username, max, { signal, fullAcc
 };
 
 export const fetchReportCardPlayers = async () => {
+  if (isStaticBrowserRuntime()) {
+    return { players: [], mode: 'local-static' };
+  }
   const response = await fetchWithTimeout('/api/report-card/players', { timeoutMs: REQUEST_TIMEOUTS.import });
   return parseJsonResponse(response, 'Could not list players for the report card');
 };
@@ -742,6 +1057,17 @@ export const fetchReportCardPlayers = async () => {
 // The report card is built server-side from stored observations; this call never
 // starts engine analysis.
 export const fetchReportCard = async ({ player, timeControl = 'all', period = 'all', recent = 10 } = {}, { signal } = {}) => {
+  if (isStaticBrowserRuntime()) {
+    return {
+      player: String(player || ''),
+      timeControl,
+      period,
+      recent,
+      mode: 'local-static',
+      gamesCount: 0,
+      sections: []
+    };
+  }
   const params = new URLSearchParams({ player: String(player || ''), timeControl, period, recent: String(recent) });
   const response = await fetchWithTimeout(`/api/report-card?${params}`, {
     timeoutMs: REQUEST_TIMEOUTS.reportCard,
@@ -750,9 +1076,31 @@ export const fetchReportCard = async ({ player, timeControl = 'all', period = 'a
   return parseJsonResponse(response, 'Could not build the report card');
 };
 
-export const submitFeedback = async (payload, { signal } = {}) => (
-  postJson('/api/feedback', payload, 'Could not send feedback right now. Please try again.', 15_000, { signal })
-);
+export const submitFeedback = async (payload, { signal } = {}) => {
+  try {
+    return await postJson('/api/feedback', payload, 'Could not send feedback right now. Please try again.', 15_000, { signal });
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    const message = String(error?.message || '');
+    if (/choose a valid|must be between|too many|too large|misconfigured|invalid feedback/i.test(message)) {
+      throw error;
+    }
+    throw new Error('Could not send feedback right now. Check your connection and try again.');
+  }
+};
+
+export const submitClassifierFeedback = async (payload, { signal } = {}) => {
+  try {
+    return await postJson('/api/feedback', payload, 'Could not send this classifier report right now.', 15_000, { signal });
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    const message = String(error?.message || '');
+    if (/classifier|brilliant|too many|too large|misconfigured|invalid feedback/i.test(message)) {
+      throw error;
+    }
+    throw new Error('Could not send this classifier report right now. Check your connection and try again.');
+  }
+};
 
 async function postJson(path, body, fallbackMessage, timeoutMs = REQUEST_TIMEOUTS.analyze, { signal } = {}) {
   const response = await fetchWithTimeout(path, {

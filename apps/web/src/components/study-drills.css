@@ -1,0 +1,58 @@
+/* Wave 1 study-drill clarity fixes. Scoped to owned drill components. */
+
+.occ-stepper {
+  list-style: none;
+  padding-left: 0;
+  margin-left: 0;
+}
+
+.occ-stepper .occ-step-pill {
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+}
+
+.occ-maneuver-trail {
+  list-style: none;
+  padding-left: 0;
+  margin-left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.occ-maneuver-trail .occ-step-pill {
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Eval Drill uses a static board; hide the generic inspect-position caption. */
+.occ-eval-board-scope .board-footer-bar {
+  justify-content: flex-end;
+}
+
+.occ-eval-board-scope .board-caption {
+  display: none;
+}
+
+.occ-eval-board-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.occ-gm-hint-feedback {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--occ-mint, var(--occ-mint));
+  border-radius: var(--occ-radius-control, 8px);
+  background: color-mix(in srgb, var(--occ-mint) 12%, transparent);
+  font-size: 12.5px;
+}
+
+.occ-blindfold-reveal-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted, var(--occ-muted));
+}

@@ -89,7 +89,42 @@ test('reviewGameInClient reviews a full PGN with memoized MultiPV searches', asy
   assert.equal(review.records[0].classification.ratingPolicy?.tier, 'beginner');
   assert.equal(review.records[1].classification.ratingPolicy?.tier, 'advanced');
   assert.ok(typeof review.summaries.w.accuracy === 'number');
-  assert.ok(calls.length >= 5);
+  // Interior book plies (0, 1, 2) are zero-cost skipped while transition ply 3 + final FEN are evaluated.
+  assert.equal(review.analysisSettings.zeroCostSkips.bookPliesSkipped, 3);
+  assert.ok(calls.length >= 2);
+});
+
+test('reviewGameInClient skips 1-legal-move forced positions and derives exact evaluation from child FEN', async () => {
+  const searchedFens = [];
+  const stubAnalyze = async (fen, depth) => {
+    searchedFens.push(fen);
+    return {
+      rawCp: -320,
+      score: '-3.2',
+      bestMove: 'e8f7',
+      bestMoveUci: 'e8f7',
+      pv: ['e8f7'],
+      alternatives: [{ rank: 1, rawCp: -320, bestMoveUci: 'e8f7', depth, pv: ['e8f7'] }],
+      depth,
+      engineName: 'Stub Stockfish Worker',
+      runtime: 'browser-worker'
+    };
+  };
+  // After 1. e4 f6 2. Qh5+ g6 (g6 is the ONLY legal move for Black!) 3. Qf3
+  const forcedPgn = '1. e4 f6 2. Qh5+ g6 3. Qf3 *';
+  const review = await reviewGameInClient(forcedPgn, 12, stubAnalyze, {
+    concurrency: 2,
+    classifierProfile: 'chesscom',
+    fastMode: true,
+    enableSyzygy: false
+  });
+  assert.equal(review.analysisSettings.zeroCostSkips.forcedPliesSkipped, 1);
+  // Black's forced 2...g6 prevFen must NOT have been sent to Stockfish.
+  const forcedPrevFen = review.records[3].prevFen;
+  assert.equal(searchedFens.includes(forcedPrevFen), false);
+  assert.equal(review.records[3].engineBefore.forcedMoveDerived, true);
+  assert.equal(review.records[3].engineBefore.bestMoveUci, 'g7g6');
+  assert.equal(review.records[3].engineBefore.rawCp, review.records[3].engineAfter.rawCp);
 });
 
 test('deepAnalyzeInClient returns MultiPV SAN lines, numeric cpl, and rating-adaptive reclassification', async () => {

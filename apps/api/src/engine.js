@@ -32,6 +32,9 @@ function readIntegerSetting(name, fallback, minimum, maximum) {
 }
 
 const ENGINE_SETTINGS = Object.freeze({ threads: 1, hashMb: readIntegerSetting('STOCKFISH_HASH_MB', 256, 16, 512), clearHashPerPosition: true });
+// Optional wall-clock override for one search (0 = use the depth-scaled default).
+// Offline benchmark harnesses raise this for unusually hard verification searches.
+const SEARCH_TIMEOUT_OVERRIDE_MS = readIntegerSetting('STOCKFISH_SEARCH_TIMEOUT_MS', 0, 0, 900_000);
 const START_TIMEOUT_MS = 10_000;
 const PROBE_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const PROBE_TIMEOUT_MS = 5_000;
@@ -453,7 +456,10 @@ class UciWorker {
     const turn = item.fen.split(/\s+/)[1] || 'w';
     // Scale the per-search timeout with requested depth (30 s base + 3 s per ply, capped at 5 min)
     // so deep reviews on a single thread are not cut off prematurely.
-    const searchTimeout = setTimeout(() => this.fail(errorWithCode('Engine analysis timed out.', 'ENGINE_ANALYSIS_TIMEOUT')), Math.min(30000 + item.depth * 3000, 300000));
+    const searchTimeoutMs = SEARCH_TIMEOUT_OVERRIDE_MS > 0
+      ? SEARCH_TIMEOUT_OVERRIDE_MS
+      : Math.min(30000 + item.depth * 3000, 300000);
+    const searchTimeout = setTimeout(() => this.fail(errorWithCode('Engine analysis timed out.', 'ENGINE_ANALYSIS_TIMEOUT')), searchTimeoutMs);
     this.active = { ...item, turn, phase: 'clearing-hash', sideCp: 0, hasEval: false, reachedDepth: item.depth, lastUpdateAt: 0, linesByPv: new Map(), timeout: searchTimeout };
     this.write(`setoption name Clear Hash\nsetoption name MultiPV value ${this.active.multiPv || 1}\nisready\n`);
   }

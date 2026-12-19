@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  FLAT_MODULE_ROUTES,
-  MINIMAL_SIDEBAR_ROUTES,
-  pathToSection,
-  sectionToPath,
-  titleForSection
-} from '../routes/flat-routes.js';
+import { PALETTE_GROUP_ORDER, ROUTE_MANIFEST, ROUTE_MANIFEST_BY_ID, manifestSearchItems } from '../routes/route-manifest.js';
+import { pathToSection, sectionToPath, titleForSection } from '../routes/flat-routes.js';
 import {
   COMMAND_PALETTE_FUSE_OPTIONS,
   COMMAND_PALETTE_GROUP_ORDER,
@@ -17,143 +12,147 @@ import {
   searchCommandPalette
 } from './command-palette.js';
 
-test('defines all 8 flat top-level module routes without nesting', () => {
-  const expected = [
-    ['/telemetry', 'Grandmaster Telemetry'],
-    ['/prophylaxis', 'Prophylaxis Engine'],
-    ['/audit', 'Tactical Audit'],
-    ['/pacing', 'Pacing Analytics'],
-    ['/visualization', 'Visualization Grid'],
-    ['/openings', 'Opening DNA'],
-    ['/woodpecker', 'Woodpecker Sprints'],
-    ['/matrix', 'Position Matrix']
+test('route manifest reflects the finalized hub architecture without thin duplicate routes', () => {
+  const required = [
+    'dashboard', 'review', 'library', 'analysis', 'puzzles', 'audit', 'openings', 'endgames',
+    'sparring', 'dna', 'pacing', 'coach', 'shield', 'gm-games', 'maneuvers', 'visualization',
+    'prophylaxis', 'eval-drill', 'settings', 'settings-navigation', 'settings-review',
+    'settings-accounts', 'settings-data', 'settings-coach', 'settings-appearance'
   ];
-
-  assert.equal(FLAT_MODULE_ROUTES.length, 8);
-  for (const [path, title] of expected) {
-    const route = FLAT_MODULE_ROUTES.find((entry) => entry.path === path);
-    assert.ok(route, `missing flat route ${path}`);
-    assert.equal(route.title, title);
-    assert.equal(route.path.split('/').filter(Boolean).length, 1, `route ${path} must be flat (single segment)`);
+  for (const id of required) {
+    assert.ok(ROUTE_MANIFEST_BY_ID[id], `missing manifest entry: ${id}`);
   }
-  assert.equal(new Set(FLAT_MODULE_ROUTES.map((r) => r.id)).size, 8);
-  assert.equal(new Set(FLAT_MODULE_ROUTES.map((r) => r.path)).size, 8);
+  for (const removed of [
+    'daily', 'account', 'styles', 'leaderboard', 'courses', 'telemetry', 'training', 'conversion',
+    'matrix', 'opening-weakness', 'woodpecker', 'mate-drill', 'quiet-moves', 'intuition-storm', 'puzzle-analysis'
+  ]) {
+    assert.equal(ROUTE_MANIFEST_BY_ID[removed], undefined, `removed route must not remain in the manifest: ${removed}`);
+  }
+  assert.equal(ROUTE_MANIFEST_BY_ID['gm-games'].path, '/gm-games');
+  assert.equal(new Set(ROUTE_MANIFEST.map((route) => route.path)).size, ROUTE_MANIFEST.length);
+  assert.equal(new Set(ROUTE_MANIFEST.map((route) => route.hint)).size, ROUTE_MANIFEST.length);
+  assert.ok(ROUTE_MANIFEST.every((route) => route.hint.length === 1));
 });
 
-test('sidebar stays strictly minimal with Dashboard, Review, and Settings only', () => {
-  assert.deepEqual(
-    MINIMAL_SIDEBAR_ROUTES.map((item) => item.path),
-    ['/dashboard', '/review', '/settings']
-  );
-  const sidebarIds = new Set(MINIMAL_SIDEBAR_ROUTES.map((item) => item.id));
-  for (const route of FLAT_MODULE_ROUTES) {
-    assert.equal(sidebarIds.has(route.id), false, `sidebar must not include training/analysis route ${route.path}`);
-  }
-});
-
-test('default Command Palette groups routes under ANALYSIS, TRAINING, DATABASE, and WORKSPACE', () => {
+test('the palette is driven by the single manifest and preserves group order', () => {
+  assert.deepEqual(COMMAND_PALETTE_GROUP_ORDER, [...PALETTE_GROUP_ORDER]);
+  assert.equal(COMMAND_PALETTE_ITEMS.length, ROUTE_MANIFEST.length);
+  assert.equal(COMMAND_PALETTE_ITEMS.length, manifestSearchItems().length);
   const groups = groupCommandPaletteResults('');
-  assert.deepEqual(groups.map((g) => g.name), [...COMMAND_PALETTE_GROUP_ORDER]);
-  assert.ok(groups.find((g) => g.name === 'ANALYSIS').items.some((i) => i.path === '/telemetry'));
-  assert.ok(groups.find((g) => g.name === 'ANALYSIS').items.some((i) => i.path === '/prophylaxis'));
-  assert.ok(groups.find((g) => g.name === 'ANALYSIS').items.some((i) => i.path === '/audit'));
-  assert.ok(groups.find((g) => g.name === 'ANALYSIS').items.some((i) => i.path === '/pacing'));
-  assert.ok(groups.find((g) => g.name === 'TRAINING').items.some((i) => i.path === '/visualization'));
-  assert.ok(groups.find((g) => g.name === 'TRAINING').items.some((i) => i.path === '/woodpecker'));
-  assert.ok(groups.find((g) => g.name === 'DATABASE').items.some((i) => i.path === '/openings'));
-  assert.ok(groups.find((g) => g.name === 'DATABASE').items.some((i) => i.path === '/matrix'));
-  assert.ok(COMMAND_PALETTE_ITEMS.length >= 12);
+  assert.deepEqual(groups.map((group) => group.name), [...PALETTE_GROUP_ORDER]);
+  assert.ok(groups.find((g) => g.name === 'TRAINING').items.some((i) => i.id === 'puzzles'));
+  assert.ok(groups.find((g) => g.name === 'TRAINING').items.some((i) => i.id === 'shield'));
+  assert.ok(groups.find((g) => g.name === 'STUDY DRILLS').items.some((i) => i.id === 'gm-games'));
+  assert.ok(groups.find((g) => g.name === 'SETTINGS').items.some((i) => i.id === 'settings-data'));
+  assert.equal(COMMAND_PALETTE_FUSE_OPTIONS.threshold, 0.3);
 });
 
-test('keyword search maps common chess terms to premium SaaS nomenclature', () => {
+test('exact page-title queries rank their own page first', () => {
   const cases = [
-    ['guess', '/telemetry', 'Grandmaster Telemetry'],
-    ['master', '/telemetry', 'Grandmaster Telemetry'],
-    ['game', '/telemetry', 'Grandmaster Telemetry'],
-    ['time', '/pacing', 'Pacing Analytics'],
-    ['clock', '/pacing', 'Pacing Analytics'],
-    ['tank', '/pacing', 'Pacing Analytics'],
-    ['endgame', '/woodpecker', 'Woodpecker Sprints'],
-    ['mate', '/woodpecker', 'Woodpecker Sprints'],
-    ['tactics', '/woodpecker', 'Woodpecker Sprints'],
-    ['database', '/matrix', 'Position Matrix'],
-    ['search', '/matrix', 'Position Matrix'],
-    ['structure', '/matrix', 'Position Matrix'],
-    ['prophylaxis', '/prophylaxis', 'Prophylaxis Engine'],
-    ['candidate', '/prophylaxis', 'Prophylaxis Engine'],
-    ['blunder', '/audit', 'Tactical Audit'],
-    ['remediation', '/audit', 'Tactical Audit'],
-    ['blindfold', '/visualization', 'Visualization Grid'],
-    ['repertoire', '/openings', 'Opening DNA'],
-    ['weakness', '/openings', 'Opening DNA']
+    ['puzzles', '/puzzles'],
+    ['puzzle', '/puzzles'],
+    ['dashboard', '/dashboard'],
+    ['analysis', '/analysis'],
+    ['game review', '/review'],
+    ['game library', '/library'],
+    ['blunder fix', '/audit'],
+    ['openings', '/openings'],
+    ['endgames', '/endgames'],
+    ['play vs bot', '/sparring'],
+    ['chess dna', '/dna'],
+    ['clock', '/pacing'],
+    ['opencoach', '/coach'],
+    ['blunder shield', '/puzzles?mode=shield'],
+    ['gm games', '/gm-games'],
+    ['settings', '/settings']
   ];
-
-  for (const [query, expectedPath, expectedTitle] of cases) {
+  for (const [query, expectedPath] of cases) {
     const results = searchCommandPalette(query);
     assert.ok(results.length > 0, `expected results for "${query}"`);
-    assert.equal(
-      results[0].path,
-      expectedPath,
-      `query "${query}" should surface ${expectedTitle} (${expectedPath}) first, got ${results[0].title} (${results[0].path})`
-    );
+    assert.equal(results[0].path, expectedPath, `query "${query}" should open ${expectedPath} first, got ${results[0].title} (${results[0].path})`);
     const grouped = groupCommandPaletteResults(query);
     assert.equal(grouped[0].items[0].path, expectedPath);
   }
 });
 
-test('fuzzy search tolerates adjacent-key typos and transpositions via Fuse.js + Damerau-Levenshtein', () => {
-  assert.equal(COMMAND_PALETTE_FUSE_OPTIONS.threshold, 0.42);
-  assert.equal(damerauLevenshteinDistance('endgane', 'endgame'), 1);
-  assert.equal(damerauLevenshteinDistance('opemimg', 'opening'), 2);
-  assert.equal(damerauLevenshteinDistance('clokc', 'clock'), 1);
-
-  const typoCases = [
-    ['endgane', '/woodpecker', 'Woodpecker Sprints'],
-    ['opemimg', '/openings', 'Opening DNA'],
-    ['tactisc', '/woodpecker', 'Woodpecker Sprints'],
-    ['clokc', '/pacing', 'Pacing Analytics'],
-    ['structre', '/matrix', 'Position Matrix'],
-    ['databse', '/matrix', 'Position Matrix'],
-    ['guss', '/telemetry', 'Grandmaster Telemetry'],
-    ['telmetry', '/telemetry', 'Grandmaster Telemetry'],
-    ['bludner', '/audit', 'Tactical Audit'],
-    ['blidfold', '/visualization', 'Visualization Grid'],
-    ['prophylaxsi', '/prophylaxis', 'Prophylaxis Engine'],
-    ['pawn structre', '/matrix', 'Position Matrix']
+test('label searches resolve to the right destination and avoid misleading matches', () => {
+  const cases = [
+    ['sparring', '/sparring'],
+    ['coach', '/coach'],
+    ['shield', '/puzzles?mode=shield'],
+    ['conversion', '/endgames'],
+    ['guess the move', '/gm-games'],
+    ['woodpecker', '/puzzles'],
+    ['mate drill', '/puzzles'],
+    ['quiet moves', '/puzzles'],
+    ['intuition storm', '/puzzles'],
+    ['data storage', '/settings/data'],
+    ['backup', '/settings/data'],
+    ['appearance', '/settings/appearance'],
+    ['engine', '/settings/review'],
+    ['connect account', '/settings/accounts'],
+    ['pawn structure', '/openings'],
+    ['opening weakness', '/openings'],
+    ['telemetry', '/gm-games']
   ];
+  for (const [query, expectedPath] of cases) {
+    const first = searchCommandPalette(query)[0];
+    assert.equal(first?.path, expectedPath, `query "${query}" should surface ${expectedPath}, got ${first?.path}`);
+  }
+  // Leaderboard was removed; searching it must never open Analysis.
+  const leaderboard = searchCommandPalette('leaderboard');
+  assert.equal(leaderboard.some((item) => item.path === '/analysis'), false);
+  // Removed duplicate routes never appear directly.
+  for (const removedPath of ['/training', '/telemetry', '/matrix', '/opening-weakness', '/woodpecker', '/styles', '/account', '/leaderboard', '/courses', '/daily']) {
+    assert.equal(searchCommandPalette(removedPath).some((item) => item.path === removedPath), false);
+  }
+});
 
-  for (const [typoQuery, expectedPath, expectedTitle] of typoCases) {
+test('typo tolerance stays scoped and prefers the closest title or synonym', () => {
+  assert.equal(damerauLevenshteinDistance('endgane', 'endgame'), 1);
+  assert.equal(damerauLevenshteinDistance('opemimg', 'openings'), 3);
+  assert.equal(damerauLevenshteinDistance('clokc', 'clock'), 1);
+  const typoCases = [
+    ['endgane', '/endgames'],
+    ['opemimg', '/openings'],
+    ['tactisc', '/puzzles'],
+    ['clokc', '/pacing'],
+    ['structre', '/openings'],
+    ['databse', '/openings'],
+    ['guss', '/gm-games'],
+    ['telmetry', '/gm-games'],
+    ['bludner', '/audit'],
+    ['blidfold', '/visualization'],
+    ['prophylaxsi', '/prophylaxis'],
+    ['pawn structre', '/openings']
+  ];
+  for (const [typoQuery, expectedPath] of typoCases) {
     const results = searchCommandPalette(typoQuery);
     assert.ok(results.length > 0, `expected fuzzy results for typo "${typoQuery}"`);
-    assert.equal(
-      results[0].path,
-      expectedPath,
-      `typo "${typoQuery}" should resolve to ${expectedTitle} (${expectedPath}) first, got ${results[0].title} (${results[0].path})`
-    );
+    assert.equal(results[0].path, expectedPath, `typo "${typoQuery}" should resolve to ${expectedPath}, got ${results[0].path}`);
   }
+  assert.deepEqual(searchCommandPalette('zzzz-no-chess-match'), []);
+  assert.deepEqual(searchCommandPalette('gym'), []);
 });
 
-test('supports multi-token queries and rejects unrelated gibberish cleanly', () => {
-  const pawnSearch = searchCommandPalette('pawn structure');
-  assert.equal(pawnSearch[0]?.path, '/matrix');
-
-  const guessMove = searchCommandPalette('guess the move');
-  assert.equal(guessMove[0]?.path, '/telemetry');
-
-  const none = searchCommandPalette('zzzz-no-chess-match');
-  assert.deepEqual(none, []);
-  assert.deepEqual(groupCommandPaletteResults('zzzz-no-chess-match'), []);
-});
-
-test('pathToSection, sectionToPath, and titleForSection round-trip flat routes cleanly', () => {
-  for (const route of FLAT_MODULE_ROUTES) {
-    assert.equal(pathToSection(route.path), route.id);
-    assert.equal(sectionToPath(route.id), route.path);
-    assert.ok(titleForSection(route.id).includes(route.title));
+test('path helpers resolve manifest entries and legacy aliases', () => {
+  for (const route of ROUTE_MANIFEST) {
+    if (route.id === 'settings') {
+      assert.equal(sectionToPath('settings'), '/settings/review');
+      assert.equal(pathToSection('/settings'), 'settings');
+      continue;
+    }
+    assert.equal(sectionToPath(route.id), route.path, `sectionToPath(${route.id})`);
+    if (route.id.startsWith('settings-')) {
+      assert.equal(pathToSection(route.path), 'settings');
+    } else {
+      assert.equal(pathToSection(route.path), route.id);
+    }
+    assert.ok(titleForSection(route.id).endsWith('ChessCrate'));
   }
-  assert.equal(pathToSection('/opening'), 'openings');
-  assert.equal(sectionToPath('openings'), '/openings');
-  assert.equal(sectionToPath('settings', 'accounts'), '/settings/accounts');
-  assert.equal(pathToSection('/settings/accounts'), 'settings');
+  assert.equal(pathToSection('/telemetry'), 'gm-games');
   assert.equal(pathToSection('/unknown-path'), 'dashboard');
+  assert.equal(sectionToPath('settings', 'accounts'), '/settings/accounts');
+  assert.equal(sectionToPath('settings-accounts'), '/settings/accounts');
+  assert.equal(pathToSection('/settings/accounts'), 'settings');
 });

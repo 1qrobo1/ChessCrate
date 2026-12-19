@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
-  BarChart3, BookOpen, Cpu, FlipVertical, RotateCcw, Shuffle, Sparkles, Target
+  BookOpen, FlipVertical, RotateCcw, Shuffle, Sparkles
 } from 'lucide-react';
 import { Board } from './Board.jsx';
 import { requestBotMove } from '../api/client.js';
 import { ENDGAME_CATEGORIES, ENDGAME_TRAINER_BANK, STARTER_CONVERSION_SET } from '../data/endgame-bank.js';
 import { ENDGAME_STUDY_GAMES } from '../data/advanced-drills-bank.js';
 import { computeEndgameTypeStats } from '../utils/drill-engines.js';
-import { PuzzleTrainingPage } from '../pages/puzzles.jsx';
+import { formatSourceAttribution } from '../utils/player-copy.js';
+import { START_FEN } from '../state/library.js';
+import { ConversionTrainer } from './hubs/ConversionTrainer.jsx';
+import { EndgameDrills } from './hubs/EndgameDrills.jsx';
+import { useUrlTab } from './hubs/useUrlTab.js';
+import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { VideoLessonBand } from './EmbeddedVideoLesson.jsx';
+import { BentoCard, BoardFrame, BoardPageLayout, BoardWorkspace, EmptyState, FilterBar, MetricTile, RailSection } from './ui/Primitives.jsx';
+import './hubs/hubs.css';
 
 const MAIA_LEVELS = [
   { id: 'maia_1100', elo: 1100, label: 'Maia 1100' },
@@ -27,6 +35,10 @@ function endgameResultLabel(chess) {
   return '';
 }
 
+function studySide(fen) {
+  return String(fen || '').split(' ')[1] === 'b' ? 'b' : 'w';
+}
+
 export function EndgameHub({
   library,
   progress,
@@ -40,10 +52,12 @@ export function EndgameHub({
   onWoodpeckerCycle,
   onReview
 }) {
-  const [tab, setTab] = useState('maia'); // 'maia' | 'stats' | 'drills'
+  const [rawTab, setTab] = useUrlTab(['classic', 'maia', 'conversion', 'drills', 'stats'], 'classic');
+  const tab = rawTab === 'stats' ? 'classic' : rawTab;
   const [catFilter, setCatFilter] = useState('all');
   const [maiaLevel, setMaiaLevel] = useState(MAIA_LEVELS[3]);
   const [selectedStudyId, setSelectedStudyId] = useState(ENDGAME_STUDY_GAMES[0]?.id || '');
+  const [randomStudy, setRandomStudy] = useState(null);
 
   const filteredStudies = useMemo(() => {
     if (catFilter === 'all') return ENDGAME_STUDY_GAMES;
@@ -51,12 +65,12 @@ export function EndgameHub({
   }, [catFilter]);
 
   const activeStudy = useMemo(
-    () => filteredStudies.find((s) => s.id === selectedStudyId) || filteredStudies[0] || ENDGAME_STUDY_GAMES[0],
-    [filteredStudies, selectedStudyId]
+    () => randomStudy || filteredStudies.find((study) => study.id === selectedStudyId) || filteredStudies[0] || ENDGAME_STUDY_GAMES[0],
+    [randomStudy, filteredStudies, selectedStudyId]
   );
 
-  const [fen, setFen] = useState(() => activeStudy?.fen || '');
-  const [orientation, setOrientation] = useState(() => (activeStudy?.fen?.split(' ')[1] === 'b' ? 'b' : 'w'));
+  const [fen, setFen] = useState(() => activeStudy?.fen || START_FEN);
+  const [orientation, setOrientation] = useState(() => studySide(activeStudy?.fen));
   const [moveHistory, setMoveHistory] = useState([]);
   const [thinking, setThinking] = useState(false);
   const [statusNote, setStatusNote] = useState('');
@@ -75,36 +89,49 @@ export function EndgameHub({
     if (!activeStudy) return;
     abortRef.current?.abort();
     setFen(activeStudy.fen);
-    setOrientation(activeStudy.fen.split(' ')[1] === 'b' ? 'b' : 'w');
+    setOrientation(studySide(activeStudy.fen));
     setMoveHistory([]);
     setThinking(false);
-    setStatusNote(`Your turn (${activeStudy.fen.split(' ')[1] === 'b' ? 'Black' : 'White'}) against ${maiaLevel.label}. ${activeStudy.goal || activeStudy.keyIdea || ''}`);
+    setStatusNote(`Your turn (${studySide(activeStudy.fen) === 'b' ? 'Black' : 'White'}) against ${maiaLevel.label}. ${activeStudy.goal || activeStudy.keyIdea || ''}`);
     setGameOverText('');
-    setBoardRev((r) => r + 1);
+    setBoardRev((value) => value + 1);
   }, [activeStudy?.id]);
+
+  useEffect(() => {
+    if (!activeStudy) return;
+    setStatusNote((previous) => {
+      if (gameOverText) return previous;
+      const side = studySide(activeStudy.fen) === 'b' ? 'Black' : 'White';
+      const base = moveHistory.length
+        ? `Playing ${activeStudy.title} vs ${maiaLevel.label}.`
+        : `Your turn (${side}) against ${maiaLevel.label}.`;
+      return `${base} ${activeStudy.goal || activeStudy.keyIdea || ''}`;
+    });
+  }, [maiaLevel.id]);
 
   const loadPosition = (study) => {
     abortRef.current?.abort();
+    setRandomStudy(null);
     setSelectedStudyId(study.id);
     setFen(study.fen);
-    setOrientation(study.fen.split(' ')[1] === 'b' ? 'b' : 'w');
+    setOrientation(studySide(study.fen));
     setMoveHistory([]);
     setThinking(false);
     setStatusNote(`Playing ${study.title} vs ${maiaLevel.label}. ${study.goal || study.keyIdea || ''}`);
     setGameOverText('');
-    setBoardRev((r) => r + 1);
+    setBoardRev((value) => value + 1);
   };
 
   const loadRandomEndgame = () => {
     const pool = [
       ...ENDGAME_STUDY_GAMES,
-      ...ENDGAME_TRAINER_BANK.map((p) => ({
-        id: p.puzzleKey,
-        title: p.source.replace(/^Endgame Trainer ·\s*/i, ''),
-        category: p.category || 'pawn',
-        goal: p.coachNote || 'Activate your king and create a passed pawn.',
-        fen: p.prevFen,
-        players: `Endgame Bank · ${p.rating || 1400}`
+      ...ENDGAME_TRAINER_BANK.map((item) => ({
+        id: item.puzzleKey,
+        title: formatSourceAttribution(item.source.replace(/^Endgame Trainer ·\s*/i, '')).label,
+        category: item.category || 'pawn',
+        goal: 'Find the best move in this endgame position.',
+        fen: item.prevFen,
+        players: `Endgame Bank · ${item.rating || 1400}`
       }))
     ];
     const filtered = catFilter === 'all' ? pool : pool.filter((item) => (item.category || item.type) === catFilter);
@@ -112,19 +139,21 @@ export function EndgameHub({
     const pick = list[Math.floor(Math.random() * list.length)];
     if (!pick) return;
     abortRef.current?.abort();
+    setRandomStudy(pick);
+    setSelectedStudyId(pick.id);
     setFen(pick.fen);
-    setOrientation(pick.fen.split(' ')[1] === 'b' ? 'b' : 'w');
+    setOrientation(studySide(pick.fen));
     setMoveHistory([]);
     setThinking(false);
     setStatusNote(`Random endgame: ${pick.title}. ${pick.goal || pick.keyIdea || ''}`);
     setGameOverText('');
-    setBoardRev((r) => r + 1);
+    setBoardRev((value) => value + 1);
   };
 
   const handlePlayerMove = async (move, nextFen) => {
     if (thinking || gameOverText) return;
     setFen(nextFen);
-    setMoveHistory((prev) => [...prev, move.san]);
+    setMoveHistory((previous) => [...previous, move.san]);
     const chess = new Chess(nextFen);
     const endLabel = endgameResultLabel(chess);
     if (endLabel) {
@@ -137,7 +166,7 @@ export function EndgameHub({
     const controller = new AbortController();
     abortRef.current = controller;
     setThinking(true);
-    setStatusNote(`${maiaLevel.label} neural net is thinking…`);
+    setStatusNote(`${maiaLevel.label} is thinking…`);
 
     try {
       const reply = await requestBotMove(
@@ -145,7 +174,10 @@ export function EndgameHub({
         { signal: controller.signal }
       );
       if (controller.signal.aborted) return;
-      const uci = String(reply?.move || reply?.bestMoveUci || '').trim();
+      const rawMove = reply?.move;
+      const uci = String(
+        typeof rawMove === 'string' ? rawMove : (rawMove?.uci || reply?.bestMoveUci || '')
+      ).trim();
       let played = null;
       if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(uci)) {
         try {
@@ -154,7 +186,7 @@ export function EndgameHub({
             to: uci.slice(2, 4),
             ...(uci[4] ? { promotion: uci[4].toLowerCase() } : {})
           });
-        } catch (_e) {
+        } catch (_error) {
           played = null;
         }
       }
@@ -163,13 +195,12 @@ export function EndgameHub({
         if (legal.length) played = chess.move(legal[0]);
       }
       if (played) {
-        const afterBotFen = chess.fen();
-        setFen(afterBotFen);
-        setMoveHistory((prev) => [...prev, played.san]);
-        const afterEnd = endgameResultLabel(chess);
-        if (afterEnd) {
-          setGameOverText(afterEnd);
-          setStatusNote(`${maiaLevel.label} played ${played.san}. ${afterEnd}`);
+        setFen(chess.fen());
+        setMoveHistory((previous) => [...previous, played.san]);
+        const end = endgameResultLabel(chess);
+        if (end) {
+          setGameOverText(end);
+          setStatusNote(end);
         } else {
           setStatusNote(`${maiaLevel.label} played ${played.san}. Your turn.`);
         }
@@ -180,7 +211,7 @@ export function EndgameHub({
         if (legal.length) {
           const fallbackMove = chess.move(legal[0]);
           setFen(chess.fen());
-          setMoveHistory((prev) => [...prev, fallbackMove.san]);
+          setMoveHistory((previous) => [...previous, fallbackMove.san]);
           setStatusNote(`${maiaLevel.label} played ${fallbackMove.san}. Your turn.`);
         }
       }
@@ -192,219 +223,302 @@ export function EndgameHub({
     }
   };
 
-  return (
-    <section className="page occ-drill-page" data-testid="endgame-hub-page">
-      <header className="occ-drill-header">
-        <div>
-          <span className="eyebrow">Training · Endgames Hub</span>
-          <h1>Endgames: Stats, Study Games &amp; Neural Net Sparring</h1>
-          <p className="occ-drill-sub">
-            Inspect mastery by endgame category, study classical endings, practice countless positions against the Maia neural network, or drill exact forced lines.
-          </p>
-        </div>
-        <div className="occ-drill-tabs" role="tablist" aria-label="Endgames workspace tabs">
-          <button
-            type="button"
-            role="tab"
-            data-testid="endgame-tab-maia"
-            aria-selected={tab === 'maia'}
-            className={tab === 'maia' ? 'primary compact' : 'secondary compact'}
-            onClick={() => setTab('maia')}
-          >
-            <Cpu size={14} aria-hidden="true" /> Study &amp; Play vs Maia
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="endgame-tab-stats"
-            aria-selected={tab === 'stats'}
-            className={tab === 'stats' ? 'primary compact' : 'secondary compact'}
-            onClick={() => setTab('stats')}
-          >
-            <BarChart3 size={14} aria-hidden="true" /> Category Statistics
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="endgame-tab-drills"
-            aria-selected={tab === 'drills'}
-            className={tab === 'drills' ? 'primary compact' : 'secondary compact'}
-            onClick={() => setTab('drills')}
-          >
-            <Target size={14} aria-hidden="true" /> Forced Endgame Drills
-          </button>
-        </div>
-      </header>
+  const workspaceTabs = [
+    { id: 'classic', label: 'Classic Endgames', testId: 'endgame-tab-classic' },
+    { id: 'maia', label: 'Play vs Maia', testId: 'endgame-tab-maia' },
+    { id: 'conversion', label: 'Conversion', testId: 'endgame-tab-conversion' },
+    { id: 'drills', label: 'Endgame Drills', testId: 'endgame-tab-drills' }
+  ];
 
-      {tab === 'stats' && (
-        <div className="occ-endgame-stats-grid" data-testid="endgame-stats-grid">
-          {typeStats.map((stat) => (
-            <article className="panel occ-endgame-stat-card" key={stat.id}>
-              <div className="occ-endgame-stat-head">
-                <strong>{stat.label}</strong>
-                <span className="occ-mono-accent">{stat.pct}%</span>
+  const categorySegments = ENDGAME_CATEGORIES.map((category) => ({
+    id: category.id,
+    label: category.label
+  }));
+
+  const studyList = (
+    <RailSection
+      divided
+      compact
+      eyebrow={<><BookOpen size={13} aria-hidden="true" /> Study Endgames</>}
+      title="Classical positions"
+      meta={`${filteredStudies.length} classics`}
+    >
+      <FilterBar
+        segments={categorySegments}
+        activeSegment={catFilter}
+        onSegmentChange={setCatFilter}
+        segmentLabel="Filter endgame type"
+      />
+      {filteredStudies.length > 0 ? (
+        <div className="occ-study-list">
+          {filteredStudies.map((study) => (
+            <button
+              key={study.id}
+              type="button"
+              data-testid={`endgame-study-${study.id}`}
+              className={`occ-study-item${activeStudy?.id === study.id ? ' is-active' : ''}`}
+              onClick={() => loadPosition(study)}
+            >
+              <div className="occ-study-item-top">
+                <span className="occ-mono-accent">{String(study.category || study.type || 'endgame').toUpperCase()}</span>
+                <small>{study.players || study.source || 'Classic Study'}</small>
               </div>
-              <div className="occ-bar-track" role="progressbar" aria-valuenow={stat.pct} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${Math.max(4, stat.pct)}%` }} />
-              </div>
-              <div className="occ-endgame-stat-meta">
-                <span>{stat.solved} / {stat.total} solved</span>
-                <span>Avg rating {stat.avgRating}</span>
-              </div>
-              <div className="button-row">
-                <button
-                  type="button"
-                  className="secondary compact"
-                  onClick={() => {
-                    setCatFilter(stat.id === 'conversion' ? 'all' : stat.id);
-                    setTab('maia');
-                  }}
-                >
-                  Practice vs Maia
-                </button>
-                <button
-                  type="button"
-                  className="ghost compact"
-                  onClick={() => setTab('drills')}
-                >
-                  Open drills
-                </button>
-              </div>
-            </article>
+              <strong>{study.title}</strong>
+              <small>{study.goal}</small>
+            </button>
           ))}
         </div>
+      ) : (
+        <EmptyState
+          compact
+          icon={BookOpen}
+          title="No studies in this category"
+          description="Switch back to All to browse every classical endgame study."
+          actions={
+            <button type="button" className="secondary compact" onClick={() => setCatFilter('all')}>
+              Show all studies
+            </button>
+          }
+        />
+      )}
+    </RailSection>
+  );
+
+  return (
+    <BoardPageLayout
+      className="occ-drill-page"
+      testId="endgame-hub-page"
+      eyebrow="Endgames"
+      title="Endgames Hub"
+      actions={
+        <FilterBar
+          segments={workspaceTabs}
+          activeSegment={tab}
+          onSegmentChange={setTab}
+          segmentLabel="Endgames workspace tabs"
+        />
+      }
+    >
+      <span className="occ-hub-scroll-hint">Swipe tabs →</span>
+
+      {tab === 'classic' && (
+        <>
+          <BoardWorkspace
+            testId="endgame-classic-arena"
+            boardLabel="Classic endgame study board"
+            railLabel="Classic endgame study list"
+            board={
+              <BoardFrame className="occ-drill-board-frame">
+                <Board
+                  key={`eg-classic-${boardRev}`}
+                  fen={activeStudy?.fen || START_FEN}
+                  orientation={activeStudy?.orientation === 'b' ? 'b' : studySide(activeStudy?.fen)}
+                  interactive={false}
+                />
+              </BoardFrame>
+            }
+            rail={
+              <>
+                <RailSection
+                  compact
+                  eyebrow={<><Sparkles size={13} aria-hidden="true" /> Classic Endgames</>}
+                  title={activeStudy?.title || 'Classic Endgame'}
+                  meta={activeStudy?.players || 'Classic Study'}
+                >
+                  <p className="occ-drill-note">{activeStudy?.goal || activeStudy?.keyIdea || 'Study the key technique, then test it against Maia.'}</p>
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      className="primary compact"
+                      data-testid="endgame-classic-play-maia"
+                      onClick={() => {
+                        if (activeStudy) loadPosition(activeStudy);
+                        setTab('maia');
+                      }}
+                    >
+                      Play vs Maia
+                    </button>
+                    <button type="button" className="secondary compact" data-testid="endgame-classic-random" onClick={loadRandomEndgame}>
+                      <Shuffle size={14} aria-hidden="true" /> Random Endgame
+                    </button>
+                  </div>
+                </RailSection>
+                {studyList}
+              </>
+            }
+          />
+
+          {activeStudy?.id && (
+            <VideoLessonBand
+              placement={`endgame:${activeStudy.id}`}
+              eyebrow="Video lesson"
+              title="Watch this technique"
+            />
+          )}
+
+          <section className="occ-hub-section" data-testid="endgame-stats-grid">
+            <div className="occ-hub-section-head">
+              <div>
+                <span className="eyebrow">Category Statistics</span>
+                <h2>Endgame mastery by type</h2>
+              </div>
+              <small>{typeStats.reduce((sum, stat) => sum + stat.solved, 0)} solved across {typeStats.reduce((sum, stat) => sum + stat.total, 0)} positions</small>
+            </div>
+            <div className="occ-endgame-stats-grid">
+              {typeStats.map((stat) => (
+                <BentoCard
+                  key={stat.id}
+                  compact
+                  className="occ-endgame-stat-card"
+                  title={stat.label}
+                  meta={`${stat.masteryPct}%`}
+                  footer={
+                    <div className="button-row">
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        onClick={() => {
+                          setCatFilter(stat.id === 'conversion' ? 'all' : stat.id);
+                          setTab('maia');
+                        }}
+                      >
+                        Practice vs Maia
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost compact"
+                        onClick={() => setTab('drills')}
+                      >
+                        Open drills
+                      </button>
+                    </div>
+                  }
+                >
+                  <div className="occ-bar-track" role="progressbar" aria-valuenow={stat.masteryPct} aria-valuemin={0} aria-valuemax={100}>
+                    <i style={{ width: `${Math.max(4, stat.masteryPct)}%` }} />
+                  </div>
+                  <div className="occ-metric-grid">
+                    <MetricTile inset label="Solved" value={`${stat.solved} / ${stat.total}`} />
+                    <MetricTile inset label="Avg rating" value={stat.avgRating} />
+                  </div>
+                </BentoCard>
+              ))}
+            </div>
+          </section>
+        </>
       )}
 
       {tab === 'maia' && (
-        <div className="occ-drill-workspace" data-testid="endgame-maia-arena">
-          <aside className="panel occ-drill-sidebar" aria-label="Endgame study positions">
-            <div className="occ-drill-sidebar-head">
-              <strong><BookOpen size={14} aria-hidden="true" /> Study Endgames</strong>
-              <span>{filteredStudies.length} classics</span>
-            </div>
-            <div className="occ-chip-row" role="group" aria-label="Filter endgame type">
-              {ENDGAME_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={catFilter === cat.id ? 'primary compact' : 'secondary compact'}
-                  onClick={() => setCatFilter(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-            <div className="occ-study-list">
-              {filteredStudies.map((study) => (
-                <button
-                  key={study.id}
-                  type="button"
-                  data-testid={`endgame-study-${study.id}`}
-                  className={`occ-study-item${activeStudy?.id === study.id ? ' is-active' : ''}`}
-                  onClick={() => loadPosition(study)}
-                >
-                  <div className="occ-study-item-top">
-                    <span className="occ-mono-accent">{String(study.category || study.type || 'endgame').toUpperCase()}</span>
-                    <small>{study.players || study.source || 'Classic Study'}</small>
-                  </div>
-                  <strong>{study.title}</strong>
-                  <small>{study.goal}</small>
-                </button>
-              ))}
-            </div>
-          </aside>
+        <BoardWorkspace
+          testId="endgame-maia-arena"
+          boardLabel="Endgame sparring board"
+          railLabel="Endgame sparring controls and study list"
+          board={
+            <BoardFrame className="occ-drill-board-frame">
+              <Board
+                key={`eg-maia-${boardRev}`}
+                fen={fen}
+                orientation={orientation}
+                interactive={!thinking && !gameOverText}
+                onMove={thinking || gameOverText ? undefined : handlePlayerMove}
+              />
+            </BoardFrame>
+          }
+          rail={
+            <>
+              <RailSection
+                compact
+                eyebrow={<><Sparkles size={13} aria-hidden="true" /> Play vs Maia</>}
+                title={activeStudy?.title || 'Endgame Practice'}
+                meta={maiaLevel.label}
+              >
+                <p className="occ-drill-note" data-testid="endgame-maia-status">{statusNote}</p>
 
-          <div className="occ-drill-stage">
-            <div className="occ-drill-board-col">
-              <div className="occ-drill-board-frame">
-                <Board
-                  key={`eg-maia-${boardRev}`}
-                  fen={fen}
-                  orientation={orientation}
-                  interactive={!thinking && !gameOverText}
-                  onMove={thinking || gameOverText ? undefined : handlePlayerMove}
-                />
-              </div>
-            </div>
-
-            <div className="panel occ-drill-control-col">
-              <div className="occ-drill-control-head">
-                <span className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Neural Network Sparring</span>
-                <h3>{activeStudy?.title || 'Endgame Practice'}</h3>
-                <p className="occ-drill-note">{statusNote}</p>
-              </div>
-
-              <div className="occ-field-row">
-                <label htmlFor="endgame-maia-elo">Neural Net Strength</label>
-                <select
-                  id="endgame-maia-elo"
-                  data-testid="endgame-maia-select"
-                  value={maiaLevel.id}
-                  onChange={(e) => {
-                    const next = MAIA_LEVELS.find((lvl) => lvl.id === e.target.value) || MAIA_LEVELS[3];
-                    setMaiaLevel(next);
-                  }}
-                >
-                  {MAIA_LEVELS.map((lvl) => (
-                    <option key={lvl.id} value={lvl.id}>{lvl.label} (Human Neural Net)</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="button-row">
-                <button type="button" className="primary compact" data-testid="endgame-random-btn" onClick={loadRandomEndgame}>
-                  <Shuffle size={14} aria-hidden="true" /> Random Endgame
-                </button>
-                <button
-                  type="button"
-                  className="secondary compact"
-                  onClick={() => activeStudy && loadPosition(activeStudy)}
-                >
-                  <RotateCcw size={14} aria-hidden="true" /> Reset
-                </button>
-                <button
-                  type="button"
-                  className="ghost compact"
-                  onClick={() => setOrientation((prev) => (prev === 'w' ? 'b' : 'w'))}
-                >
-                  <FlipVertical size={14} aria-hidden="true" /> Flip
-                </button>
-              </div>
-
-              {gameOverText && (
-                <div className="occ-result-banner is-good" role="status">
-                  <strong>{gameOverText}</strong>
+                <div className="occ-field-row">
+                  <label htmlFor="endgame-maia-elo">Maia strength</label>
+                  <select
+                    id="endgame-maia-elo"
+                    data-testid="endgame-maia-select"
+                    value={maiaLevel.id}
+                    onChange={(event) => {
+                      const next = MAIA_LEVELS.find((level) => level.id === event.target.value) || MAIA_LEVELS[3];
+                      setMaiaLevel(next);
+                    }}
+                  >
+                    {MAIA_LEVELS.map((level) => (
+                      <option key={level.id} value={level.id}>{level.label}</option>
+                    ))}
+                  </select>
                 </div>
-              )}
 
-              <div className="occ-move-tape">
-                <span className="eyebrow">Moves Played ({moveHistory.length})</span>
-                <p className="occ-mono-line">
-                  {moveHistory.length ? moveHistory.join(' · ') : 'Make a move on the board to spar against Maia.'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+                <div className="button-row">
+                  <button type="button" className="primary compact" data-testid="endgame-random-btn" onClick={loadRandomEndgame}>
+                    <Shuffle size={14} aria-hidden="true" /> Random Endgame
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary compact"
+                    onClick={() => activeStudy && loadPosition(activeStudy)}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" /> Reset
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost compact"
+                    onClick={() => setOrientation((previous) => (previous === 'w' ? 'b' : 'w'))}
+                  >
+                    <FlipVertical size={14} aria-hidden="true" /> Flip
+                  </button>
+                </div>
+
+                {gameOverText && (
+                  <>
+                    <div className="occ-result-banner is-good" role="status">
+                      <strong>{gameOverText}</strong>
+                    </div>
+                    <div className="button-row">
+                      <ExplainMoreButton
+                        compact
+                        aiSettings={aiSettings}
+                        testId="explain-more-endgame"
+                        sheetTitle="Explain this endgame"
+                        context={{
+                          fen,
+                          playedMove: moveHistory[moveHistory.length - 1] || '',
+                          bestMove: activeStudy?.goal || activeStudy?.keyIdea || '',
+                          opening: activeStudy?.category ? `${activeStudy.category} endgame` : 'Endgame',
+                          threat: activeStudy?.goal || activeStudy?.keyIdea || '',
+                          title: activeStudy?.title || 'Endgame'
+                        }}
+                      />
+                      <button type="button" className="secondary compact" onClick={() => activeStudy && loadPosition(activeStudy)}>
+                        Play again
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                <div className="occ-move-tape">
+                  <span className="eyebrow">Moves Played ({moveHistory.length})</span>
+                  <p className="occ-mono-line">
+                    {moveHistory.length ? moveHistory.join(' · ') : 'Make a move on the board to spar against Maia.'}
+                  </p>
+                </div>
+              </RailSection>
+
+              {studyList}
+            </>
+          }
+        />
+      )}
+
+      {tab === 'conversion' && (
+        <ConversionTrainer library={library} onAttempt={onAttempt} />
       )}
 
       {tab === 'drills' && (
-        <PuzzleTrainingPage
-          mode="woodpecker"
-          initialSubMode="endgames"
-          library={library}
-          progress={progress}
-          ratingView={ratingView}
-          aiSettings={aiSettings}
-          onAIFeatureRequest={onAIFeatureRequest}
-          onOpenSettings={onOpenSettings}
-          onAttempt={onAttempt}
-          onPuzzleComplete={onPuzzleComplete}
-          onAnalysePuzzle={onAnalysePuzzle}
-          onWoodpeckerCycle={onWoodpeckerCycle}
-          onReview={onReview}
-        />
+        <EndgameDrills progress={progress} onAttempt={onAttempt} />
       )}
-    </section>
+    </BoardPageLayout>
   );
 }

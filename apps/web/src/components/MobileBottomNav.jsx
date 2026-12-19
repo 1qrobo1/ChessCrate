@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import gsap from 'gsap';
-import { Menu } from 'lucide-react';
+import { Menu, MessageSquare, Search, UserRound, X } from 'lucide-react';
 import {
   MOBILE_PRIMARY_TABS,
+  buildMobileMoreGroups,
   resolveMobileActiveTab
 } from '../state/mobile-nav.js';
 import { PageIcon } from './topbar.jsx';
@@ -10,6 +12,8 @@ import { computeTabScrubIndex } from '../utils/apple-gestures.js';
 import { computeLiquidLensGeometry } from '../utils/liquid-glass-optics.js';
 import { LiquidGlassShaderOverlay, LiquidGlassSurface } from './LiquidGlassSurface.jsx';
 import { UI_STYLE_EVENT } from '../state/ui-styles.js';
+import { prefetchRoute } from '../routes/lazy-pages.js';
+import { SocialButtons } from './SocialButtons.jsx';
 
 const TAB_COUNT = MOBILE_PRIMARY_TABS.length + 1;
 
@@ -23,13 +27,41 @@ function readReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpenSearch }) {
+export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpenSearch, onOpenFeedback }) {
   const [scrubIndex, setScrubIndex] = useState(null);
   const [scrubPercent, setScrubPercent] = useState(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [isDarkTone, setIsDarkTone] = useState(readDocumentDarkTone);
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
 
   const activeTab = resolveMobileActiveTab(section);
+  const moreGroups = useMemo(() => buildMobileMoreGroups(), []);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [section]);
+
+  useEffect(() => {
+    if (searchOpen) setMoreOpen(false);
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMoreOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [moreOpen]);
+
+  const goFromMore = (target, settingsTarget) => {
+    setMoreOpen(false);
+    if (settingsTarget !== undefined) onNavigate?.(target, settingsTarget);
+    else onNavigate?.(target);
+  };
   const tabbarRef = useRef(null);
   const lensRef = useRef(null);
   const scrubRef = useRef(null);
@@ -139,11 +171,14 @@ export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpe
 
   const commitTabIndex = (index) => {
     if (index === MOBILE_PRIMARY_TABS.length) {
-      onOpenSearch?.();
+      setMoreOpen(true);
       return;
     }
     const target = MOBILE_PRIMARY_TABS[index];
-    if (target) onNavigate(target.id);
+    if (target) {
+      setMoreOpen(false);
+      onNavigate(target.id);
+    }
   };
 
   const handleTabbarPointerDown = (event) => {
@@ -222,6 +257,7 @@ export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpe
   };
 
   return (
+    <>
     <LiquidGlassSurface
       ref={tabbarRef}
       variant="capsule"
@@ -246,28 +282,30 @@ export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpe
         isDark={isDarkTone}
       />
 
-      <LiquidGlassSurface
+      <div
         ref={lensRef}
-        variant="lens"
-        scrubbing={isScrubbing}
-        reducedMotion={reducedMotion}
         className={`occ-mobile-tab-lens${isScrubbing ? ' is-scrubbing' : ''}`}
         data-testid="mobile-tab-lens"
         aria-hidden="true"
+        role="presentation"
       />
 
       <div className="occ-mobile-tabbar-grid">
         {MOBILE_PRIMARY_TABS.map((tab, index) => {
-          const isActive = isScrubbing ? scrubIndex === index : (activeTab === tab.id && !searchOpen);
+          const isActive = isScrubbing ? scrubIndex === index : (activeTab === tab.id && !searchOpen && !moreOpen);
           return (
             <button
               key={tab.id}
               type="button"
               className={`occ-mobile-tab${isActive ? ' is-active' : ''}`}
               data-testid={`mobile-tab-${tab.id}`}
-              aria-current={activeTab === tab.id && !searchOpen ? 'page' : undefined}
+              data-guide-target={`nav-${tab.id}`}
+              aria-current={activeTab === tab.id && !searchOpen && !moreOpen ? 'page' : undefined}
+              onPointerEnter={() => prefetchRoute(tab.id)}
+              onFocus={() => prefetchRoute(tab.id)}
               onClick={() => {
                 if (suppressClickRef.current) return;
+                setMoreOpen(false);
                 onNavigate(tab.id);
               }}
             >
@@ -278,13 +316,15 @@ export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpe
         })}
         <button
           type="button"
-          className={`occ-mobile-tab${(isScrubbing ? scrubIndex === MOBILE_PRIMARY_TABS.length : (searchOpen || activeTab === 'more')) ? ' is-active' : ''}`}
+          className={`occ-mobile-tab${(isScrubbing ? scrubIndex === MOBILE_PRIMARY_TABS.length : (moreOpen ? true : (!searchOpen && activeTab === 'more'))) ? ' is-active' : ''}`}
           data-testid="mobile-tab-more"
-          aria-expanded={searchOpen}
-          aria-controls="occ-palette-results"
+          data-guide-target="nav-more"
+          aria-expanded={moreOpen}
+          aria-controls="occ-mobile-more-menu"
+          aria-haspopup="dialog"
           onClick={() => {
             if (suppressClickRef.current) return;
-            onOpenSearch?.();
+            setMoreOpen((open) => !open);
           }}
         >
           <Menu size={20} strokeWidth={1.85} aria-hidden="true" />
@@ -292,5 +332,109 @@ export function MobileBottomNav({ section, searchOpen = false, onNavigate, onOpe
         </button>
       </div>
     </LiquidGlassSurface>
+    <AnimatePresence>
+      {moreOpen && (
+        <motion.div
+          className="occ-mobile-sheet-backdrop occ-mobile-more-backdrop"
+          data-testid="mobile-more-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={(event) => { if (event.target === event.currentTarget) setMoreOpen(false); }}
+        >
+          <motion.section
+            className="occ-mobile-sheet occ-mobile-more-sheet"
+            id="occ-mobile-more-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="occ-mobile-more-title"
+            data-testid="mobile-more-menu"
+            initial={{ y: 28, opacity: 0.92 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 28, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+          >
+            <div className="occ-mobile-sheet-handle" aria-hidden="true" />
+            <div className="occ-mobile-sheet-head">
+              <div>
+                <h2 id="occ-mobile-more-title">More</h2>
+                <span className="occ-mobile-sheet-meta">ChessCrate · All pages, Study Drills and Settings</span>
+              </div>
+              <button
+                type="button"
+                className="occ-mobile-sheet-close"
+                data-testid="mobile-more-close"
+                aria-label="Close menu"
+                onClick={() => setMoreOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="occ-mobile-sheet-quick">
+              <button
+                type="button"
+                className="occ-mobile-quick-btn"
+                data-testid="mobile-more-connect-account"
+                onClick={() => goFromMore('settings', 'accounts')}
+              >
+                <UserRound size={16} aria-hidden="true" />
+                <span>Connect account</span>
+              </button>
+              <button
+                type="button"
+                className="occ-mobile-quick-btn"
+                aria-label="Search pages"
+                data-testid="mobile-more-search"
+                onClick={() => { setMoreOpen(false); onOpenSearch?.(); }}
+              >
+                <Search size={16} aria-hidden="true" />
+                <span>Search</span>
+              </button>
+              {onOpenFeedback && (
+                <button
+                  type="button"
+                  className="occ-mobile-quick-btn occ-mobile-quick-feedback"
+                  data-testid="mobile-more-feedback"
+                  onClick={() => { setMoreOpen(false); onOpenFeedback(); }}
+                >
+                  <MessageSquare size={16} aria-hidden="true" />
+                  <span>Suggest a change</span>
+                </button>
+              )}
+            </div>
+            <div className="occ-mobile-sheet-scroll">
+              {moreGroups.map((group) => (
+                <div key={group.title} className="occ-mobile-sheet-group">
+                  <h3>{group.title}</h3>
+                  <div className="occ-mobile-sheet-grid">
+                    {group.items.map((item) => {
+                      const isActive = section === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`occ-mobile-sheet-item${isActive ? ' is-active' : ''}`}
+                          data-testid={`mobile-more-item-${item.id}`}
+                          data-route={item.path}
+                          onPointerEnter={() => prefetchRoute(item.path)}
+                          onFocus={() => prefetchRoute(item.path)}
+                          onClick={() => goFromMore(item.path)}
+                        >
+                          <PageIcon name={item.icon} size={16} />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <SocialButtons variant="mobile" onClick={() => setMoreOpen(false)} />
+            </div>
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    </>
   );
 }

@@ -1,8 +1,10 @@
 import { Minus, Plus } from 'lucide-react';
+import { RailSection } from './ui/Primitives.jsx';
 
 export function SettingsGroup({ title, action = null, children, className = '', id, testId }) {
   return (
-    <section
+    <RailSection
+      divided
       className={`occ-set-group${className ? ` ${className}` : ''}`}
       id={id}
       data-testid={testId}
@@ -15,15 +17,17 @@ export function SettingsGroup({ title, action = null, children, className = '', 
         </div>
       )}
       <div className="occ-set-card">{children}</div>
-    </section>
+    </RailSection>
   );
 }
 
-export function SettingsRow({ title, hint = null, control, stacked = false, className = '' }) {
+export function SettingsRow({ title, hint = null, htmlFor, control, stacked = false, className = '' }) {
   return (
     <div className={`occ-set-row${stacked ? ' is-stacked' : ''}${className ? ` ${className}` : ''}`}>
       <div className="occ-set-copy">
-        <span className="occ-set-title">{title}</span>
+        {htmlFor
+          ? <label htmlFor={htmlFor} className="occ-set-title">{title}</label>
+          : <span className="occ-set-title">{title}</span>}
         {hint && <span className="occ-set-hint">{hint}</span>}
       </div>
       <div className="occ-set-control">{control}</div>

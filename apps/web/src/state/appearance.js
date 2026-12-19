@@ -15,7 +15,7 @@ export const BOARD_APPEARANCE_PRESETS = {
   chromeIce: { label: 'Chrome Ice', lightSquare: '#DCEAF7', darkSquare: '#3B6D8C', pieceShadow: 0.9 },
   aeroAqua: { label: 'Aero Aqua', lightSquare: '#E6F7FF', darkSquare: '#2E90B8', pieceShadow: 0.7 },
   deckOlive: { label: 'Deck Olive', lightSquare: '#D8D6C3', darkSquare: '#4E5A47', pieceShadow: 0.6 },
-  risoPaper: { label: 'Riso Coral', lightSquare: '#F9EFE1', darkSquare: '#C45063', pieceShadow: 0.4 },
+  risoPaper: { label: 'Riso Paper', lightSquare: '#F9EFE1', darkSquare: '#C45063', pieceShadow: 0.4 },
   vaporTwilight: { label: 'Vapor Twilight', lightSquare: '#EBD9F7', darkSquare: '#6F3D9E', pieceShadow: 1.0 },
   amberTube: { label: 'Amber Phosphor', lightSquare: '#EED296', darkSquare: '#6E4B14', pieceShadow: 0.6 },
   bauhausGrid: { label: 'Bauhaus Primary', lightSquare: '#F5F0E4', darkSquare: '#B6322D', pieceShadow: 0.2 },
@@ -36,6 +36,16 @@ export const BOARD_PIECE_SETS = {
   merida: { label: 'Merida', author: 'Armando H. Marroquin', license: 'GPL-2.0-or-later' }
 };
 export const DEFAULT_BOARD_PIECE_SET = 'cburnett';
+export const DEFAULT_BOARD_RADIUS = 10;
+export const BOARD_RADIUS_MIN = 0;
+export const BOARD_RADIUS_MAX = 20;
+
+export function normalizeBoardRadius(value) {
+  if (value === null || value === undefined || value === '') return DEFAULT_BOARD_RADIUS;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return DEFAULT_BOARD_RADIUS;
+  return Math.round(Math.max(BOARD_RADIUS_MIN, Math.min(BOARD_RADIUS_MAX, parsed)));
+}
 
 export function normalizeBoardPieceSet(value) {
   if (typeof value === 'string' && Object.hasOwn(BOARD_PIECE_SETS, value)) {
@@ -73,7 +83,8 @@ export function normalizeBoardAppearance(value) {
   const preset = saved.preset;
   const base = BOARD_APPEARANCE_PRESETS[preset] || BOARD_APPEARANCE_PRESETS.classic;
   const pieceSet = normalizeBoardPieceSet(saved.pieceSet);
-  if (preset !== 'custom') return { preset: BOARD_APPEARANCE_PRESETS[preset] ? preset : 'classic', ...base, pieceSet };
+  const boardRadius = normalizeBoardRadius(saved.boardRadius);
+  if (preset !== 'custom') return { preset: BOARD_APPEARANCE_PRESETS[preset] ? preset : 'classic', ...base, pieceSet, boardRadius };
   const color = (candidate, fallback) => typeof candidate === 'string' && /^#[\da-f]{6}$/i.test(candidate) ? candidate : fallback;
   const requestedShadow = Number(saved.pieceShadow);
   return {
@@ -81,7 +92,8 @@ export function normalizeBoardAppearance(value) {
     lightSquare: color(saved.lightSquare, base.lightSquare),
     darkSquare: color(saved.darkSquare, base.darkSquare),
     pieceShadow: Number.isFinite(requestedShadow) ? Math.max(0, Math.min(4, requestedShadow)) : base.pieceShadow,
-    pieceSet
+    pieceSet,
+    boardRadius
   };
 }
 
@@ -118,7 +130,7 @@ export function saveBoardOrientation(value) {
 
 export const INTERACTION_PREFERENCES_KEY = 'openchesscoach.interactionPreferences';
 export const INTERACTION_PREFERENCES_EVENT = 'openchesscoach:interaction-preferences';
-export const DEFAULT_INTERACTION_PREFERENCES = { sounds: false, haptics: false, externalLinks: true };
+export const DEFAULT_INTERACTION_PREFERENCES = { sounds: false, haptics: false, externalLinks: true, githubButton: true, discordButton: true };
 
 export function readInteractionPreferences() {
   try { return { ...DEFAULT_INTERACTION_PREFERENCES, ...JSON.parse(localStorage.getItem(INTERACTION_PREFERENCES_KEY) || '{}') }; }

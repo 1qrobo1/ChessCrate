@@ -1,0 +1,621 @@
+/* Consolidated Puzzles Hub: tabs, Woodpecker cycle track, Mate Drill,
+   Quiet Moves, Intuition Storm, and Blunder Shield refinements. */
+
+.puzzle-hub-tabs {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.puzzle-hub-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control);
+  background: var(--occ-tile);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.puzzle-hub-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.puzzle-hub-tab {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--occ-radius-sm);
+  background: transparent;
+  color: var(--occ-muted);
+  font: 600 12px/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.puzzle-hub-tab:hover {
+  color: var(--occ-text);
+  background: var(--occ-tile-2);
+}
+
+.puzzle-hub-tab.is-active {
+  background: var(--occ-mint);
+  color: var(--occ-mint-ink);
+}
+
+.puzzle-hub-tab:focus-visible {
+  outline: 2px solid var(--occ-mint);
+  outline-offset: 2px;
+}
+
+/* ── Woodpecker: explainer + non-interactive cycle indicators ─────────────── */
+
+.woodpecker-explainer {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--occ-mint);
+  background: var(--occ-bg);
+  color: var(--occ-text-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.woodpecker-cycle-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.woodpecker-cycle-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-sm);
+  background: var(--occ-bg);
+  color: var(--occ-muted);
+  cursor: default;
+  user-select: none;
+}
+
+.woodpecker-cycle-step.is-active {
+  border-color: var(--occ-mint);
+  color: var(--occ-text);
+  background: var(--occ-mint-tint);
+}
+
+.woodpecker-cycle-step.is-done {
+  border-color: var(--occ-line-strong);
+  color: var(--occ-text-soft);
+}
+
+.woodpecker-cycle-step strong {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.woodpecker-cycle-step span {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--occ-muted);
+}
+
+.woodpecker-cycle-step.is-active span {
+  color: var(--occ-mint);
+}
+
+.woodpecker-new-set {
+  white-space: nowrap;
+}
+
+/* ── Mate Drill ───────────────────────────────────────────────────────────── */
+
+.mate-drill,
+.quiet-moves-drill {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mate-drill-top,
+.quiet-moves-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mate-drill-badges,
+.quiet-moves-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mate-drill-badge,
+.quiet-moves-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--occ-line-strong);
+  border-radius: var(--occ-radius-chip);
+  background: var(--occ-tile);
+  color: var(--occ-text-soft);
+  font: 600 11px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+.mate-drill-badge.is-depth {
+  border-color: var(--occ-mint);
+  background: var(--occ-mint-tint);
+  color: var(--occ-mint);
+}
+
+.quiet-moves-badge.is-rule {
+  border-color: var(--occ-mint);
+  background: var(--occ-mint-tint);
+  color: var(--occ-mint);
+}
+
+.mate-drill-position,
+.quiet-moves-position {
+  color: var(--occ-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.mate-drill-layout,
+.quiet-moves-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+
+.mate-drill-board,
+.quiet-moves-board {
+  width: 100%;
+  max-width: 540px;
+  margin-inline: auto;
+}
+
+.occ .puzzle-page .mate-drill-board .board-wrap,
+.occ .puzzle-page .quiet-moves-board .board-wrap,
+.occ .puzzle-page .storm-board-frame .board-wrap {
+  --board-size: min(var(--occ-board-size-desktop), 100%);
+  max-width: var(--board-size);
+}
+
+.mate-drill-panel,
+.quiet-moves-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-card);
+  background: var(--occ-tile);
+  min-width: 0;
+}
+
+.mate-drill-panel h2,
+.quiet-moves-panel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--occ-text);
+}
+
+.mate-drill-copy,
+.quiet-moves-copy {
+  margin: 0;
+  color: var(--occ-text-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mate-drill-line,
+.quiet-moves-line {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--occ-mint);
+  background: var(--occ-bg);
+}
+
+.mate-drill-line span,
+.quiet-moves-line span {
+  color: var(--occ-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mate-drill-line strong,
+.quiet-moves-line strong {
+  color: var(--occ-text);
+  font: 600 12.5px/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.mate-drill-hint,
+.quiet-moves-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--occ-warn);
+  background: var(--occ-bg);
+  color: var(--occ-text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mate-drill-actions,
+.quiet-moves-actions {
+  flex-wrap: wrap;
+}
+
+.quiet-moves-explainer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--occ-line);
+  border-left: 3px solid var(--occ-mint);
+  border-radius: var(--occ-radius-control);
+  background: var(--occ-tile);
+  color: var(--occ-text-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.quiet-moves-explainer strong {
+  color: var(--occ-text);
+  font-size: 12.5px;
+}
+
+/* ── Intuition Storm ──────────────────────────────────────────────────────── */
+
+.intuition-storm-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.storm-stats-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.storm-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 78px;
+  padding: 6px 10px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control);
+  background: var(--occ-tile);
+}
+
+.storm-stat span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--occ-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.storm-stat strong {
+  color: var(--occ-text);
+  font: 700 16px/1.1 var(--font-mono);
+}
+
+.storm-stat.is-score strong {
+  color: var(--occ-mint);
+}
+
+.storm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+
+.storm-board-frame {
+  width: 100%;
+  max-width: 540px;
+  margin-inline: auto;
+  border-radius: var(--occ-radius-board);
+  overflow: hidden;
+}
+
+.storm-board-frame.is-flash-good {
+  box-shadow: 0 0 0 2px var(--occ-mint);
+}
+
+.storm-board-frame.is-flash-miss {
+  box-shadow: 0 0 0 2px var(--occ-danger);
+}
+
+.storm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-card);
+  background: var(--occ-tile);
+  min-width: 0;
+}
+
+.storm-panel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--occ-text);
+}
+
+.storm-panel p {
+  margin: 0;
+  color: var(--occ-text-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.storm-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.storm-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control);
+  background: var(--occ-bg);
+}
+
+.storm-metric span {
+  color: var(--occ-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.storm-metric strong {
+  color: var(--occ-text);
+  font: 700 16px/1.1 var(--font-mono);
+}
+
+.storm-metric small {
+  color: var(--occ-muted);
+  font-size: 10.5px;
+}
+
+.storm-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--occ-warn);
+  border-radius: var(--occ-radius-control);
+  background: var(--occ-bg);
+}
+
+.storm-confirm p {
+  color: var(--occ-text);
+  font-size: 12.5px;
+}
+
+/* ── Blunder Shield rating ────────────────────────────────────────────────── */
+
+.shield-v2-rating {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--occ-mint);
+  border-radius: var(--occ-radius-chip);
+  background: var(--occ-mint-tint);
+  color: var(--occ-mint);
+  font: 700 11px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* ── Mobile refinements ───────────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .puzzle-hub-tabs {
+    margin-top: 2px;
+  }
+
+  .puzzle-hub-tabs-scroll {
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .puzzle-hub-tab {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .occ .puzzle-page .woodpecker-v2 .woodpecker-v2-top {
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+  }
+
+  .occ .puzzle-page .woodpecker-v2 .woodpecker-v2-actions {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    max-width: 100% !important;
+    width: 100%;
+  }
+
+  .occ .puzzle-page .woodpecker-v2 .woodpecker-v2-actions .woodpecker-new-set {
+    order: -1;
+  }
+
+  .occ .puzzle-page .woodpecker-v2 .woodpecker-explainer {
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+
+  .occ .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics {
+    display: none !important;
+  }
+
+  .woodpecker-cycle-track {
+    gap: 4px;
+  }
+
+  .woodpecker-cycle-step {
+    padding: 5px 4px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .woodpecker-cycle-step strong {
+    font-size: 10px;
+  }
+
+  .woodpecker-cycle-step span {
+    font-size: 9.5px;
+  }
+
+  .mate-drill-layout,
+  .quiet-moves-layout,
+  .storm-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .mate-drill-board,
+  .quiet-moves-board,
+  .storm-board-frame {
+    max-width: min(100%, 440px);
+  }
+
+  .mate-drill-panel,
+  .quiet-moves-panel,
+  .storm-panel {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .mate-drill-panel h2,
+  .quiet-moves-panel h2,
+  .storm-panel h2 {
+    font-size: 16px;
+  }
+
+  .mate-drill-copy,
+  .quiet-moves-copy,
+  .storm-panel p {
+    font-size: 12.5px;
+  }
+
+  .mate-drill-actions button,
+  .quiet-moves-actions button {
+    min-height: 40px;
+  }
+
+  .storm-stats-strip {
+    gap: 5px;
+  }
+
+  .storm-stat {
+    flex: 1 1 70px;
+    min-width: 0;
+    padding: 5px 7px;
+  }
+
+  .storm-stat strong {
+    font-size: 14px;
+  }
+
+  .storm-stat span {
+    font-size: 9px;
+  }
+
+  .quiet-moves-explainer {
+    font-size: 11.5px;
+    padding: 7px 9px;
+  }
+}
+
+/* Desktop split balance: the board and its side panel share the same height,
+   and the shorter panel stays pinned while the page scrolls. */
+@media (min-width: 1101px) {
+  .occ .puzzle-page .puzzle-content > .puzzle-side {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    min-height: var(--occ-puzzle-board-size, var(--occ-board-size-desktop));
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mate-drill-layout,
+  .quiet-moves-layout,
+  .storm-grid {
+    grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(240px, 1fr);
+    gap: clamp(16px, 2.4vw, 32px);
+    align-items: start;
+  }
+
+  .mate-drill-board,
+  .quiet-moves-board,
+  .storm-board-frame {
+    width: 100%;
+    max-width: var(--occ-board-size-desktop);
+    margin-inline: 0;
+  }
+
+  .mate-drill-panel,
+  .quiet-moves-panel,
+  .storm-panel {
+    align-self: stretch;
+    position: sticky;
+    top: 12px;
+  }
+
+  .occ .puzzle-page .shield-v2-layout {
+    align-items: start;
+  }
+
+  .occ .puzzle-page .shield-v2-panel {
+    align-self: stretch;
+    justify-content: space-between;
+    position: sticky;
+    top: 12px;
+  }
+}

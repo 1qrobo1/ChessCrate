@@ -1,0 +1,14 @@
+/* Optional GitHub and Discord shortcuts. Small links that fit every shell. */
+
+.occ a.occ-social-btn {
+  text-decoration: none;
+}
+
+.occ a.occ-dock-item.occ-social-btn {
+  padding: 8px 10px;
+}
+
+.occ .occ-mobile-more-social {
+  width: 100%;
+  margin-top: 8px;
+}

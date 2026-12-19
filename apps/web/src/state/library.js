@@ -79,7 +79,43 @@ export function pgnKey(pgn) {
 
 export function findSavedReview(library, sourceKey) {
   if (!sourceKey || !Array.isArray(library)) return undefined;
-  return library.find((item) => item?.sourceKey === sourceKey || (item?.review?.pgn && pgnKey(item.review.pgn) === sourceKey));
+  return library.find((item) => {
+    const entry = normalizeLibraryEntry(item);
+    return entry?.sourceKey === sourceKey || (entry?.review?.pgn && pgnKey(entry.review.pgn) === sourceKey);
+  });
+}
+
+// Background review jobs used to save review fields at the top level of a
+// library entry instead of under `review`. Normalize both shapes so old and new
+// libraries agree on titles, players, plies, accuracy, and review status.
+export function normalizeLibraryEntry(item) {
+  if (!item || typeof item !== 'object') return null;
+  const nested = item.review && typeof item.review === 'object' && Array.isArray(item.review.records) ? item.review : null;
+  if (nested) {
+    const headers = nested.headers || {};
+    const title = String(item.title || '').trim()
+      || `${String(headers.White || item.white || 'White').trim()} vs ${String(headers.Black || item.black || 'Black').trim()}`;
+    if (item.title === title && nested.headers === headers) return item;
+    return {
+      ...item,
+      title,
+      review: { ...nested, headers, records: nested.records, pgn: nested.pgn || '' }
+    };
+  }
+  if (!item.review && item.pgn && Array.isArray(item.records)) {
+    const { pgn, headers, finalFen, analysisSettings, records, summaries, ...rest } = item;
+    return normalizeLibraryEntry({
+      ...rest,
+      review: { pgn, headers: headers || {}, finalFen, analysisSettings, records, summaries }
+    });
+  }
+  return item;
+}
+
+export function normalizeLibrary(library) {
+  return (Array.isArray(library) ? library : [])
+    .map((item) => normalizeLibraryEntry(item))
+    .filter(Boolean);
 }
 
 // Concurrent imports can finish in the same millisecond. Keep ids strictly
@@ -91,9 +127,10 @@ export function nextReviewId(library = []) {
 
 export function mergeReviewLibraries(...libraries) {
   const unique = new Map();
-  libraries.flat().forEach((item) => {
+  libraries.flat().forEach((raw) => {
+    const item = normalizeLibraryEntry(raw);
     if (!item) return;
-    const key = item.sourceKey || pgnKey(item.review?.pgn) || String(item.id);
+    const key = item.sourceKey || (item.review?.pgn ? pgnKey(item.review.pgn) : '') || String(item.id);
     if (key && !unique.has(key)) unique.set(key, item);
   });
   // Never evict here. Loading a library with more reviews than the current
@@ -108,7 +145,7 @@ export function trimLibrary(library, limit) {
 }
 
 export function readStoredLibrary() {
-  try { return JSON.parse(localStorage.getItem(LIBRARY_STORAGE_KEY) || '[]'); } catch (_error) { console.warn('[library] ignoring corrupted local review storage:', _error); return []; }
+  try { return normalizeLibrary(JSON.parse(localStorage.getItem(LIBRARY_STORAGE_KEY) || '[]')); } catch (_error) { console.warn('[library] ignoring corrupted local review storage:', _error); return []; }
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +154,7 @@ export function readStoredLibrary() {
 
 function openReviewDatabase() {
   return new Promise((resolve, reject) => {
-    if (!window.indexedDB) { reject(new Error('IndexedDB is unavailable')); return; }
+    if (!window.indexedDB) { reject(new Error('Browser storage is unavailable')); return; }
     const request = window.indexedDB.open('openchesscoach', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('state');
     request.onsuccess = () => resolve(request.result);
@@ -189,7 +226,24 @@ function estimateLibrarySerializedChars(library) {
   return total;
 }
 
+let autoPersistRequested = false;
+
+function requestAutoPersistentStorage() {
+  if (autoPersistRequested) return;
+  autoPersistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      Promise.resolve(navigator.storage.persisted?.())
+        .then((already) => (already ? true : navigator.storage.persist()))
+        .catch(() => {});
+    }
+  } catch (_err) { /* ignore */ }
+}
+
 async function performLibraryWrite(library) {
+  if (Array.isArray(library) && library.length > 0) {
+    requestAutoPersistentStorage();
+  }
   try {
     await writeReviewDatabase(library);
     try {
@@ -211,7 +265,7 @@ async function performLibraryWrite(library) {
     try {
       const serialized = JSON.stringify(library);
       localStorage.setItem(LIBRARY_STORAGE_KEY, serialized);
-      return 'IndexedDB is unavailable; reviews are using smaller browser storage and may reach its quota sooner.';
+      return 'Browser storage is unavailable; reviews are using smaller storage and may reach its quota sooner.';
     } catch (_storageError) {
       return 'Browser storage is full or unavailable. Delete older reviews or free browser space to keep saving new games.';
     }
@@ -360,10 +414,27 @@ export function saveServedWoodpeckerKeys(keys) {
   try { localStorage.setItem(WOODPECKER_SERVED_KEY, JSON.stringify([...keys])); } catch (_error) { /* Keep the current session's no-repeat guard even if storage is unavailable. */ }
 }
 
+// Saved pools can outlive app releases. Older builds stored generated starter
+// positions in the same key, so only real database rows (or the e2e test
+// fixtures) may re-enter Woodpecker or One-Move from storage.
+export function isDatabaseBackedPoolItem(item) {
+  if (!item?.prevFen || !item?.answerUci || !item?.puzzleKey) return false;
+  const key = String(item.puzzleKey);
+  const source = String(item.source || '');
+  if (key.startsWith('fixture-') && source.startsWith('Test fixture')) return true;
+  if (key.startsWith('lichess-cc0-')) {
+    return /Lichess CC0/i.test(source) && !/starter|Woodpecker Core|Endgame Trainer/i.test(source);
+  }
+  if (key.startsWith('woodpecker-public-')) {
+    return /Lichess/i.test(source) && !/starter|Woodpecker Core|Endgame Trainer/i.test(source);
+  }
+  return false;
+}
+
 export function readWoodpeckerPool() {
   try {
     const saved = JSON.parse(localStorage.getItem(PUBLIC_PUZZLE_POOL_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter((item) => item?.prevFen && item?.answerUci && item?.puzzleKey) : [];
+    return Array.isArray(saved) ? saved.filter(isDatabaseBackedPoolItem) : [];
   } catch (_error) { return []; }
 }
 

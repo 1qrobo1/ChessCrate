@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Cpu, RotateCcw } from 'lucide-react';
 import { SettingsGroup, SettingsRow, SettingsStepper } from './settings-controls.jsx';
+import { saveAnalysisDepth } from '../state/library.js';
 import {
   FULL_ACCOUNT_SYNC_LIMIT,
   REVIEW_NEXT_MAX,
@@ -22,7 +23,7 @@ const LIGHT_DEFAULTS = Object.freeze({
   reviewNextCount: 25
 });
 
-export function SyncComputeSettings({ depth = 14 }) {
+export function SyncComputeSettings({ depth = 14, onDepthChange = null }) {
   const [prefs, setPrefs] = useState(() => readSyncPreferences());
   const [syncInput, setSyncInput] = useState(() => String(readSyncPreferences().syncAmount));
   const [reviewInput, setReviewInput] = useState(() => String(readSyncPreferences().reviewNextCount));
@@ -91,6 +92,9 @@ export function SyncComputeSettings({ depth = 14 }) {
     setPrefs(next);
     setSyncInput(String(next.syncAmount));
     setReviewInput(String(next.reviewNextCount));
+    // Light defaults also switch the engine to the Fast depth (10).
+    if (typeof onDepthChange === 'function') onDepthChange(10);
+    else saveAnalysisDepth(10);
   };
 
   const assessment = useMemo(

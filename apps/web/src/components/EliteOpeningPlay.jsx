@@ -29,7 +29,7 @@ export function EliteOpeningPlay() {
       const headers = { Accept: 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
       const params = new URLSearchParams({ fen: targetFen, moves: '8', topGames: '0', recentGames: '0' });
-      const res = await fetch(`https://explorer.lichess.org/masters?${params}`, { headers, credentials: 'omit', signal });
+      const res = await fetch(`https://explorer.lichess.ovh/masters?${params}`, { headers, credentials: 'omit', signal });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.moves) && data.moves.length > 0) {
@@ -135,10 +135,10 @@ export function EliteOpeningPlay() {
     <section className="panel occ-elite-opening-play" data-testid="elite-opening-trainer">
       <div className="occ-drill-head-top">
         <div>
-          <span className="eyebrow"><BookOpen size={13} aria-hidden="true" /> Opening Trainer · Play vs Elite Frequency Bot</span>
-          <h3>Realistic human opening sparring</h3>
+          <span className="eyebrow"><BookOpen size={13} aria-hidden="true" /> Play vs Book · Opening sparring</span>
+          <h3>Play against the opening book</h3>
           <p className="occ-drill-sub">
-            The computer always selects its opening replies weighted proportionally to how often strong masters play them in the elite database.
+            The computer picks opening replies by how often strong masters play them.
           </p>
         </div>
         <div className="occ-segmented" role="group" aria-label="Play as color">
@@ -150,7 +150,7 @@ export function EliteOpeningPlay() {
         </div>
       </div>
 
-      <div className="occ-drill-grid" style={{ marginTop: 14 }}>
+      <div className="occ-drill-grid" style={{ marginTop: 2 }}>
         <div className="occ-drill-board-col">
           <div className="occ-drill-board-frame">
             <Board
@@ -164,8 +164,8 @@ export function EliteOpeningPlay() {
         </div>
 
         <div className="occ-drill-panel panel">
-          <span className="eyebrow"><Cpu size={12} aria-hidden="true" /> Live Database Feed</span>
-          <p className="occ-drill-sub" data-testid="elite-opening-status">{thinking ? 'Sampling elite database frequencies…' : statusText}</p>
+          <span className="eyebrow"><Cpu size={12} aria-hidden="true" /> Opening Book Feed</span>
+          <p className="occ-drill-sub" data-testid="elite-opening-status">{thinking ? 'Sampling opening book frequencies…' : statusText}</p>
 
           {movesLog.length > 0 && (
             <div className="occ-pgn-card">

@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "prebuild": "node ../../scripts/sync-web-data.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
@@ -20,6 +19,7 @@
     "probe:links": "node scripts/probe-links.mjs",
     "probe:training": "node scripts/probe-training.mjs",
     "check:layout": "node scripts/check-review-layout.mjs",
+    "sweep:layout": "node test/layout-sweep.mjs",
     "check:nav": "node scripts/check-navigation.mjs",
     "check:rating": "node scripts/check-rating-states.mjs",
     "check:review": "node scripts/check-review-ci.mjs",

@@ -21,9 +21,9 @@ export default defineConfig({
       },
       manifest: {
         id: '/',
-        name: 'OpenChessCoach',
-        short_name: 'ChessCoach',
-        description: 'Local-first tactical chess review, threat detection, and training workspace.',
+        name: 'ChessCrate',
+        short_name: 'ChessCrate',
+        description: 'Local-first chess review, tactics, and training workspace.',
         start_url: '/',
         scope: '/',
         display: 'standalone',

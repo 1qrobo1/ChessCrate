@@ -1,0 +1,170 @@
+{
+  "games": 115,
+  "replayed": 109,
+  "illegalDuringReplay": 6,
+  "rows": 7126,
+  "labelledMoves": 6592,
+  "brilliants": 10,
+  "nonBrilliant": 6582,
+  "hardNegatives": 2435,
+  "coverage": {
+    "brilliantsThatAreCandidates": 10,
+    "of": 10
+  },
+  "gateModel": {
+    "tp": 1,
+    "fp": 193,
+    "fn": 9,
+    "tn": 6389,
+    "precision": 0.005154639175257732,
+    "recall": 0.1,
+    "f1": 0.00980392156862745
+  },
+  "staticOnly": {
+    "tp": 7,
+    "fp": 2165,
+    "fn": 3,
+    "tn": 4417,
+    "precision": 0.0032228360957642726,
+    "recall": 0.7,
+    "f1": 0.006416131989000917
+  },
+  "hardNegativeTypes": {
+    "quiet move leaving a piece en prise": {
+      "n": 222,
+      "flagged": 17,
+      "grades": {
+        "mistake": 37,
+        "best": 49,
+        "inaccuracy": 38,
+        "excellent": 22,
+        "blunder": 46,
+        "good": 23,
+        "very_good": 7
+      }
+    },
+    "capture that gives material back": {
+      "n": 725,
+      "flagged": 176,
+      "grades": {
+        "best": 403,
+        "theoretical": 15,
+        "inaccuracy": 57,
+        "mistake": 43,
+        "good": 97,
+        "excellent": 83,
+        "blunder": 27
+      }
+    },
+    "ordinary capture, no gift": {
+      "n": 884,
+      "flagged": 0,
+      "grades": {
+        "theoretical": 25,
+        "best": 644,
+        "mistake": 20,
+        "inaccuracy": 40,
+        "good": 59,
+        "excellent": 77,
+        "blunder": 19
+      }
+    },
+    "quiet move leaving a pawn en prise": {
+      "n": 604,
+      "flagged": 0,
+      "grades": {
+        "best": 190,
+        "good": 99,
+        "inaccuracy": 103,
+        "excellent": 113,
+        "mistake": 47,
+        "theoretical": 14,
+        "blunder": 29,
+        "very_good": 9
+      }
+    }
+  },
+  "flaggedBrilliants": [
+    {
+      "game": "f5084837-7d9c-47f2-a849-0da13d15af1a",
+      "ply": 32,
+      "san": "Rxd7",
+      "gift": 2,
+      "evalBefore": 362
+    }
+  ],
+  "missedBrilliants": [
+    {
+      "game": "32995f78-7ab6-4263-837a-c5b5ba874a46",
+      "ply": 38,
+      "san": "Rxg4",
+      "gift": 5,
+      "evalBefore": -189,
+      "evalAfter": -189
+    },
+    {
+      "game": "38b2dc6a-70d1-4368-95c6-afbd00098db3",
+      "ply": 39,
+      "san": "Rxe2+",
+      "gift": 5,
+      "evalBefore": 699,
+      "evalAfter": 699
+    },
+    {
+      "game": "503562a5-bf91-49a0-abde-bd5657bfa279",
+      "ply": 24,
+      "san": "Nxe6",
+      "gift": 1,
+      "evalBefore": 39,
+      "evalAfter": 39
+    },
+    {
+      "game": "8f5b3795-36a9-421e-a6c2-f41df3acdfa9",
+      "ply": 25,
+      "san": "Bxe2",
+      "gift": 3.25,
+      "evalBefore": -75,
+      "evalAfter": -75
+    },
+    {
+      "game": "94ae3f57-98d3-4419-b869-b30c83e8ee16",
+      "ply": 34,
+      "san": "Bc5",
+      "gift": 3.25,
+      "evalBefore": -422,
+      "evalAfter": -422
+    },
+    {
+      "game": "9679f37d-0837-45da-8670-6883b7545dbe",
+      "ply": 22,
+      "san": "Bxf7+",
+      "gift": 3.25,
+      "evalBefore": -366,
+      "evalAfter": -366
+    },
+    {
+      "game": "d2c0adef-59c7-48ee-b4f3-c26baa1eb9ac",
+      "ply": 46,
+      "san": "Rxg7+",
+      "gift": 5,
+      "evalBefore": -123,
+      "evalAfter": -123
+    },
+    {
+      "game": "d2c0adef-59c7-48ee-b4f3-c26baa1eb9ac",
+      "ply": 52,
+      "san": "Be1",
+      "gift": 3.25,
+      "evalBefore": -440.00000000000006,
+      "evalAfter": -440.00000000000006
+    },
+    {
+      "game": "6eafb723-baed-469b-ad84-4107cbb88582",
+      "ply": 62,
+      "san": "R7f2",
+      "gift": 1.75,
+      "evalBefore": -475,
+      "evalAfter": -475
+    }
+  ]
+}

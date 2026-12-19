@@ -1,49 +1,98 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
-  analyzePosition, fetchOfflinePuzzles, fetchPublicPuzzles, requestCoachHint,
-  requestMoveExplanation, streamAnalysis
+  analyzePosition, fetchOfflinePuzzles, fetchPublicPuzzles, streamAnalysis
 } from '../api/client.js';
 import {
-  readCoachConfig, readWoodpeckerPool, saveWoodpeckerPool
+  readWoodpeckerPool, saveWoodpeckerPool
 } from '../state/library.js';
-import {
-  BLUNDER_REPEAT_INTERVALS_MS, blunderRepeatIntervalLabel, blunderRepeatSummary,
-  classifyBlunderFixMove, isBlunderFixAccepted, normalizePublicWoodpeckerPuzzles,
-  orderBlunderRepeatCandidates, readBlunderRepeat, recordBlunderRepeat,
-  saveBlunderRepeat, trainingCandidates
-} from '../state/training.js';
+import { normalizePublicWoodpeckerPuzzles } from '../state/training.js';
 import {
   advanceCursorAfterAnalysis, clearPuzzleCursor, puzzleCursorKey,
   readPuzzleCursor, resolveInitialPuzzleIndex, savePuzzleCursor
 } from '../state/puzzle-cursor.js';
-import {
-  STARTER_BLUNDER_FIX, STARTER_BLUNDER_SHIELD, STARTER_WOODPECKER_SET
-} from '../data/training-presets.js';
-import {
-  ENDGAME_CATEGORIES, ENDGAME_TRAINER_BANK, STARTER_CONVERSION_SET
-} from '../data/endgame-bank.js';
-import { QUIET_MOVES_BANK } from '../data/advanced-drills-bank.js';
-import { generateCoachFeedback } from '../utils/coach-feedback.js';
+import { STARTER_BLUNDER_SHIELD } from '../data/training-presets.js';
+import { OFFLINE_PUZZLE_CATALOG_SIZE, queryOfflinePuzzleDatabase } from '../state/puzzle-database.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
-import { expectedScoreForColor, sanForUci } from '../utils/chess.js';
+import { sanForUci } from '../utils/chess.js';
+import { buildLinePreview } from '../state/analysis-board.js';
+import {
+  classifyEvalDrop, describeConsequence, describeEvalDrop, describeSafeMove,
+  evalDropForPlayer, formatSourceAttribution, severityLabel
+} from '../utils/player-copy.js';
 import { Board } from '../components/Board.jsx';
-import { MoveQualityIcon } from '../components/MoveQualityIcon.jsx';
-import { MOVE_QUALITY_PRESENTATION } from '../components/review-presentation.js';
+import { BoardFrame, BoardPageLayout, EmptyState, FilterBar, MetricTile, RailSection } from '../components/ui/Primitives.jsx';
 import { PuzzleSolver } from '../components/PuzzleSolver.jsx';
+import { ExplainMoreButton } from '../components/ui/ExplainMoreButton.jsx';
 import { ExternalLichessLink, externalLinksVisible } from '../components/shared.jsx';
 import { LICHESS_PUZZLE_LINKS } from '../data/external-links.js';
 import { Check, RefreshCw, ShieldAlert, Target, Trophy, X } from 'lucide-react';
 import { trainingRatingTooltip } from '../state/rating.js';
 import { compactPuzzleModeLabel } from '../state/mobile-layout.js';
+import { PuzzleHubTabs } from '../components/puzzles/PuzzleHubTabs.jsx';
+import { MateDrill } from '../components/puzzles/MateDrill.jsx';
+import { QuietMovesDrill } from '../components/puzzles/QuietMovesDrill.jsx';
+import { IntuitionStorm } from '../components/IntuitionStorm.jsx';
+import './puzzles-hub.css';
+
+const HUB_MODE_TO_INTERNAL = Object.freeze({
+  tactics: 'puzzles',
+  woodpecker: 'woodpecker',
+  mate: 'mate',
+  quiet: 'quiet',
+  storm: 'storm',
+  shield: 'shield'
+});
+
+const INTERNAL_TO_HUB_MODE = Object.freeze({
+  puzzles: 'tactics',
+  woodpecker: 'woodpecker',
+  mate: 'mate',
+  quiet: 'quiet',
+  storm: 'storm',
+  shield: 'shield'
+});
+
+const HUB_INTERNAL_MODES = new Set(Object.values(HUB_MODE_TO_INTERNAL));
+
+function readHubModeFromUrl() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = new URLSearchParams(window.location.search).get('mode');
+    return raw && HUB_MODE_TO_INTERNAL[raw] ? HUB_MODE_TO_INTERNAL[raw] : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function writeHubModeToUrl(hubModeId) {
+  if (typeof window === 'undefined') return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    params.set('mode', hubModeId);
+    const query = params.toString();
+    const nextUrl = `/puzzles${query ? `?${query}` : ''}${window.location.hash || ''}`;
+    window.history.pushState({}, '', nextUrl);
+  } catch (_error) {
+    // Keep the tab usable even if history updates are restricted.
+  }
+}
+
+function resolveLegacyMode(modeProp, initialSubMode = 'all') {
+  if (modeProp === 'woodpecker') {
+    if (initialSubMode === 'mate') return 'mate';
+    if (initialSubMode === 'quiet') return 'quiet';
+    return 'woodpecker';
+  }
+  if (modeProp === 'shield') return 'shield';
+  if (modeProp === 'intuition' || modeProp === 'storm') return 'storm';
+  return 'puzzles';
+}
 
 const WOODPECKER_CYCLES_KEY = 'openchesscoach.woodpeckerCycleTimes';
 
 const WOODPECKER_SUBMODES = Object.freeze([
   { id: 'all', label: 'All Sprints', themes: [] },
-  { id: 'quiet', label: 'Quiet Moves', themes: ['quiet', 'zugzwang', 'defensive', 'prophylaxis', 'positional', 'clearance'] },
-  { id: 'mate', label: 'Mate Drill', themes: ['mate', 'backrank', 'smothered', 'arabian', 'anastasia', 'hook'] },
-  { id: 'intuition', label: 'Intuition Storm', themes: ['fork', 'pin', 'skewer', 'discovered', 'sacrifice', 'hanging', 'deflection'] },
   { id: 'endgames', label: 'Endgame Trainer', themes: ['endgame', 'promotion', 'pawnendgame', 'rookendgame', 'king', 'opposition'] }
 ]);
 
@@ -67,11 +116,7 @@ function matchesEndgameCategory(puzzle, categoryId) {
 }
 
 function lichessThemeForSelection(mode, subModeId, endgameCategory) {
-  if (mode === 'puzzles') return 'mix';
   if (mode !== 'woodpecker') return 'mix';
-  if (subModeId === 'quiet') return 'quietMove';
-  if (subModeId === 'mate') return 'mate';
-  if (subModeId === 'intuition') return 'fork';
   if (subModeId === 'endgames') {
     if (endgameCategory === 'pawn') return 'pawnEndgame';
     if (endgameCategory === 'rook') return 'rookEndgame';
@@ -80,6 +125,27 @@ function lichessThemeForSelection(mode, subModeId, endgameCategory) {
     return 'endgame';
   }
   return 'mix';
+}
+
+function initialPuzzlePoolState(mode, subMode) {
+  if (mode !== 'puzzles' && mode !== 'woodpecker') {
+    return { positions: [], theme: null, themed: false };
+  }
+  const saved = readWoodpeckerPool();
+  if (saved.length) return { positions: saved, theme: null, themed: false };
+  const theme = lichessThemeForSelection(mode, subMode || 'all', 'all');
+  const count = mode === 'woodpecker' ? 24 : 30;
+  try {
+    const data = queryOfflinePuzzleDatabase({ count, theme });
+    const positions = normalizePublicWoodpeckerPuzzles(data.puzzles).slice(0, count);
+    return {
+      positions,
+      theme,
+      themed: mode === 'woodpecker' && Boolean(subMode) && subMode !== 'all'
+    };
+  } catch (_error) {
+    return { positions: [], theme, themed: false };
+  }
 }
 
 function dedupeByPuzzleKey(items) {
@@ -111,40 +177,6 @@ function saveWoodpeckerCycleTimes(entries) {
   }
 }
 
-const TACTIC_THEME_COPY = [
-  { themes: ['mate', 'backrank'], text: 'This move begins a forced mate: every legal reply still leaves the king unable to escape.' },
-  { themes: ['fork'], text: 'This move creates a fork, so one piece attacks two targets at once and the opponent cannot save both.' },
-  { themes: ['pin', 'skewer'], text: 'This move exploits a line piece: the opponent must answer the more valuable threat before the attacked piece can recover.' },
-  { themes: ['discovered', 'doublecheck'], text: 'This move uncovers a second attack, so the opponent has to answer more than one threat at the same time.' },
-  { themes: ['sacrifice'], text: 'This move gives up material to force a stronger follow-up; the engine line shows what the opponent cannot stop.' },
-  { themes: ['promotion'], text: 'This move pushes a pawn to promotion, turning it into a decisive new piece.' },
-  { themes: ['hanging', 'trapped'], text: 'This move wins material because an opponent piece has no safe square or defender.' }
-];
-
-function solutionExplanation(themes = [], acceptedType = '') {
-  const list = (Array.isArray(themes) ? themes : []).map((theme) => String(theme).toLowerCase());
-  const matched = TACTIC_THEME_COPY.find((entry) => entry.themes.some((theme) => list.some((item) => item.includes(theme))));
-  if (matched) return matched.text;
-  if (acceptedType) return `The move classifier accepts this as ${String(acceptedType).replaceAll('-', ' ')}. The line below shows Stockfish’s preferred continuation.`;
-  return 'It is the strongest move Stockfish found from this position. The line below shows the engine’s preferred continuation.';
-}
-
-function readableEngineScore(score) {
-  const mate = /^#M?(-?\d+)$/.exec(String(score || ''));
-  if (!mate) return score || '—';
-  const distance = Number(mate[1]);
-  return distance > 0 ? `Mate in ${distance}` : `Mated in ${Math.abs(distance)}`;
-}
-
-function attemptQuality(type) {
-  return {
-    blunder: 'That move is a blunder.',
-    mistake: 'That move is a mistake.',
-    inaccuracy: 'That move is an inaccuracy.',
-    'second-best': 'That move is playable, but it is not the puzzle’s solution.'
-  }[type] || 'That move does not solve the position.';
-}
-
 function primaryThemeLabel(themes = []) {
   const list = Array.isArray(themes) ? themes : [];
   const first = list.find((t) => t && t !== 'clubPlayer' && t !== 'middlegame' && t !== 'endgame') || list[0] || 'Tactics';
@@ -163,63 +195,12 @@ function tierForRating(rating) {
   return 'Master';
 }
 
-function diagnoseBlunderReason(candidate) {
-  if (!candidate) return '';
-  if (candidate.blunderReason) return candidate.blunderReason;
-  const answerSan = String(candidate.answerSan || candidate.classification?.bestMove || '').replace(/[+#?!]+$/g, '').trim();
-  const playedSan = String(candidate.san || '').trim();
-  const type = candidate.classification?.type || 'blunder';
-  try {
-    let afterFen = candidate.fen;
-    if (!afterFen && candidate.prevFen && candidate.uci && candidate.uci.length >= 4) {
-      const chess = new Chess(candidate.prevFen);
-      const played = chess.move({
-        from: candidate.uci.slice(0, 2),
-        to: candidate.uci.slice(2, 4),
-        ...(candidate.uci[4] ? { promotion: candidate.uci[4] } : {})
-      });
-      if (played) afterFen = chess.fen();
-    }
-    if (candidate.prevFen && afterFen) {
-      const feedback = generateCoachFeedback({
-        prevFen: candidate.prevFen,
-        fen: afterFen,
-        san: candidate.san,
-        uci: candidate.uci,
-        color: candidate.color,
-        classification: {
-          ...(candidate.classification || {}),
-          type,
-          // Never reveal the winning reply before the player solves the position.
-          bestMove: undefined,
-          bestMoveUci: undefined,
-          beforeCp: candidate.classification?.beforeCp,
-          afterCp: candidate.classification?.afterCp,
-          winDrop: candidate.classification?.winDrop
-        }
-      });
-      const rawHeadline = String(feedback?.headline || '').trim();
-      const headline = rawHeadline
-        .replace(/the engine['’]s top choice/gi, 'a sharper reply')
-        .replace(/(^|[.!?]\s+)([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
-      const spoilsAnswer = Boolean(answerSan && answerSan.length >= 2 && headline.includes(answerSan));
-      if (headline && !spoilsAnswer && !/was played\.$/i.test(headline)) return headline;
-    }
-  } catch (_error) {
-    // Fall back to a concise tactical summary if FEN replay fails.
-  }
-  if (type === 'miss') {
-    return playedSan
-      ? `${playedSan} passed up a decisive tactical chance — find the sharper reply.`
-      : 'You passed up a decisive tactical chance — find the sharper reply.';
-  }
-  return type === 'blunder'
-    ? 'That move gave up decisive material or king safety'
-    : 'That move gave your opponent a strong counter-shot';
-}
-
-
-export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, progress, ratingView, aiSettings, onAIFeatureRequest, onOpenSettings, onAttempt, onPuzzleComplete, onAnalysePuzzle, onWoodpeckerCycle, onReview }) {
+export function PuzzleTrainingPage({ mode: modeProp, initialSubMode = 'all', embedded = false, library, progress, ratingView, aiSettings, onAIFeatureRequest, onOpenSettings, onAttempt, onPuzzleComplete, onAnalysePuzzle, onWoodpeckerCycle, onReview }) {
+  const legacyMode = resolveLegacyMode(modeProp, initialSubMode);
+  const [hubMode, setHubMode] = useState(() => (embedded ? legacyMode : (readHubModeFromUrl() || legacyMode)));
+  const mode = embedded ? legacyMode : (hubMode || legacyMode);
+  const isHubMode = HUB_INTERNAL_MODES.has(mode);
+  const activeHubId = INTERNAL_TO_HUB_MODE[mode] || 'tactics';
   const ratingTitle = trainingRatingTooltip(progress);
   const [woodpeckerSubMode, setWoodpeckerSubMode] = useState(initialSubMode || 'all');
   const [endgameCategory, setEndgameCategory] = useState('all');
@@ -227,103 +208,69 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     setWoodpeckerSubMode(initialSubMode || 'all');
     if (initialSubMode !== 'endgames') setEndgameCategory('all');
   }, [initialSubMode, mode]);
-  const [publicPool, setPublicPool] = useState(() => {
-    const saved = readWoodpeckerPool();
-    if (saved.length) return saved;
-    return mode === 'woodpecker' ? [...STARTER_WOODPECKER_SET] : [];
+  useEffect(() => {
+    if (embedded) return undefined;
+    const syncModeFromUrl = () => {
+      setHubMode(readHubModeFromUrl() || resolveLegacyMode(modeProp, initialSubMode));
+    };
+    syncModeFromUrl();
+    window.addEventListener('popstate', syncModeFromUrl);
+    return () => window.removeEventListener('popstate', syncModeFromUrl);
+  }, [embedded, modeProp, initialSubMode]);
+  const changeHubMode = (nextHubId) => {
+    const nextMode = HUB_MODE_TO_INTERNAL[nextHubId];
+    if (!nextMode) return;
+    setHubMode(nextMode);
+    writeHubModeToUrl(nextHubId);
+  };
+  const [initialPoolState] = useState(() => initialPuzzlePoolState(mode, initialSubMode || 'all'));
+  const [publicPool, setPublicPool] = useState(() => initialPoolState.positions);
+  const [poolSource, setPoolSource] = useState(() => (initialPoolState.positions.length ? 'offline' : null));
+  const [puzzleSource, setPuzzleSource] = useState('offline'); // 'offline' (bundled 1,521 Lichess CC0 DB) | 'online' (live 6.15M Lichess CC0 DB)
+  const [themedPools, setThemedPools] = useState(() => {
+    if (!initialPoolState.themed || !initialPoolState.positions.length || !initialPoolState.theme) return {};
+    return { [`offline:${initialPoolState.theme}`]: initialPoolState.positions };
   });
-  const [puzzleSource, setPuzzleSource] = useState('offline'); // 'offline' (1,521 local Lichess DB) | 'online' (6.15M online Lichess DB)
-  const [themedPools, setThemedPools] = useState({});
   const [publicPoolStatus, setPublicPoolStatus] = useState('');
+  const [poolError, setPoolError] = useState('');
   const [poolLoading, setPoolLoading] = useState(false);
   const [poolRefresh, setPoolRefresh] = useState(0);
   const requestedPoolRefresh = useRef(0);
   const [woodpeckerCycles, setWoodpeckerCycles] = useState(readWoodpeckerCycleTimes);
   const [cycleSolveTimes, setCycleSolveTimes] = useState([]);
-  const [blunderRepeat, setBlunderRepeat] = useState(readBlunderRepeat);
-  const blunderRepeatRef = useRef(blunderRepeat);
-  blunderRepeatRef.current = blunderRepeat;
-  const [repeatFilter, setRepeatFilter] = useState('due');
-  const firstTryRef = useRef(true);
-  useEffect(() => { saveBlunderRepeat(blunderRepeat); }, [blunderRepeat]);
   useEffect(() => { saveWoodpeckerCycleTimes(woodpeckerCycles); }, [woodpeckerCycles]);
 
   const activeLichessTheme = lichessThemeForSelection(mode, woodpeckerSubMode, endgameCategory);
 
-  const personalBlunders = useMemo(() => (
-    mode === 'training' ? trainingCandidates(library, 'critical', { playerOnly: true }) : []
-  ), [library, mode]);
-  const repeatStats = useMemo(() => (
-    mode === 'training' ? blunderRepeatSummary(personalBlunders, blunderRepeat) : null
-  ), [blunderRepeat, mode, personalBlunders]);
-
-  const usingStarterBlunders = mode === 'training' && personalBlunders.length === 0;
-  const personalShieldPositions = useMemo(() => {
-    if (mode !== 'shield') return [];
-    return trainingCandidates(library, 'critical', { playerOnly: true })
-      .filter((candidate) => candidate.answerUci && candidate.uci !== candidate.answerUci);
-  }, [library, mode]);
-  const usingStarterShield = mode === 'shield' && personalShieldPositions.length === 0;
-
-  const personalConversionPositions = useMemo(() => (
-    mode === 'conversion' ? trainingCandidates(library, 'conversion', { playerOnly: true }) : []
-  ), [library, mode]);
-  const usingStarterConversion = mode === 'conversion' && personalConversionPositions.length === 0;
-
   const candidates = useMemo(() => {
+    if (mode === 'mate' || mode === 'quiet' || mode === 'storm') return [];
     if (mode === 'puzzles') {
-      return publicPool.length ? [...publicPool] : [...STARTER_WOODPECKER_SET];
+      return publicPool.length ? [...publicPool] : [];
     }
     if (mode === 'woodpecker') {
       const poolKey = `${puzzleSource}:${activeLichessTheme}`;
       const onlineThemed = themedPools[poolKey] || [];
+      const basePool = publicPool;
+      const databasePool = dedupeByPuzzleKey([...onlineThemed, ...basePool]);
       if (woodpeckerSubMode === 'endgames') {
-        const curated = ENDGAME_TRAINER_BANK.filter((item) => matchesEndgameCategory(item, endgameCategory));
-        const fetchedEndgames = dedupeByPuzzleKey([...onlineThemed, ...publicPool])
-          .filter((item) => matchesWoodpeckerSubMode(item, 'endgames') && matchesEndgameCategory(item, endgameCategory));
-        const merged = fetchedEndgames.length
-          ? dedupeByPuzzleKey([...fetchedEndgames, ...curated])
-          : curated;
-        return merged.length ? merged : ENDGAME_TRAINER_BANK;
+        return databasePool.filter((item) => (
+          matchesWoodpeckerSubMode(item, 'endgames') && matchesEndgameCategory(item, endgameCategory)
+        ));
       }
       if (woodpeckerSubMode === 'quiet') {
-        const mergedQuiet = dedupeByPuzzleKey([
-          ...QUIET_MOVES_BANK,
-          ...onlineThemed,
-          ...publicPool.filter((item) => matchesWoodpeckerSubMode(item, 'quiet'))
-        ]);
-        return mergedQuiet.length ? mergedQuiet : QUIET_MOVES_BANK;
+        return databasePool.filter((item) => matchesWoodpeckerSubMode(item, 'quiet'));
       }
-      const merged = dedupeByPuzzleKey([
-        ...onlineThemed,
-        ...publicPool,
-        ...STARTER_WOODPECKER_SET,
-        ...ENDGAME_TRAINER_BANK,
-        ...QUIET_MOVES_BANK
-      ]);
-      const filtered = merged.filter((item) => matchesWoodpeckerSubMode(item, woodpeckerSubMode));
-      return filtered.length ? filtered : STARTER_WOODPECKER_SET;
+      return databasePool.filter((item) => matchesWoodpeckerSubMode(item, woodpeckerSubMode));
     }
-    if (mode === 'training') {
-      if (personalBlunders.length === 0) return [...STARTER_BLUNDER_FIX];
-      return orderBlunderRepeatCandidates(personalBlunders, blunderRepeatRef.current, { filter: repeatFilter });
-    }
-    if (mode === 'shield') {
-      const choices = personalShieldPositions.length ? [...personalShieldPositions] : [...STARTER_BLUNDER_SHIELD];
-      return choices;
-    }
-    return personalConversionPositions.length ? [...personalConversionPositions] : [...STARTER_CONVERSION_SET];
+    return [...STARTER_BLUNDER_SHIELD];
   }, [
     activeLichessTheme,
     endgameCategory,
     mode,
-    personalBlunders,
-    personalConversionPositions,
-    personalShieldPositions,
     poolRefresh,
+    poolSource,
     publicPool,
     puzzleSource,
-    repeatFilter,
     themedPools,
     woodpeckerSubMode
   ]);
@@ -338,66 +285,78 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     if (!refreshing && isThemedSubMode && existingThemed.length > 0) {
       setPublicPoolStatus(
         puzzleSource === 'offline'
-          ? `Offline Lichess Bank ready (${existingThemed.length} ${activeLichessTheme} puzzles loaded · 1,521 total).`
-          : `Online 6.15M Lichess DB (${existingThemed.length} ${activeLichessTheme} puzzles loaded).`
+          ? `Offline database ready (${existingThemed.length} ${activeLichessTheme} puzzles loaded · ${OFFLINE_PUZZLE_CATALOG_SIZE.toLocaleString()} total).`
+          : `Online database (${existingThemed.length} ${activeLichessTheme} puzzles loaded).`
       );
       return undefined;
     }
 
     // Preserve the active saved puzzle set when returning from /analysis so the
     // background-advanced puzzle appears immediately without overwriting the pool.
-    if (!refreshing && !isThemedSubMode && puzzleSource === 'offline' && publicPool.length >= 2) {
-      setPublicPoolStatus(`Offline Lichess Bank · ${publicPool.length} verified puzzles ready`);
+    if (!refreshing && !isThemedSubMode && puzzleSource === 'offline' && poolSource === 'offline' && publicPool.length > 0) {
+      setPublicPoolStatus(`Offline database · ${publicPool.length} of ${OFFLINE_PUZZLE_CATALOG_SIZE.toLocaleString()} verified puzzles ready`);
+      return undefined;
+    }
+    if (!refreshing && !isThemedSubMode && puzzleSource === 'online' && poolSource === 'online' && publicPool.length > 0) {
+      setPublicPoolStatus(`Online database · ${publicPool.length} verified puzzles ready`);
       return undefined;
     }
 
     requestedPoolRefresh.current = poolRefresh;
     const controller = new AbortController();
     setPoolLoading(true);
+    setPoolError('');
     setPublicPoolStatus(
       puzzleSource === 'offline'
-        ? `Loading from Offline Lichess Bank (1,521 puzzles)…`
-        : `Streaming fresh ${activeLichessTheme} set from 6.15M Online DB…`
+        ? `Loading from the offline database (${OFFLINE_PUZZLE_CATALOG_SIZE.toLocaleString()} puzzles)…`
+        : `Loading a fresh ${activeLichessTheme} set from the online database…`
     );
     const targetCount = mode === 'woodpecker' ? 24 : 30;
     const loader = puzzleSource === 'offline'
       ? fetchOfflinePuzzles(targetCount, { theme: activeLichessTheme, signal: controller.signal })
-      : fetchPublicPuzzles(targetCount, { theme: activeLichessTheme, source: 'online', refresh: true, signal: controller.signal });
+      : fetchPublicPuzzles(targetCount, { theme: activeLichessTheme, source: 'online', signal: controller.signal });
 
     loader
       .then((data) => {
+        if (controller.signal.aborted) return;
         const normalized = normalizePublicWoodpeckerPuzzles(data.puzzles);
-        if (!normalized.length) throw new Error('No playable positions were returned.');
+        if (!normalized.length) throw new Error('The Lichess puzzle database returned no playable positions.');
         const positions = normalized.slice(0, targetCount);
         const totalAvail = Number(data?.totalMatching || data?.catalogSize || positions.length);
-        const isOfflineFallback = data?.mode === 'offline' || puzzleSource === 'offline';
+        const isOfflineSource = data?.mode === 'offline' || puzzleSource === 'offline';
         if (isThemedSubMode) {
           setThemedPools((prev) => ({ ...prev, [poolKey]: positions }));
           setPublicPoolStatus(
-            isOfflineFallback
-              ? `Offline Lichess Bank · ${positions.length} loaded (${totalAvail.toLocaleString()} matching)`
-              : `Online 6.15M Lichess DB · ${positions.length} fresh ${activeLichessTheme} puzzles`
+            isOfflineSource
+              ? `Offline database · ${positions.length} loaded (${totalAvail.toLocaleString()} matching)`
+              : `Online database · ${positions.length} fresh ${activeLichessTheme} puzzles`
           );
         } else {
           saveWoodpeckerPool(positions);
           setPublicPool(positions);
+          setPoolSource(isOfflineSource ? 'offline' : 'online');
           setPublicPoolStatus(
-            isOfflineFallback
-              ? `Offline Lichess Bank · ${positions.length} of ${totalAvail.toLocaleString()} verified puzzles`
-              : `Online 6.15M Lichess DB · ${positions.length} fresh puzzles streamed`
+            isOfflineSource
+              ? `Offline database · ${positions.length} of ${totalAvail.toLocaleString()} verified puzzles`
+              : `Online database · ${positions.length} new puzzles ready`
           );
         }
+        setPoolError('');
       })
       .catch((error) => {
-        if (error.name !== 'AbortError') {
-          if (woodpeckerSubMode === 'endgames') {
-            setPublicPoolStatus(`Curated Endgame Trainer ready (${ENDGAME_TRAINER_BANK.length} offline drills).`);
-          } else if (!publicPool.length) {
-            setPublicPool([...STARTER_WOODPECKER_SET]);
-            setPublicPoolStatus(`Built-in starter bank loaded (${STARTER_WOODPECKER_SET.length} tactics).`);
-          } else {
-            setPublicPoolStatus(`Using active training set (${candidates.length} positions).`);
-          }
+        if (error?.name === 'AbortError' || controller.signal.aborted) return;
+        const sourceLabel = puzzleSource === 'online' ? 'Online' : 'Offline';
+        const message = `Could not load the ${sourceLabel} puzzle database right now. Check your connection and try again.`;
+        setPoolError(message);
+        if (isThemedSubMode) {
+          setPublicPoolStatus(message);
+        } else if (publicPool.length && poolSource && poolSource !== puzzleSource) {
+          setPublicPoolStatus(`Could not switch to ${sourceLabel} database. Showing ${publicPool.length} ${poolSource} puzzles.`);
+          setPuzzleSource(poolSource);
+        } else if (publicPool.length) {
+          setPublicPoolStatus(`Could not fetch a new database set. Showing ${publicPool.length} active puzzles.`);
+        } else {
+          setPublicPoolStatus(message);
         }
       })
       .finally(() => { if (!controller.signal.aborted) setPoolLoading(false); });
@@ -405,11 +364,9 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
   }, [activeLichessTheme, mode, poolRefresh, puzzleSource, woodpeckerSubMode]);
 
   const labels = {
-    puzzles: ['Puzzles', 'Solve random tactics positions from public Lichess games.'],
-    woodpecker: ['Woodpecker Sprints', 'Repeat Quiet Moves, Mate Drill, Intuition Storm, and Endgame Trainer sets across 5 cycles until patterns click on sight.'],
-    shield: ['Blunder Shield', 'Two moves, one of them loses on the spot — spot the trap before you touch it.'],
-    training: ['Tactical Audit', 'The move that lost you the game comes back as a puzzle, and this time you get to find the right one.'],
-    conversion: ['Conversion Trainer', 'Practice converting winning advantages cleanly from curated drills and your reviewed games.']
+    puzzles: ['Puzzles'],
+    woodpecker: ['Woodpecker Sprints'],
+    shield: ['Blunder Shield']
   };
 
   const cursorKey = puzzleCursorKey(mode, woodpeckerSubMode, endgameCategory);
@@ -417,7 +374,7 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
   useEffect(() => {
     const saved = readPuzzleCursor(cursorKey);
     setIndex(resolveInitialPuzzleIndex(candidates, saved));
-  }, [cursorKey, mode, repeatFilter, woodpeckerSubMode, endgameCategory]);
+  }, [cursorKey, mode, woodpeckerSubMode, endgameCategory]);
   // Ensure that if a freshly loaded pool happens to place the previously analyzed
   // puzzle at the current index, we still advance to a new puzzle.
   useEffect(() => {
@@ -433,39 +390,25 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
   const [feedback, setFeedback] = useState('');
   const [chosenShieldKind, setChosenShieldKind] = useState('');
   const [ratingGain, setRatingGain] = useState(0);
-  const [hint, setHint] = useState('');
-  const [hintVisible, setHintVisible] = useState(false);
-  const [hintLoading, setHintLoading] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [conversionError, setConversionError] = useState('');
-  const [acceptedType, setAcceptedType] = useState('');
-  const [attemptReview, setAttemptReview] = useState(null);
-  const [moveCheckError, setMoveCheckError] = useState('');
   const [cycleComplete, setCycleComplete] = useState(mode === 'woodpecker' && Boolean(progress.woodpeckerComplete));
   const [analysisPosition, setAnalysisPosition] = useState(null);
   const [analysisEvaluation, setAnalysisEvaluation] = useState(null);
   const [analysisMoves, setAnalysisMoves] = useState([]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
-  const [explanation, setExplanation] = useState('');
-  const [explanationLoading, setExplanationLoading] = useState(false);
   const [analysisTimeline, setAnalysisTimeline] = useState(null);
   const [boardRevision, setBoardRevision] = useState(0);
+  const [shieldLine, setShieldLine] = useState(null);
+  const [shieldRefutation, setShieldRefutation] = useState(null);
+  const [shieldLineLoading, setShieldLineLoading] = useState(false);
+  const shieldLineTimer = useRef(null);
+  const shieldRefutationController = useRef(null);
   const analysisRequestId = useRef(0);
   const analysisController = useRef(null);
-  const hintController = useRef(null);
-  const explanationController = useRef(null);
-  const attemptController = useRef(null);
-  const checkController = useRef(null);
-  const conversionRequestId = useRef(0);
-  const moveCheckRequestId = useRef(0);
-  const conversionAttempt = useRef(null);
-  const explanationRequestId = useRef(0);
   const startedAt = useRef(Date.now());
   const safeIndex = candidates.length ? Math.min(index, candidates.length - 1) : 0;
   const current = candidates[safeIndex];
   const currentKey = current?.puzzleKey;
-  const currentRepeatEntry = mode === 'training' && currentKey ? blunderRepeat[currentKey] : null;
   const usesSequenceSolver = ['puzzles', 'woodpecker'].includes(mode);
   const bestMoveLabel = sanForUci(current?.prevFen, current?.answerUci) || current?.classification?.bestMove || current?.answerUci;
 
@@ -482,10 +425,6 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     return hash % 2 === 0 ? list : [list[1], list[0]];
   }, [bestMoveLabel, current, mode]);
 
-  const blunderDiagnosis = useMemo(() => (
-    mode === 'training' && current ? diagnoseBlunderReason(current) : ''
-  ), [current, mode]);
-
   const currentCycleAverage = useMemo(() => {
     if (cycleSolveTimes.length) {
       return cycleSolveTimes.reduce((sum, s) => sum + s, 0) / cycleSolveTimes.length;
@@ -501,62 +440,29 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     return 0;
   }, [cycleSolveTimes, woodpeckerCycles, progress.solveTimes]);
 
-  const hintRequestId = useRef(0);
-
   const abortPuzzleRequests = () => {
     analysisController.current?.abort();
     analysisController.current = null;
-    hintController.current?.abort();
-    hintController.current = null;
-    explanationController.current?.abort();
-    explanationController.current = null;
-    attemptController.current?.abort();
-    attemptController.current = null;
-    checkController.current?.abort();
-    checkController.current = null;
   };
 
   useEffect(() => () => {
     abortPuzzleRequests();
+    if (shieldLineTimer.current) window.clearInterval(shieldLineTimer.current);
+    shieldRefutationController.current?.abort();
   }, []);
 
   useEffect(() => {
-    hintRequestId.current += 1;
     analysisRequestId.current += 1;
     abortPuzzleRequests();
-    explanationRequestId.current += 1;
+    if (shieldLineTimer.current) { window.clearInterval(shieldLineTimer.current); shieldLineTimer.current = null; }
+    shieldRefutationController.current?.abort();
+    shieldRefutationController.current = null;
     startedAt.current = Date.now();
-    firstTryRef.current = true;
-    conversionRequestId.current += 1;
-    moveCheckRequestId.current += 1;
-    conversionAttempt.current = null;
-    setFeedback(''); setChosenShieldKind(''); setRatingGain(0); setAcceptedType(''); setAttemptReview(null); setMoveCheckError(''); setHint(''); setHintVisible(false); setHintLoading(false); setChecking(false); setConversionError('');
+    setFeedback(''); setChosenShieldKind(''); setRatingGain(0);
+    setShieldLine(null); setShieldRefutation(null); setShieldLineLoading(false);
     setAnalysisPosition(null); setAnalysisEvaluation(null); setAnalysisMoves([]); setAnalysisLoading(false); setAnalysisError('');
-    setExplanation(''); setExplanationLoading(false); setAnalysisTimeline(null);
+    setAnalysisTimeline(null);
   }, [currentKey, safeIndex]);
-
-  const requestHint = async () => {
-    if (!current || hintLoading) return;
-    hintController.current?.abort();
-    const controller = new AbortController();
-    hintController.current = controller;
-    const requestId = ++hintRequestId.current;
-    setHintLoading(true);
-    try {
-      const coach = readCoachConfig();
-      const data = await requestCoachHint({ coach, fen: current.prevFen, color: current.color }, { signal: controller.signal });
-      if (controller.signal.aborted || requestId !== hintRequestId.current) return;
-      setHint(data.hint || 'Look for the piece with the most active options.');
-      setHintVisible(true);
-    } catch (error) {
-      if (controller.signal.aborted || error?.name === 'AbortError' || requestId !== hintRequestId.current) return;
-      setHint(`OpenCoach is unavailable: ${error.message}`);
-      setHintVisible(true);
-    } finally {
-      if (hintController.current === controller) hintController.current = null;
-      if (requestId === hintRequestId.current) setHintLoading(false);
-    }
-  };
 
   const evaluateAnalysisPosition = async (fen) => {
     analysisController.current?.abort();
@@ -590,275 +496,55 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     setAnalysisPosition({ puzzleKey: currentKey, fen });
     setAnalysisMoves([san]);
     setAnalysisEvaluation(null);
-    setExplanation('');
     if (move) setAnalysisTimeline({ puzzleKey: currentKey, move: { id: `${Date.now()}-${move.from}-${move.to}`, from: move.from, to: move.to } });
     evaluateAnalysisPosition(fen);
   };
 
-  const noteIncorrectAttempt = async (move, nextFen, known = null) => {
-    const reviewKey = currentKey;
-    const reviewColor = current.color;
-    const knownDrop = Number(known?.drop);
-    setAttemptReview({
-      puzzleKey: reviewKey,
-      fen: nextFen,
-      san: move.san,
-      timelineMove: { id: `attempt-${Date.now()}-${move.from}-${move.to}`, from: move.from, to: move.to },
-      status: known ? 'ready' : 'checking',
-      type: known?.type || '',
-      drop: Number.isFinite(knownDrop) ? knownDrop : 0,
-      bestReplyUci: known?.bestReplyUci || '',
-      bestReply: known?.bestReplyUci ? sanForUci(nextFen, known.bestReplyUci) : '',
-      score: known?.score || ''
-    });
-    if (known) return;
-    attemptController.current?.abort();
-    const controller = new AbortController();
-    attemptController.current = controller;
-    try {
-      let solutionFen = null;
-      try {
-        const solutionPosition = new Chess(current.prevFen);
-        solutionPosition.move({ from: current.answerUci.slice(0, 2), to: current.answerUci.slice(2, 4), ...(current.answerUci[4] ? { promotion: current.answerUci[4] } : {}) });
-        solutionFen = solutionPosition.fen();
-      } catch (_error) { /* Compare against the wrong move alone if the solution cannot be replayed. */ }
-      const [wrongEvaluation, solutionEvaluation] = await Promise.all([
-        analyzePosition(nextFen, { depth: 14, signal: controller.signal, fallback: 'Stockfish could not evaluate that move.' }),
-        solutionFen ? analyzePosition(solutionFen, { depth: 14, signal: controller.signal, fallback: 'Stockfish could not evaluate the solution.' }).catch(() => null) : Promise.resolve(null)
-      ]);
-      if (controller.signal.aborted) return;
-      const wrongExpected = expectedScoreForColor(Number(wrongEvaluation.rawCp), reviewColor);
-      const bestExpected = solutionEvaluation ? expectedScoreForColor(Number(solutionEvaluation.rawCp), reviewColor) : wrongExpected;
-      const drop = Math.max(0, bestExpected - wrongExpected);
-      const type = solutionEvaluation
-        ? drop >= 0.2 ? 'blunder' : drop >= 0.08 ? 'mistake' : drop >= 0.025 ? 'inaccuracy' : 'second-best'
-        : '';
-      setAttemptReview((existing) => existing?.puzzleKey === reviewKey && existing.fen === nextFen ? {
-        ...existing,
-        status: 'ready',
-        type,
-        drop,
-        bestReplyUci: wrongEvaluation.bestMoveUci || '',
-        bestReply: sanForUci(nextFen, wrongEvaluation.bestMoveUci),
-        score: wrongEvaluation.score || ''
-      } : existing);
-    } catch (error) {
-      if (controller.signal.aborted || error?.name === 'AbortError') return;
-      setAttemptReview((existing) => existing?.puzzleKey === reviewKey && existing.fen === nextFen
-        ? { ...existing, status: 'ready' }
-        : existing);
-    } finally {
-      if (attemptController.current === controller) attemptController.current = null;
-    }
-  };
-
-  const explainSolution = async () => {
-    if (!current || explanationLoading) return;
-    explanationController.current?.abort();
-    const controller = new AbortController();
-    explanationController.current = controller;
-    const requestId = ++explanationRequestId.current;
-    setExplanationLoading(true);
-    setExplanation('');
-    try {
-      const coach = readCoachConfig();
-      const data = await requestMoveExplanation({ coach, fen: current.prevFen, moveUci: current.answerUci, depth: 12 }, { signal: controller.signal });
-      if (!controller.signal.aborted && requestId === explanationRequestId.current) setExplanation(data.explanation || 'OpenCoach could not produce an explanation.');
-    } catch (error) {
-      if (!controller.signal.aborted && error?.name !== 'AbortError' && requestId === explanationRequestId.current) {
-        setExplanation(`OpenCoach is unavailable: ${error.message}`);
-      }
-    } finally {
-      if (explanationController.current === controller) explanationController.current = null;
-      if (requestId === explanationRequestId.current) setExplanationLoading(false);
-    }
-  };
-
-  const exploreMove = (move, fen) => {
-    setAnalysisPosition({ puzzleKey: currentKey, fen });
-    setAnalysisMoves((moves) => [...moves.slice(-11), move.san]);
-    setAnalysisTimeline({ puzzleKey: currentKey, move: { id: `${Date.now()}-${move.from}-${move.to}`, from: move.from, to: move.to } });
-    evaluateAnalysisPosition(fen);
-  };
-
-  const complete = (candidate, safe = true, classificationType = '') => {
+  const complete = (candidate, safe = true) => {
     const elapsed = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
     playPuzzleResultFeedback(safe);
-    setAcceptedType(classificationType);
     setRatingGain(safe && !progress.solved?.[candidate.puzzleKey] ? 12 : 0);
     onAttempt(candidate, safe, elapsed, mode);
-    if (mode === 'training') {
-      const firstTry = firstTryRef.current;
-      setBlunderRepeat((store) => recordBlunderRepeat(store, candidate.puzzleKey, safe, { firstTry }));
-    }
     setFeedback(safe ? 'correct' : 'incorrect');
-    setChecking(false);
   };
 
-  const checkConversionMove = async (attempt = conversionAttempt.current) => {
-    if (!current || !attempt || attempt.puzzleKey !== currentKey || checking) return;
-    checkController.current?.abort();
-    const controller = new AbortController();
-    checkController.current = controller;
-    const requestId = ++conversionRequestId.current;
-    setChecking(true);
-    setConversionError('');
-    try {
-      const position = new Chess(attempt.nextFen);
-      const isWinningCheckmate = position.isCheckmate() && position.turn() !== current.color;
-      let accepted = isWinningCheckmate;
-      let afterData = null;
-      if (!isWinningCheckmate) {
-        let baselineCp = Number(current.classification?.beforeCp);
-        if (!Number.isFinite(baselineCp)) {
-          const beforeData = await analyzePosition(current.prevFen, { depth: 14, signal: controller.signal, fallback: 'Stockfish could not evaluate the starting position.' });
-          baselineCp = Number(beforeData.rawCp);
-        }
-        afterData = await analyzePosition(attempt.nextFen, { depth: 16, signal: controller.signal, fallback: 'Stockfish could not evaluate that move.' });
-        const resultingCp = Number(afterData.rawCp);
-        if (!Number.isFinite(baselineCp) || !Number.isFinite(resultingCp)) throw new Error('Stockfish returned an incomplete evaluation. Please try again.');
-        const expectedLoss = Math.max(0, expectedScoreForColor(baselineCp, current.color) - expectedScoreForColor(resultingCp, current.color));
-        accepted = expectedLoss <= 0.05;
-      }
-      if (controller.signal.aborted || requestId !== conversionRequestId.current || attempt.puzzleKey !== currentKey) return;
-      conversionAttempt.current = null;
-      if (accepted) {
-        complete(current);
-        beginSolutionAnalysis(attempt.nextFen, attempt.move.san, attempt.move);
-      } else {
-        noteIncorrectAttempt(attempt.move, attempt.nextFen, afterData ? {
-          type: 'inaccuracy',
-          drop: 0.08,
-          bestReplyUci: afterData.bestMoveUci,
-          score: afterData.score
-        } : null);
-        playPuzzleResultFeedback(false);
-        onAttempt(current, false, 0, mode);
-        setFeedback('incorrect');
-      }
-    } catch (error) {
-      if (!controller.signal.aborted && error?.name !== 'AbortError' && requestId === conversionRequestId.current && attempt.puzzleKey === currentKey) {
-        setConversionError(error.message || 'Could not check this move. Try again.');
-      }
-    } finally {
-      if (checkController.current === controller) checkController.current = null;
-      if (requestId === conversionRequestId.current) setChecking(false);
+  const stopShieldLine = () => {
+    if (shieldLineTimer.current) {
+      window.clearInterval(shieldLineTimer.current);
+      shieldLineTimer.current = null;
     }
   };
 
-  const checkBlunderFixMove = async (move, nextFen) => {
-    if (!current || checking) return;
-    checkController.current?.abort();
-    const controller = new AbortController();
-    checkController.current = controller;
-    const requestId = ++moveCheckRequestId.current;
-    setChecking(true);
-    setMoveCheckError('');
-    setAttemptReview({
-      puzzleKey: currentKey,
-      fen: nextFen,
-      san: move.san,
-      timelineMove: { id: `attempt-${Date.now()}-${move.from}-${move.to}`, from: move.from, to: move.to },
-      status: 'checking',
-      type: '',
-      drop: 0,
-      bestReplyUci: '',
-      bestReply: '',
-      score: ''
-    });
-    try {
-      const position = new Chess(nextFen);
-      if (position.isCheckmate() && position.turn() !== current.color) {
-        complete(current, true, 'best');
-        beginSolutionAnalysis(nextFen, move.san, move);
+  const startShieldLine = (steps) => {
+    stopShieldLine();
+    if (!Array.isArray(steps) || !steps.length) return;
+    setShieldLine({ puzzleKey: currentKey, steps, index: 0 });
+    if (steps.length <= 1) return;
+    let nextIndex = 1;
+    shieldLineTimer.current = window.setInterval(() => {
+      if (nextIndex >= steps.length) {
+        stopShieldLine();
         return;
       }
-      let before = {
-        rawCp: Number(current.classification?.beforeCp),
-        bestMove: current.classification?.bestMove,
-        bestMoveUci: current.answerUci || current.classification?.bestMoveUci
-      };
-      if (!Number.isFinite(before.rawCp)) {
-        const evaluation = await analyzePosition(current.prevFen, { depth: 16, signal: controller.signal, fallback: 'Stockfish could not evaluate the starting position.' });
-        before = { ...evaluation, bestMoveUci: current.answerUci || evaluation.bestMoveUci };
-      }
-      const after = await analyzePosition(nextFen, { depth: 16, signal: controller.signal, fallback: 'Stockfish could not evaluate that move.' });
-      const resultingCp = Number(after.rawCp);
-      if (!Number.isFinite(before.rawCp) || !Number.isFinite(resultingCp)) {
-        throw new Error('Stockfish returned an incomplete evaluation. Please try again.');
-      }
-      const record = {
-        prevFen: current.prevFen,
-        fen: nextFen,
-        color: current.color,
-        san: move.san,
-        uci: move.lan || `${move.from}${move.to}${move.promotion || ''}`,
-        captured: Boolean(move.captured)
-      };
-      const classification = classifyBlunderFixMove(record, before, after);
-      if (controller.signal.aborted || requestId !== moveCheckRequestId.current) return;
-      if (isBlunderFixAccepted(classification)) {
-        complete(current, true, classification.type);
-        beginSolutionAnalysis(nextFen, move.san, move);
-      } else {
-        noteIncorrectAttempt(move, nextFen, {
-          type: classification.type,
-          drop: Number(classification.winDrop || 0) / 100,
-          bestReplyUci: after.bestMoveUci,
-          score: after.score
-        });
-        firstTryRef.current = false;
-        setBlunderRepeat((store) => recordBlunderRepeat(store, current.puzzleKey, false, { firstTry: false }));
-        playPuzzleResultFeedback(false);
-        onAttempt(current, false, 0, mode);
-        setFeedback('incorrect');
-      }
-    } catch (error) {
-      if (controller.signal.aborted || error?.name === 'AbortError' || requestId !== moveCheckRequestId.current) return;
-      setMoveCheckError(error.message || 'Could not check that move. Please try again.');
-      setAttemptReview(null);
-      setFeedback('incorrect');
-    } finally {
-      if (checkController.current === controller) checkController.current = null;
-      if (requestId === moveCheckRequestId.current) setChecking(false);
-    }
+      const index = nextIndex;
+      nextIndex += 1;
+      setShieldLine((prev) => (prev && prev.puzzleKey === currentKey ? { ...prev, index } : prev));
+      if (nextIndex >= steps.length) stopShieldLine();
+    }, 700);
   };
 
-  const submit = (move, nextFen, retry = false) => {
-    if (!current || checking || (feedback && !retry)) return;
-    if (retry) {
-      setFeedback('');
-      setAttemptReview(null);
-      setMoveCheckError('');
-      setAcceptedType('');
-      setHint('');
-      setHintVisible(false);
-    }
-    if (mode === 'conversion') {
-      conversionAttempt.current = { puzzleKey: currentKey, move, nextFen };
-      checkConversionMove(conversionAttempt.current);
-      return;
-    }
-    const matches = move.lan === current.answerUci || move.san === current.classification?.bestMove;
-    if (mode === 'training' && !matches) {
-      checkBlunderFixMove(move, nextFen);
-      return;
-    }
-    if (matches) {
-      complete(current, true, mode === 'training' ? 'best' : '');
-      beginSolutionAnalysis(nextFen, move.san, move);
-      return;
-    }
-    if (mode === 'puzzles' || mode === 'woodpecker') noteIncorrectAttempt(move, nextFen);
-    playPuzzleResultFeedback(false);
-    onAttempt(current, false, 0, mode);
-    setFeedback(mode === 'shield' ? 'unsafe' : 'incorrect');
+  const resetShieldLine = () => {
+    stopShieldLine();
+    shieldRefutationController.current?.abort();
+    shieldRefutationController.current = null;
+    setShieldLine(null);
+    setShieldRefutation(null);
+    setShieldLineLoading(false);
   };
-
-  const retryTrainingMove = (move, nextFen) => submit(move, nextFen, true);
 
   const chooseShieldMove = (kind) => {
-    if (!current || feedback || checking) return;
+    if (!current || feedback) return;
+    resetShieldLine();
     setChosenShieldKind(kind);
     if (kind === 'good') {
       const position = new Chess(current.prevFen);
@@ -888,12 +574,12 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
       setCycleSolveTimes([]);
       if (cycle >= 5) {
         setCycleComplete(true);
-        onWoodpeckerCycle(5, true);
+        onWoodpeckerCycle?.(5, true);
         return;
       }
       const nextCycle = cycle + 1;
       setCycle(nextCycle);
-      onWoodpeckerCycle(nextCycle, false);
+      onWoodpeckerCycle?.(nextCycle, false);
       savePuzzleCursor(cursorKey, { index: 0, skipPuzzleKey: current?.puzzleKey || '' });
       setIndex(0);
     } else {
@@ -901,7 +587,60 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
       savePuzzleCursor(cursorKey, { index: nextIdx, skipPuzzleKey: current?.puzzleKey || '' });
       setIndex(nextIdx);
     }
-    setFeedback(''); setChosenShieldKind(''); setAcceptedType(''); setAttemptReview(null); setMoveCheckError(''); setHint(''); setHintVisible(false);
+    resetShieldLine();
+    setFeedback(''); setChosenShieldKind('');
+  };
+
+  const seeWhyOnBoard = async () => {
+    if (!current || !feedback) return;
+    if (shieldLine?.puzzleKey === currentKey) {
+      startShieldLine(shieldLine.steps);
+      return;
+    }
+    if (feedback === 'correct') {
+      const pv = Array.isArray(current.classification?.sfPvUci) && current.classification.sfPvUci.length
+        ? current.classification.sfPvUci
+        : [current.answerUci, ...(Array.isArray(analysisEvaluation?.pv) ? analysisEvaluation.pv : [])];
+      const steps = buildLinePreview(current.prevFen, pv, 8);
+      if (steps.length) startShieldLine(steps);
+      return;
+    }
+    shieldRefutationController.current?.abort();
+    const controller = new AbortController();
+    shieldRefutationController.current = controller;
+    setShieldLineLoading(true);
+    try {
+      const afterBlunder = new Chess(current.prevFen);
+      const played = afterBlunder.move({
+        from: current.uci.slice(0, 2),
+        to: current.uci.slice(2, 4),
+        ...(current.uci[4] ? { promotion: current.uci[4] } : {})
+      });
+      if (!played) throw new Error('Could not replay the move.');
+      const data = await analyzePosition(afterBlunder.fen(), { depth: 14, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const pv = Array.isArray(data?.pv) && data.pv.length ? data.pv : (data?.bestMoveUci ? [data.bestMoveUci] : []);
+      const consequence = describeConsequence({
+        fenBefore: current.prevFen,
+        playedUci: current.uci,
+        playedSan: current.san,
+        pvUci: pv,
+        playerColor: current.color,
+        dropCp: current.classification?.gapCp,
+        beforeCp: current.classification?.beforeCp,
+        afterCp: current.classification?.afterCp,
+        score: data?.score || null
+      });
+      setShieldRefutation({ puzzleKey: currentKey, text: consequence.text });
+      const steps = buildLinePreview(current.prevFen, [current.uci, ...pv], 8);
+      if (steps.length) startShieldLine(steps);
+    } catch (error) {
+      if (error?.name === 'AbortError' || controller.signal.aborted) return;
+      const steps = buildLinePreview(current.prevFen, [current.uci], 2);
+      if (steps.length) startShieldLine(steps);
+    } finally {
+      if (!controller.signal.aborted) setShieldLineLoading(false);
+    }
   };
 
   const handleAnalyseFromPuzzle = (record) => {
@@ -917,83 +656,143 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
   const restartCycle = () => {
     clearPuzzleCursor(cursorKey);
     setIndex(0); setCycle(1); setCycleComplete(false); setCycleSolveTimes([]); setWoodpeckerCycles([]);
-    setFeedback(''); setChosenShieldKind(''); setAcceptedType(''); setAttemptReview(null); setMoveCheckError(''); setHint(''); setHintVisible(false);
-    onWoodpeckerCycle(1, false);
+    resetShieldLine();
+    setFeedback(''); setChosenShieldKind('');
+    onWoodpeckerCycle?.(1, false);
   };
 
   const refreshPublicPositions = () => {
     clearPuzzleCursor(cursorKey);
-    setIndex(0); setFeedback(''); setChosenShieldKind(''); setAcceptedType(''); setAttemptReview(null); setMoveCheckError(''); setHint(''); setHintVisible(false);
+    setIndex(0); resetShieldLine(); setFeedback(''); setChosenShieldKind('');
+    setPoolError('');
     if (mode === 'woodpecker') {
       setCycle(1);
       setCycleComplete(false);
       setCycleSolveTimes([]);
       setWoodpeckerCycles([]);
+      setThemedPools({});
       setPublicPool([]);
-      onWoodpeckerCycle(1, false);
+      setPoolSource(null);
+      onWoodpeckerCycle?.(1, false);
     }
     setPoolRefresh((value) => value + 1);
   };
 
-  const positionLabel = current ? mode === 'puzzles' || mode === 'woodpecker' ? `Position ${safeIndex + 1}` : `${current.moveNumber}${current.color === 'w' ? '.' : '...'} ${current.san}` : '';
+  const changePuzzleSource = (nextSource) => {
+    if (!nextSource || nextSource === puzzleSource) return;
+    setPuzzleSource(nextSource);
+    setIndex(0);
+    setPoolError('');
+  };
+
   const pageTitle = mode === 'puzzles'
-    ? 'One-Move Tactics'
-    : mode === 'woodpecker' && woodpeckerSubMode === 'mate'
-      ? 'Mate Drill'
-      : mode === 'woodpecker' && woodpeckerSubMode === 'quiet'
-        ? 'Quiet Moves Drill'
-        : labels[mode]?.[0] || 'Training';
-  const activeAttempt = attemptReview?.puzzleKey === currentKey ? attemptReview : null;
-  const canRetryTraining = mode === 'training' && ['incorrect', 'unsafe'].includes(feedback);
-  const boardOnMove = poolLoading || checking || (mode === 'shield' && feedback !== 'correct')
-    ? undefined
-    : feedback === 'correct'
-      ? exploreMove
-      : canRetryTraining
-        ? retryTrainingMove
-        : feedback
-          ? undefined
-          : submit;
+    ? 'Tactics'
+    : mode === 'woodpecker'
+      ? 'Woodpecker'
+      : mode === 'mate'
+        ? 'Mate Drill'
+        : mode === 'quiet'
+          ? 'Quiet Moves'
+          : mode === 'storm'
+            ? 'Intuition Storm'
+            : 'Blunder Shield';
 
-  const displayedFen = analysisPosition && analysisPosition.puzzleKey === currentKey
-    ? analysisPosition.fen
-    : canRetryTraining
-      ? current?.prevFen
-      : activeAttempt?.fen || current?.prevFen;
+  const activeShieldStep = shieldLine && shieldLine.puzzleKey === currentKey
+    ? shieldLine.steps[shieldLine.index] || null
+    : null;
+  const nextShieldStep = shieldLine && shieldLine.puzzleKey === currentKey
+    ? shieldLine.steps[shieldLine.index + 1] || null
+    : null;
+  const displayedFen = activeShieldStep
+    ? activeShieldStep.fenAfter
+    : (analysisPosition && analysisPosition.puzzleKey === currentKey ? analysisPosition.fen : current?.prevFen);
 
-  const sideToMove = displayedFen ? new Chess(displayedFen).turn() : current?.color;
-  const sideToMoveLabel = sideToMove === 'b' ? 'Black' : 'White';
-  const displayCheckmate = (() => { try { return Boolean(displayedFen) && new Chess(displayedFen).isCheckmate(); } catch (_error) { return false; } })();
   const bestReplyLabel = feedback === 'correct' && analysisPosition && analysisPosition.puzzleKey === currentKey
     ? sanForUci(analysisPosition.fen, analysisEvaluation?.bestMoveUci)
     : '';
   const bestLine = [bestMoveLabel, bestReplyLabel].filter(Boolean).join(' ');
-  const attemptSummary = activeAttempt
-    ? activeAttempt.status === 'checking'
-      ? `You played ${activeAttempt.san}. Stockfish is checking what that move allows…`
-      : `You played ${activeAttempt.san}. ${attemptQuality(activeAttempt.type)}${activeAttempt.bestReply ? ` Opponent reply: ${activeAttempt.bestReply}${activeAttempt.score ? ` (${activeAttempt.score})` : ''}.` : ''} Try a different move.`
-    : '';
 
-  const repeatNextLabel = currentRepeatEntry
-    ? blunderRepeatIntervalLabel(BLUNDER_REPEAT_INTERVALS_MS[Math.min(Number(currentRepeatEntry.box || 0), BLUNDER_REPEAT_INTERVALS_MS.length - 1)])
-    : '';
+  const shieldVerdict = useMemo(() => {
+    if (!current) {
+      return { heading: 'Choose the safe move', reason: 'Two moves from a real game. One is a blunder; one is the best move. Choose the safe move.', severity: '' };
+    }
+    const cls = current.classification || {};
+    const gap = Number(cls.gapCp);
+    const drop = Number.isFinite(gap)
+      ? gap
+      : evalDropForPlayer({ beforeCp: cls.beforeCp, afterCp: cls.afterCp, playerColor: current.color });
+    if (feedback === 'correct') {
+      return {
+        heading: `Good eye — ${bestMoveLabel}`,
+        reason: `${describeSafeMove({ san: bestMoveLabel, safeEvalCp: cls.safeEvalCp ?? cls.beforeCp, playerColor: current.color })}.`,
+        severity: 'safe'
+      };
+    }
+    if (feedback === 'unsafe') {
+      const severity = classifyEvalDrop(drop);
+      const refutationText = shieldRefutation?.puzzleKey === currentKey ? shieldRefutation.text : '';
+      const consequence = refutationText || describeEvalDrop({
+        dropCp: drop,
+        beforeCp: cls.beforeCp,
+        afterCp: cls.afterCp,
+        playerColor: current.color
+      });
+      return {
+        heading: `${severityLabel(severity)} — ${current.san}`,
+        reason: `${current.san} ${consequence}. ${bestMoveLabel} was the safe move.`,
+        severity
+      };
+    }
+    return {
+      heading: 'Choose the safe move',
+      reason: 'Two moves from a real game. One is a blunder; one is the best move. Choose the safe move.',
+      severity: ''
+    };
+  }, [bestMoveLabel, current, currentKey, feedback, shieldRefutation]);
+  const shieldSource = current ? formatSourceAttribution(current) : { label: '', caption: '', url: '' };
 
-  // Highlight the original mistake/blunder move squares on the Blunder Fix board before the user solves it.
-  const blunderType = current?.classification?.type || 'blunder';
-  const blunderMeta = MOVE_QUALITY_PRESENTATION[blunderType] || MOVE_QUALITY_PRESENTATION.blunder;
-  const blunderUci = current?.uci || '';
-  const blunderHighlight = useMemo(() => (
-    mode === 'training' && !feedback && !activeAttempt && blunderUci.length >= 4
-      ? { from: blunderUci.slice(0, 2), to: blunderUci.slice(2, 4), type: blunderType, label: blunderMeta.label }
-      : undefined
-  ), [mode, feedback, activeAttempt, blunderUci, blunderType, blunderMeta.label]);
-
-  const masteryDots = Math.min(3, Math.max(0, Number(currentRepeatEntry?.box || (feedback === 'correct' ? 1 : 0))));
-  const shieldCoachMessage = feedback === 'correct'
-    ? current?.safeReason || `Clean read! ${bestMoveLabel} keeps your position solid, whereas ${current?.san} falls into the trap.`
-    : feedback === 'unsafe'
-      ? current?.trapReason || `Careful — ${current?.san} drops the evaluation. ${bestMoveLabel} was the safe move here.`
-      : "Two moves, one's a trap. Which do you trust?";
+  const openShieldAnalysis = () => {
+    if (!current) return;
+    const solutionUci = Array.isArray(current.classification?.sfPvUci) && current.classification.sfPvUci.length
+      ? current.classification.sfPvUci
+      : [current.answerUci];
+    const solutionLine = buildLinePreview(current.prevFen, solutionUci, 10);
+    const solutionSan = solutionLine.map((step) => step.san);
+    const playedMove = feedback === 'unsafe'
+      ? { san: current.san, uci: current.uci, color: current.color }
+      : { san: bestMoveLabel, uci: current.answerUci, color: current.color };
+    const record = {
+      id: `${current.puzzleKey}-shield-${Date.now().toString(36)}`,
+      puzzleKey: current.puzzleKey,
+      title: `Puzzle ${current.sourceId || current.puzzleId || current.puzzleKey}`,
+      source: current.source || 'Puzzle',
+      sourceId: current.sourceId || current.puzzleId || current.puzzleKey,
+      sourceKey: current.sourceKey || current.puzzleKey,
+      themes: current.themes || [],
+      rating: current.rating || null,
+      mode: 'shield',
+      index: safeIndex,
+      total: candidates.length,
+      prevFen: current.prevFen,
+      orientation: current.color === 'b' ? 'b' : 'w',
+      solution: solutionUci,
+      solutionLine,
+      solutionSan,
+      playedLine: [playedMove],
+      yourLine: [playedMove],
+      coachSummary: { headline: shieldVerdict.heading, detail: shieldVerdict.reason },
+      solved: feedback === 'correct',
+      reason: feedback === 'correct' ? 'safe-move' : 'blunder',
+      hintsUsed: 0,
+      seconds: Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)),
+      ratingBefore: Number(current.rating) || 0,
+      ratingChange: ratingGain,
+      ratingAfter: (Number(current.rating) || 0) + ratingGain,
+      completedAt: new Date().toISOString(),
+      returnTo: 'shield'
+    };
+    onAnalysePuzzle?.(record);
+  };
 
   const solvedInSet = candidates.filter((candidate) => progress.solved?.[candidate.puzzleKey]).length;
   const woodpeckerSolvedInCycle = Math.min(candidates.length, cycleSolveTimes.length);
@@ -1001,30 +800,81 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
     ? Math.min(100, (woodpeckerSolvedInCycle / candidates.length) * 100)
     : 0;
 
+  const HeadingTag = embedded ? 'h2' : 'h1';
+  const headerEyebrow = mode === 'puzzles'
+    ? 'Puzzles · Tactics'
+    : mode === 'woodpecker'
+      ? 'Puzzles · Woodpecker'
+      : mode === 'mate'
+        ? 'Puzzles · Mate Drill'
+        : mode === 'quiet'
+          ? 'Puzzles · Quiet Moves'
+          : mode === 'storm'
+            ? 'Puzzles · Intuition Storm'
+            : 'Puzzles · Blunder Shield';
+  const headerActions = mode === 'puzzles' ? (
+    <div className="opening-header-kpis" title={ratingTitle}>
+      <MetricTile inset label="Training Elo" value={progress.rating} tone="accent" />
+      <MetricTile inset label="In this set" value={`${solvedInSet}/${candidates.length}`} />
+    </div>
+  ) : null;
+  const filterControls = (
+    <>
+      {mode === 'puzzles' && (
+        <FilterBar
+          segmentTestId="puzzle-source-toggle"
+          segmentLabel="Puzzle database source"
+          segments={[
+            { id: 'offline', label: 'Offline DB (1,521)', testId: 'puzzle-source-offline' },
+            { id: 'online', label: 'Online DB (6.15M)', testId: 'puzzle-source-online' }
+          ]}
+          activeSegment={puzzleSource}
+          onSegmentChange={changePuzzleSource}
+          actions={
+            <>
+              <span className="occ-bento-card-meta public-puzzle-status" role="status">{publicPoolStatus}</span>
+              <button type="button" className="ghost compact" disabled={poolLoading} onClick={refreshPublicPositions}>
+                <RefreshCw size={13} aria-hidden="true" /> {poolLoading ? 'Loading…' : 'New set'}
+              </button>
+            </>
+          }
+        />
+      )}
+    </>
+  );
+  const RootTag = embedded ? 'div' : BoardPageLayout;
+  const rootProps = embedded
+    ? { className: 'occ-embedded-drills puzzle-page' }
+    : {
+        className: `puzzle-layout puzzle-page puzzle-mode-${mode}${isHubMode ? ' puzzle-hub-page' : ''}`,
+        eyebrow: headerEyebrow,
+        title: pageTitle,
+        actions: headerActions
+      };
+
   return (
-    <div className={`page puzzle-page${mode === 'training' ? ' training-cockpit' : ''}`}>
-      <div className="puzzle-mobile-hud" data-testid="puzzle-mobile-hud">
-        <div className="puzzle-mobile-hud-left">
-          <strong>{compactPuzzleModeLabel(mode)}</strong>
-          <span className="puzzle-mobile-hud-meta">
-            {mode === 'puzzles'
-              ? `${progress.rating} Elo · ${solvedInSet}/${candidates.length}`
-              : mode === 'woodpecker'
-                ? `Cycle ${cycle}/5 · ${safeIndex + 1}/${candidates.length}`
-                : `${safeIndex + 1} / ${Math.max(1, candidates.length)}`}
-          </span>
-        </div>
-        {(mode === 'puzzles' || mode === 'woodpecker') && (
+    <RootTag {...rootProps}>
+      {!embedded && isHubMode && (
+        <PuzzleHubTabs activeId={activeHubId} onChange={changeHubMode} />
+      )}
+
+      {(mode === 'puzzles' || mode === 'woodpecker') && (
+        <div className="puzzle-mobile-hud" data-testid="puzzle-mobile-hud">
+          <div className="puzzle-mobile-hud-left">
+            <strong>{compactPuzzleModeLabel(mode)}</strong>
+            <span className="puzzle-mobile-hud-meta">
+              {mode === 'puzzles'
+                ? `${progress.rating} Elo · ${solvedInSet}/${candidates.length}`
+                : `Cycle ${cycle}/5 · ${safeIndex + 1}/${candidates.length}`}
+            </span>
+          </div>
           <div className="puzzle-mobile-hud-actions">
             <button
               type="button"
               className={`puzzle-mobile-source${puzzleSource === 'online' ? ' is-online' : ''}`}
               data-testid="puzzle-mobile-source-toggle"
               aria-pressed={puzzleSource === 'online'}
-              onClick={() => {
-                setPuzzleSource((prev) => (prev === 'offline' ? 'online' : 'offline'));
-                setIndex(0);
-              }}
+              onClick={() => changePuzzleSource(puzzleSource === 'offline' ? 'online' : 'offline')}
             >
               {puzzleSource === 'offline' ? 'Offline 1.5k' : 'Online 6.15M'}
             </button>
@@ -1038,171 +888,146 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
               <span>{poolLoading ? 'Loading…' : 'New set'}</span>
             </button>
           </div>
-        )}
-      </div>
-
-      <section className="hero training-hero">
-        <div>
-          <span className="eyebrow">
-            Training workspace · {mode === 'woodpecker'
-              ? `Cycle ${cycle} / 5`
-              : mode === 'puzzles'
-                ? 'Public Lichess positions'
-                : mode === 'training'
-                  ? (usingStarterBlunders ? 'Starter blunder drills' : 'Spaced blunder repetition')
-                  : mode === 'shield'
-                    ? (usingStarterShield ? 'Starter trap drills' : 'Personalized from your games')
-                    : (usingStarterConversion ? 'Curated conversion drills' : 'Personalized from your games')}
-          </span>
-          <h1>{pageTitle}.</h1>
-          <p>{labels[mode][1]}</p>
         </div>
-        {mode === 'puzzles' ? (
-          <div className="puzzle-rating" title={ratingTitle}>
-            <Trophy size={18} />
-            <strong>{progress.rating}</strong>
-            <span>Training Elo · {candidates.filter((candidate) => progress.solved?.[candidate.puzzleKey]).length}/{candidates.length} in this set</span>
-            <span className="public-puzzle-status" role="status">{publicPoolStatus}</span>
-            <div className="puzzle-source-toggle" role="group" aria-label="Puzzle database source" data-testid="puzzle-source-toggle">
-              <button
-                type="button"
-                className={puzzleSource === 'offline' ? 'primary compact' : 'secondary compact'}
-                aria-pressed={puzzleSource === 'offline'}
-                data-testid="puzzle-source-offline"
-                onClick={() => { setPuzzleSource('offline'); setIndex(0); }}
-              >
-                Offline DB (1,521)
-              </button>
-              <button
-                type="button"
-                className={puzzleSource === 'online' ? 'primary compact' : 'secondary compact'}
-                aria-pressed={puzzleSource === 'online'}
-                data-testid="puzzle-source-online"
-                onClick={() => { setPuzzleSource('online'); setIndex(0); }}
-              >
-                Online DB (6.15M)
-              </button>
-              <button className="ghost compact" disabled={poolLoading} onClick={refreshPublicPositions}>{poolLoading ? 'Loading…' : 'New set'}</button>
-            </div>
-          </div>
-        ) : mode === 'shield' ? (
-          <ShieldAlert size={40} />
-        ) : (
-          <Target size={40} />
-        )}
-      </section>
-
-      {mode === 'training' && repeatStats && repeatStats.total > 0 && (
-        <section className="panel blunder-repeat-bar" data-testid="blunder-repeat-bar" aria-label="Blunder repeat schedule">
-          <div className="blunder-repeat-metrics">
-            <div><strong>{repeatStats.due}</strong><span>due to repeat</span></div>
-            <div><strong>{repeatStats.fresh}</strong><span>{repeatStats.fresh === 1 ? 'new blunder' : 'new blunders'}</span></div>
-            <div><strong>{repeatStats.missed}</strong><span>missed</span></div>
-            <div><strong>{repeatStats.mastered}</strong><span>mastered</span></div>
-          </div>
-          <div className="button-row" role="group" aria-label="Filter blunders">
-            <button type="button" className={repeatFilter === 'due' ? 'primary compact' : 'secondary compact'} aria-pressed={repeatFilter === 'due'} onClick={() => setRepeatFilter('due')}>Due &amp; new</button>
-            <button type="button" className={repeatFilter === 'missed' ? 'primary compact' : 'secondary compact'} aria-pressed={repeatFilter === 'missed'} disabled={repeatStats.missed === 0} onClick={() => setRepeatFilter('missed')}>Missed ({repeatStats.missed})</button>
-            <button type="button" className={repeatFilter === 'all' ? 'primary compact' : 'secondary compact'} aria-pressed={repeatFilter === 'all'} onClick={() => setRepeatFilter('all')}>All ({repeatStats.total})</button>
-          </div>
-        </section>
       )}
 
-      {/* Upgraded Woodpecker Cycle Tracker (Image 6) */}
+      {poolError && candidates.length > 0 && (
+        <p className="error" role="alert" data-testid="puzzle-db-error">{poolError}</p>
+      )}
+
+      {mode !== 'woodpecker' && (mode === 'puzzles' || embedded) && (embedded ? (
+        <RailSection
+          compact
+          className="training-hero"
+          testId={`training-header-${mode}`}
+          eyebrow={headerEyebrow}
+          title={pageTitle}
+          action={headerActions}
+        >
+          {filterControls}
+        </RailSection>
+      ) : (
+        <div className="puzzle-controls" data-testid={`training-header-${mode}`}>
+          {filterControls}
+        </div>
+      ))}
+
+      {/* Woodpecker progress and sub-mode filters */}
       {mode === 'woodpecker' && (
-        <section className="panel woodpecker-v2" data-testid="woodpecker-summary" aria-label="Woodpecker cycle progress">
+        <RailSection
+          compact
+          className="woodpecker-v2"
+          testId="woodpecker-summary"
+          ariaLabel="Woodpecker cycle progress"
+        >
           <div className="woodpecker-v2-top">
-            <div className="woodpecker-v2-kicker">
-              <strong className="is-amber">{primaryThemeLabel(current?.themes)}</strong>
-              <span aria-hidden="true">·</span>
-              <span>{tierForRating(current?.rating)}</span>
-              <span aria-hidden="true">·</span>
-              <span>Position {safeIndex + 1} / {candidates.length}</span>
+            <div className="woodpecker-v2-heading">
+              {embedded && <HeadingTag className="occ-page-shell-title">{pageTitle}</HeadingTag>}
+              <div className="woodpecker-v2-kicker">
+                <strong className="is-amber">{primaryThemeLabel(current?.themes)}</strong>
+                <span aria-hidden="true">·</span>
+                <span>{tierForRating(current?.rating)}</span>
+                <span aria-hidden="true">·</span>
+                <span>Position {safeIndex + 1} / {candidates.length}</span>
+              </div>
             </div>
             <div className="woodpecker-v2-actions">
+              <span className="woodpecker-cycle-badge" data-testid="woodpecker-cycle-badge">Cycle {cycle} / 5</span>
               <div className="puzzle-source-toggle" role="group" aria-label="Puzzle database source" data-testid="woodpecker-source-toggle">
                 <button
                   type="button"
                   className={puzzleSource === 'offline' ? 'primary compact' : 'secondary compact'}
                   aria-pressed={puzzleSource === 'offline'}
-                  onClick={() => { setPuzzleSource('offline'); setIndex(0); }}
+                  onClick={() => changePuzzleSource('offline')}
                 >
-                  Offline (1,521)
+                  Offline
                 </button>
                 <button
                   type="button"
                   className={puzzleSource === 'online' ? 'primary compact' : 'secondary compact'}
                   aria-pressed={puzzleSource === 'online'}
-                  onClick={() => { setPuzzleSource('online'); setIndex(0); }}
+                  onClick={() => changePuzzleSource('online')}
                 >
-                  Online (6.15M)
+                  Online
                 </button>
               </div>
-              <span className="woodpecker-cycle-badge" data-testid="woodpecker-cycle-badge">Cycle {cycle} / 5</span>
-              <button type="button" className="ghost compact" disabled={poolLoading} onClick={refreshPublicPositions} title="Load a new tactic set and restart at Cycle 1">
+              <button
+                type="button"
+                className="ghost compact woodpecker-new-set"
+                data-testid="woodpecker-new-set"
+                disabled={poolLoading}
+                onClick={refreshPublicPositions}
+                title="Load a new tactic set and restart at Cycle 1"
+              >
                 <RefreshCw size={13} aria-hidden="true" /> New set
               </button>
             </div>
           </div>
-          <div className="woodpecker-v2-metric">
-            <span className="woodpecker-v2-label">AVERAGE SOLVE</span>
-            <strong className="woodpecker-v2-time" data-testid="woodpecker-avg-solve">
-              {currentCycleAverage > 0 ? currentCycleAverage.toFixed(1) : '—'}
-              {currentCycleAverage > 0 && <small>s</small>}
-            </strong>
-          </div>
-          <div className="woodpecker-v2-bar" role="progressbar" aria-valuenow={Math.round(woodpeckerProgressPct)} aria-valuemin={0} aria-valuemax={100}>
-            <i style={{ width: `${woodpeckerProgressPct}%` }} />
-          </div>
-          <div className="woodpecker-submodes" role="group" aria-label="Woodpecker sprint taxonomy filter" data-testid="woodpecker-submodes">
-            {WOODPECKER_SUBMODES.map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                className={woodpeckerSubMode === sub.id ? 'primary compact' : 'secondary compact'}
-                aria-pressed={woodpeckerSubMode === sub.id}
-                onClick={() => setWoodpeckerSubMode(sub.id)}
-              >
-                {sub.label}
-              </button>
-            ))}
-          </div>
-          {woodpeckerSubMode === 'endgames' && (
-            <div className="endgame-cat-bar" role="group" aria-label="Endgame technique category" data-testid="endgame-category-bar">
-              {ENDGAME_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  data-testid={`endgame-cat-${cat.id}`}
-                  className={endgameCategory === cat.id ? 'primary compact' : 'secondary compact'}
-                  aria-pressed={endgameCategory === cat.id}
-                  onClick={() => setEndgameCategory(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="woodpecker-v2-chips" aria-label="Average solve time per cycle">
+
+          <p className="woodpecker-explainer">
+            Woodpecker repeats the same set for five cycles. Cycle 1 builds recognition; later cycles test how fast you recall each pattern.
+          </p>
+
+          <ol className="woodpecker-cycle-track" data-testid="woodpecker-cycle-track" aria-label="Woodpecker cycles 1 to 5">
             {[1, 2, 3, 4, 5].map((c) => {
               const saved = woodpeckerCycles.find((entry) => entry.cycle === c);
               const isCurrent = c === cycle;
               const liveAvg = isCurrent && cycleSolveTimes.length
                 ? (cycleSolveTimes.reduce((sum, s) => sum + s, 0) / cycleSolveTimes.length).toFixed(1)
                 : null;
-              const label = saved ? `${saved.avgSeconds.toFixed(1)}s` : liveAvg ? `${liveAvg}s` : `Cycle ${c}`;
+              const stateLabel = saved ? `${saved.avgSeconds.toFixed(1)}s` : liveAvg ? `${liveAvg}s` : isCurrent ? 'Now' : 'Next';
               return (
-                <span key={c} className={`woodpecker-chip${isCurrent ? ' is-active' : ''}${saved ? ' is-done' : ''}`}>
-                  {label}
-                </span>
+                <li
+                  key={c}
+                  className={`woodpecker-cycle-step${isCurrent ? ' is-active' : ''}${saved ? ' is-done' : ''}`}
+                  aria-current={isCurrent ? 'step' : undefined}
+                >
+                  <strong>Cycle {c}</strong>
+                  <span>{stateLabel}</span>
+                </li>
               );
             })}
-            <span className="woodpecker-status" role="status">{publicPoolStatus}</span>
+          </ol>
+
+          <div className="occ-metric-grid woodpecker-v2-metrics">
+            <MetricTile
+              inset
+              label="Average Solve"
+              value={
+                <span data-testid="woodpecker-avg-solve">
+                  {currentCycleAverage > 0 ? `${currentCycleAverage.toFixed(1)}s` : '—'}
+                </span>
+              }
+              tone="mint"
+            />
+            <MetricTile
+              inset
+              label="Set Progress"
+              value={`${woodpeckerSolvedInCycle} / ${candidates.length}`}
+              sub={`${Math.round(woodpeckerProgressPct)}% of Cycle ${cycle}`}
+            />
+            <MetricTile
+              inset
+              label="Database"
+              value={puzzleSource === 'offline' ? 'Offline' : 'Lichess'}
+              sub={publicPoolStatus}
+              title={publicPoolStatus}
+            />
           </div>
-        </section>
+
+          <div className="woodpecker-v2-bar" role="progressbar" aria-valuenow={Math.round(woodpeckerProgressPct)} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{ width: `${woodpeckerProgressPct}%` }} />
+          </div>
+        </RailSection>
       )}
 
-      {current && !cycleComplete ? (
+      {mode === 'storm' ? (
+        <IntuitionStorm embedded />
+      ) : mode === 'mate' ? (
+        <MateDrill onAttempt={onAttempt} />
+      ) : mode === 'quiet' ? (
+        <QuietMovesDrill onAttempt={onAttempt} />
+      ) : current && !cycleComplete ? (
         usesSequenceSolver ? (
           <PuzzleSolver
             key={`${current.puzzleKey}-${safeIndex}-${cycle}`}
@@ -1228,27 +1053,33 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
             onNext={nextPosition}
             onAnalysePuzzle={handleAnalyseFromPuzzle}
           />
-        ) : mode === 'shield' ? (
+        ) : (
           /* Upgraded Blunder Shield (Image 4) */
-          <section className="panel shield-v2" key={`${current.puzzleKey}-${safeIndex}`} data-testid="training-session-shield">
+          <section className="shield-v2" key={`${current.puzzleKey}-${safeIndex}`} data-testid="training-session-shield">
             <div className="shield-v2-layout">
-              <div className="shield-v2-board">
+              <BoardFrame className="shield-v2-board">
                 <Board
                   key={`${current.puzzleKey}-${safeIndex}-${boardRevision}`}
                   fen={displayedFen}
                   orientation={current.color === 'b' ? 'b' : 'w'}
-                  timelineMove={analysisTimeline?.puzzleKey === currentKey ? analysisTimeline.move : null}
-                  bestMove={feedback ? current.answerUci : null}
-                  onMove={feedback === 'correct' ? exploreMove : undefined}
+                  timelineMove={activeShieldStep
+                    ? { id: `shield-line-${shieldLine.index}-${activeShieldStep.uci}`, from: activeShieldStep.from, to: activeShieldStep.to }
+                    : (analysisTimeline?.puzzleKey === currentKey ? analysisTimeline.move : null)}
+                  bestMove={shieldLine && shieldLine.puzzleKey === currentKey
+                    ? (nextShieldStep ? nextShieldStep.uci : null)
+                    : (feedback === 'unsafe' ? current.answerUci : null)}
                 />
-              </div>
+              </BoardFrame>
               <div className="shield-v2-panel">
                 <div className="shield-v2-meta">
                   <span className="shield-v2-turn" data-testid="shield-side-to-move">
-                    {current.color === 'b' ? 'BLACK TO PLAY' : 'WHITE TO PLAY'}
+                    {current.color === 'b' ? 'Black to move' : 'White to move'}
                   </span>
-                  <span className="shield-v2-count">
-                    Position {safeIndex + 1} / {candidates.length} · {current.source}
+                  <span className="shield-v2-count" data-testid="shield-progress" aria-label={`Position ${safeIndex + 1} of ${candidates.length}`}>
+                    {safeIndex + 1} / {candidates.length}
+                  </span>
+                  <span className="shield-v2-rating" data-testid="shield-rating">
+                    Rating {Number(current.rating) || 1500}
                   </span>
                 </div>
 
@@ -1269,7 +1100,7 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
                         type="button"
                         data-testid={`shield-choice-${choice.kind}`}
                         className={`shield-v2-choice${stateClass}`}
-                        disabled={Boolean(feedback) || checking}
+                        disabled={Boolean(feedback)}
                         onClick={() => chooseShieldMove(choice.kind)}
                       >
                         <span className={`shield-v2-dot${stateClass}`} aria-hidden="true">
@@ -1286,10 +1117,15 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
                     {feedback === 'correct' ? <Check size={16} /> : feedback === 'unsafe' ? <X size={16} /> : <ShieldAlert size={16} />}
                   </span>
                   <div className="shield-v2-prompt-copy">
-                    <span className="shield-v2-prompt-label">
-                      {feedback === 'correct' ? 'Safe move found' : feedback === 'unsafe' ? 'Trap triggered' : 'Position check'}
+                    <span className="shield-v2-prompt-label" data-testid="shield-verdict">
+                      {shieldVerdict.heading}
                     </span>
-                    <p>{shieldCoachMessage}</p>
+                    <p data-testid="shield-reason">{shieldVerdict.reason}</p>
+                    {shieldLine && shieldLine.puzzleKey === currentKey && (
+                      <p className="shield-v2-line" data-testid="shield-line">
+                        {shieldLine.steps.map((step) => step.san).join(' ')}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1301,11 +1137,44 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
                       </span>
                     )}
                     <div className="button-row">
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        data-testid="shield-see-why"
+                        disabled={shieldLineLoading}
+                        onClick={seeWhyOnBoard}
+                      >
+                        {shieldLineLoading ? 'Checking…' : shieldLine?.puzzleKey === currentKey ? 'Replay line' : 'See why on board'}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        data-testid="shield-open-analysis"
+                        onClick={openShieldAnalysis}
+                      >
+                        Open in Analysis
+                      </button>
+                      <ExplainMoreButton
+                        compact
+                        testId="explain-more-shield"
+                        sheetTitle="Explain this position"
+                        context={{
+                          fen: current.prevFen,
+                          playedMove: current.san,
+                          bestMove: bestMoveLabel,
+                          stockfishPv: bestLine,
+                          opening: '',
+                          title: shieldSource.label,
+                          orientation: current.color
+                        }}
+                      />
                       {feedback === 'unsafe' && (
                         <button
                           type="button"
                           className="secondary compact"
+                          data-testid="shield-try-again"
                           onClick={() => {
+                            resetShieldLine();
                             setFeedback('');
                             setChosenShieldKind('');
                             setBoardRevision((r) => r + 1);
@@ -1320,239 +1189,66 @@ export function PuzzleTrainingPage({ mode, initialSubMode = 'all', library, prog
                     </div>
                   </div>
                 )}
-              </div>
-            </div>
-          </section>
-        ) : mode === 'training' ? (
-          /* Upgraded Blunder Fix (Image 5) */
-          <section className="panel blunder-fix-v2" key={`${current.puzzleKey}-${safeIndex}`} data-testid="training-session-training">
-            <div className="blunder-fix-v2-layout">
-              <div className="blunder-fix-v2-board">
-                <Board
-                  key={`${current.puzzleKey}-${safeIndex}-${boardRevision}`}
-                  fen={displayedFen}
-                  orientation={current.color === 'b' ? 'b' : 'w'}
-                  timelineMove={analysisTimeline?.puzzleKey === currentKey ? analysisTimeline.move : canRetryTraining ? null : activeAttempt?.timelineMove || null}
-                  bestMove={feedback === 'correct' ? (analysisEvaluation?.bestMoveUci || current.answerUci) : null}
-                  reviewFeedback={blunderHighlight}
-                  onMove={boardOnMove}
-                />
-              </div>
-
-              <aside className="blunder-fix-v2-card">
-                <div className="blunder-fix-v2-card-top">
-                  <span className="blunder-fix-v2-source">
-                    {current.source} · Position {safeIndex + 1}/{candidates.length}
-                  </span>
-                  <div className="blunder-fix-v2-dots" aria-label={`Mastery stage ${masteryDots} of 3`}>
-                    {[0, 1, 2].map((dot) => (
-                      <span key={dot} className={`blunder-dot${dot < masteryDots ? ' is-filled' : ''}`} />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="blunder-fix-v2-verdict">
-                  <span className={`blunder-seal is-${blunderType}`} aria-hidden="true">
-                    <MoveQualityIcon type={blunderType} size={22} />
-                  </span>
-                  <div className="blunder-verdict-body">
-                    <span className="blunder-played-label">You played</span>
-                    <div className="blunder-move-row">
-                      <strong className="blunder-san-chip">{current.san}</strong>
-                      <span className={`blunder-tag is-${blunderType}`}>{String(blunderMeta?.label || blunderType).toUpperCase()}</span>
-                    </div>
-                    <p className="blunder-reason" data-testid="blunder-fix-reason">{blunderDiagnosis}</p>
-                  </div>
-                </div>
-
-                <div className="blunder-fix-v2-prompt">
-                  {moveCheckError ? (
-                    <div className="error" role="alert">{moveCheckError}</div>
-                  ) : checking ? (
-                    <p className="blunder-prompt-line">Stockfish is checking your move…</p>
-                  ) : feedback === 'correct' ? (
-                    <>
-                      <div className="success">
-                        Move accepted ({acceptedType || 'best'}). Top engine line: <strong>{bestMoveLabel}</strong>.
-                        {repeatNextLabel ? ` Next review in ${repeatNextLabel}.` : ''}
-                      </div>
-                      <div className="solution-explainer">
-                        <span className="eyebrow">Why it works</span>
-                        <p>{solutionExplanation(current.themes, acceptedType)}</p>
-                        <div className="solution-line">
-                          <span>Best line</span>
-                          <strong>{bestLine}{analysisLoading ? ' …' : ''}</strong>
-                        </div>
-                      </div>
-                    </>
-                  ) : feedback === 'incorrect' ? (
-                    <p className="blunder-prompt-line is-warn">{attemptSummary || 'That move still leaves trouble. Try a stronger move on the board.'}</p>
-                  ) : (
-                    <p className="blunder-prompt-line">Find a better move for {current.color === 'b' ? 'Black' : 'White'}.</p>
-                  )}
-                </div>
-
-                {hintVisible && hint && <div className="puzzle-hint">{hint}</div>}
-
-                <div className="button-row blunder-fix-v2-actions">
-                  {!feedback && (
-                    <button
-                      type="button"
-                      className="secondary compact"
-                      disabled={hintLoading || checking}
-                      onClick={() => {
-                        if (hintVisible) setHintVisible(false);
-                        else if (hint) setHintVisible(true);
-                        else if (onAIFeatureRequest('puzzleHints')) requestHint();
-                        else {
-                          setHint(`Look for ${bestMoveLabel.slice(0, 1) === bestMoveLabel.slice(0, 1).toUpperCase() ? 'a piece move' : 'a pawn move'} starting from ${current.answerUci?.slice(0, 2) || 'an active square'}.`);
-                          setHintVisible(true);
-                        }
-                      }}
+                <div className="shield-v2-footer">
+                  {shieldSource.url && externalLinksVisible() ? (
+                    <a
+                      className="shield-v2-source"
+                      data-testid="shield-source"
+                      href={shieldSource.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      {hintLoading ? 'Thinking…' : hintVisible ? 'Hide clue' : 'Show clue'}
-                    </button>
-                  )}
-                  {feedback === 'correct' && (
-                    <>
-                      <button type="button" className="primary compact" onClick={nextPosition}>Next blunder →</button>
-                      <button
-                        type="button"
-                        className="ghost compact"
-                        onClick={() => {
-                          setFeedback('');
-                          setAnalysisPosition(null);
-                          setAnalysisEvaluation(null);
-                          setAnalysisMoves([]);
-                          setAttemptReview(null);
-                          setBoardRevision((revision) => revision + 1);
-                        }}
-                      >
-                        Repeat
-                      </button>
-                    </>
-                  )}
-                  {feedback === 'incorrect' && (
-                    <>
-                      <button
-                        type="button"
-                        className="primary compact"
-                        onClick={() => {
-                          setFeedback('');
-                          setAttemptReview(null);
-                          setMoveCheckError('');
-                          setAcceptedType('');
-                          setBoardRevision((revision) => revision + 1);
-                        }}
-                      >
-                        Try again
-                      </button>
-                      <button type="button" className="ghost compact" onClick={nextPosition}>Repeat later</button>
-                    </>
+                      {shieldSource.caption}
+                    </a>
+                  ) : (
+                    <span className="shield-v2-source" data-testid="shield-source">{shieldSource.caption}</span>
                   )}
                 </div>
-              </aside>
-            </div>
-          </section>
-        ) : (
-          /* Conversion Trainer */
-          <section className="panel puzzle-session" key={`${current.puzzleKey}-${safeIndex}-${cycle}`} data-testid={`training-session-${mode}`}>
-            <div className="puzzle-session-head">
-              <div>
-                <span className="eyebrow">{usingStarterConversion ? 'Curated drill · Conversion technique' : 'Your game · Critical position'}</span>
-                <h3>{positionLabel}</h3>
               </div>
-              <span className={`label ${current.classification?.type || ''}`}>{current.classification?.type || 'tactic'}</span>
-            </div>
-            <div className="training-meta">
-              <span>Position {safeIndex + 1} of {candidates.length}</span>
-              <span>From {current.source}</span>
-            </div>
-            <div className="puzzle-content">
-              <div className="training-board">
-                <Board
-                  key={`${current.puzzleKey}-${safeIndex}-${boardRevision}`}
-                  fen={displayedFen}
-                  orientation={current.color === 'b' ? 'b' : 'w'}
-                  timelineMove={analysisTimeline?.puzzleKey === currentKey ? analysisTimeline.move : activeAttempt?.timelineMove || null}
-                  bestMove={feedback === 'correct' ? analysisEvaluation?.bestMoveUci : null}
-                  onMove={boardOnMove}
-                />
-              </div>
-              <aside className="puzzle-rail">
-                <div className="puzzle-coach">
-                  <span className="eyebrow">{feedback === 'correct' ? 'Coach · solution position' : `Coach · ${sideToMoveLabel} to move`}</span>
-                  <p>
-                    {feedback === 'correct'
-                      ? `Good move — you kept your advantage. The best line starts with ${bestMoveLabel}.`
-                      : feedback === 'incorrect'
-                        ? attemptSummary || 'That move gives up too much of your advantage. Find a move that keeps control.'
-                        : checking
-                          ? 'Stockfish is checking whether your move keeps the advantage…'
-                          : `In ${current.source}, keep your advantage for ${current.color === 'w' ? 'White' : 'Black'}.`}
-                  </p>
-                  {conversionError && (
-                    <div className="error" role="alert">
-                      {conversionError}
-                      <div className="button-row">
-                        <button className="secondary compact" disabled={checking} onClick={() => checkConversionMove()}>{checking ? 'Checking…' : 'Retry evaluation'}</button>
-                        <button className="ghost compact" onClick={() => { conversionAttempt.current = null; setConversionError(''); setBoardRevision((r) => r + 1); }}>Try another move</button>
-                      </div>
-                    </div>
-                  )}
-                  {feedback === 'correct' && (
-                    <section className="puzzle-analysis" aria-live="polite">
-                      <div className="puzzle-analysis-head">
-                        <div><span className="eyebrow">Engine check</span><small>{analysisMoves.join(' · ') || 'Solution position'}</small></div>
-                        <strong>{analysisLoading ? 'Analyzing…' : displayCheckmate ? 'Checkmate' : readableEngineScore(analysisEvaluation?.score)}</strong>
-                      </div>
-                      {analysisError && <div className="error" role="status">{analysisError}</div>}
-                    </section>
-                  )}
-                  {(feedback === 'correct' || feedback === 'incorrect') && (
-                    <div className="button-row">
-                      {feedback === 'correct' && <button className="primary compact" onClick={nextPosition}>Next position</button>}
-                      {feedback === 'incorrect' && (
-                        <>
-                          <button className="primary compact" onClick={() => { setFeedback(''); setAttemptReview(null); setBoardRevision((r) => r + 1); }}>Try again</button>
-                          <button className="ghost compact" onClick={nextPosition}>Skip position</button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </aside>
             </div>
           </section>
         )
       ) : cycleComplete ? (
-        <section className="panel training-session">
-          <div className="success">
-            Woodpecker 5-cycle run complete! Your pattern speed across cycles: {woodpeckerCycles.map((c) => `C${c.cycle} ${c.avgSeconds.toFixed(1)}s`).join(' → ') || 'recorded'}.
-          </div>
-          <div className="button-row">
-            <button className="primary compact" onClick={refreshPublicPositions}>Start a fresh 5-cycle set</button>
-            <button className="secondary compact" onClick={restartCycle}>Repeat this set from Cycle 1</button>
-          </div>
-        </section>
+        <EmptyState
+          icon={Trophy}
+          title="Woodpecker 5-cycle run complete"
+          description={`Pattern speed across cycles: ${woodpeckerCycles.map((c) => `C${c.cycle} ${c.avgSeconds.toFixed(1)}s`).join(' → ') || 'recorded'}.`}
+          actions={
+            <button type="button" className="primary compact" onClick={refreshPublicPositions}>Start a fresh 5-cycle set</button>
+          }
+        />
       ) : (
-        <section className="panel training-session">
-          <div className="empty-state">
-            <h3>{mode === 'puzzles' || mode === 'woodpecker' ? (poolLoading ? 'Loading puzzles…' : 'Puzzle set unavailable') : repeatFilter === 'missed' && mode === 'training' ? 'No missed blunders' : 'No personal positions yet'}</h3>
-            <p>{repeatFilter === 'missed' && mode === 'training' ? 'You have cleared all missed blunders. Switch back to Due & new or All to keep training.' : 'Review or import your games first. Critical positions from those reviews will appear here.'}</p>
-            {repeatFilter === 'missed' && mode === 'training'
-              ? <button className="primary compact" onClick={() => setRepeatFilter('due')}>Show all due blunders</button>
-              : <button className="primary compact" onClick={onReview}>Open Game Review</button>}
-          </div>
-        </section>
+        <EmptyState
+          loading={Boolean((mode === 'puzzles' || mode === 'woodpecker') && poolLoading)}
+          icon={Target}
+          title={mode === 'puzzles' || mode === 'woodpecker'
+            ? (poolLoading
+              ? 'Loading puzzles…'
+              : poolError
+                ? 'Puzzle database unavailable'
+                : 'No positions match this filter')
+            : 'No positions yet'}
+          description={mode === 'puzzles' || mode === 'woodpecker'
+            ? (poolLoading
+              ? 'Loading verified puzzles from the offline database.'
+              : poolError || 'Try a fresh database set.')
+            : 'Open Game Review to load fresh positions.'}
+          actions={mode === 'puzzles' || mode === 'woodpecker' ? (
+            <button type="button" className="primary compact" disabled={poolLoading} onClick={refreshPublicPositions}>
+              {poolError ? 'Try again' : 'Load new set'}
+            </button>
+          ) : (
+            <button type="button" className="primary compact" onClick={onReview}>Open Game Review</button>
+          )}
+        />
       )}
 
       {externalLinksVisible() && (
-        <section className="panel resources-card puzzles-external-card" data-testid="puzzles-external-card" aria-label="More puzzles on Lichess">
+        <RailSection divided className="resources-card puzzles-external-card" testId="puzzles-external-card" ariaLabel="More puzzles on Lichess">
           <h3>More puzzles on Lichess</h3>
           {LICHESS_PUZZLE_LINKS.map((link) => <ExternalLichessLink key={link.path} path={link.path} label={link.label} />)}
-        </section>
+        </RailSection>
       )}
-    </div>
+    </RootTag>
   );
 }

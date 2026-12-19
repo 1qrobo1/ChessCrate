@@ -43,7 +43,7 @@ export function importSettingsText(text) {
   let parsed;
   try { parsed = JSON.parse(text); } catch (_error) { return { ok: false, error: 'That settings file is not valid JSON.' }; }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'Expected a settings object.' };
-  if (parsed.format !== SETTINGS_BACKUP_FORMAT) return { ok: false, error: 'That file is not an OpenChessCoach settings backup.' };
+  if (parsed.format !== SETTINGS_BACKUP_FORMAT) return { ok: false, error: 'That file is not a ChessCrate settings backup.' };
   if (parsed.version !== SETTINGS_BACKUP_VERSION) {
     return { ok: false, error: `Unsupported settings version ${JSON.stringify(parsed.version)}. This build reads version ${SETTINGS_BACKUP_VERSION}.` };
   }

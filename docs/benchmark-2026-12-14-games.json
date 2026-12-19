@@ -1,0 +1,4339 @@
+{
+  "created": "2026-12-14",
+  "source": "Chess.com Public Archive API (https://api.chess.com/pub/player/<username>/games/archives)",
+  "strata": {
+    "low": "<1200 avg Elo",
+    "mid": "1200-1999 avg Elo",
+    "high": ">=2000 avg Elo"
+  },
+  "counts": {
+    "total": 180,
+    "dev": 130,
+    "holdout": 50,
+    "low": 60,
+    "mid": 60,
+    "high": 60
+  },
+  "games": [
+    {
+      "id": "185928142714",
+      "url": "https://www.chess.com/game/live/185928142714",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1792942358,
+      "plies": 93,
+      "white": {
+        "username": "galago98",
+        "rating": 569,
+        "result": "win"
+      },
+      "black": {
+        "username": "Meowton_21",
+        "rating": 485,
+        "result": "checkmated"
+      },
+      "avgRating": 527,
+      "accuracies": {
+        "white": 78.89,
+        "black": 69.64
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185940914106",
+      "url": "https://www.chess.com/game/live/185940914106",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1792957148,
+      "plies": 71,
+      "white": {
+        "username": "galago98",
+        "rating": 709,
+        "result": "win"
+      },
+      "black": {
+        "username": "zeeekooi",
+        "rating": 673,
+        "result": "checkmated"
+      },
+      "avgRating": 691,
+      "accuracies": {
+        "white": 79.21,
+        "black": 65.81
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186010248070",
+      "url": "https://www.chess.com/game/live/186010248070",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793062935,
+      "plies": 51,
+      "white": {
+        "username": "galago98",
+        "rating": 753,
+        "result": "win"
+      },
+      "black": {
+        "username": "loalgo_dean",
+        "rating": 713,
+        "result": "resigned"
+      },
+      "avgRating": 733,
+      "accuracies": {
+        "white": 78.99,
+        "black": 70.04
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186038722030",
+      "url": "https://www.chess.com/game/live/186038722030",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793110882,
+      "plies": 123,
+      "white": {
+        "username": "galago98",
+        "rating": 754,
+        "result": "repetition"
+      },
+      "black": {
+        "username": "annonUser",
+        "rating": 775,
+        "result": "repetition"
+      },
+      "avgRating": 765,
+      "accuracies": {
+        "white": 90.43,
+        "black": 90.71
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186043753962",
+      "url": "https://www.chess.com/game/live/186043753962",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793116580,
+      "plies": 112,
+      "white": {
+        "username": "galago98",
+        "rating": 754,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "L4NC3-D4-AS14N",
+        "rating": 678,
+        "result": "win"
+      },
+      "avgRating": 716,
+      "accuracies": {
+        "white": 63.67,
+        "black": 70.32
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186045298230",
+      "url": "https://www.chess.com/game/live/186045298230",
+      "stratum": "low",
+      "time_class": "bullet",
+      "end_time": 1793117208,
+      "plies": 27,
+      "white": {
+        "username": "1qschool1",
+        "rating": 997,
+        "result": "win"
+      },
+      "black": {
+        "username": "anish_sawhney",
+        "rating": 967,
+        "result": "resigned"
+      },
+      "avgRating": 982,
+      "accuracies": {
+        "white": 88.02,
+        "black": 73.48
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186072946366",
+      "url": "https://www.chess.com/game/live/186072946366",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793157089,
+      "plies": 84,
+      "white": {
+        "username": "galago98",
+        "rating": 797,
+        "result": "win"
+      },
+      "black": {
+        "username": "radio15",
+        "rating": 762,
+        "result": "resigned"
+      },
+      "avgRating": 780,
+      "accuracies": {
+        "white": 74.68,
+        "black": 64.59
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186106873962",
+      "url": "https://www.chess.com/game/live/186106873962",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793205692,
+      "plies": 48,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1198,
+        "result": "agreed"
+      },
+      "black": {
+        "username": "TimeMaster202yt",
+        "rating": 878,
+        "result": "agreed"
+      },
+      "avgRating": 1038,
+      "accuracies": {
+        "white": 79.22,
+        "black": 74.56
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186111396602",
+      "url": "https://www.chess.com/game/live/186111396602",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793210283,
+      "plies": 65,
+      "white": {
+        "username": "onepercentslim",
+        "rating": 1178,
+        "result": "win"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1180,
+        "result": "resigned"
+      },
+      "avgRating": 1179,
+      "accuracies": {
+        "white": 71.06,
+        "black": 63.23
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186164186274",
+      "url": "https://www.chess.com/game/live/186164186274",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793288631,
+      "plies": 63,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1206,
+        "result": "win"
+      },
+      "black": {
+        "username": "TimeMaster202yt",
+        "rating": 892,
+        "result": "resigned"
+      },
+      "avgRating": 1049,
+      "accuracies": {
+        "white": 87.32,
+        "black": 73.55
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186164877606",
+      "url": "https://www.chess.com/game/live/186164877606",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793289240,
+      "plies": 65,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1208,
+        "result": "win"
+      },
+      "black": {
+        "username": "TimeMaster202yt",
+        "rating": 889,
+        "result": "checkmated"
+      },
+      "avgRating": 1049,
+      "accuracies": {
+        "white": 75.3,
+        "black": 65.32
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186181700650",
+      "url": "https://www.chess.com/game/live/186181700650",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793307557,
+      "plies": 109,
+      "white": {
+        "username": "galago98",
+        "rating": 809,
+        "result": "win"
+      },
+      "black": {
+        "username": "The1qrobo1",
+        "rating": 982,
+        "result": "resigned"
+      },
+      "avgRating": 896,
+      "accuracies": {
+        "white": 74.51,
+        "black": 77.57
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186226344408",
+      "url": "https://www.chess.com/game/live/186226344408",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793375106,
+      "plies": 88,
+      "white": {
+        "username": "galago98",
+        "rating": 810,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "x-0928647969",
+        "rating": 840,
+        "result": "win"
+      },
+      "avgRating": 825,
+      "accuracies": {
+        "white": 69.19,
+        "black": 75.22
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186422002512",
+      "url": "https://www.chess.com/game/live/186422002512",
+      "stratum": "low",
+      "time_class": "bullet",
+      "end_time": 1793651128,
+      "plies": 89,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1015,
+        "result": "win"
+      },
+      "black": {
+        "username": "tarik-carlsen",
+        "rating": 1004,
+        "result": "timeout"
+      },
+      "avgRating": 1010,
+      "accuracies": {
+        "white": 64.69,
+        "black": 54.12
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186422115948",
+      "url": "https://www.chess.com/game/live/186422115948",
+      "stratum": "low",
+      "time_class": "bullet",
+      "end_time": 1793651255,
+      "plies": 117,
+      "white": {
+        "username": "tarik-carlsen",
+        "rating": 1004,
+        "result": "win"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1015,
+        "result": "checkmated"
+      },
+      "avgRating": 1010,
+      "accuracies": {
+        "white": 79.33,
+        "black": 72.71
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186474759830",
+      "url": "https://www.chess.com/game/live/186474759830",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1793727740,
+      "plies": 133,
+      "white": {
+        "username": "galago98",
+        "rating": 810,
+        "result": "timevsinsufficient"
+      },
+      "black": {
+        "username": "Magnus_Carlsons-dog0",
+        "rating": 100,
+        "result": "timevsinsufficient"
+      },
+      "avgRating": 455,
+      "accuracies": {
+        "white": 69.68,
+        "black": 75.01
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186813617008",
+      "url": "https://www.chess.com/game/live/186813617008",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794181024,
+      "plies": 59,
+      "white": {
+        "username": "galago98",
+        "rating": 819,
+        "result": "win"
+      },
+      "black": {
+        "username": "edmund316",
+        "rating": 770,
+        "result": "checkmated"
+      },
+      "avgRating": 795,
+      "accuracies": {
+        "white": 68.33,
+        "black": 49.9
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186851042236",
+      "url": "https://www.chess.com/game/live/186851042236",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794237012,
+      "plies": 157,
+      "white": {
+        "username": "galago98",
+        "rating": 819,
+        "result": "insufficient"
+      },
+      "black": {
+        "username": "AtomicBanana0718",
+        "rating": 814,
+        "result": "insufficient"
+      },
+      "avgRating": 817,
+      "accuracies": {
+        "white": 81.15,
+        "black": 77.1
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187009135972",
+      "url": "https://www.chess.com/game/live/187009135972",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794428894,
+      "plies": 89,
+      "white": {
+        "username": "galago98",
+        "rating": 828,
+        "result": "win"
+      },
+      "black": {
+        "username": "cem02mie",
+        "rating": 801,
+        "result": "checkmated"
+      },
+      "avgRating": 815,
+      "accuracies": {
+        "white": 84.28,
+        "black": 79.28
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187077794648",
+      "url": "https://www.chess.com/game/live/187077794648",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794513661,
+      "plies": 35,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "ascension_Q1XY",
+        "rating": 1137,
+        "result": "resigned"
+      },
+      "avgRating": 1179,
+      "accuracies": {
+        "white": 82.01,
+        "black": 62.28
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187143449760",
+      "url": "https://www.chess.com/game/live/187143449760",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794594854,
+      "plies": 43,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "galago98",
+        "rating": 828,
+        "result": "checkmated"
+      },
+      "avgRating": 1025,
+      "accuracies": {
+        "white": 77.63,
+        "black": 65.91
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187271842312",
+      "url": "https://www.chess.com/game/live/187271842312",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794758348,
+      "plies": 70,
+      "white": {
+        "username": "galago96",
+        "rating": 932,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "anil1sasiya",
+        "rating": 932,
+        "result": "win"
+      },
+      "avgRating": 932,
+      "accuracies": {
+        "white": 82.42,
+        "black": 92.73
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187272340096",
+      "url": "https://www.chess.com/game/live/187272340096",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794759374,
+      "plies": 92,
+      "white": {
+        "username": "galago96",
+        "rating": 940,
+        "result": "win"
+      },
+      "black": {
+        "username": "Predator01uz",
+        "rating": 911,
+        "result": "resigned"
+      },
+      "avgRating": 926,
+      "accuracies": {
+        "white": 63.27,
+        "black": 62.6
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187359820742",
+      "url": "https://www.chess.com/game/live/187359820742",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794862051,
+      "plies": 46,
+      "white": {
+        "username": "galago96",
+        "rating": 924,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "bahram1371bahram",
+        "rating": 926,
+        "result": "win"
+      },
+      "avgRating": 925,
+      "accuracies": {
+        "white": 71.85,
+        "black": 88.54
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187360519470",
+      "url": "https://www.chess.com/game/live/187360519470",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794862538,
+      "plies": 77,
+      "white": {
+        "username": "galago96",
+        "rating": 933,
+        "result": "win"
+      },
+      "black": {
+        "username": "SpinachHater67",
+        "rating": 940,
+        "result": "resigned"
+      },
+      "avgRating": 937,
+      "accuracies": {
+        "white": 71.76,
+        "black": 68.69
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187379159596",
+      "url": "https://www.chess.com/game/live/187379159596",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794891264,
+      "plies": 146,
+      "white": {
+        "username": "Ryan_r3dluv",
+        "rating": 933,
+        "result": "repetition"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 933,
+        "result": "repetition"
+      },
+      "avgRating": 933,
+      "accuracies": {
+        "white": 68.03,
+        "black": 64.97
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187450741656",
+      "url": "https://www.chess.com/game/live/187450741656",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1794975106,
+      "plies": 29,
+      "white": {
+        "username": "Matiaspusi",
+        "rating": 841,
+        "result": "win"
+      },
+      "black": {
+        "username": "galago98",
+        "rating": 834,
+        "result": "resigned"
+      },
+      "avgRating": 838,
+      "accuracies": {
+        "white": 98.34,
+        "black": 84.32
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187491069900",
+      "url": "https://www.chess.com/game/live/187491069900",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795021747,
+      "plies": 43,
+      "white": {
+        "username": "Xxeviii",
+        "rating": 945,
+        "result": "win"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 925,
+        "result": "resigned"
+      },
+      "avgRating": 935,
+      "accuracies": {
+        "white": 84.69,
+        "black": 70.02
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187587741406",
+      "url": "https://www.chess.com/game/live/187587741406",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795135114,
+      "plies": 97,
+      "white": {
+        "username": "galago98",
+        "rating": 844,
+        "result": "win"
+      },
+      "black": {
+        "username": "ToanTrung666",
+        "rating": 833,
+        "result": "resigned"
+      },
+      "avgRating": 839,
+      "accuracies": {
+        "white": 72.78,
+        "black": 66.84
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187623703612",
+      "url": "https://www.chess.com/game/live/187623703612",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795183594,
+      "plies": 42,
+      "white": {
+        "username": "TheShakespearean17",
+        "rating": 903,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 925,
+        "result": "win"
+      },
+      "avgRating": 914,
+      "accuracies": {
+        "white": 66.97,
+        "black": 86.64
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187685751406",
+      "url": "https://www.chess.com/game/live/187685751406",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795258862,
+      "plies": 66,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 872,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "U111111ns",
+        "rating": 880,
+        "result": "win"
+      },
+      "avgRating": 876,
+      "accuracies": {
+        "white": 61.88,
+        "black": 70.39
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187947435264",
+      "url": "https://www.chess.com/game/live/187947435264",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795559589,
+      "plies": 26,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "trialerror4real",
+        "rating": 1146,
+        "result": "win"
+      },
+      "avgRating": 1184,
+      "accuracies": {
+        "white": 49.8,
+        "black": 63.85
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188217025758",
+      "url": "https://www.chess.com/game/live/188217025758",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795872721,
+      "plies": 61,
+      "white": {
+        "username": "galago96",
+        "rating": 933,
+        "result": "win"
+      },
+      "black": {
+        "username": "Gunawanrpp",
+        "rating": 936,
+        "result": "resigned"
+      },
+      "avgRating": 935,
+      "accuracies": {
+        "white": 82.72,
+        "black": 70.68
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188253340094",
+      "url": "https://www.chess.com/game/live/188253340094",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795905802,
+      "plies": 45,
+      "white": {
+        "username": "DarkSoul09",
+        "rating": 1111,
+        "result": "win"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "resigned"
+      },
+      "avgRating": 1166,
+      "accuracies": {
+        "white": 70.72,
+        "black": 65.44
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188282511298",
+      "url": "https://www.chess.com/game/live/188282511298",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1795946948,
+      "plies": 72,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 877,
+        "result": "win"
+      },
+      "black": {
+        "username": "Elvisdvv",
+        "rating": 834,
+        "result": "resigned"
+      },
+      "avgRating": 856,
+      "accuracies": {
+        "white": 70.76,
+        "black": 58.7
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188458536516",
+      "url": "https://www.chess.com/game/live/188458536516",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796136897,
+      "plies": 48,
+      "white": {
+        "username": "Austin0939",
+        "rating": 937,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 933,
+        "result": "win"
+      },
+      "avgRating": 935,
+      "accuracies": {
+        "white": 79.04,
+        "black": 91.67
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188573248704",
+      "url": "https://www.chess.com/game/live/188573248704",
+      "stratum": "low",
+      "time_class": "bullet",
+      "end_time": 1796249038,
+      "plies": 56,
+      "white": {
+        "username": "galago98",
+        "rating": 836,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1021,
+        "result": "win"
+      },
+      "avgRating": 929,
+      "accuracies": {
+        "white": 66.07,
+        "black": 74.03
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188576537454",
+      "url": "https://www.chess.com/game/live/188576537454",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796253405,
+      "plies": 53,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "MaxJ_is_bad",
+        "rating": 444,
+        "result": "resigned"
+      },
+      "avgRating": 833,
+      "accuracies": {
+        "white": 80.53,
+        "black": 68.2
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188651370282",
+      "url": "https://www.chess.com/game/live/188651370282",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1796329912,
+      "plies": 48,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 669,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Zifirman",
+        "rating": 673,
+        "result": "win"
+      },
+      "avgRating": 671,
+      "accuracies": {
+        "white": 50.05,
+        "black": 63.11
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188701399978",
+      "url": "https://www.chess.com/game/live/188701399978",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1796389534,
+      "plies": 52,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 677,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "SabinaSaifullova",
+        "rating": 694,
+        "result": "win"
+      },
+      "avgRating": 686,
+      "accuracies": {
+        "white": 61.17,
+        "black": 71.52
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188711029954",
+      "url": "https://www.chess.com/game/live/188711029954",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796397059,
+      "plies": 61,
+      "white": {
+        "username": "galago96",
+        "rating": 932,
+        "result": "win"
+      },
+      "black": {
+        "username": "giveththeloot",
+        "rating": 894,
+        "result": "resigned"
+      },
+      "avgRating": 913,
+      "accuracies": {
+        "white": 88.37,
+        "black": 83.49
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188714466526",
+      "url": "https://www.chess.com/game/live/188714466526",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796399466,
+      "plies": 125,
+      "white": {
+        "username": "varunnaidu9797",
+        "rating": 947,
+        "result": "win"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 916,
+        "result": "resigned"
+      },
+      "avgRating": 932,
+      "accuracies": {
+        "white": 84.91,
+        "black": 78.9
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188715250030",
+      "url": "https://www.chess.com/game/live/188715250030",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796399694,
+      "plies": 45,
+      "white": {
+        "username": "Icouldntthinkofabetterone",
+        "rating": 941,
+        "result": "win"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 908,
+        "result": "checkmated"
+      },
+      "avgRating": 925,
+      "accuracies": {
+        "white": 89.76,
+        "black": 77.64
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188725557172",
+      "url": "https://www.chess.com/game/live/188725557172",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1796407223,
+      "plies": 42,
+      "white": {
+        "username": "scerm",
+        "rating": 684,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 684,
+        "result": "win"
+      },
+      "avgRating": 684,
+      "accuracies": {
+        "white": 54.25,
+        "black": 64.8
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188997796334",
+      "url": "https://www.chess.com/game/live/188997796334",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796680748,
+      "plies": 130,
+      "white": {
+        "username": "galago98",
+        "rating": 824,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1023,
+      "accuracies": {
+        "white": 76.4,
+        "black": 78.05
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189052767088",
+      "url": "https://www.chess.com/game/live/189052767088",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796741065,
+      "plies": 82,
+      "white": {
+        "username": "galago96",
+        "rating": 867,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "3atwa25",
+        "rating": 880,
+        "result": "win"
+      },
+      "avgRating": 874,
+      "accuracies": {
+        "white": 47.76,
+        "black": 60.82
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189074578490",
+      "url": "https://www.chess.com/game/live/189074578490",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1796755615,
+      "plies": 53,
+      "white": {
+        "username": "madbow27",
+        "rating": 685,
+        "result": "win"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 676,
+        "result": "checkmated"
+      },
+      "avgRating": 681,
+      "accuracies": {
+        "white": 67.96,
+        "black": 58.07
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189091837556",
+      "url": "https://www.chess.com/game/live/189091837556",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796770583,
+      "plies": 43,
+      "white": {
+        "username": "22toidi",
+        "rating": 901,
+        "result": "win"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 869,
+        "result": "checkmated"
+      },
+      "avgRating": 885,
+      "accuracies": {
+        "white": 77.63,
+        "black": 74.38
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189092181518",
+      "url": "https://www.chess.com/game/live/189092181518",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796771070,
+      "plies": 50,
+      "white": {
+        "username": "nenoannnnn",
+        "rating": 879,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 877,
+        "result": "win"
+      },
+      "avgRating": 878,
+      "accuracies": {
+        "white": 64.31,
+        "black": 76.32
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189164970498",
+      "url": "https://www.chess.com/game/live/189164970498",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796842186,
+      "plies": 149,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 876,
+        "result": "timevsinsufficient"
+      },
+      "black": {
+        "username": "mostufa24",
+        "rating": 883,
+        "result": "timevsinsufficient"
+      },
+      "avgRating": 880,
+      "accuracies": {
+        "white": 74.94,
+        "black": 76.74
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189258990654",
+      "url": "https://www.chess.com/game/live/189258990654",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1796928340,
+      "plies": 80,
+      "white": {
+        "username": "Leonid669",
+        "rating": 885,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 885,
+        "result": "win"
+      },
+      "avgRating": 885,
+      "accuracies": {
+        "white": 61.8,
+        "black": 72.84
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189339945296",
+      "url": "https://www.chess.com/game/live/189339945296",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1797003881,
+      "plies": 36,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 683,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "landenpt0324",
+        "rating": 718,
+        "result": "win"
+      },
+      "avgRating": 701,
+      "accuracies": {
+        "white": 63.45,
+        "black": 82.37
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189346654502",
+      "url": "https://www.chess.com/game/live/189346654502",
+      "stratum": "low",
+      "time_class": "blitz",
+      "end_time": 1797008325,
+      "plies": 73,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 707,
+        "result": "win"
+      },
+      "black": {
+        "username": "Alaalii",
+        "rating": 678,
+        "result": "checkmated"
+      },
+      "avgRating": 693,
+      "accuracies": {
+        "white": 63.89,
+        "black": 55.91
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189353747642",
+      "url": "https://www.chess.com/game/live/189353747642",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797013326,
+      "plies": 64,
+      "white": {
+        "username": "Scypionides",
+        "rating": 1172,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1197,
+      "accuracies": {
+        "white": 61.33,
+        "black": 64.92
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189357250550",
+      "url": "https://www.chess.com/game/live/189357250550",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797014980,
+      "plies": 57,
+      "white": {
+        "username": "galago96",
+        "rating": 885,
+        "result": "win"
+      },
+      "black": {
+        "username": "Mathys_272",
+        "rating": 889,
+        "result": "checkmated"
+      },
+      "avgRating": 887,
+      "accuracies": {
+        "white": 92.29,
+        "black": 83.9
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189358037226",
+      "url": "https://www.chess.com/game/live/189358037226",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797015877,
+      "plies": 70,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 876,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "galago96",
+        "rating": 893,
+        "result": "win"
+      },
+      "avgRating": 885,
+      "accuracies": {
+        "white": 45.06,
+        "black": 51.39
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189408926754",
+      "url": "https://www.chess.com/game/live/189408926754",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797068914,
+      "plies": 73,
+      "white": {
+        "username": "CorJl1",
+        "rating": 887,
+        "result": "win"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 884,
+        "result": "resigned"
+      },
+      "avgRating": 886,
+      "accuracies": {
+        "white": 77.3,
+        "black": 70.81
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189419256496",
+      "url": "https://www.chess.com/game/live/189419256496",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797078155,
+      "plies": 86,
+      "white": {
+        "username": "Vincenzo24",
+        "rating": 883,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "shaan_rabbani",
+        "rating": 897,
+        "result": "win"
+      },
+      "avgRating": 890,
+      "accuracies": {
+        "white": 55.89,
+        "black": 61.36
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189426267168",
+      "url": "https://www.chess.com/game/live/189426267168",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797083100,
+      "plies": 127,
+      "white": {
+        "username": "Steve_yt",
+        "rating": 910,
+        "result": "win"
+      },
+      "black": {
+        "username": "Vincenzo24",
+        "rating": 883,
+        "result": "checkmated"
+      },
+      "avgRating": 897,
+      "accuracies": {
+        "white": 73.96,
+        "black": 70.46
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189550650950",
+      "url": "https://www.chess.com/game/live/189550650950",
+      "stratum": "low",
+      "time_class": "rapid",
+      "end_time": 1797189441,
+      "plies": 93,
+      "white": {
+        "username": "galago98",
+        "rating": 814,
+        "result": "insufficient"
+      },
+      "black": {
+        "username": "Makk_siu",
+        "rating": 809,
+        "result": "insufficient"
+      },
+      "avgRating": 812,
+      "accuracies": {
+        "white": 78.33,
+        "black": 80.65
+      },
+      "split": "dev"
+    },
+    {
+      "id": "105757247717",
+      "url": "https://www.chess.com/game/live/105757247717",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712019633,
+      "plies": 112,
+      "white": {
+        "username": "bobbybojanglles",
+        "rating": 1254,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Knoel83",
+        "rating": 1353,
+        "result": "win"
+      },
+      "avgRating": 1304,
+      "accuracies": {
+        "white": 79.11,
+        "black": 88.2
+      },
+      "split": "dev"
+    },
+    {
+      "id": "105758430121",
+      "url": "https://www.chess.com/game/live/105758430121",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712020158,
+      "plies": 31,
+      "white": {
+        "username": "chromaticscale",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "bobbybojanglles",
+        "rating": 1236,
+        "result": "resigned"
+      },
+      "avgRating": 1229,
+      "accuracies": {
+        "white": 71.27,
+        "black": 53.29
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "105759016291",
+      "url": "https://www.chess.com/game/live/105759016291",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712020819,
+      "plies": 49,
+      "white": {
+        "username": "Argie2854",
+        "rating": 1254,
+        "result": "win"
+      },
+      "black": {
+        "username": "bobbybojanglles",
+        "rating": 1221,
+        "result": "checkmated"
+      },
+      "avgRating": 1238,
+      "accuracies": {
+        "white": 82.8,
+        "black": 81.05
+      },
+      "split": "dev"
+    },
+    {
+      "id": "106076979937",
+      "url": "https://www.chess.com/game/live/106076979937",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712338257,
+      "plies": 51,
+      "white": {
+        "username": "DvaEnota",
+        "rating": 1338,
+        "result": "win"
+      },
+      "black": {
+        "username": "bobbybojanglles",
+        "rating": 1220,
+        "result": "resigned"
+      },
+      "avgRating": 1279,
+      "accuracies": {
+        "white": 99.75,
+        "black": 90.5
+      },
+      "split": "dev"
+    },
+    {
+      "id": "106077721845",
+      "url": "https://www.chess.com/game/live/106077721845",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712339376,
+      "plies": 40,
+      "white": {
+        "username": "Sawomies",
+        "rating": 1186,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "bobbybojanglles",
+        "rating": 1215,
+        "result": "win"
+      },
+      "avgRating": 1201,
+      "accuracies": {
+        "white": 69.33,
+        "black": 81.41
+      },
+      "split": "dev"
+    },
+    {
+      "id": "106078309681",
+      "url": "https://www.chess.com/game/live/106078309681",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1712340327,
+      "plies": 78,
+      "white": {
+        "username": "bobbybojanglles",
+        "rating": 1202,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "65454gggg",
+        "rating": 1235,
+        "result": "win"
+      },
+      "avgRating": 1219,
+      "accuracies": {
+        "white": 67.73,
+        "black": 71
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "172290039140",
+      "url": "https://www.chess.com/game/live/172290039140",
+      "stratum": "mid",
+      "time_class": "bullet",
+      "end_time": 1785418915,
+      "plies": 55,
+      "white": {
+        "username": "lapapaverde",
+        "rating": 2005,
+        "result": "win"
+      },
+      "black": {
+        "username": "AGADMATOR",
+        "rating": 1953,
+        "result": "resigned"
+      },
+      "avgRating": 1979,
+      "accuracies": {
+        "white": 73.39,
+        "black": 63.62
+      },
+      "split": "dev"
+    },
+    {
+      "id": "173967145356",
+      "url": "https://www.chess.com/game/live/173967145356",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1788494777,
+      "plies": 73,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3094,
+        "result": "win"
+      },
+      "black": {
+        "username": "kinglybingly",
+        "rating": 893,
+        "result": "checkmated"
+      },
+      "avgRating": 1994,
+      "accuracies": {
+        "white": 92.16,
+        "black": 80.63
+      },
+      "split": "dev"
+    },
+    {
+      "id": "174015959928",
+      "url": "https://www.chess.com/game/live/174015959928",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1788581485,
+      "plies": 35,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3094,
+        "result": "win"
+      },
+      "black": {
+        "username": "KoolCidFPS",
+        "rating": 585,
+        "result": "checkmated"
+      },
+      "avgRating": 1840,
+      "accuracies": {
+        "white": 96.64,
+        "black": 70.1
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "184076006126",
+      "url": "https://www.chess.com/game/live/184076006126",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1789846255,
+      "plies": 42,
+      "white": {
+        "username": "Sultan7315",
+        "rating": 111,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 1308,
+      "accuracies": {
+        "white": 38.56,
+        "black": 61.71
+      },
+      "split": "dev"
+    },
+    {
+      "id": "184076342664",
+      "url": "https://www.chess.com/game/live/184076342664",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1789847015,
+      "plies": 51,
+      "white": {
+        "username": "neeleshnagle",
+        "rating": 279,
+        "result": "win"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "checkmated"
+      },
+      "avgRating": 1392,
+      "accuracies": {
+        "white": 84.37,
+        "black": 74.47
+      },
+      "split": "dev"
+    },
+    {
+      "id": "184076817636",
+      "url": "https://www.chess.com/game/live/184076817636",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1789847723,
+      "plies": 121,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "Nickcoolorange",
+        "rating": 405,
+        "result": "checkmated"
+      },
+      "avgRating": 1455,
+      "accuracies": {
+        "white": 65.61,
+        "black": 59.65
+      },
+      "split": "dev"
+    },
+    {
+      "id": "184077503360",
+      "url": "https://www.chess.com/game/live/184077503360",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1789848866,
+      "plies": 55,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "Yo_iTz_Warr1or",
+        "rating": 100,
+        "result": "checkmated"
+      },
+      "avgRating": 1302,
+      "accuracies": {
+        "white": 60.01,
+        "black": 44.21
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "184078155110",
+      "url": "https://www.chess.com/game/live/184078155110",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1789849902,
+      "plies": 82,
+      "white": {
+        "username": "Thund3rstorm_07",
+        "rating": 171,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 1338,
+      "accuracies": {
+        "white": 73.32,
+        "black": 79.64
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185508527618",
+      "url": "https://www.chess.com/game/live/185508527618",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1792297455,
+      "plies": 54,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2320,
+        "result": "win"
+      },
+      "black": {
+        "username": "monstrousity123",
+        "rating": 1584,
+        "result": "resigned"
+      },
+      "avgRating": 1952,
+      "accuracies": {
+        "white": 94.62,
+        "black": 79.19
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185612317414",
+      "url": "https://www.chess.com/game/live/185612317414",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1792458537,
+      "plies": 44,
+      "white": {
+        "username": "PsychoBen",
+        "rating": 817,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3110,
+        "result": "win"
+      },
+      "avgRating": 1964,
+      "accuracies": {
+        "white": 71.41,
+        "black": 92.78
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "185843310512",
+      "url": "https://www.chess.com/game/live/185843310512",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1792812249,
+      "plies": 82,
+      "white": {
+        "username": "sarv",
+        "rating": 783,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3103,
+        "result": "win"
+      },
+      "avgRating": 1943,
+      "accuracies": {
+        "white": 86.54,
+        "black": 97.6
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185844354372",
+      "url": "https://www.chess.com/game/live/185844354372",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1792814515,
+      "plies": 58,
+      "white": {
+        "username": "ZHBOY67",
+        "rating": 576,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3103,
+        "result": "win"
+      },
+      "avgRating": 1840,
+      "accuracies": {
+        "white": 64.54,
+        "black": 78.98
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185845473780",
+      "url": "https://www.chess.com/game/live/185845473780",
+      "stratum": "mid",
+      "time_class": "bullet",
+      "end_time": 1792816909,
+      "plies": 58,
+      "white": {
+        "username": "Atharvamate09",
+        "rating": 183,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3150,
+        "result": "win"
+      },
+      "avgRating": 1667,
+      "accuracies": {
+        "white": 85.12,
+        "black": 90.13
+      },
+      "split": "dev"
+    },
+    {
+      "id": "185847627626",
+      "url": "https://www.chess.com/game/live/185847627626",
+      "stratum": "mid",
+      "time_class": "bullet",
+      "end_time": 1792821400,
+      "plies": 68,
+      "white": {
+        "username": "Ayr_0706",
+        "rating": 164,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3150,
+        "result": "win"
+      },
+      "avgRating": 1657,
+      "accuracies": {
+        "white": 65.28,
+        "black": 65.78
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186221244326",
+      "url": "https://www.chess.com/game/live/186221244326",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1793370300,
+      "plies": 115,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1212,
+        "result": "win"
+      },
+      "black": {
+        "username": "Xidaki",
+        "rating": 1441,
+        "result": "checkmated"
+      },
+      "avgRating": 1327,
+      "accuracies": {
+        "white": 85.06,
+        "black": 81.23
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186416816250",
+      "url": "https://www.chess.com/game/live/186416816250",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1793646067,
+      "plies": 74,
+      "white": {
+        "username": "Dj_0067",
+        "rating": 1397,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1212,
+        "result": "win"
+      },
+      "avgRating": 1305,
+      "accuracies": {
+        "white": 87.41,
+        "black": 91.34
+      },
+      "split": "dev"
+    },
+    {
+      "id": "186601660386",
+      "url": "https://www.chess.com/game/live/186601660386",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1793900559,
+      "plies": 154,
+      "white": {
+        "username": "Konig039",
+        "rating": 1228,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1225,
+      "accuracies": {
+        "white": 73.94,
+        "black": 75.26
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "186924077884",
+      "url": "https://www.chess.com/game/live/186924077884",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1794327518,
+      "plies": 62,
+      "white": {
+        "username": "jamil12231",
+        "rating": 1259,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1240,
+      "accuracies": {
+        "white": 81.92,
+        "black": 90.9
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187010637930",
+      "url": "https://www.chess.com/game/live/187010637930",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1794430579,
+      "plies": 80,
+      "white": {
+        "username": "MOUBARAKs",
+        "rating": 1198,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1210,
+      "accuracies": {
+        "white": 70.85,
+        "black": 80.73
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187068496690",
+      "url": "https://www.chess.com/game/live/187068496690",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1794505087,
+      "plies": 51,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "pepesilvia1475",
+        "rating": 1417,
+        "result": "checkmated"
+      },
+      "avgRating": 1319,
+      "accuracies": {
+        "white": 83.81,
+        "black": 72.79
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187071754568",
+      "url": "https://www.chess.com/game/live/187071754568",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1794508067,
+      "plies": 60,
+      "white": {
+        "username": "MojoWasTaken",
+        "rating": 620,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 1562,
+      "accuracies": {
+        "white": 62.09,
+        "black": 65.14
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187072193974",
+      "url": "https://www.chess.com/game/live/187072193974",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1794508490,
+      "plies": 81,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "itzzkishor10",
+        "rating": 293,
+        "result": "checkmated"
+      },
+      "avgRating": 1399,
+      "accuracies": {
+        "white": 79.44,
+        "black": 67.87
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187076612650",
+      "url": "https://www.chess.com/game/live/187076612650",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1794513009,
+      "plies": 81,
+      "white": {
+        "username": "aliarif87",
+        "rating": 1302,
+        "result": "win"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "resigned"
+      },
+      "avgRating": 1262,
+      "accuracies": {
+        "white": 50.15,
+        "black": 53.17
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187365654618",
+      "url": "https://www.chess.com/game/live/187365654618",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1794868381,
+      "plies": 97,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "Danchess123123123",
+        "rating": 1157,
+        "result": "resigned"
+      },
+      "avgRating": 1831,
+      "accuracies": {
+        "white": 74.11,
+        "black": 62.1
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187368488872",
+      "url": "https://www.chess.com/game/live/187368488872",
+      "stratum": "mid",
+      "time_class": "bullet",
+      "end_time": 1794871950,
+      "plies": 78,
+      "white": {
+        "username": "Laxcrosse",
+        "rating": 1053,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2493,
+        "result": "win"
+      },
+      "avgRating": 1773,
+      "accuracies": {
+        "white": 77.54,
+        "black": 84.77
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187497167784",
+      "url": "https://www.chess.com/game/live/187497167784",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795027127,
+      "plies": 37,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "Gamer3941",
+        "rating": 1180,
+        "result": "checkmated"
+      },
+      "avgRating": 1201,
+      "accuracies": {
+        "white": 81.06,
+        "black": 56.36
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187503110388",
+      "url": "https://www.chess.com/game/live/187503110388",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795032941,
+      "plies": 114,
+      "white": {
+        "username": "Mustafa_al_ta3ban",
+        "rating": 1180,
+        "result": "abandoned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1201,
+      "accuracies": {
+        "white": 78.59,
+        "black": 83.33
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187656066124",
+      "url": "https://www.chess.com/game/live/187656066124",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1795213545,
+      "plies": 59,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "Zeezerus",
+        "rating": 1133,
+        "result": "resigned"
+      },
+      "avgRating": 1819,
+      "accuracies": {
+        "white": 81.27,
+        "black": 67.67
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187658927896",
+      "url": "https://www.chess.com/game/live/187658927896",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1795217319,
+      "plies": 58,
+      "white": {
+        "username": "TheGreg9000",
+        "rating": 636,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 1570,
+      "accuracies": {
+        "white": 68.83,
+        "black": 82.84
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187816996638",
+      "url": "https://www.chess.com/game/live/187816996638",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795418061,
+      "plies": 87,
+      "white": {
+        "username": "Sardoche",
+        "rating": 1983,
+        "result": "win"
+      },
+      "black": {
+        "username": "Kwekubee",
+        "rating": 1952,
+        "result": "resigned"
+      },
+      "avgRating": 1968,
+      "accuracies": {
+        "white": 88.75,
+        "black": 85.12
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187883917984",
+      "url": "https://www.chess.com/game/live/187883917984",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795492734,
+      "plies": 32,
+      "white": {
+        "username": "Samm_Schmitz",
+        "rating": 2003,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1992,
+        "result": "win"
+      },
+      "avgRating": 1998,
+      "accuracies": {
+        "white": 80.93,
+        "black": 79.6
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187884087396",
+      "url": "https://www.chess.com/game/live/187884087396",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795493224,
+      "plies": 70,
+      "white": {
+        "username": "Twilight_Knight777",
+        "rating": 1982,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2011,
+        "result": "win"
+      },
+      "avgRating": 1997,
+      "accuracies": {
+        "white": 73.87,
+        "black": 85.56
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187945502520",
+      "url": "https://www.chess.com/game/live/187945502520",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795557416,
+      "plies": 41,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "worseisfine",
+        "rating": 1214,
+        "result": "abandoned"
+      },
+      "avgRating": 1218,
+      "accuracies": {
+        "white": 74.29,
+        "black": 87.62
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187945995212",
+      "url": "https://www.chess.com/game/live/187945995212",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1795558031,
+      "plies": 64,
+      "white": {
+        "username": "toiletphlash",
+        "rating": 1440,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1331,
+      "accuracies": {
+        "white": 78.43,
+        "black": 84.2
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188378811236",
+      "url": "https://www.chess.com/game/live/188378811236",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1796051958,
+      "plies": 90,
+      "white": {
+        "username": "003-MALEK",
+        "rating": 1284,
+        "result": "abandoned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1253,
+      "accuracies": {
+        "white": 79.44,
+        "black": 84.44
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188395103336",
+      "url": "https://www.chess.com/game/live/188395103336",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1796064714,
+      "plies": 59,
+      "white": {
+        "username": "Zatenaha",
+        "rating": 1245,
+        "result": "win"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "resigned"
+      },
+      "avgRating": 1233,
+      "accuracies": {
+        "white": 88.16,
+        "black": 77.06
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188395923304",
+      "url": "https://www.chess.com/game/live/188395923304",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1796065085,
+      "plies": 47,
+      "white": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "black": {
+        "username": "Martinhooo0",
+        "rating": 1306,
+        "result": "resigned"
+      },
+      "avgRating": 1264,
+      "accuracies": {
+        "white": 92.31,
+        "black": 79.84
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188460234604",
+      "url": "https://www.chess.com/game/live/188460234604",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1796139093,
+      "plies": 114,
+      "white": {
+        "username": "GMmohamedislam",
+        "rating": 1261,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1qschool1",
+        "rating": 1221,
+        "result": "win"
+      },
+      "avgRating": 1241,
+      "accuracies": {
+        "white": 72.84,
+        "black": 78.87
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188507116620",
+      "url": "https://www.chess.com/game/live/188507116620",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796187440,
+      "plies": 61,
+      "white": {
+        "username": "IsmaelKhan2027",
+        "rating": 1785,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1783,
+        "result": "timeout"
+      },
+      "avgRating": 1784,
+      "accuracies": {
+        "white": 72.47,
+        "black": 63.76
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188508534474",
+      "url": "https://www.chess.com/game/live/188508534474",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796189498,
+      "plies": 64,
+      "white": {
+        "username": "Cloudbread01",
+        "rating": 1770,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1790,
+        "result": "win"
+      },
+      "avgRating": 1780,
+      "accuracies": {
+        "white": 82.33,
+        "black": 94.68
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188509217880",
+      "url": "https://www.chess.com/game/live/188509217880",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796190426,
+      "plies": 48,
+      "white": {
+        "username": "Tsomoh11",
+        "rating": 1763,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1791,
+        "result": "win"
+      },
+      "avgRating": 1777,
+      "accuracies": {
+        "white": 80.07,
+        "black": 94.6
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188509820522",
+      "url": "https://www.chess.com/game/live/188509820522",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796191439,
+      "plies": 55,
+      "white": {
+        "username": "piesquared91",
+        "rating": 1808,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1783,
+        "result": "timeout"
+      },
+      "avgRating": 1796,
+      "accuracies": {
+        "white": 57.59,
+        "black": 51.91
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188673827208",
+      "url": "https://www.chess.com/game/live/188673827208",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796358787,
+      "plies": 84,
+      "white": {
+        "username": "OWENMAWEP",
+        "rating": 1720,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1758,
+        "result": "win"
+      },
+      "avgRating": 1739,
+      "accuracies": {
+        "white": 79.16,
+        "black": 83.51
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189204756262",
+      "url": "https://www.chess.com/game/live/189204756262",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796884144,
+      "plies": 42,
+      "white": {
+        "username": "aarnie_waarnie",
+        "rating": 1829,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1856,
+        "result": "win"
+      },
+      "avgRating": 1843,
+      "accuracies": {
+        "white": 48.72,
+        "black": 58.18
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189204912528",
+      "url": "https://www.chess.com/game/live/189204912528",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796884374,
+      "plies": 26,
+      "white": {
+        "username": "Sardoche",
+        "rating": 1848,
+        "result": "abandoned"
+      },
+      "black": {
+        "username": "IDontHateYou",
+        "rating": 1879,
+        "result": "win"
+      },
+      "avgRating": 1864,
+      "accuracies": {
+        "white": 90.63,
+        "black": 93.04
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189206212256",
+      "url": "https://www.chess.com/game/live/189206212256",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796886112,
+      "plies": 101,
+      "white": {
+        "username": "furkan2193",
+        "rating": 1837,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1811,
+        "result": "checkmated"
+      },
+      "avgRating": 1824,
+      "accuracies": {
+        "white": 61.37,
+        "black": 57.49
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189276925260",
+      "url": "https://www.chess.com/game/live/189276925260",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1796942127,
+      "plies": 37,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2008,
+        "result": "win"
+      },
+      "black": {
+        "username": "fawad7860",
+        "rating": 1971,
+        "result": "abandoned"
+      },
+      "avgRating": 1990,
+      "accuracies": {
+        "white": 94.95,
+        "black": 75.25
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189296899504",
+      "url": "https://www.chess.com/game/live/189296899504",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1796967305,
+      "plies": 74,
+      "white": {
+        "username": "Sardoche",
+        "rating": 1803,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Tr3b4",
+        "rating": 1806,
+        "result": "win"
+      },
+      "avgRating": 1805,
+      "accuracies": {
+        "white": 72.04,
+        "black": 75.1
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189389702846",
+      "url": "https://www.chess.com/game/live/189389702846",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1797046893,
+      "plies": 84,
+      "white": {
+        "username": "carloslmendez",
+        "rating": 1945,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 1977,
+        "result": "win"
+      },
+      "avgRating": 1961,
+      "accuracies": {
+        "white": 76.77,
+        "black": 79.87
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189390229880",
+      "url": "https://www.chess.com/game/live/189390229880",
+      "stratum": "mid",
+      "time_class": "rapid",
+      "end_time": 1797047976,
+      "plies": 110,
+      "white": {
+        "username": "Sardoche",
+        "rating": 1968,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "carloslmendez",
+        "rating": 1954,
+        "result": "win"
+      },
+      "avgRating": 1961,
+      "accuracies": {
+        "white": 84.06,
+        "black": 77.77
+      },
+      "split": "dev"
+    },
+    {
+      "id": "4865794102",
+      "url": "https://www.chess.com/game/live/4865794102",
+      "stratum": "mid",
+      "time_class": "blitz",
+      "end_time": 1589662839,
+      "plies": 82,
+      "white": {
+        "username": "dragica54",
+        "rating": 1288,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "xQcOW",
+        "rating": 1276,
+        "result": "win"
+      },
+      "avgRating": 1282,
+      "accuracies": {
+        "white": 74.51,
+        "black": 80.09
+      },
+      "split": "dev"
+    },
+    {
+      "id": "955843635",
+      "url": "https://www.chess.com/game/daily/955843635",
+      "stratum": "mid",
+      "time_class": "daily",
+      "end_time": 1776084139,
+      "plies": 56,
+      "white": {
+        "username": "polpol1219",
+        "rating": 1236,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Anna_Chess",
+        "rating": 1631,
+        "result": "win"
+      },
+      "avgRating": 1434,
+      "accuracies": {
+        "white": 88.07,
+        "black": 98.87
+      },
+      "split": "dev"
+    },
+    {
+      "id": "988650026",
+      "url": "https://www.chess.com/game/daily/988650026",
+      "stratum": "mid",
+      "time_class": "daily",
+      "end_time": 1782641481,
+      "plies": 27,
+      "white": {
+        "username": "MinisterDaniel",
+        "rating": 1072,
+        "result": "agreed"
+      },
+      "black": {
+        "username": "Anna_Chess",
+        "rating": 1395,
+        "result": "agreed"
+      },
+      "avgRating": 1234,
+      "accuracies": {
+        "white": 96.16,
+        "black": 98.98
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "994194284",
+      "url": "https://www.chess.com/game/daily/994194284",
+      "stratum": "mid",
+      "time_class": "daily",
+      "end_time": 1787470409,
+      "plies": 75,
+      "white": {
+        "username": "Anna_Chess",
+        "rating": 1466,
+        "result": "win"
+      },
+      "black": {
+        "username": "MinisterDaniel",
+        "rating": 1130,
+        "result": "resigned"
+      },
+      "avgRating": 1298,
+      "accuracies": {
+        "white": 96.47,
+        "black": 82.54
+      },
+      "split": "dev"
+    },
+    {
+      "id": "143457691070",
+      "url": "https://www.chess.com/game/live/143457691070",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1758621001,
+      "plies": 58,
+      "white": {
+        "username": "itsjustastupidgamebro",
+        "rating": 2012,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "AGADMATOR",
+        "rating": 2105,
+        "result": "win"
+      },
+      "avgRating": 2059,
+      "accuracies": {
+        "white": 69.23,
+        "black": 65.04
+      },
+      "split": "dev"
+    },
+    {
+      "id": "143457726520",
+      "url": "https://www.chess.com/game/live/143457726520",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1758621104,
+      "plies": 61,
+      "white": {
+        "username": "11_9944Utb",
+        "rating": 2231,
+        "result": "win"
+      },
+      "black": {
+        "username": "AGADMATOR",
+        "rating": 2080,
+        "result": "resigned"
+      },
+      "avgRating": 2156,
+      "accuracies": {
+        "white": 76.28,
+        "black": 65.03
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "143620914874",
+      "url": "https://www.chess.com/game/live/143620914874",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1758976905,
+      "plies": 52,
+      "white": {
+        "username": "AGADMATOR",
+        "rating": 2045,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Acious10",
+        "rating": 2082,
+        "result": "win"
+      },
+      "avgRating": 2064,
+      "accuracies": {
+        "white": 69.9,
+        "black": 87.36
+      },
+      "split": "dev"
+    },
+    {
+      "id": "145661472578",
+      "url": "https://www.chess.com/game/live/145661472578",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1763473976,
+      "plies": 52,
+      "white": {
+        "username": "AGADMATOR",
+        "rating": 2065,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Lupartition",
+        "rating": 2221,
+        "result": "win"
+      },
+      "avgRating": 2143,
+      "accuracies": {
+        "white": 68.27,
+        "black": 83.52
+      },
+      "split": "dev"
+    },
+    {
+      "id": "169942412734",
+      "url": "https://www.chess.com/game/live/169942412734",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1781012629,
+      "plies": 74,
+      "white": {
+        "username": "AGADMATOR",
+        "rating": 2017,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "trader-tiors",
+        "rating": 2056,
+        "result": "win"
+      },
+      "avgRating": 2037,
+      "accuracies": {
+        "white": 65.71,
+        "black": 73.35
+      },
+      "split": "dev"
+    },
+    {
+      "id": "172289384404",
+      "url": "https://www.chess.com/game/live/172289384404",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1785418001,
+      "plies": 72,
+      "white": {
+        "username": "Sulle2017",
+        "rating": 1998,
+        "result": "abandoned"
+      },
+      "black": {
+        "username": "AGADMATOR",
+        "rating": 2060,
+        "result": "win"
+      },
+      "avgRating": 2029,
+      "accuracies": {
+        "white": 79.47,
+        "black": 86.32
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "172289548956",
+      "url": "https://www.chess.com/game/live/172289548956",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1785418221,
+      "plies": 75,
+      "white": {
+        "username": "Farto-Bell",
+        "rating": 2054,
+        "result": "win"
+      },
+      "black": {
+        "username": "AGADMATOR",
+        "rating": 2019,
+        "result": "resigned"
+      },
+      "avgRating": 2037,
+      "accuracies": {
+        "white": 83.27,
+        "black": 77.33
+      },
+      "split": "dev"
+    },
+    {
+      "id": "172289640194",
+      "url": "https://www.chess.com/game/live/172289640194",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1785418394,
+      "plies": 136,
+      "white": {
+        "username": "AGADMATOR",
+        "rating": 1984,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "den0kral",
+        "rating": 2034,
+        "result": "win"
+      },
+      "avgRating": 2009,
+      "accuracies": {
+        "white": 70.64,
+        "black": 72.61
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187659597264",
+      "url": "https://www.chess.com/game/live/187659597264",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218150,
+      "plies": 139,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2506,
+        "result": "win"
+      },
+      "black": {
+        "username": "gamarix",
+        "rating": 2510,
+        "result": "timeout"
+      },
+      "avgRating": 2508,
+      "accuracies": {
+        "white": 66.69,
+        "black": 66.71
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187659695200",
+      "url": "https://www.chess.com/game/live/187659695200",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218237,
+      "plies": 59,
+      "white": {
+        "username": "stonebrae",
+        "rating": 2507,
+        "result": "win"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2498,
+        "result": "checkmated"
+      },
+      "avgRating": 2503,
+      "accuracies": {
+        "white": 83.22,
+        "black": 71.07
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187659750980",
+      "url": "https://www.chess.com/game/live/187659750980",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218353,
+      "plies": 85,
+      "white": {
+        "username": "Chess_Mathics",
+        "rating": 2601,
+        "result": "win"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2492,
+        "result": "timeout"
+      },
+      "avgRating": 2547,
+      "accuracies": {
+        "white": 84.6,
+        "black": 80.27
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187659824738",
+      "url": "https://www.chess.com/game/live/187659824738",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218462,
+      "plies": 100,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2486,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Chess_Mathics",
+        "rating": 2607,
+        "result": "win"
+      },
+      "avgRating": 2547,
+      "accuracies": {
+        "white": 66.97,
+        "black": 74.47
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187659904356",
+      "url": "https://www.chess.com/game/live/187659904356",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218594,
+      "plies": 121,
+      "white": {
+        "username": "gurjotkainth",
+        "rating": 2519,
+        "result": "win"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2479,
+        "result": "timeout"
+      },
+      "avgRating": 2499,
+      "accuracies": {
+        "white": 55.72,
+        "black": 59.5
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187660003780",
+      "url": "https://www.chess.com/game/live/187660003780",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218690,
+      "plies": 44,
+      "white": {
+        "username": "Brosef-Josef",
+        "rating": 2450,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2486,
+        "result": "win"
+      },
+      "avgRating": 2468,
+      "accuracies": {
+        "white": 62.26,
+        "black": 67.48
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187660054354",
+      "url": "https://www.chess.com/game/live/187660054354",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218848,
+      "plies": 136,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2486,
+        "result": "timevsinsufficient"
+      },
+      "black": {
+        "username": "KobeMentality",
+        "rating": 2507,
+        "result": "timevsinsufficient"
+      },
+      "avgRating": 2497,
+      "accuracies": {
+        "white": 66.96,
+        "black": 68.35
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187660163814",
+      "url": "https://www.chess.com/game/live/187660163814",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795218984,
+      "plies": 79,
+      "white": {
+        "username": "00000level00000000000",
+        "rating": 2469,
+        "result": "repetition"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2486,
+        "result": "repetition"
+      },
+      "avgRating": 2478,
+      "accuracies": {
+        "white": 82.71,
+        "black": 75.35
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187732169712",
+      "url": "https://www.chess.com/game/live/187732169712",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795307554,
+      "plies": 95,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "tekman0",
+        "rating": 1606,
+        "result": "resigned"
+      },
+      "avgRating": 2206,
+      "accuracies": {
+        "white": 94.95,
+        "black": 84.56
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187732542006",
+      "url": "https://www.chess.com/game/live/187732542006",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795308039,
+      "plies": 35,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "sassygirltebritish",
+        "rating": 1738,
+        "result": "resigned"
+      },
+      "avgRating": 2272,
+      "accuracies": {
+        "white": 92.09,
+        "black": 70.29
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187732804960",
+      "url": "https://www.chess.com/game/live/187732804960",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795308523,
+      "plies": 45,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "bonerici",
+        "rating": 2118,
+        "result": "checkmated"
+      },
+      "avgRating": 2462,
+      "accuracies": {
+        "white": 88.57,
+        "black": 69.96
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187733060188",
+      "url": "https://www.chess.com/game/live/187733060188",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795309019,
+      "plies": 105,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "Serious_SL",
+        "rating": 1901,
+        "result": "timeout"
+      },
+      "avgRating": 2353,
+      "accuracies": {
+        "white": 90.11,
+        "black": 81.88
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187733375782",
+      "url": "https://www.chess.com/game/live/187733375782",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795309297,
+      "plies": 39,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "Daniel_3513",
+        "rating": 1337,
+        "result": "checkmated"
+      },
+      "avgRating": 2071,
+      "accuracies": {
+        "white": 89.31,
+        "black": 66.38
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187733910456",
+      "url": "https://www.chess.com/game/live/187733910456",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795310410,
+      "plies": 95,
+      "white": {
+        "username": "sassygirltebritish",
+        "rating": 1738,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "avgRating": 2272,
+      "accuracies": {
+        "white": 79.81,
+        "black": 87.5
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187734625782",
+      "url": "https://www.chess.com/game/live/187734625782",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795311644,
+      "plies": 137,
+      "white": {
+        "username": "GMBenjaminFinegold",
+        "rating": 2805,
+        "result": "win"
+      },
+      "black": {
+        "username": "Piankhe",
+        "rating": 1633,
+        "result": "checkmated"
+      },
+      "avgRating": 2219,
+      "accuracies": {
+        "white": 79.07,
+        "black": 73.71
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187856989026",
+      "url": "https://www.chess.com/game/live/187856989026",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795458958,
+      "plies": 76,
+      "white": {
+        "username": "Hanzo2k",
+        "rating": 1524,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 2014,
+      "accuracies": {
+        "white": 67.02,
+        "black": 79.28
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187857572504",
+      "url": "https://www.chess.com/game/live/187857572504",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1795459087,
+      "plies": 52,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2480,
+        "result": "timeout"
+      },
+      "black": {
+        "username": "Alik",
+        "rating": 2567,
+        "result": "win"
+      },
+      "avgRating": 2524,
+      "accuracies": {
+        "white": 80.3,
+        "black": 90.96
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187857730620",
+      "url": "https://www.chess.com/game/live/187857730620",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795459409,
+      "plies": 71,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "agreed"
+      },
+      "black": {
+        "username": "TheCrazyChessPlayer2",
+        "rating": 2155,
+        "result": "agreed"
+      },
+      "avgRating": 2330,
+      "accuracies": {
+        "white": 76.39,
+        "black": 75.67
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187858065724",
+      "url": "https://www.chess.com/game/live/187858065724",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795459918,
+      "plies": 82,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "TheUpcomingWCC",
+        "rating": 1622,
+        "result": "resigned"
+      },
+      "avgRating": 2063,
+      "accuracies": {
+        "white": 70.87,
+        "black": 61.51
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187858636998",
+      "url": "https://www.chess.com/game/live/187858636998",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795460477,
+      "plies": 121,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "black": {
+        "username": "GTGHS",
+        "rating": 2412,
+        "result": "resigned"
+      },
+      "avgRating": 2458,
+      "accuracies": {
+        "white": 85.37,
+        "black": 79.39
+      },
+      "split": "dev"
+    },
+    {
+      "id": "187859281804",
+      "url": "https://www.chess.com/game/live/187859281804",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795461120,
+      "plies": 128,
+      "white": {
+        "username": "Marchew0s",
+        "rating": 1531,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "win"
+      },
+      "avgRating": 2018,
+      "accuracies": {
+        "white": 71.74,
+        "black": 77
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "187860020162",
+      "url": "https://www.chess.com/game/live/187860020162",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1795461600,
+      "plies": 61,
+      "white": {
+        "username": "AlexandraBotez",
+        "rating": 2504,
+        "result": "aborted"
+      },
+      "black": {
+        "username": "TheCrazyChessPlayer2",
+        "rating": 2155,
+        "result": "aborted"
+      },
+      "avgRating": 2330,
+      "accuracies": {
+        "white": 79.06,
+        "black": 74.97
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188663682134",
+      "url": "https://www.chess.com/game/live/188663682134",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796344496,
+      "plies": 93,
+      "white": {
+        "username": "ONLY1kenobi",
+        "rating": 2126,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2110,
+        "result": "checkmated"
+      },
+      "avgRating": 2118,
+      "accuracies": {
+        "white": 80.71,
+        "black": 71.46
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188664912226",
+      "url": "https://www.chess.com/game/live/188664912226",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796346344,
+      "plies": 75,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2110,
+        "result": "win"
+      },
+      "black": {
+        "username": "nimrod61",
+        "rating": 2080,
+        "result": "resigned"
+      },
+      "avgRating": 2095,
+      "accuracies": {
+        "white": 79.72,
+        "black": 70.86
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188665600320",
+      "url": "https://www.chess.com/game/live/188665600320",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796346725,
+      "plies": 60,
+      "white": {
+        "username": "sorryimautist",
+        "rating": 2110,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2118,
+        "result": "win"
+      },
+      "avgRating": 2114,
+      "accuracies": {
+        "white": 63.66,
+        "black": 77.13
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188666774928",
+      "url": "https://www.chess.com/game/live/188666774928",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796348624,
+      "plies": 79,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2114,
+        "result": "win"
+      },
+      "black": {
+        "username": "rf0904",
+        "rating": 2108,
+        "result": "checkmated"
+      },
+      "avgRating": 2111,
+      "accuracies": {
+        "white": 89.41,
+        "black": 78.78
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188667942618",
+      "url": "https://www.chess.com/game/live/188667942618",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796350478,
+      "plies": 56,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2098,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Gerstley",
+        "rating": 2108,
+        "result": "win"
+      },
+      "avgRating": 2103,
+      "accuracies": {
+        "white": 69.24,
+        "black": 78.15
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188760237092",
+      "url": "https://www.chess.com/game/live/188760237092",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796444947,
+      "plies": 43,
+      "white": {
+        "username": "NUNCAFICOBOM",
+        "rating": 2125,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2086,
+        "result": "abandoned"
+      },
+      "avgRating": 2106,
+      "accuracies": {
+        "white": 93.29,
+        "black": 81.9
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "188852802336",
+      "url": "https://www.chess.com/game/live/188852802336",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796543629,
+      "plies": 114,
+      "white": {
+        "username": "Umar_tahir",
+        "rating": 2063,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2094,
+        "result": "win"
+      },
+      "avgRating": 2079,
+      "accuracies": {
+        "white": 81.49,
+        "black": 88.46
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188909976244",
+      "url": "https://www.chess.com/game/live/188909976244",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796594168,
+      "plies": 87,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2102,
+        "result": "win"
+      },
+      "black": {
+        "username": "COACH_A111",
+        "rating": 2088,
+        "result": "abandoned"
+      },
+      "avgRating": 2095,
+      "accuracies": {
+        "white": 81.28,
+        "black": 80.47
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188911130664",
+      "url": "https://www.chess.com/game/live/188911130664",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796594752,
+      "plies": 52,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2098,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "Bubblstar",
+        "rating": 2293,
+        "result": "win"
+      },
+      "avgRating": 2196,
+      "accuracies": {
+        "white": 81.1,
+        "black": 92.06
+      },
+      "split": "dev"
+    },
+    {
+      "id": "188953111572",
+      "url": "https://www.chess.com/game/live/188953111572",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796647069,
+      "plies": 83,
+      "white": {
+        "username": "Bruce2120Wayne",
+        "rating": 2121,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2091,
+        "result": "resigned"
+      },
+      "avgRating": 2106,
+      "accuracies": {
+        "white": 64.72,
+        "black": 52
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189009977020",
+      "url": "https://www.chess.com/game/live/189009977020",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796695146,
+      "plies": 33,
+      "white": {
+        "username": "HdanR",
+        "rating": 2121,
+        "result": "win"
+      },
+      "black": {
+        "username": "Sardoche",
+        "rating": 2084,
+        "result": "abandoned"
+      },
+      "avgRating": 2103,
+      "accuracies": {
+        "white": 93.82,
+        "black": 85.26
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189011671738",
+      "url": "https://www.chess.com/game/live/189011671738",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796698451,
+      "plies": 126,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2076,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "tsamba2",
+        "rating": 2107,
+        "result": "win"
+      },
+      "avgRating": 2092,
+      "accuracies": {
+        "white": 75.02,
+        "black": 77.16
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189017281002",
+      "url": "https://www.chess.com/game/live/189017281002",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796705696,
+      "plies": 70,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2068,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "dipolarrrrrrr",
+        "rating": 2092,
+        "result": "win"
+      },
+      "avgRating": 2080,
+      "accuracies": {
+        "white": 78.16,
+        "black": 88.02
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189204126534",
+      "url": "https://www.chess.com/game/live/189204126534",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796883757,
+      "plies": 68,
+      "white": {
+        "username": "Sardoche",
+        "rating": 2001,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "PINONG66",
+        "rating": 2023,
+        "result": "win"
+      },
+      "avgRating": 2012,
+      "accuracies": {
+        "white": 87.25,
+        "black": 90.86
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189277637110",
+      "url": "https://www.chess.com/game/live/189277637110",
+      "stratum": "high",
+      "time_class": "rapid",
+      "end_time": 1796943870,
+      "plies": 94,
+      "white": {
+        "username": "Sardoche",
+        "rating": 1985,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "1968jr",
+        "rating": 2022,
+        "result": "win"
+      },
+      "avgRating": 2004,
+      "accuracies": {
+        "white": 72.71,
+        "black": 77.13
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189361080250",
+      "url": "https://www.chess.com/game/live/189361080250",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797017325,
+      "plies": 82,
+      "white": {
+        "username": "smihir6",
+        "rating": 2982,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3225,
+        "result": "win"
+      },
+      "avgRating": 3104,
+      "accuracies": {
+        "white": 88.49,
+        "black": 93.68
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189395864444",
+      "url": "https://www.chess.com/game/live/189395864444",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1797054277,
+      "plies": 63,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3119,
+        "result": "win"
+      },
+      "black": {
+        "username": "MergenKakabaev",
+        "rating": 2845,
+        "result": "resigned"
+      },
+      "avgRating": 2982,
+      "accuracies": {
+        "white": 97.01,
+        "black": 86.37
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189396049804",
+      "url": "https://www.chess.com/game/live/189396049804",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1797054507,
+      "plies": 54,
+      "white": {
+        "username": "MergenKakabaev",
+        "rating": 2842,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3122,
+        "result": "win"
+      },
+      "avgRating": 2982,
+      "accuracies": {
+        "white": 65.04,
+        "black": 75.66
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189396250214",
+      "url": "https://www.chess.com/game/live/189396250214",
+      "stratum": "high",
+      "time_class": "blitz",
+      "end_time": 1797054897,
+      "plies": 71,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3125,
+        "result": "win"
+      },
+      "black": {
+        "username": "MergenKakabaev",
+        "rating": 2839,
+        "result": "timeout"
+      },
+      "avgRating": 2982,
+      "accuracies": {
+        "white": 83.68,
+        "black": 76.73
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189397070430",
+      "url": "https://www.chess.com/game/live/189397070430",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797055671,
+      "plies": 97,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3227,
+        "result": "win"
+      },
+      "black": {
+        "username": "robertoalejandro10",
+        "rating": 2884,
+        "result": "checkmated"
+      },
+      "avgRating": 3056,
+      "accuracies": {
+        "white": 83.05,
+        "black": 77.42
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189397494820",
+      "url": "https://www.chess.com/game/live/189397494820",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797056212,
+      "plies": 144,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3223,
+        "result": "timevsinsufficient"
+      },
+      "black": {
+        "username": "DrKiller67",
+        "rating": 3064,
+        "result": "timevsinsufficient"
+      },
+      "avgRating": 3144,
+      "accuracies": {
+        "white": 96.98,
+        "black": 96.77
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189397607572",
+      "url": "https://www.chess.com/game/live/189397607572",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797056324,
+      "plies": 110,
+      "white": {
+        "username": "DrKiller67",
+        "rating": 3059,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3228,
+        "result": "win"
+      },
+      "avgRating": 3144,
+      "accuracies": {
+        "white": 72.11,
+        "black": 78.57
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189397791724",
+      "url": "https://www.chess.com/game/live/189397791724",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797056566,
+      "plies": 118,
+      "white": {
+        "username": "DrKiller67",
+        "rating": 3051,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3236,
+        "result": "win"
+      },
+      "avgRating": 3144,
+      "accuracies": {
+        "white": 82.58,
+        "black": 88.66
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189398219760",
+      "url": "https://www.chess.com/game/live/189398219760",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797057026,
+      "plies": 59,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3238,
+        "result": "win"
+      },
+      "black": {
+        "username": "souhardo",
+        "rating": 2910,
+        "result": "resigned"
+      },
+      "avgRating": 3074,
+      "accuracies": {
+        "white": 94.32,
+        "black": 82.69
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189398863660",
+      "url": "https://www.chess.com/game/live/189398863660",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797057808,
+      "plies": 48,
+      "white": {
+        "username": "LavenderOnSunday",
+        "rating": 2885,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3240,
+        "result": "win"
+      },
+      "avgRating": 3063,
+      "accuracies": {
+        "white": 79.08,
+        "black": 92.37
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189398924674",
+      "url": "https://www.chess.com/game/live/189398924674",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797057874,
+      "plies": 49,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3242,
+        "result": "win"
+      },
+      "black": {
+        "username": "LavenderOnSunday",
+        "rating": 2883,
+        "result": "resigned"
+      },
+      "avgRating": 3063,
+      "accuracies": {
+        "white": 97.71,
+        "black": 84.97
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189399164596",
+      "url": "https://www.chess.com/game/live/189399164596",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797058162,
+      "plies": 46,
+      "white": {
+        "username": "LavenderOnSunday",
+        "rating": 2887,
+        "result": "checkmated"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3244,
+        "result": "win"
+      },
+      "avgRating": 3066,
+      "accuracies": {
+        "white": 78.94,
+        "black": 94.88
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189399249360",
+      "url": "https://www.chess.com/game/live/189399249360",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797058252,
+      "plies": 37,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3246,
+        "result": "win"
+      },
+      "black": {
+        "username": "LavenderOnSunday",
+        "rating": 2885,
+        "result": "resigned"
+      },
+      "avgRating": 3066,
+      "accuracies": {
+        "white": 75.96,
+        "black": 61
+      },
+      "split": "dev"
+    },
+    {
+      "id": "189399303234",
+      "url": "https://www.chess.com/game/live/189399303234",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797058370,
+      "plies": 72,
+      "white": {
+        "username": "LavenderOnSunday",
+        "rating": 2883,
+        "result": "resigned"
+      },
+      "black": {
+        "username": "ChessBrah",
+        "rating": 3248,
+        "result": "win"
+      },
+      "avgRating": 3066,
+      "accuracies": {
+        "white": 82.07,
+        "black": 90.91
+      },
+      "split": "holdout"
+    },
+    {
+      "id": "189399416578",
+      "url": "https://www.chess.com/game/live/189399416578",
+      "stratum": "high",
+      "time_class": "bullet",
+      "end_time": 1797058530,
+      "plies": 119,
+      "white": {
+        "username": "ChessBrah",
+        "rating": 3250,
+        "result": "win"
+      },
+      "black": {
+        "username": "LavenderOnSunday",
+        "rating": 2881,
+        "result": "timeout"
+      },
+      "avgRating": 3066,
+      "accuracies": {
+        "white": 83.26,
+        "black": 77.86
+      },
+      "split": "dev"
+    }
+  ]
+}

@@ -1,0 +1,647 @@
+/* /audit — 8x8 Blunder Heatmap, drill list, active solver, and lookup bar. */
+
+.occ .occ-drill-page .occ-blunder-drill-anchor {
+  min-width: 0;
+}
+
+/* ── Lookup bar: full-width row on desktop, clean stack on phones ─────────── */
+.occ .occ-drill-page .occ-lookup-bar {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-bar {
+  width: 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-segments {
+  flex: 0 0 auto;
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-actions input {
+  flex: 1 1 260px;
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13.5px;
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-actions input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-lookup-bar .occ-filter-actions button {
+  flex: 0 0 auto;
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .occ .occ-drill-page .occ-lookup-bar .occ-filter-bar {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .occ .occ-drill-page .occ-lookup-bar .occ-filter-segments {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .occ .occ-drill-page .occ-lookup-bar .occ-filter-actions {
+    flex: 1 1 100%;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .occ .occ-drill-page .occ-lookup-bar .occ-filter-actions input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .occ .occ-drill-page .occ-lookup-bar .occ-filter-actions button {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ── Active solver: keep the short rail pinned beside the board ───────────── */
+@media (min-width: 981px) {
+  .occ .occ-drill-page .occ-blunder-active-fix .occ-board-workspace-rail {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+
+/* ── Heatmap split: sticky board column + height-bounded list ─────────────── */
+.occ .occ-drill-page .occ-heatmap-split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heatmap-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-control-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heat-controls .occ-filter-segments {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.occ .occ-drill-page .occ-heat-controls .occ-filter-seg-btn {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heat-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.occ .occ-drill-page .occ-heat-flip:hover {
+  border-color: var(--ring);
+}
+
+.occ .occ-drill-page .occ-heat-flip.is-active {
+  border-color: var(--ring);
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.occ .occ-drill-page .occ-heatmap-frame {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-board);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.occ .occ-drill-page .occ-heatmap-board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.occ .occ-drill-page .occ-heat-square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--destructive) var(--heat-pct, 0%), var(--sq-base, var(--card)));
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.occ .occ-drill-page .occ-heat-square.is-light {
+  --sq-base: color-mix(in srgb, var(--card) 90%, var(--foreground) 10%);
+}
+
+/* Stepped --destructive heat opacity tokens shared by squares and legend. */
+.occ .occ-drill-page .occ-heatmap-board,
+.occ .occ-drill-page .occ-heat-legend {
+  --heat-step-1: 16%;
+  --heat-step-2: 30%;
+  --heat-step-3: 46%;
+  --heat-step-4: 64%;
+  --heat-step-5: 84%;
+}
+
+.occ .occ-drill-page .occ-heat-square.is-heat-1 { --heat-pct: var(--heat-step-1); }
+.occ .occ-drill-page .occ-heat-square.is-heat-2 { --heat-pct: var(--heat-step-2); }
+.occ .occ-drill-page .occ-heat-square.is-heat-3 { --heat-pct: var(--heat-step-3); }
+.occ .occ-drill-page .occ-heat-square.is-heat-4 { --heat-pct: var(--heat-step-4); }
+.occ .occ-drill-page .occ-heat-square.is-heat-5 { --heat-pct: var(--heat-step-5); }
+
+.occ .occ-drill-page .occ-heat-square:disabled {
+  cursor: default;
+}
+
+.occ .occ-drill-page .occ-heat-square:not(:disabled):hover {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ring) 60%, transparent);
+}
+
+.occ .occ-drill-page .occ-heat-square.is-selected {
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px var(--ring), inset 0 0 0 4px var(--background);
+}
+
+.occ .occ-drill-page .occ-heat-square:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+  z-index: 2;
+}
+
+.occ .occ-drill-page .occ-heat-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--background) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 24%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.occ .occ-drill-page .occ-heat-coord {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--foreground);
+  opacity: 0.72;
+  pointer-events: none;
+  text-shadow: 0 1px 1px color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+.occ .occ-drill-page .occ-heat-coord-file {
+  right: 4px;
+  bottom: 3px;
+}
+
+.occ .occ-drill-page .occ-heat-coord-rank {
+  left: 4px;
+  top: 3px;
+}
+
+/* ── Heatmap meta: legend, summary, hotspots ──────────────────────────────── */
+.occ .occ-drill-page .occ-heatmap-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-legend-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.occ .occ-drill-page .occ-heat-swatch {
+  width: 16px;
+  height: 12px;
+  border-radius: var(--occ-radius-xs);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--destructive) var(--heat-pct, 0%), var(--card));
+}
+
+.occ .occ-drill-page .occ-heat-swatch.is-heat-1 { --heat-pct: var(--heat-step-1); }
+.occ .occ-drill-page .occ-heat-swatch.is-heat-2 { --heat-pct: var(--heat-step-2); }
+.occ .occ-drill-page .occ-heat-swatch.is-heat-3 { --heat-pct: var(--heat-step-3); }
+.occ .occ-drill-page .occ-heat-swatch.is-heat-4 { --heat-pct: var(--heat-step-4); }
+.occ .occ-drill-page .occ-heat-swatch.is-heat-5 { --heat-pct: var(--heat-step-5); }
+
+.occ .occ-drill-page .occ-heat-legend-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heatmap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heatmap-summary strong {
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ .occ-drill-page .occ-heat-hotspots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-hotspots-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.occ .occ-drill-page .occ-heat-chip strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ .occ-drill-page .occ-heat-chip:hover {
+  border-color: var(--ring);
+}
+
+.occ .occ-drill-page .occ-heat-chip.is-active {
+  border-color: var(--ring);
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.occ .occ-drill-page .occ-heat-chip.is-clear {
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heatmap-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+/* ── Right panel: height-bounded, internally scrollable blunder list ──────── */
+.occ .occ-drill-page .occ-heatmap-panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.occ .occ-drill-page .occ-heatmap-panel-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.occ .occ-drill-page .occ-heatmap-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heatmap-panel-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heatmap-panel-titles h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.occ .occ-drill-page .occ-heatmap-panel-titles p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.occ .occ-drill-page .occ-heat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-row.is-active {
+  border-color: var(--ring);
+}
+
+.occ .occ-drill-page .occ-heat-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-row-top small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heat-source {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.occ .occ-drill-page .occ-heat-source.is-demo,
+.occ .occ-drill-page .occ-heat-source.is-starter {
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.occ .occ-drill-page .occ-heat-row-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-move {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-move small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-move strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.occ .occ-drill-page .occ-heat-move.is-played strong {
+  color: var(--destructive);
+}
+
+.occ .occ-drill-page .occ-heat-eval {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heat-eval strong {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.occ .occ-drill-page .occ-heat-eval small {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+
+.occ .occ-drill-page .occ-heat-row-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.occ .occ-drill-page .occ-heat-row-game strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.occ .occ-drill-page .occ-heat-row-game small {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.occ .occ-drill-page .occ-heat-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.occ .occ-drill-page .occ-heat-row-actions button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* ── Mobile: stack the split and bound the list height ────────────────────── */
+@media (max-width: 1023px) {
+  .occ .occ-drill-page .occ-heatmap-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .occ .occ-drill-page .occ-heatmap-col {
+    position: static;
+  }
+
+  .occ .occ-drill-page .occ-heatmap-frame {
+    width: var(--occ-board-size-mobile);
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  .occ .occ-drill-page .occ-heatmap-panel {
+    position: static;
+  }
+
+  .occ .occ-drill-page .occ-heatmap-panel-inner {
+    position: static;
+    inset: auto;
+  }
+
+  .occ .occ-drill-page .occ-heat-list {
+    max-height: 60vh;
+    flex: 0 1 auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .occ .occ-drill-page .occ-heatmap-col {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}

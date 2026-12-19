@@ -1,0 +1,366 @@
+[
+ {
+  "id": "15b9e8f4-72b7-428f-86d9-1261bf95bb2a",
+  "whitePrecision": 85.71428571428571,
+  "blackPrecision": 55.481481481481474,
+  "whiteMoves": 7,
+  "blackMoves": 6
+ },
+ {
+  "id": "1891813e-9e0e-479a-99ec-7ee5573ee07c",
+  "whitePrecision": 90.81521739130434,
+  "blackPrecision": 75.51515151515152,
+  "whiteMoves": 23,
+  "blackMoves": 22
+ },
+ {
+  "id": "193042a4-160e-4ada-a75b-8fbfc7a2edb1",
+  "whitePrecision": 82.52329749103943,
+  "blackPrecision": 71.87037037037037,
+  "whiteMoves": 31,
+  "blackMoves": 30
+ },
+ {
+  "id": "1d39aef5-ac57-4038-b8d6-deefed6666b0",
+  "whitePrecision": 74.48412698412699,
+  "blackPrecision": 86.30952380952381,
+  "whiteMoves": 28,
+  "blackMoves": 28
+ },
+ {
+  "id": "2e087feb-cf6f-4311-ae6f-259528ff5a61",
+  "whitePrecision": 81.38405797101449,
+  "blackPrecision": 68.44444444444444,
+  "whiteMoves": 23,
+  "blackMoves": 22
+ },
+ {
+  "id": "307dec06-9811-440d-9c86-35fa1e86ed54",
+  "whitePrecision": 78.9272030651341,
+  "blackPrecision": 71.5,
+  "whiteMoves": 29,
+  "blackMoves": 28
+ },
+ {
+  "id": "32995f78-7ab6-4263-837a-c5b5ba874a46",
+  "whitePrecision": 62.61904761904761,
+  "blackPrecision": 56.032679738562095,
+  "whiteMoves": 35,
+  "blackMoves": 34
+ },
+ {
+  "id": "32fa52a3-34aa-437d-b77f-b08111fa6a62",
+  "whitePrecision": 57.623456790123456,
+  "blackPrecision": 64.5925925925926,
+  "whiteMoves": 36,
+  "blackMoves": 36
+ },
+ {
+  "id": "34673728-f5a1-4360-afe7-8ebb32ab6b8f",
+  "whitePrecision": 75.19444444444444,
+  "blackPrecision": 86.06597222222221,
+  "whiteMoves": 32,
+  "blackMoves": 32
+ },
+ {
+  "id": "37088178-00e8-46a0-b81c-85c7135aed87",
+  "whitePrecision": 77.15873015873017,
+  "blackPrecision": 87.29478458049886,
+  "whiteMoves": 49,
+  "blackMoves": 49
+ },
+ {
+  "id": "38b2dc6a-70d1-4368-95c6-afbd00098db3",
+  "whitePrecision": 70.75925925925925,
+  "blackPrecision": 87.375,
+  "whiteMoves": 24,
+  "blackMoves": 24
+ },
+ {
+  "id": "3d217191-ea65-40ed-acb2-b09483e664d9",
+  "whitePrecision": 65.9567901234568,
+  "blackPrecision": 74.89506172839506,
+  "whiteMoves": 36,
+  "blackMoves": 36
+ },
+ {
+  "id": "3ffac0c0-0f51-412f-9ffc-506ba7c0efe4",
+  "whitePrecision": 75.26086956521739,
+  "blackPrecision": 55.36363636363637,
+  "whiteMoves": 23,
+  "blackMoves": 22
+ },
+ {
+  "id": "41de7319-31c6-4290-b17a-63f0566bafd7",
+  "whitePrecision": 69.71604938271605,
+  "blackPrecision": 77.24691358024691,
+  "whiteMoves": 45,
+  "blackMoves": 45
+ },
+ {
+  "id": "42e71489-0d8b-435e-850b-b5110a55bd1c",
+  "whitePrecision": 78.94444444444444,
+  "blackPrecision": 66.42337164750958,
+  "whiteMoves": 30,
+  "blackMoves": 29
+ },
+ {
+  "id": "4729e10e-52ce-4aae-ab84-fbfada0670a5",
+  "whitePrecision": 91.75,
+  "blackPrecision": 80.87254901960785,
+  "whiteMoves": 35,
+  "blackMoves": 34
+ },
+ {
+  "id": "503562a5-bf91-49a0-abde-bd5657bfa279",
+  "whitePrecision": 70.83862433862434,
+  "blackPrecision": 55.72222222222222,
+  "whiteMoves": 21,
+  "blackMoves": 20
+ },
+ {
+  "id": "52942359-aad3-4524-81ef-9127601e8a1f",
+  "whitePrecision": 72.18421052631578,
+  "blackPrecision": 65.82716049382715,
+  "whiteMoves": 19,
+  "blackMoves": 18
+ },
+ {
+  "id": "54997824-dd8e-4eeb-902b-e660c4654adf",
+  "whitePrecision": 53.60269360269359,
+  "blackPrecision": 64.98989898989899,
+  "whiteMoves": 66,
+  "blackMoves": 66
+ },
+ {
+  "id": "591cb4dc-75bc-40bb-b846-6dcd9f004dc2",
+  "whitePrecision": 74.8391812865497,
+  "blackPrecision": 68.32282282282281,
+  "whiteMoves": 38,
+  "blackMoves": 37
+ },
+ {
+  "id": "6634bdd7-12d0-46b8-809a-2c1f00fc1000",
+  "whitePrecision": 63.30065359477125,
+  "blackPrecision": 83.88888888888889,
+  "whiteMoves": 17,
+  "blackMoves": 17
+ },
+ {
+  "id": "6c70fa47-5e15-4de0-ad07-83f449d1c147",
+  "whitePrecision": 60.682539682539684,
+  "blackPrecision": 66.03968253968253,
+  "whiteMoves": 28,
+  "blackMoves": 28
+ },
+ {
+  "id": "6f111fb7-5dd1-461f-aeb8-d31bd1e80bf8",
+  "whitePrecision": 70.73737373737373,
+  "blackPrecision": 74.94107744107744,
+  "whiteMoves": 33,
+  "blackMoves": 33
+ },
+ {
+  "id": "70ee263b-3c84-405e-9df1-80bd26e34138",
+  "whitePrecision": 61.149758454106276,
+  "blackPrecision": 62.68181818181817,
+  "whiteMoves": 23,
+  "blackMoves": 22
+ },
+ {
+  "id": "7669d90f-7476-44f3-b1fe-f22d42b45ed7",
+  "whitePrecision": 74.33862433862434,
+  "blackPrecision": 71.94444444444444,
+  "whiteMoves": 21,
+  "blackMoves": 20
+ },
+ {
+  "id": "7c81c7f3-622d-4d17-a337-7be22c520536",
+  "whitePrecision": 80.85714285714286,
+  "blackPrecision": 74.06969696969696,
+  "whiteMoves": 56,
+  "blackMoves": 55
+ },
+ {
+  "id": "8f5b3795-36a9-421e-a6c2-f41df3acdfa9",
+  "whitePrecision": 74.81944444444444,
+  "blackPrecision": 78.19907407407408,
+  "whiteMoves": 48,
+  "blackMoves": 48
+ },
+ {
+  "id": "946104b2-3dba-4646-bdd6-cc6578f00635",
+  "whitePrecision": 83.48765432098766,
+  "blackPrecision": 74.39682539682539,
+  "whiteMoves": 36,
+  "blackMoves": 35
+ },
+ {
+  "id": "94ae3f57-98d3-4419-b869-b30c83e8ee16",
+  "whitePrecision": 54.317460317460316,
+  "blackPrecision": 69.25132275132276,
+  "whiteMoves": 21,
+  "blackMoves": 21
+ },
+ {
+  "id": "959d1766-8cce-41be-b9a9-222b2f435eb0",
+  "whitePrecision": 67.69444444444444,
+  "blackPrecision": 63.66096866096866,
+  "whiteMoves": 40,
+  "blackMoves": 39
+ },
+ {
+  "id": "9679f37d-0837-45da-8670-6883b7545dbe",
+  "whitePrecision": 71.16666666666667,
+  "blackPrecision": 84,
+  "whiteMoves": 25,
+  "blackMoves": 25
+ },
+ {
+  "id": "96ba4058-ab07-40b7-ba0c-88c18ad14ca7",
+  "whitePrecision": 87.77777777777777,
+  "blackPrecision": 87.77777777777777,
+  "whiteMoves": 5,
+  "blackMoves": 5
+ },
+ {
+  "id": "9d70507b-a417-4e85-bec1-e4b543fc0ec2",
+  "whitePrecision": 84.96686159844054,
+  "blackPrecision": 76.47222222222221,
+  "whiteMoves": 57,
+  "blackMoves": 56
+ },
+ {
+  "id": "9f1e24a9-41a7-4799-83ed-9ace6a188180",
+  "whitePrecision": 60.99641577060932,
+  "blackPrecision": 71.94802867383513,
+  "whiteMoves": 31,
+  "blackMoves": 31
+ },
+ {
+  "id": "a1e6effe-3068-4a0e-a2e9-e2519b639ace",
+  "whitePrecision": 69.23809523809524,
+  "blackPrecision": 62.6078431372549,
+  "whiteMoves": 35,
+  "blackMoves": 34
+ },
+ {
+  "id": "aef6378d-7be9-4d0f-a23f-8bca9b04b7a5",
+  "whitePrecision": 58.342592592592595,
+  "blackPrecision": 66.84057971014492,
+  "whiteMoves": 24,
+  "blackMoves": 23
+ },
+ {
+  "id": "b2e64a91-2795-493b-9866-a49c8c34874f",
+  "whitePrecision": 47.582491582491585,
+  "blackPrecision": 43.136752136752136,
+  "whiteMoves": 66,
+  "blackMoves": 65
+ },
+ {
+  "id": "b5348a9e-fc17-4441-923a-843bde2790d4",
+  "whitePrecision": 74.04780361757106,
+  "blackPrecision": 84.10852713178295,
+  "whiteMoves": 43,
+  "blackMoves": 43
+ },
+ {
+  "id": "b597a13c-1fad-4b13-847f-89d08484ba33",
+  "whitePrecision": 81.25,
+  "blackPrecision": 71.42857142857143,
+  "whiteMoves": 8,
+  "blackMoves": 7
+ },
+ {
+  "id": "b89f1301-41ea-442a-819a-0fb76cf83340",
+  "whitePrecision": 73.94444444444444,
+  "blackPrecision": 54.407407407407405,
+  "whiteMoves": 10,
+  "blackMoves": 9
+ },
+ {
+  "id": "bb75a008-002c-4c17-b280-061f7d7fb6a1",
+  "whitePrecision": 73.60818713450293,
+  "blackPrecision": 89.12573099415205,
+  "whiteMoves": 19,
+  "blackMoves": 19
+ },
+ {
+  "id": "bf318b56-fe11-4a98-8fd9-534cbeb6c9a2",
+  "whitePrecision": 89.66378066378066,
+  "blackPrecision": 83.07163742690058,
+  "whiteMoves": 77,
+  "blackMoves": 76
+ },
+ {
+  "id": "c7fc500d-b260-4143-8f04-6bc399308a03",
+  "whitePrecision": 75.11428571428571,
+  "blackPrecision": 72.69047619047619,
+  "whiteMoves": 35,
+  "blackMoves": 35
+ },
+ {
+  "id": "cad78d58-970e-44ef-9551-7870c25c4539",
+  "whitePrecision": 80.89855072463769,
+  "blackPrecision": 69.47474747474747,
+  "whiteMoves": 23,
+  "blackMoves": 22
+ },
+ {
+  "id": "d0dcb586-06f0-4b45-8136-fcf4c84b8c36",
+  "whitePrecision": 70.07843137254902,
+  "blackPrecision": 80.70915032679738,
+  "whiteMoves": 34,
+  "blackMoves": 34
+ },
+ {
+  "id": "d2c0adef-59c7-48ee-b4f3-c26baa1eb9ac",
+  "whitePrecision": 68.18972746331237,
+  "blackPrecision": 75.44871794871796,
+  "whiteMoves": 53,
+  "blackMoves": 52
+ },
+ {
+  "id": "d30928c1-f10f-45fb-90ee-600d5a483a71",
+  "whitePrecision": 67.33875338753387,
+  "blackPrecision": 75.94579945799458,
+  "whiteMoves": 41,
+  "blackMoves": 41
+ },
+ {
+  "id": "e6ca7762-d52c-4e94-9c1a-76652c6646d8",
+  "whitePrecision": 80,
+  "blackPrecision": 77.1604938271605,
+  "whiteMoves": 10,
+  "blackMoves": 9
+ },
+ {
+  "id": "e6e3bd2d-9e35-4e2e-b48b-940b17a1b1f0",
+  "whitePrecision": 78.60493827160494,
+  "blackPrecision": 88.13827160493827,
+  "whiteMoves": 45,
+  "blackMoves": 45
+ },
+ {
+  "id": "e9ca9889-c44c-45bf-9ac0-84320b2fc2e3",
+  "whitePrecision": 52.14814814814815,
+  "blackPrecision": 61.78703703703704,
+  "whiteMoves": 24,
+  "blackMoves": 24
+ },
+ {
+  "id": "f4310509-4979-402e-bacd-52b87bf35d01",
+  "whitePrecision": 78.29532163742691,
+  "blackPrecision": 78.65873015873017,
+  "whiteMoves": 57,
+  "blackMoves": 56
+ },
+ {
+  "id": "fc337e65-527a-40ec-8c7d-f011155019e4",
+  "whitePrecision": 87.42328042328043,
+  "blackPrecision": 70.44444444444444,
+  "whiteMoves": 21,
+  "blackMoves": 20
+ }
+]

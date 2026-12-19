@@ -1,0 +1,303 @@
+/* Curated click-to-play video lessons — flat, tokens only, zero external images. */
+
+.occ-video-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4, 16px);
+  align-items: start;
+  min-width: 0;
+}
+
+.occ-video-grid[data-count="1"] {
+  grid-template-columns: minmax(0, 480px);
+}
+
+.occ-video-band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  margin-top: var(--space-2, 8px);
+  padding-top: var(--space-4, 16px);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.occ-video-band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+}
+
+.occ-video-band-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.occ-video-band-eyebrow {
+  font-size: var(--text-xs, 11px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.occ-video-band-title {
+  margin: 0;
+  font-size: var(--text-md, 16px);
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.occ-video-band-note {
+  font-size: var(--text-xs, 11px);
+  color: var(--muted-foreground);
+}
+
+.occ-video-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.occ-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.occ-video-frame[data-state="playing"] {
+  background: var(--background);
+}
+
+.occ-video-iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ── Idle poster (CSS only: no <img>, no iframe, no network) ─────────────── */
+
+.occ-video-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(5px, 1.6cqw, 8px);
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: clamp(10px, 3.2cqw, 18px);
+  border: 0;
+  background:
+    radial-gradient(circle at 88% 10%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 46%),
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 13%, var(--card)), var(--card) 58%);
+  color: var(--card-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.occ-video-poster::after {
+  content: '';
+  position: absolute;
+  right: -34px;
+  bottom: -34px;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  border: 18px solid color-mix(in srgb, var(--primary) 10%, transparent);
+  pointer-events: none;
+}
+
+.occ-video-poster:hover,
+.occ-video-poster:focus-visible {
+  background:
+    radial-gradient(circle at 88% 10%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 48%),
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, var(--card)), var(--card) 60%);
+}
+
+.occ-video-poster:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+
+.occ-video-badge {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--foreground);
+  font-size: clamp(9.5px, 2.3cqw, 11px);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.occ-video-poster-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+}
+
+.occ-video-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  color: var(--card-foreground);
+  font-size: clamp(13px, 3.3cqw, 19px);
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.occ-video-educator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: clamp(11px, 2.6cqw, 13px);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.occ-video-educator svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.occ-video-educator span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.occ-video-cta {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: clamp(5px, 1.5cqw, 8px) clamp(10px, 2.8cqw, 14px);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: clamp(12px, 2.9cqw, 13px);
+  font-weight: 700;
+  line-height: 1.1;
+  transition: background-color 140ms ease;
+}
+
+.occ-video-poster:hover .occ-video-cta,
+.occ-video-poster:focus-visible .occ-video-cta {
+  background: color-mix(in srgb, var(--primary) 86%, var(--card-foreground));
+}
+
+/* ── Offline / COEP fallback notices (inside the 16:9 frame) ────────────── */
+
+.occ-video-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2cqw, 10px);
+  padding: clamp(10px, 3.2cqw, 18px);
+  background: var(--secondary);
+  color: var(--foreground);
+  text-align: center;
+}
+
+.occ-video-notice > svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.occ-video-notice p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: clamp(12px, 3cqw, 14px);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.occ-video-notice .primary,
+.occ-video-notice .secondary {
+  flex: 0 0 auto;
+}
+
+/* ── Subtle external link under the frame ───────────────────────────────── */
+
+.occ-video-foot {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.occ-video-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 2px;
+  border-radius: var(--radius-sm);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs, 11px);
+  text-decoration: none;
+}
+
+.occ-video-open-link:hover,
+.occ-video-open-link:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .occ-video-grid,
+  .occ-video-grid[data-count="1"] {
+    grid-template-columns: minmax(0, 560px);
+  }
+}
+
+@media (max-width: 600px) {
+  .occ-video-grid,
+  .occ-video-grid[data-count="1"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

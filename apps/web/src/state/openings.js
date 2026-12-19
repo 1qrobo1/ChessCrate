@@ -86,20 +86,6 @@ export function lichessStudyIdFromInput(value) {
   } catch (_error) { return ''; }
 }
 
-export function youtubeSearchUrl(openingName) {
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${openingName} chess opening lesson`)}`;
-}
-
-export function youtubeVideoId(value) {
-  try {
-    const url = new URL(value);
-    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) return url.pathname.split('/').filter(Boolean)[0]?.match(/^[A-Za-z0-9_-]{11}$/)?.[0] || '';
-    if (!['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(url.hostname)) return '';
-    if (url.pathname === '/watch') return url.searchParams.get('v')?.match(/^[A-Za-z0-9_-]{11}$/)?.[0] || '';
-    return url.pathname.match(/^\/(?:embed|shorts)\/([A-Za-z0-9_-]{11})(?:[/?#]|$)/)?.[1] || '';
-  } catch (_error) { return ''; }
-}
-
 export function openingLinesFromStudyPgn(pgn, study) {
   const chapters = String(pgn || '').split(/(?=^\[Event\s)/m).filter((chapter) => /^\s*\[Event\s/m.test(chapter));
   return chapters.flatMap((chapterPgn, index) => {
@@ -127,7 +113,6 @@ export function openingLinesFromStudyPgn(pgn, study) {
       const studyName = study.name || headers.Event || `Lichess study ${study.id}`;
       const sourceUrl = headers.Site?.startsWith('https://lichess.org/') ? headers.Site : `https://lichess.org/study/${study.id}${typeof chapterId === 'string' ? `/${chapterId}` : ''}`;
       const studyOwner = typeof study.owner === 'string' ? study.owner : study.owner?.name || study.owner?.username || '';
-      const linkedVideo = chapterPgn.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?[^\s)]+|youtu\.be\/[^\s)]+)/i)?.[0]?.replace(/[.,!?;]+$/, '') || '';
       return [{ 
         id: `lichess-study-${study.id}-${chapterId}`,
         name: chapterName,
@@ -138,8 +123,7 @@ export function openingLinesFromStudyPgn(pgn, study) {
         lichessStudyName: studyName,
         lichessStudyOwner: studyOwner,
         lichessAnnotator: headers.Annotator || '',
-        lichessStudyUrl: sourceUrl,
-        videoUrl: youtubeVideoId(linkedVideo) ? linkedVideo : ''
+        lichessStudyUrl: sourceUrl
       }];
     } catch (_error) { return []; }
   });

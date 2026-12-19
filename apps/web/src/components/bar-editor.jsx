@@ -56,7 +56,7 @@ export function BarEditStrip({
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openchesscoach-top-bar.json';
+    anchor.download = 'chesscrate-top-bar.json';
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();

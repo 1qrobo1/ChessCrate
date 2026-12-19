@@ -73,7 +73,7 @@ test('settings import sanitizes account fields and rejects unknown providers', (
 test('settings import rejects malformed files before changing state', () => {
   assert.equal(importSettingsText('').ok, false);
   assert.equal(importSettingsText('{').ok, false);
-  assert.match(importSettingsText(JSON.stringify({ format: 'other' })).error, /not an OpenChessCoach/);
+  assert.match(importSettingsText(JSON.stringify({ format: 'other' })).error, /not a ChessCrate/);
   assert.match(importSettingsText(JSON.stringify({ format: 'openchesscoach-settings', version: 99 })).error, /Unsupported settings version/);
   assert.match(importSettingsText(JSON.stringify({
     format: 'openchesscoach-settings', version: 1,

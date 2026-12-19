@@ -17,22 +17,23 @@ function readDismissed() {
 }
 
 export function CodebaseExportToast() {
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const isStaticProd = Boolean(import.meta.env?.PROD);
+  const [dismissed, setDismissed] = useState(() => isStaticProd || readDismissed());
   const [info, setInfo] = useState(null);
   const [status, setStatus] = useState('idle'); // 'idle' | 'packing' | 'done' | 'error'
   const [result, setResult] = useState(null);
   const [errorText, setErrorText] = useState('');
 
   useEffect(() => {
-    if (dismissed) return undefined;
+    if (dismissed || isStaticProd) return undefined;
     const controller = new AbortController();
     fetchCodebaseExportInfo(controller.signal)
       .then((data) => setInfo(data))
       .catch(() => { /* Keep clean fallback subtitle if info probe fails. */ });
     return () => controller.abort();
-  }, [dismissed]);
+  }, [dismissed, isStaticProd]);
 
-  if (dismissed) return null;
+  if (dismissed || isStaticProd) return null;
 
   const dismiss = () => {
     setDismissed(true);

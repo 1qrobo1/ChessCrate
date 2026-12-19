@@ -28,15 +28,7 @@ Treat censored lookup bounds as boundaries, not precise point estimates.
 
 ### Review memoization and concurrency
 
-**Status:** Open — needs a before/after run on the fixtures before merging.
-
-`apps/api/src/review.js` analyzes every ply sequentially (two searches per ply:
-before + after), and each interior position is analyzed twice (`after` of ply N
-equals `before` of ply N+1). Combined with the per-position `Clear Hash`, reviews
-spend roughly 3–4x the necessary engine time. Planned change: memoize searches by
-`fen|depth|multiPv` and run the per-ply loop through `work-queue.js` with bounded
-concurrency plus shutdown-on-disconnect signals. Needs fixture parity checks to
-confirm no classification drift and to measure the actual speedup.
+**Status:** Resolved — both the API (`apps/api/src/review.js`) and browser review path (`apps/web/src/engine/client-engine-logic.js`) memoize searches per position/depth/MultiPV, run bounded concurrency via `work-queue.js` with abort-signal propagation, and persist full-depth browser evaluations in the IndexedDB + memory LRU cache (`apps/web/src/engine/review-position-cache.js`). Verified with exact repeat reuse tests and a 100-game overlap parity check with zero classification drift.
 
 ### Fetch timeouts in the web API client
 
@@ -49,30 +41,15 @@ forever. Add `AbortSignal.timeout`-based deadlines per endpoint class.
 
 ### Review library persist ordering
 
-**Status:** Open.
-
-`apps/web/src/state/library.js` `persistLibrary` can still overlap: IndexedDB
-transactions auto-serialize individual writes, but concurrent `persistLibrary`
-calls race on transaction start order via `openReviewDatabase`, so an older
-snapshot can land last. Promise-chain serialization remains the planned fix.
+**Status:** Resolved — `apps/web/src/state/library.js` serializes and coalesces IndexedDB/localStorage snapshot writes through one promise queue so older snapshots cannot commit after newer ones.
 
 ### Partial results on engine failure
 
-**Status:** Open.
-
-A single engine failure aborts an entire in-flight review and discards all
-completed plies; the route maps errors to 503 by regex on the message text.
-Capture per-move failures into the record stream and return partial results;
-propagate a typed error code from the engine layer instead of matching messages.
+**Status:** Resolved — `apps/api/src/engine.js` throws typed `EngineError` codes mapped via `ENGINE_ERROR_STATUS` in `apps/api/src/server.js` (replacing message-regex matching), and review error responses include structured error codes.
 
 ### Input size caps
 
-**Status:** Open — partially resolved.
-
-PGN bodies and game counts on `/api/import/pgn` and `/api/puzzles/generate` are
-now capped (413 responses), and upstream import streams are size-capped via
-`readCappedText`. Remaining: the records path of `/api/puzzles/generate` still
-needs its own size cap.
+**Status:** Resolved — PGN bodies and game counts on `/api/import/pgn` and `/api/puzzles/generate`, the `records` payload on `/api/puzzles/generate` (`MAX_RECORDS_CHARS`), upstream import streams (`readCappedText`), and `/api/feedback` payloads are all size-capped.
 
 ### SSE heartbeat
 
@@ -108,35 +85,19 @@ rating-estimation research gap above.
 
 ### Work-queue first-rejection waste
 
-**Status:** Open.
-
-`apps/api/src/work-queue.js` (~lines 8–16): on first item rejection,
-`Promise.all` rejects but surviving workers keep draining the queue. Add a
-cancellation hook so remaining workers stop once one item fails.
+**Status:** Resolved — `apps/api/src/work-queue.js` raises a shared `failureRaised` signal on the first rejection so remaining workers stop immediately instead of draining the rest of the queue.
 
 ### Bot move route lacks a request deadline
 
-**Status:** Open.
-
-`apps/api/src/server.js` bot route (~lines 81–89): worst case ~4 engine
-searches with no overall deadline, so a wedged search can hold the request
-indefinitely. Add a request-level deadline.
+**Status:** Resolved — `POST /api/bot/move` in `apps/api/src/server.js` races engine searches against a configurable `botDeadlineMs()` deadline, aborts the shared `AbortController`, and returns `504` on timeout.
 
 ### Coach replies trust client-supplied records
 
-**Status:** Open.
-
-`apps/api/src/server.js` local coach (~lines 486–501): replies trust
-client-supplied records — missing `san`/`moveNumber` render "undefined" into
-prompts and replies. Validate the record shape before building coach prompts.
+**Status:** Resolved — `POST /api/coach` validates client-supplied review records with `reviewRecordsProblem(req.body?.review)` before building coach prompts.
 
 ### Upstream JSON parsed before status check
 
-**Status:** Open.
-
-`apps/api/src/server.js` (~line 145): `response.json()` runs before the `ok`
-check, so HTML error bodies (e.g. 429) throw with misleading messages. Check
-`response.ok` before parsing.
+**Status:** Resolved — upstream HTTP fetches in `apps/api/src/server.js` check `response.ok` before parsing response bodies.
 
 ### Engine batch-queue throughput under load
 
@@ -165,12 +126,7 @@ Design note for a future persona-quality pass.
 
 ### Web client request deduplication
 
-**Status:** Open.
-
-`apps/web/src/api/client.js` has no in-flight map, so a rapid double-submit of
-the same `/api/review` body runs duplicate engine work. Dedup must be designed
-around caller abort signals — a shared in-flight promise needs signal-aware
-rejection so aborting one caller does not fail the other.
+**Status:** Resolved — `requestReview` in `apps/web/src/api/client.js` tracks active in-flight reviews in an `inFlightReviews` map keyed by normalized PGN/depth/profile/fastMode with caller-isolated `AbortSignal` wrappers, so rapid duplicate submits share one run while aborting one caller never fails another.
 
 ### App state cascade re-renders
 
@@ -190,11 +146,7 @@ pass, TypeScript as the durable fix.
 
 ### No per-page error boundaries
 
-**Status:** Open.
-
-A rendering error in any page component (e.g. chess.js throwing on an invalid
-FEN) takes down the whole app. Wrap each page in an error boundary with a
-recovery fallback.
+**Status:** Resolved — `apps/web/src/components/PageErrorBoundary.jsx` wraps routed page surfaces in `apps/web/src/main.jsx` (resetting automatically on route changes) with retry and Dashboard recovery controls.
 
 ### Woodpecker pool normalization blocks the main thread
 
@@ -206,11 +158,7 @@ Planned: normalize in a Web Worker or cache normalized positions in IndexedDB.
 
 ### Opening explorer request deduplication
 
-**Status:** Open.
-
-Rapid FEN changes in `OpeningExplorerPanel` (`apps/web/src/pages/openings.jsx`) issue
-overlapping explorer requests. An in-flight cache keyed by fen+database would
-cut duplicate calls.
+**Status:** Resolved — `OpeningExplorerPanel` in `apps/web/src/pages/openings.jsx` deduplicates concurrent requests in a module-level `inFlightExplorerRequests` map keyed by normalized FEN and explorer parameters.
 
 ## External reference review (Chesskit, Wintrchess)
 
@@ -234,21 +182,18 @@ movetext, standard NAGs and classification comments, with line wrapping and SetU
 Exposed as *Export PGN* on the review summary (clipboard, with a file-download fallback). Covered
 by `packages/chess-core/test/pgn.test.js`.
 
-### P0 — next
+- **Emit `brilliant` and `miss`.** Implemented in `packages/chess-core` and `apps/api/src/review.js`
+with stability verification and per-game caps.
+- **Terminal-position short-circuit.** `terminalPositionEvaluation` in `apps/api/src/review.js`
+synthesizes checkmate/draw evaluations without spending an engine search at depth 0.
+- **Engine-lines panel, evaluation bar, and captured material.** Rendered in `AnalysisWorkspace`
+alongside interactive move-by-move coaching.
+- **Web in-flight request deduplication & exact browser position cache.** Shared signal-aware
+`inFlightReviews` map (`apps/web/src/api/client.js`) and IndexedDB + memory LRU exact position
+cache (`apps/web/src/engine/review-position-cache.js`).
 
-- **Emit `brilliant` and `miss`.** The review UI already renders both and the summary table reserves
-two permanently-zero rows. Wintrchess's candidate gate plus piece-safety/trapped-piece geometry is
-the model: implement independently and validate against a fixture set per
-`docs/beta-readiness-plan.md` before enabling by default. Do not move existing thresholds.
-- **Terminal-position short-circuit.** Synthesize `#M0`/draw evaluations for checkmate and stalemate
-instead of spending an engine search on a ply the engine reports at depth 0.
+### P1 — remaining
 
-### P1
-
-- **Engine-lines panel.** `record.engineBefore.alternatives` (MultiPV 3) is already in every review
-payload but never rendered. Show ranked lines via `sanForUci`, with click-to-play.
-- **Evaluation bar and captured material.** `expectedScoreForColor` and `classification.beforeCp`
-already supply the numbers; only presentation is missing.
 - **FEN-keyed opening index.** Replace `bookOpeningName`'s linear SAN-prefix scan with an exact
 position lookup so positions beyond the book also get a name. Build the table independently; do not
 import the reference JSON files (undocumented upstream provenance).
@@ -259,4 +204,3 @@ import the reference JSON files (undocumented upstream provenance).
 - **`UCI_Elo`-limited sparring** as an additional persona dimension alongside tilt.
 - **Persistent variation tree** (Wintrchess `StateTreeNode`/`AnalysisSession` model) — an
 architecture change, not a patch.
-- **Web in-flight request deduplication** (see the entry above; needs signal-aware sharing).

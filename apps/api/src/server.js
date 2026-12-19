@@ -907,6 +907,18 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
   }
   const gameId = String(req.query.gameId || '').trim();
   if (gameId && !/^\d{5,20}$/.test(gameId)) return res.status(400).json({ error: 'gameId must contain 5 to 20 digits' });
+  // Incremental sync: only games that ended at/after `since` (epoch ms; the
+  // client sends lastSyncedAt + 1) and only archives from `lastArchiveUrl`
+  // onward are fetched when a sync cursor is present.
+  const sinceParam = Number(req.query.since || 0);
+  const sinceMs = Number.isFinite(sinceParam) && sinceParam > 0 ? sinceParam : 0;
+  const normalizeArchiveUrl = (url) => String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+  const lastArchiveUrl = String(req.query.lastArchiveUrl || '').trim();
+  const keepArchive = (url) => {
+    const text = normalizeArchiveUrl(url);
+    if (!text) return false;
+    try { return new URL(url).origin === 'https://api.chess.com'; } catch (_error) { return false; }
+  };
   res.set('Cache-Control', 'no-store');
   const startedAt = Date.now();
   const HARD_TIMEOUT_MS = isFullAccount ? 180000 : isExtended ? 90000 : 45000;
@@ -919,6 +931,7 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
   const isUsableGame = (game) => Boolean(game?.pgn && pgnHasPlayableMove(game.pgn)) && (!game.rules || game.rules === 'chess');
   const sortNewestFirst = (list) => [...list].sort((a, b) => Number(b?.end_time || 0) - Number(a?.end_time || 0));
   let games = [];
+  let newestFetchedArchive = '';
   try {
     if (req.query.year || req.query.month) {
       const year = Number(req.query.year || new Date().getUTCFullYear());
@@ -936,8 +949,17 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
       const currentMonthUrl = `https://api.chess.com/pub/player/${encodeURIComponent(lowerUsername)}/games/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
       const candidateUrls = [];
       const seenArchives = new Set();
-      // Full-account sync walks every historical monthly archive; bounded syncs inspect up to the latest 24-48 months.
-      const archiveWindow = isFullAccount ? [...archives].reverse() : archives.slice(isExtended ? -48 : -24).reverse();
+      // Full-account sync walks every historical monthly archive; bounded syncs
+      // inspect up to the latest 24-48 months. With a stored cursor, only the
+      // last synced archive month and newer are requested.
+      let archiveWindow;
+      if (lastArchiveUrl && !isFullAccount) {
+        const cutoff = normalizeArchiveUrl(lastArchiveUrl);
+        const fromCursor = archives.filter((url) => keepArchive(url) && normalizeArchiveUrl(url) >= cutoff);
+        archiveWindow = [...(fromCursor.length ? fromCursor : archives.slice(-1))].reverse();
+      } else {
+        archiveWindow = isFullAccount ? [...archives].reverse() : archives.slice(isExtended ? -48 : -24).reverse();
+      }
       for (const candidate of [currentMonthUrl, ...archiveWindow]) {
         const key = String(candidate || '').toLowerCase();
         if (!key || seenArchives.has(key)) continue;
@@ -948,18 +970,20 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
       let hitRateLimit = false;
       for (const archiveUrl of candidateUrls) {
         if (games.length > 0 && Date.now() - startedAt > SOFT_BUDGET_MS) break;
-        // Only ever fetch Chess.com API origins; upstream URLs are trusted data, not user config.
-        let archiveOrigin;
-        try { archiveOrigin = new URL(archiveUrl).origin; } catch (_error) { continue; }
-        if (archiveOrigin !== 'https://api.chess.com') continue;
+        if (!keepArchive(archiveUrl)) continue;
         const archive = await scheduleChesscomFetch(archiveUrl, { headers: upstreamHeaders, cache: 'no-store', signal: controller.signal });
         if (archive.status === 429) {
           hitRateLimit = true;
           break;
         }
         if (!archive.ok) continue;
+        if (!newestFetchedArchive) newestFetchedArchive = archiveUrl;
         const archiveGames = sortNewestFirst(((await archive.json()).games || []).filter(isUsableGame));
         for (const game of archiveGames) {
+          if (sinceMs > 0) {
+            const endedAtMs = Number(game.end_time) > 0 ? Number(game.end_time) * 1000 : 0;
+            if (endedAtMs && endedAtMs < sinceMs) continue;
+          }
           const urlKey = String(game.url || '');
           if (urlKey && seenGameUrls.has(urlKey)) continue;
           if (urlKey) seenGameUrls.add(urlKey);
@@ -974,6 +998,9 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
       games = sortNewestFirst(games);
     }
     if (gameId) games = games.filter((game) => String(game.url || '').split('/').filter(Boolean).pop() === gameId);
+    const responseArchiveUrl = newestFetchedArchive
+      ? (lastArchiveUrl && normalizeArchiveUrl(lastArchiveUrl) > normalizeArchiveUrl(newestFetchedArchive) ? lastArchiveUrl : newestFetchedArchive)
+      : lastArchiveUrl;
     res.json({
       source: 'chess.com',
       username,
@@ -985,7 +1012,8 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
         white: game.white?.username,
         black: game.black?.username,
         result: game.white?.result === 'win' ? '1-0' : game.black?.result === 'win' ? '0-1' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(game.white?.result) ? '1/2-1/2' : '*'
-      }))
+      })),
+      ...(responseArchiveUrl ? { lastArchiveUrl: responseArchiveUrl } : {})
     });
   } catch (error) {
     if (games.length > 0 && !gameId) {
@@ -1002,7 +1030,8 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
           white: game.white?.username,
           black: game.black?.username,
           result: game.white?.result === 'win' ? '1-0' : game.black?.result === 'win' ? '0-1' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(game.white?.result) ? '1/2-1/2' : '*'
-        }))
+        })),
+        ...(newestFetchedArchive || lastArchiveUrl ? { lastArchiveUrl: newestFetchedArchive || lastArchiveUrl } : {})
       });
     }
     if (res.writableEnded) return;
@@ -1071,6 +1100,11 @@ app.get('/api/import/lichess/:username', async (req, res) => {
   if (!Number.isInteger(max) || max < 1 || max > maxAllowed) {
     return res.status(400).json({ error: `max must be an integer from 1 to ${maxAllowed}` });
   }
+  // Incremental sync: forward Lichess's own millisecond `since` filter and
+  // drop anything at or before the cursor as a safety net.
+  const sinceParam = Number(req.query.since || 0);
+  const sinceMs = Number.isFinite(sinceParam) && sinceParam > 0 ? Math.floor(sinceParam) : 0;
+  const sinceQuery = sinceMs > 0 ? `&since=${sinceMs}` : '';
   res.set('Cache-Control', 'no-store');
   const controller = new AbortController();
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
@@ -1084,6 +1118,8 @@ app.get('/api/import/lichess/:username', async (req, res) => {
     try { game = JSON.parse(trimmed); } catch (_err) { return; }
     if (game?.variant && game.variant !== 'standard') return;
     if (!pgnHasPlayableMove(game?.pgn)) return;
+    const endedAtMs = Number(game.lastMoveAt || game.createdAt) || 0;
+    if (sinceMs > 0 && endedAtMs && endedAtMs < sinceMs) return;
     collected.push({
       id: game.id,
       pgn: game.pgn,
@@ -1095,7 +1131,7 @@ app.get('/api/import/lichess/:username', async (req, res) => {
   };
   try {
     const perfTypes = 'ultraBullet,bullet,blitz,rapid,classical,correspondence';
-    const response = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}&perfType=${perfTypes}&clocks=true&evals=false&opening=true&pgnInJson=true`, { headers: { Accept: 'application/x-ndjson', 'User-Agent': 'OpenChessCoach/1.0 (chess game review)' }, cache: 'no-store', signal: controller.signal });
+    const response = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}&perfType=${perfTypes}&clocks=true&evals=false&opening=true&pgnInJson=true${sinceQuery}`, { headers: { Accept: 'application/x-ndjson', 'User-Agent': 'OpenChessCoach/1.0 (chess game review)' }, cache: 'no-store', signal: controller.signal });
     if (!response.ok) return res.status(response.status).json({ error: response.status === 429 ? 'Lichess is rate-limiting requests. Wait a minute, then retry.' : 'Lichess games unavailable' });
     const reader = response.body.getReader();
     const decoder = new TextDecoder();

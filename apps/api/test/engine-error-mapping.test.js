@@ -10,7 +10,8 @@ require.cache[enginePath].exports = {
   ...realEngine,
   analyze: () => (failure ? Promise.reject(failure) : Promise.resolve({ rawCp: 0, bestMoveUci: 'e2e4', alternatives: [], depth: 5, engineName: 'Stub' })),
   analyzeBatch: () => (failure ? Promise.reject(failure) : Promise.resolve({ rawCp: 0, bestMoveUci: 'e2e4', alternatives: [], depth: 5, engineName: 'Stub' })),
-  engineStatus: () => ({ available: true, workers: 0, maxWorkers: 1, busyWorkers: 0, queuedInteractive: 0, queuedBatch: 0 }),
+  engineStatus: () => ({ available: true, workers: 1, maxWorkers: 1, busyWorkers: 0, queuedInteractive: 0, queuedBatch: 0 }),
+  ensureEngineReady: async () => ({ available: true, workers: 1, maxWorkers: 1, busyWorkers: 0, queuedInteractive: 0, queuedBatch: 0 }),
   shutdown: () => {}
 };
 

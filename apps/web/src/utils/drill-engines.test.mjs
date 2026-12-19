@@ -24,7 +24,6 @@ import {
   ENDGAME_STUDY_GAMES,
   EVAL_DRILL_POSITIONS,
   MANEUVERS_FLOW_BANK,
-  QUIET_MOVES_BANK,
   SAMPLE_TIMED_GAMES,
   THINKING_PROCESS_BANK
 } from '../data/advanced-drills-bank.js';
@@ -158,14 +157,6 @@ test('every FEN, PGN, and solution move in advanced-drills-bank is 100% legal in
     assert.ok(m, `Blindfold ${ex.id}: illegal bestSan ${ex.bestSan}`);
   }
 
-  for (const qm of QUIET_MOVES_BANK) {
-    const c = new Chess(qm.prevFen);
-    for (const uci of qm.solution) {
-      const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-      assert.ok(m, `QuietMove ${qm.puzzleKey}: illegal uci ${uci}`);
-    }
-  }
-
   for (const ev of EVAL_DRILL_POSITIONS) {
     const c = new Chess(ev.fen);
     const m = c.move(ev.sfBestSan);
@@ -187,5 +178,38 @@ test('every FEN, PGN, and solution move in advanced-drills-bank is 100% legal in
   for (const study of ENDGAME_STUDY_GAMES) {
     const c = new Chess(study.fen);
     assert.ok(c.moves().length > 0, `EndgameStudy ${study.id}: no legal moves`);
+  }
+});
+
+test('Ruy Lopez knight tour has four clear steps and finishes with Ng3', () => {
+  const item = MANEUVERS_FLOW_BANK.find((entry) => entry.id === 'mf-1-ruy-knight');
+  assert.ok(item);
+  assert.equal(item.steps.length, 4);
+  assert.equal(item.steps[3].playerSan, 'Ng3');
+  assert.match(item.steps[1].comment, /recapture/i);
+  const chess = new Chess(item.startFen);
+  for (const step of item.steps) {
+    const played = chess.move({ from: step.playerUci.slice(0, 2), to: step.playerUci.slice(2, 4) });
+    assert.ok(played, `Illegal tour step ${step.playerUci}`);
+    if (step.replyUci) {
+      const reply = chess.move({ from: step.replyUci.slice(0, 2), to: step.replyUci.slice(2, 4) });
+      assert.ok(reply, `Illegal tour reply ${step.replyUci}`);
+    }
+  }
+  assert.equal(chess.history().at(-1), 'Ng3');
+});
+
+test('Thinking Process positions have legal Stockfish best moves, PVs, and forcing replies in flipped positions', () => {
+  for (const pos of THINKING_PROCESS_BANK) {
+    const board = new Chess(pos.fen);
+    assert.ok(board.turn() === pos.playerColor, `${pos.id}: playerColor mismatch`);
+    assert.ok(board.move(pos.sfBestSan), `${pos.id}: illegal sfBestSan ${pos.sfBestSan}`);
+    const pvBoard = new Chess(pos.fen);
+    for (const uci of pos.sfPvUci) {
+      assert.ok(pvBoard.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci[4] ? { promotion: uci[4] } : {}) }), `${pos.id}: illegal PV move ${uci}`);
+    }
+    const flipped = flipFenTurn(pos.fen);
+    assert.ok(new Chess(flipped).moves().length > 0, `${pos.id}: no legal moves in flipped position`);
+    assert.ok(extractForcingMoves(flipped).length > 0, `${pos.id}: expected forcing moves`);
   }
 });

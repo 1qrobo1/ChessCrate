@@ -1,0 +1,854 @@
+import { Chess } from 'chess.js';
+import {
+  gameFromPgn,
+  mergeGames,
+  normalizeProvider,
+  openingNameFor,
+  persistGames,
+  readStoredGames
+} from './game-library.js';
+import {
+  findSavedReview,
+  mergeReviewLibraries,
+  normalizeLibrary,
+  normalizeLibraryEntry,
+  nextReviewId,
+  persistLibrary,
+  pgnKey,
+  pgnKeyFromParsed,
+  readAnalysisDepth,
+  readClassifierProfile,
+  readStoredLibrary
+} from './library.js';
+import { reviewGameInClient } from '../engine/client-engine-logic.js';
+import { clientEnginePool } from '../engine/stockfish-worker-pool.js';
+import { reviewPositionCache } from '../engine/review-position-cache.js';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+
+export const BG_REVIEW_DB_NAME = 'openchesscoach-bg-review-queue';
+export const BG_REVIEW_JOBS_STORE = 'jobs';
+export const BG_REVIEW_BLUNDERS_STORE = 'blunders';
+export const CORAL_THREAT_COLOR = '#FF7570';
+export const BEST_MOVE_COLOR = '#22C55E';
+export const BG_REVIEW_COMPLETE_EVENT = 'occ:background-review-game-complete';
+export const LIVE_BLUNDER_EVENT = 'occ:live-blunder-discovered';
+
+function parseUciSquares(uci) {
+  const clean = String(uci || '').trim().toLowerCase();
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(clean)) return null;
+  return {
+    uci: clean,
+    from: clean.slice(0, 2),
+    to: clean.slice(2, 4),
+    promotion: clean.slice(4) || undefined
+  };
+}
+
+function uciToSan(fen, uci) {
+  const parsed = parseUciSquares(uci);
+  if (!parsed || !fen) return '';
+  try {
+    const board = new Chess(fen);
+    const move = board.move({
+      from: parsed.from,
+      to: parsed.to,
+      ...(parsed.promotion ? { promotion: parsed.promotion } : {})
+    });
+    return move?.san || '';
+  } catch (_error) {
+    return '';
+  }
+}
+
+function resolvePlayerColor(headers = {}, username = '') {
+  const handle = String(username || '').trim().toLowerCase();
+  if (!handle) return null;
+  const white = String(headers.White || '').trim().toLowerCase();
+  const black = String(headers.Black || '').trim().toLowerCase();
+  if (white && white === handle) return 'w';
+  if (black && black === handle) return 'b';
+  return null;
+}
+
+/**
+ * Extract playable blunder puzzle objects (including Coral `#FF7570` opponent
+ * refutation threat arrows) from a completed browser game review.
+ */
+export function extractBlundersFromReview(review, {
+  username = '',
+  provider = 'pgn',
+  gameKey = '',
+  url = '',
+  includeMisses = true
+} = {}) {
+  if (!review || !Array.isArray(review.records) || !review.records.length) return [];
+  const headers = review.headers || {};
+  const sourceKey = pgnKeyFromParsed(headers, review.records, review.pgn || '');
+  const resolvedGameKey = gameKey || sourceKey;
+  const targetColor = resolvePlayerColor(headers, username);
+  const openingName = openingNameFor(headers, review.records);
+  const gameMeta = {
+    gameKey: resolvedGameKey,
+    sourceKey,
+    provider: normalizeProvider(provider),
+    url: String(url || headers.Site || '').trim(),
+    white: String(headers.White || 'White').trim(),
+    black: String(headers.Black || 'Black').trim(),
+    whiteElo: headers.WhiteElo || '',
+    blackElo: headers.BlackElo || '',
+    result: String(headers.Result || '*').trim(),
+    date: String(headers.UTCDate || headers.Date || '').trim(),
+    timeControl: String(headers.TimeControl || '').trim(),
+    openingName
+  };
+
+  const puzzles = [];
+  for (let idx = 0; idx < review.records.length; idx += 1) {
+    const rec = review.records[idx];
+    const type = rec?.classification?.type;
+    const isBlunder = type === 'blunder' || (includeMisses && type === 'miss');
+    if (!isBlunder) continue;
+    if (targetColor && rec.color !== targetColor) continue;
+
+    const bestUci = rec.engineBefore?.bestMoveUci || rec.engineBefore?.bestMove || '';
+    const bestSquares = parseUciSquares(bestUci);
+    const playedSquares = parseUciSquares(rec.uci);
+    if (!rec.prevFen || !bestSquares || !playedSquares) continue;
+
+    const bestMoveSan = uciToSan(rec.prevFen, bestSquares.uci);
+    const threatUci = rec.engineAfter?.bestMoveUci || rec.engineAfter?.bestMove || '';
+    const threatSquares = parseUciSquares(threatUci);
+    const threatSan = threatSquares ? uciToSan(rec.fen, threatSquares.uci) : '';
+
+    const ply = idx + 1;
+    const moveNumber = Math.floor(idx / 2) + 1;
+
+    puzzles.push({
+      id: `${resolvedGameKey}:ply${ply}`,
+      classificationType: type,
+      fen: rec.prevFen,
+      afterBlunderFen: rec.fen,
+      playerColor: rec.color,
+      ply,
+      moveNumber,
+      bestMoveUci: bestSquares.uci,
+      bestMoveSan,
+      bestMoveFrom: bestSquares.from,
+      bestMoveTo: bestSquares.to,
+      playedBlunderUci: playedSquares.uci,
+      playedBlunderSan: rec.san || uciToSan(rec.prevFen, playedSquares.uci),
+      playedBlunderFrom: playedSquares.from,
+      playedBlunderTo: playedSquares.to,
+      threatArrow: threatSquares
+        ? {
+            from: threatSquares.from,
+            to: threatSquares.to,
+            color: CORAL_THREAT_COLOR,
+            uci: threatSquares.uci,
+            san: threatSan,
+            label: threatSan ? `Threat: ${threatSan}` : 'Opponent threat'
+          }
+        : null,
+      bestMoveArrow: {
+        from: bestSquares.from,
+        to: bestSquares.to,
+        color: BEST_MOVE_COLOR,
+        uci: bestSquares.uci,
+        san: bestMoveSan
+      },
+      evalBeforeCp: Number(rec.engineBefore?.rawCp ?? 0),
+      evalAfterCp: Number(rec.engineAfter?.rawCp ?? 0),
+      centipawnLoss: Math.round(Number(rec.classification?.centipawnLoss || 0)),
+      winDrop: Number(rec.classification?.winDrop ?? (Number(rec.classification?.loss || 0) * 100)),
+      discoveredAt: Date.now(),
+      gameMeta
+    });
+  }
+  return puzzles;
+}
+
+/**
+ * Browser-direct Chess.com / Lichess recent-game fetcher (100% client-side,
+ * zero dependency on apps/api or any remote proxy).
+ */
+export async function fetchRecentProviderGames(options = {}) {
+  try {
+    return await fetchRecentProviderGamesRaw(options);
+  } catch (error) {
+    if (error?.name === 'AbortError' || options?.signal?.aborted) throw error;
+    throw new Error(friendlyErrorMessage(error, 'Could not reach the provider. Check your connection and try again.'));
+  }
+}
+
+async function fetchRecentProviderGamesRaw({
+  provider,
+  username,
+  limit = 10,
+  signal,
+  fetchImpl = globalThis.fetch
+} = {}) {
+  const cleanProvider = normalizeProvider(provider);
+  const cleanUser = String(username || '').trim();
+  const cap = Math.max(1, Math.min(100, Math.floor(Number(limit) || 10)));
+  if (!cleanUser) throw new Error('Username is required to import games.');
+  if (typeof fetchImpl !== 'function') throw new Error('Fetch API is unavailable.');
+
+  if (cleanProvider === 'chesscom') {
+    const encoded = encodeURIComponent(cleanUser.toLowerCase());
+    const archivesRes = await fetchImpl(`https://api.chess.com/pub/player/${encoded}/games/archives`, {
+      headers: { Accept: 'application/json' },
+      signal
+    });
+    if (!archivesRes.ok) {
+      throw new Error(archivesRes.status === 404
+        ? `No Chess.com account named ${cleanUser}.`
+        : `Chess.com could not load that account right now (HTTP ${archivesRes.status}).`);
+    }
+    let archivesJson;
+    try { archivesJson = await archivesRes.json(); }
+    catch (_error) { throw new Error('Chess.com returned an unexpected response. Check your connection and try again.'); }
+    const urls = Array.isArray(archivesJson?.archives) ? [...archivesJson.archives].reverse() : [];
+    const collected = [];
+    for (const archiveUrl of urls) {
+      if (collected.length >= cap) break;
+      const monthRes = await fetchImpl(archiveUrl, { headers: { Accept: 'application/json' }, signal });
+      if (!monthRes.ok) continue;
+      let monthJson;
+      try { monthJson = await monthRes.json(); }
+      catch (_error) { continue; }
+      const monthGames = Array.isArray(monthJson?.games) ? [...monthJson.games].reverse() : [];
+      for (const g of monthGames) {
+        if (collected.length >= cap) break;
+        if (!g?.pgn || (g.rules && g.rules !== 'chess')) continue;
+        const parsed = gameFromPgn(g.pgn, {
+          provider: 'chesscom',
+          username: cleanUser,
+          externalId: g.uuid || g.url || '',
+          url: g.url || ''
+        });
+        if (parsed) collected.push(parsed);
+      }
+    }
+    return collected;
+  }
+
+  if (cleanProvider === 'lichess') {
+    const encoded = encodeURIComponent(cleanUser);
+    const url = `https://lichess.org/api/games/user/${encoded}?max=${cap}&pgnInJson=true&opening=true&clocks=true`;
+    const res = await fetchImpl(url, {
+      headers: { Accept: 'application/x-ndjson' },
+      signal
+    });
+    if (!res.ok) {
+      throw new Error(res.status === 404
+        ? `No Lichess account named ${cleanUser}.`
+        : `Lichess could not load that account right now (HTTP ${res.status}).`);
+    }
+    const body = await res.text();
+    const lines = body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const collected = [];
+    for (const line of lines) {
+      if (collected.length >= cap) break;
+      try {
+        const g = JSON.parse(line);
+        if (!g?.pgn || (g.variant && g.variant !== 'standard')) continue;
+        const gameUrl = g.id ? `https://lichess.org/${encodeURIComponent(g.id)}` : '';
+        const parsed = gameFromPgn(g.pgn, {
+          provider: 'lichess',
+          username: cleanUser,
+          externalId: g.id || '',
+          url: gameUrl
+        });
+        if (parsed) collected.push(parsed);
+      } catch (_err) { /* ignore malformed NDJSON line */ }
+    }
+    return collected;
+  }
+
+  throw new Error(`Unsupported provider: ${provider}`);
+}
+
+function createIndexedDbQueueStorage(dbName = BG_REVIEW_DB_NAME) {
+  let dbPromise = null;
+  const openDb = () => {
+    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(dbName, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(BG_REVIEW_JOBS_STORE)) {
+              db.createObjectStore(BG_REVIEW_JOBS_STORE, { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains(BG_REVIEW_BLUNDERS_STORE)) {
+              db.createObjectStore(BG_REVIEW_BLUNDERS_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_err) {
+          resolve(null);
+        }
+      });
+    }
+    return dbPromise;
+  };
+
+  const getAllFrom = async (storeName) => {
+    const db = await openDb();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      } catch (_err) {
+        resolve([]);
+      }
+    });
+  };
+
+  const putMany = async (storeName, items) => {
+    const db = await openDb();
+    if (!db || !items.length) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        for (const item of items) store.put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (_err) {
+        resolve();
+      }
+    });
+  };
+
+  const clearStore = async (storeName) => {
+    const db = await openDb();
+    if (!db) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (_err) {
+        resolve();
+      }
+    });
+  };
+
+  const removeMatchingFrom = async (storeName, tokens) => {
+    const db = await openDb();
+    if (!db) return;
+    const list = (Array.isArray(tokens) ? tokens : [tokens]).map((token) => String(token || '').trim()).filter(Boolean);
+    if (!list.length) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const request = store.getAll();
+        request.onsuccess = () => {
+          const rows = Array.isArray(request.result) ? request.result : [];
+          for (const row of rows) {
+            if (!row) continue;
+            const keys = [
+              row.id,
+              row.gameKey,
+              row.sourceKey,
+              row.url,
+              row.externalId,
+              row.provider && row.externalId ? `${row.provider}:${row.externalId}` : ''
+            ].map((value) => String(value || '').trim()).filter(Boolean);
+            const hit = keys.some((key) => list.some((token) => key === token || key.startsWith(`${token}:`)));
+            if (hit) store.delete(row.id);
+          }
+        };
+        request.onerror = () => {};
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (_err) {
+        resolve();
+      }
+    });
+  };
+
+  return {
+    getAllJobs: () => getAllFrom(BG_REVIEW_JOBS_STORE),
+    putJobs: (jobs) => putMany(BG_REVIEW_JOBS_STORE, jobs),
+    getAllBlunders: () => getAllFrom(BG_REVIEW_BLUNDERS_STORE),
+    putBlunders: (blunders) => putMany(BG_REVIEW_BLUNDERS_STORE, blunders),
+    removeGamesMatching: (tokens) => Promise.all([
+      removeMatchingFrom(BG_REVIEW_JOBS_STORE, tokens),
+      removeMatchingFrom(BG_REVIEW_BLUNDERS_STORE, tokens)
+    ]),
+    async clear() {
+      await Promise.all([clearStore(BG_REVIEW_JOBS_STORE), clearStore(BG_REVIEW_BLUNDERS_STORE)]);
+    }
+  };
+}
+
+function yieldToUiThread() {
+  return new Promise((resolve) => {
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      globalThis.requestIdleCallback(() => resolve(), { timeout: 50 });
+      return;
+    }
+    setTimeout(resolve, 0);
+  });
+}
+
+export function persistCompletedReviewToUnifiedStore(game, review) {
+  const existingGames = readStoredGames();
+  const parsedGame = game?.pgn
+    ? gameFromPgn(game.pgn, {
+        provider: game.provider,
+        username: game.username,
+        externalId: game.externalId,
+        url: game.url
+      })
+    : null;
+  if (parsedGame) {
+    persistGames(mergeGames(existingGames, [parsedGame]));
+  }
+
+  const library = normalizeLibrary(readStoredLibrary());
+  const reviewPayload = review && typeof review === 'object' ? { ...review } : null;
+  const headers = reviewPayload?.headers || {};
+  const sourceKey = pgnKeyFromParsed(headers, reviewPayload?.records || [], reviewPayload?.pgn || game?.pgn || '');
+  const existing = findSavedReview(library, sourceKey);
+  const provider = normalizeProvider(game?.provider || existing?.provider || 'pgn');
+  const title = String(existing?.title || '').trim()
+    || `${String(headers.White || game?.white || 'White').trim()} vs ${String(headers.Black || game?.black || 'Black').trim()}`;
+  const entry = normalizeLibraryEntry({
+    ...(existing || {}),
+    id: existing?.id || nextReviewId(library),
+    sourceKey,
+    title,
+    savedAt: existing?.savedAt || Date.now(),
+    provider,
+    importSource: existing?.importSource || provider,
+    username: String(game?.username || existing?.username || '').trim(),
+    externalId: String(game?.externalId || existing?.externalId || '').trim(),
+    url: String(game?.url || existing?.url || '').trim(),
+    ...(game?.accountId || existing?.accountId ? { accountId: game?.accountId || existing?.accountId } : {}),
+    ...(game?.accountLabel || existing?.accountLabel ? { accountLabel: game?.accountLabel || existing?.accountLabel } : {}),
+    review: { ...(existing?.review || {}), ...(reviewPayload || {}), headers }
+  });
+  const merged = mergeReviewLibraries([entry], library);
+  void persistLibrary(merged);
+  return entry;
+}
+
+export function createBackgroundReviewQueue({
+  storage = null,
+  pool = clientEnginePool,
+  positionCache = reviewPositionCache,
+  reviewGameFn = reviewGameInClient,
+  persistResultFn = persistCompletedReviewToUnifiedStore,
+  fetchGamesFn = fetchRecentProviderGames,
+  yieldFn = yieldToUiThread
+} = {}) {
+  const backing = storage || createIndexedDbQueueStorage();
+  const jobs = new Map(); // id -> job
+  const blunders = new Map(); // puzzleId -> blunder puzzle
+  const statusListeners = new Set();
+  const blunderListeners = new Set();
+
+  let hydrated = false;
+  let running = false;
+  let paused = false;
+  let activeJobId = null;
+  let activeController = null;
+  let activeSession = null;
+  let runPromise = null;
+  let blunderCursor = 0;
+
+  const snapshotStatus = () => {
+    let pending = 0;
+    let completed = 0;
+    let failed = 0;
+    let activeGame = null;
+    for (const job of jobs.values()) {
+      if (job.status === 'pending' || job.status === 'running') pending += 1;
+      else if (job.status === 'completed') completed += 1;
+      else if (job.status === 'failed') failed += 1;
+      if (job.id === activeJobId) {
+        activeGame = {
+          id: job.id,
+          gameKey: job.gameKey,
+          white: job.white,
+          black: job.black,
+          provider: job.provider,
+          progress: job.progress || null
+        };
+      }
+    }
+    return {
+      state: running ? (paused ? 'paused' : 'running') : (paused ? 'paused' : 'idle'),
+      total: jobs.size,
+      pending,
+      completed,
+      failed,
+      activeGame,
+      blunderCount: blunders.size
+    };
+  };
+
+  const emitStatus = () => {
+    const snap = snapshotStatus();
+    for (const fn of statusListeners) {
+      try { fn(snap); } catch (_err) { /* ignore listener errors */ }
+    }
+    return snap;
+  };
+
+  const emitBlunder = (puzzle) => {
+    for (const fn of blunderListeners) {
+      try { fn(puzzle); } catch (_err) { /* ignore listener errors */ }
+    }
+    if (typeof globalThis.window?.dispatchEvent === 'function') {
+      globalThis.window.dispatchEvent(new CustomEvent(LIVE_BLUNDER_EVENT, { detail: puzzle }));
+    }
+  };
+
+  let hydratePromise = null;
+  const hydrate = () => {
+    if (!hydratePromise) {
+      hydratePromise = (async () => {
+        const [storedJobs, storedBlunders] = await Promise.all([
+          backing.getAllJobs().catch(() => []),
+          backing.getAllBlunders().catch(() => [])
+        ]);
+        for (const job of storedJobs) {
+          if (!job?.id) continue;
+          // Reset any previously interrupted 'running' job back to 'pending' so reload resumes cleanly.
+          jobs.set(job.id, job.status === 'running' ? { ...job, status: 'pending', progress: null } : job);
+        }
+        for (const puzzle of storedBlunders) {
+          if (puzzle?.id) blunders.set(puzzle.id, puzzle);
+        }
+        hydrated = true;
+        emitStatus();
+      })();
+    }
+    return hydratePromise;
+  };
+
+  const enqueueGames = async (inputGames = [], {
+    provider = 'pgn',
+    username = '',
+    depth = null,
+    fastMode = false,
+    classifierProfile = null,
+    autoStart = true
+  } = {}) => {
+    await hydrate();
+    const list = Array.isArray(inputGames) ? inputGames : [];
+    const added = [];
+    for (const raw of list) {
+      const pgn = typeof raw === 'string' ? raw : raw?.pgn;
+      if (!pgn || !String(pgn).trim()) continue;
+      const sourceKey = raw?.sourceKey || pgnKey(pgn);
+      const id = raw?.key || sourceKey;
+      if (!id || jobs.has(id)) continue;
+      const job = {
+        id,
+        gameKey: id,
+        sourceKey,
+        pgn: String(pgn).trim(),
+        provider: normalizeProvider(raw?.provider || provider),
+        username: String(raw?.username || username || '').trim(),
+        externalId: String(raw?.externalId || '').trim(),
+        url: String(raw?.url || '').trim(),
+        white: String(raw?.white || '').trim(),
+        black: String(raw?.black || '').trim(),
+        depth: depth ? Number(depth) : null,
+        fastMode: Boolean(fastMode),
+        classifierProfile: classifierProfile || null,
+        status: 'pending',
+        enqueuedAt: Date.now(),
+        completedAt: null,
+        error: null,
+        progress: null
+      };
+      jobs.set(id, job);
+      added.push(job);
+    }
+    if (added.length) {
+      await backing.putJobs(added);
+      emitStatus();
+    }
+    if (autoStart && added.length && !paused) {
+      void start();
+    }
+    return added;
+  };
+
+  const importAndEnqueue = async ({
+    provider,
+    username,
+    limit = 10,
+    depth = null,
+    fastMode = false,
+    classifierProfile = null,
+    autoStart = true,
+    signal
+  } = {}) => {
+    const fetched = await fetchGamesFn({ provider, username, limit, signal });
+    const enqueued = await enqueueGames(fetched, {
+      provider,
+      username,
+      depth,
+      fastMode,
+      classifierProfile,
+      autoStart
+    });
+    return { fetchedCount: fetched.length, enqueuedCount: enqueued.length, games: fetched };
+  };
+
+  const nextPendingJob = () => {
+    let candidate = null;
+    for (const job of jobs.values()) {
+      if (job.status !== 'pending') continue;
+      if (!candidate || job.enqueuedAt < candidate.enqueuedAt) {
+        candidate = job;
+      }
+    }
+    return candidate;
+  };
+
+  const processLoop = async () => {
+    if (running) return;
+    running = true;
+    activeController = new AbortController();
+    activeSession = typeof pool?.createReviewSession === 'function'
+      ? pool.createReviewSession({ background: true, signal: activeController.signal, terminateOnDispose: false })
+      : null;
+
+    try {
+      if (activeSession) {
+        void activeSession.prewarm();
+      }
+      while (!paused && !activeController.signal.aborted) {
+        const job = nextPendingJob();
+        if (!job) break;
+
+        activeJobId = job.id;
+        job.status = 'running';
+        job.error = null;
+        await backing.putJobs([job]);
+        emitStatus();
+
+        // Yield before starting each game so UI paints/interactions stay silky smooth.
+        await yieldFn();
+        if (paused || activeController.signal.aborted) {
+          job.status = 'pending';
+          await backing.putJobs([job]);
+          break;
+        }
+
+        let fallbackDepth = 14;
+        let fallbackProfile = 'chesscom-hybrid';
+        try { fallbackDepth = Number(readAnalysisDepth()) || 14; } catch (_err) { /* no localStorage */ }
+        try { fallbackProfile = readClassifierProfile() || 'chesscom-hybrid'; } catch (_err) { /* no localStorage */ }
+        const resolvedDepth = job.depth || fallbackDepth;
+        const resolvedProfile = job.classifierProfile || fallbackProfile;
+        const concurrency = activeSession?.concurrency || 2;
+        const analyzeFn = activeSession
+          ? activeSession.analyze
+          : (fen, d, onUpdate, sig, multiPv, workerIndex) =>
+              pool.analyze(fen, d, onUpdate, sig, multiPv, 'review', workerIndex);
+
+        try {
+          const review = await reviewGameFn(job.pgn, resolvedDepth, analyzeFn, {
+            concurrency,
+            signal: activeController.signal,
+            classifierProfile: resolvedProfile,
+            fastMode: Boolean(job.fastMode),
+            enableSyzygy: false,
+            positionCache,
+            onProgress: (progress) => {
+              job.progress = {
+                phase: progress?.phase || 'initial',
+                done: Number(progress?.done || 0),
+                total: Number(progress?.total || 0),
+                ply: Number(progress?.ply || 0)
+              };
+              emitStatus();
+            }
+          });
+
+          // The user may have removed this game while the job was running;
+          // never persist a result (or resurrect it) after removal.
+          if (!jobs.has(job.id)) continue;
+          const savedEntry = persistResultFn(job, review);
+          job.status = 'completed';
+          job.completedAt = Date.now();
+          job.progress = { phase: 'done', done: review.records.length, total: review.records.length };
+          await backing.putJobs([job]);
+
+          const discovered = extractBlundersFromReview(review, {
+            username: job.username,
+            provider: job.provider,
+            gameKey: job.gameKey,
+            url: job.url
+          });
+          const newlyAdded = [];
+          for (const puzzle of discovered) {
+            if (!blunders.has(puzzle.id)) {
+              blunders.set(puzzle.id, puzzle);
+              newlyAdded.push(puzzle);
+            }
+          }
+          if (newlyAdded.length) {
+            await backing.putBlunders(newlyAdded);
+            for (const puzzle of newlyAdded) emitBlunder(puzzle);
+          }
+
+          if (typeof globalThis.window?.dispatchEvent === 'function') {
+            globalThis.window.dispatchEvent(new CustomEvent(BG_REVIEW_COMPLETE_EVENT, {
+              detail: { job, review: savedEntry, blunders: newlyAdded }
+            }));
+          }
+          emitStatus();
+        } catch (error) {
+          if (!jobs.has(job.id)) continue;
+          if (error?.name === 'AbortError' || activeController.signal.aborted || paused) {
+            job.status = 'pending';
+            job.progress = null;
+            await backing.putJobs([job]);
+            break;
+          }
+          job.status = 'failed';
+          job.error = String(error?.message || 'Background review failed');
+          job.progress = null;
+          await backing.putJobs([job]);
+          emitStatus();
+        } finally {
+          activeJobId = null;
+        }
+      }
+    } finally {
+      running = false;
+      activeJobId = null;
+      // Never force-terminate shared review workers here: interactive review
+      // or another session may still be using them. Idle workers reclaim on
+      // their own timers.
+      activeSession?.dispose({ forceTerminate: false });
+      activeSession = null;
+      activeController = null;
+      emitStatus();
+    }
+  };
+
+  const start = async () => {
+    await hydrate();
+    paused = false;
+    const previousRun = runPromise;
+    if (running && previousRun) {
+      // A quick pause/resume can call start() while the old loop is still
+      // unwinding. Wait for it, then start a fresh loop so pending jobs are
+      // never stranded with an idle queue.
+      await previousRun.catch(() => {});
+    }
+    if (!running) {
+      runPromise = processLoop();
+    }
+    return runPromise;
+  };
+
+  const pause = () => {
+    paused = true;
+    activeController?.abort();
+    emitStatus();
+  };
+
+  const resume = () => start();
+
+  const cancel = async () => {
+    paused = true;
+    activeController?.abort();
+    if (runPromise) {
+      await runPromise.catch(() => {});
+    }
+    emitStatus();
+  };
+
+  const getBlunders = () => [...blunders.values()].sort((a, b) => (a.discoveredAt - b.discoveredAt) || (a.ply - b.ply));
+
+  const consumeNextBlunder = () => {
+    const list = getBlunders();
+    if (blunderCursor >= list.length) return null;
+    const next = list[blunderCursor];
+    blunderCursor += 1;
+    return next;
+  };
+
+  return {
+    hydrate,
+    importAndEnqueue,
+    enqueueGames,
+    start,
+    pause,
+    resume,
+    cancel,
+    status: snapshotStatus,
+    getJobs: () => [...jobs.values()],
+    getBlunders,
+    consumeNextBlunder,
+    subscribeStatus(listener) {
+      if (typeof listener !== 'function') return () => {};
+      statusListeners.add(listener);
+      listener(snapshotStatus());
+      return () => statusListeners.delete(listener);
+    },
+    subscribeBlunders(listener) {
+      if (typeof listener !== 'function') return () => {};
+      blunderListeners.add(listener);
+      return () => blunderListeners.delete(listener);
+    },
+    async removeGames(tokens = []) {
+      const list = (Array.isArray(tokens) ? tokens : [tokens])
+        .map((token) => String(token || '').trim())
+        .filter(Boolean);
+      if (!list.length) return 0;
+      const matches = (keys) => keys
+        .map((value) => String(value || '').trim())
+        .filter(Boolean)
+        .some((key) => list.some((token) => key === token || key.startsWith(`${token}:`)));
+      let removed = 0;
+      for (const [id, job] of [...jobs.entries()]) {
+        if (matches([id, job?.gameKey, job?.sourceKey, job?.url, job?.externalId])) {
+          jobs.delete(id);
+          removed += 1;
+        }
+      }
+      for (const [id, blunder] of [...blunders.entries()]) {
+        if (matches([id, blunder?.gameKey, blunder?.sourceKey, blunder?.url])) {
+          blunders.delete(id);
+          removed += 1;
+        }
+      }
+      if (typeof backing.removeGamesMatching === 'function') {
+        await backing.removeGamesMatching(list);
+      }
+      emitStatus();
+      return removed;
+    },
+    async clear() {
+      await cancel();
+      paused = false;
+      jobs.clear();
+      blunders.clear();
+      blunderCursor = 0;
+      await backing.clear();
+      emitStatus();
+    }
+  };
+}
+
+export const backgroundReviewQueue = createBackgroundReviewQueue();

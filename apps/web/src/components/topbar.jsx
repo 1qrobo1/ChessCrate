@@ -2,19 +2,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, Clock, Compass, Cpu, Database,
   ExternalLink, Eye, FileText, Folder, GraduationCap, Home, MessageSquare, MoreHorizontal, Palette, Pin, PinOff,
-  Plus, Search, Settings, Shield, Target, Trophy, UserRound, Wrench, Zap
+  Plus, Search, Settings, Shield, SlidersHorizontal, Target, Trophy, UserRound, Wrench, Zap
 } from 'lucide-react';
 import {
   MAX_ITEM_WIDTH, MIN_ITEM_WIDTH, pageById, shortcutLabel, snapToGrid
 } from '../state/navigation.js';
 import { BarEditStrip, BarItemPopover, itemLabel } from './bar-editor.jsx';
 import { BrandLogo } from './BrandLogo.jsx';
+import { SocialButtons } from './SocialButtons.jsx';
+import { prefetchRoute } from '../routes/lazy-pages.js';
 
 const ICONS = {
   home: Home, chart: BarChart3, file: FileText, activity: Activity, trophy: Trophy,
   target: Target, zap: Zap, shield: Shield, book: BookOpen, bot: Bot, settings: Settings,
   calendar: CalendarDays, wrench: Wrench, cap: GraduationCap, link: ExternalLink, compass: Compass, user: UserRound,
-  palette: Palette, cpu: Cpu, clock: Clock, database: Database, eye: Eye
+  palette: Palette, cpu: Cpu, clock: Clock, database: Database, eye: Eye, sliders: SlidersHorizontal
 };
 
 export function PageIcon({ name, size = 16, strokeWidth = 1.85 }) {
@@ -228,24 +230,29 @@ export function TopBar({
         width: item.width ? `${item.width}px` : undefined,
         transform: dragging ? `translateX(${drag.dx}px)` : undefined
       }}
-      tabIndex={editing ? 0 : undefined}
-      role={editing ? 'group' : undefined}
-      aria-label={editing ? `${label}, ${item.width ? `${item.width} pixels wide` : 'automatic width'}` : undefined}
       onPointerDown={(event) => startDrag(event, item.key)}
       onPointerMove={(event) => onDragMove(event, item.key)}
       onPointerUp={(event) => endDrag(event, item.key)}
       onPointerCancel={(event) => endDrag(event, item.key)}
       onKeyDown={(event) => onItemKeyDown(event, item)}
-      onClick={editing ? () => onSelectItem(item.key) : undefined}
     >
       <button
         type="button"
         className={`occ-pill${item.key === 'search' ? ' occ-pill-search' : ''}${iconOnly ? ' is-icon-only' : ''}${selected && editing ? ' is-active' : ''}${content.className ? ` ${content.className}` : ''}`}
-        tabIndex={editing ? -1 : undefined}
-        aria-label={editing ? undefined : (content.aria || label)}
+        data-guide-target={item.key === 'settings' ? 'nav-settings' : item.key.startsWith('pin:') ? `nav-${item.key.slice(4)}` : undefined}
+        tabIndex={editing ? 0 : undefined}
+        aria-label={editing ? `${label}, ${item.width ? `${item.width} pixels wide` : 'automatic width'}` : (content.aria || label)}
         title={content.title || label}
         aria-current={!editing && section === item.key.slice(4) ? 'page' : undefined}
-        onClick={editing ? undefined : content.onClick}
+        onPointerEnter={!editing ? () => {
+          if (item.key.startsWith('pin:')) prefetchRoute(item.key.slice(4));
+          else if (item.key === 'settings') prefetchRoute('settings');
+        } : undefined}
+        onFocus={!editing ? () => {
+          if (item.key.startsWith('pin:')) prefetchRoute(item.key.slice(4));
+          else if (item.key === 'settings') prefetchRoute('settings');
+        } : undefined}
+        onClick={editing ? () => onSelectItem(item.key) : content.onClick}
       >
         {icon}
         {!iconOnly && <span className="occ-pill-label">{label}</span>}
@@ -280,7 +287,7 @@ export function TopBar({
         if (!page) return null;
         const pinned = layout.pinned.includes(pageId);
         return <div className="occ-menu-row" key={pageId}>
-          <button type="button" role="menuitem" className={`occ-menu-link${pageId === section ? ' is-active' : ''}`} onClick={() => { setOpenFolder(null); onNavigate(pageId); }}>
+          <button type="button" role="menuitem" className={`occ-menu-link${pageId === section ? ' is-active' : ''}`} onPointerEnter={() => prefetchRoute(pageId)} onFocus={() => prefetchRoute(pageId)} onClick={() => { setOpenFolder(null); onNavigate(pageId); }}>
             <PageIcon name={page.icon} />
             <span>{page.label}</span>
           </button>
@@ -296,7 +303,7 @@ export function TopBar({
           </button>
         </div>;
       })}
-      <button type="button" role="menuitem" className="occ-menu-footer" onClick={() => { setOpenFolder(null); onNavigate('settings-navigation'); }}>
+      <button type="button" role="menuitem" className="occ-menu-footer" onPointerEnter={() => prefetchRoute('settings-navigation')} onFocus={() => prefetchRoute('settings-navigation')} onClick={() => { setOpenFolder(null); onNavigate('settings-navigation'); }}>
         <Settings size={14} aria-hidden="true" />
         <span>Edit folders</span>
       </button>
@@ -333,7 +340,7 @@ export function TopBar({
       aria: `${displayLabel}. ${view.title}`,
       title: view.title,
       className: `rating-pill rating-${view.state}`,
-      onClick: () => onNavigate(view.state === 'not-connected' ? 'settings' : 'account', view.state === 'not-connected' ? 'accounts' : undefined)
+      onClick: () => onNavigate('settings', 'accounts')
     });
   };
 
@@ -353,7 +360,7 @@ export function TopBar({
       style={editing ? { '--occ-grid': `${layout.grid.size}px` } : undefined}
       onContextMenu={(event) => { if (event.target.closest('button, input, a')) return; event.preventDefault(); onCustomise(); }}
     >
-      <button type="button" className="occ-brand" onClick={() => onNavigate('dashboard')} aria-label="OpenChessCoach home">
+      <button type="button" className="occ-brand" onClick={() => onNavigate('dashboard')} aria-label="ChessCrate home">
         <BrandLogo size={24} />
       </button>
 
@@ -379,7 +386,7 @@ export function TopBar({
             {hiddenItems.map((item) => {
               if (item.key.startsWith('pin:')) {
                 const page = pageById(item.key.slice(4));
-                return page && <button key={item.key} type="button" role="menuitem" className="occ-menu-link" onClick={() => { setMoreOpen(false); onNavigate(page.id); }}>
+                return page && <button key={item.key} type="button" role="menuitem" className="occ-menu-link" onPointerEnter={() => prefetchRoute(page.id)} onFocus={() => prefetchRoute(page.id)} onClick={() => { setMoreOpen(false); onNavigate(page.id); }}>
                   <PageIcon name={page.icon} /><span>{page.label}</span>
                 </button>;
               }
@@ -388,7 +395,7 @@ export function TopBar({
                 <span className="occ-menu-eyebrow">{folder.name}</span>
                 {folder.pages.map((pageId) => {
                   const page = pageById(pageId);
-                  return page && <button key={pageId} type="button" role="menuitem" className="occ-menu-link" onClick={() => { setMoreOpen(false); onNavigate(pageId); }}>
+                  return page && <button key={pageId} type="button" role="menuitem" className="occ-menu-link" onPointerEnter={() => prefetchRoute(pageId)} onFocus={() => prefetchRoute(pageId)} onClick={() => { setMoreOpen(false); onNavigate(pageId); }}>
                     <PageIcon name={page.icon} /><span>{page.label}</span>
                   </button>;
                 })}
@@ -424,13 +431,14 @@ export function TopBar({
             className="occ-pill occ-feedback-nav-btn"
             data-testid="feedback-trigger"
             onClick={onOpenFeedback}
-            aria-label="Send beta feedback"
-            title="Send beta feedback"
+            aria-label="Suggest a change"
+            title="Suggest a change"
           >
             <MessageSquare size={15} aria-hidden="true" />
-            <span className="occ-pill-label">Feedback</span>
+            <span className="occ-pill-label">Suggest a change</span>
           </button>
         )}
+        <SocialButtons variant="pill" />
         {endItems.map(renderSingles)}
       </div>}
 

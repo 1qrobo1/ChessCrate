@@ -10,39 +10,30 @@ import { TimeManagementReport } from '../components/TimeManagementReport.jsx';
 import { OpeningWeaknessFinder } from '../components/OpeningWeaknessFinder.jsx';
 import { EndgameHub } from '../components/EndgameHub.jsx';
 import './command-modules.css';
+import './command-modules-fixes.css';
 
 export function GrandmasterTelemetryPage({ onNavigate }) {
-  return (
-    <section className="page gm-telemetry-page" data-testid="module-page-telemetry">
-      <header className="gm-page-head">
-        <div>
-          <span className="eyebrow">Grandmaster Telemetry · Guess The Move</span>
-          <h1>Think like a Grandmaster, move by move.</h1>
-        </div>
-      </header>
-      <GuessTheGmMove onNavigate={onNavigate} />
-    </section>
-  );
+  return <GuessTheGmMove onNavigate={onNavigate} />;
 }
 
-export function ProphylaxisEnginePage({ onNavigate }) {
-  return <ThinkingProcessDrill onNavigate={onNavigate} />;
+export function ProphylaxisEnginePage({ library = [], connectedProfile = null, onNavigate }) {
+  return <ThinkingProcessDrill library={library} connectedProfile={connectedProfile} onNavigate={onNavigate} />;
 }
 
-export function TacticalAuditPage({ library = [], onNavigate }) {
-  return <BlunderFixHub library={library} onNavigate={onNavigate} />;
+export function TacticalAuditPage({ library = [], games = [], connectedProfile = null, onNavigate, onLoadDemoGames = null }) {
+  return <BlunderFixHub library={library} games={games} connectedProfile={connectedProfile} onNavigate={onNavigate} onLoadDemoGames={onLoadDemoGames} />;
 }
 
-export function PacingAnalyticsPage({ library = [], games = [] }) {
-  return <TimeManagementReport library={library} games={games} />;
+export function PacingAnalyticsPage({ library = [], games = [], connectedProfile = null, onNavigate = null, onAddGames = null, onLoadDemoGames = null }) {
+  return <TimeManagementReport library={library} games={games} connectedProfile={connectedProfile} onNavigate={onNavigate} onAddGames={onAddGames} onLoadDemoGames={onLoadDemoGames} />;
 }
 
 export function VisualizationGridPage() {
   return <BlindfoldDrill />;
 }
 
-export function PositionMatrixPage({ games = [], onNavigate }) {
-  return <OpeningModelsExplorer games={games} onNavigate={onNavigate} />;
+export function PositionMatrixPage({ games = [], connectedProfile = null, onNavigate }) {
+  return <OpeningModelsExplorer games={games} connectedProfile={connectedProfile} onNavigate={onNavigate} />;
 }
 
 export function EvalDrillPage({ onNavigate }) {
@@ -57,20 +48,18 @@ export function ManeuversFlowPage() {
   return <ManeuversFlow />;
 }
 
-export function OpeningWeaknessPage({ library = [], games = [], onNavigate }) {
+import { HubPageLayout } from '../components/ui/Primitives.jsx';
+
+export function OpeningWeaknessPage({ library = [], games = [], connectedProfile = null, onNavigate }) {
   return (
-    <section className="page occ-drill-page" data-testid="module-page-opening-weakness">
-      <header className="occ-drill-header">
-        <div>
-          <span className="eyebrow">Database · Opening Weakness Finder</span>
-          <h1>Find Opening Weaknesses</h1>
-          <p className="occ-drill-sub">
-            Scan any Lichess username, Chess.com username, or OTB player name to expose underperforming openings by color.
-          </p>
-        </div>
-      </header>
-      <OpeningWeaknessFinder library={library} games={games} onNavigate={onNavigate} />
-    </section>
+    <HubPageLayout
+      className="occ-drill-page"
+      testId="module-page-opening-weakness"
+      eyebrow="Openings · Weakness Finder"
+      title="Opening Weakness"
+    >
+      <OpeningWeaknessFinder embedded library={library} games={games} connectedProfile={connectedProfile} onNavigate={onNavigate} />
+    </HubPageLayout>
   );
 }
 

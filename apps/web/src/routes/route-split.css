@@ -1,0 +1,7 @@
+/* Lazy route styles load after the shared theme sheet. Keep the canonical
+   10px board radius on the Analysis / Sandbox board host regardless of the
+   order in which its route stylesheet arrives. */
+html[data-viewport-mode="mobile"] .occ .ab-board-host .cm-chessboard {
+  border-radius: var(--occ-radius-board) !important;
+  overflow: hidden !important;
+}

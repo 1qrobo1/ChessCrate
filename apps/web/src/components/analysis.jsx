@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowRight, ChevronLeft, ChevronRight, Cpu, Download, Eye, EyeOff, Flag, Keyboard, List, Loader2, Pause, Play, Repeat,
   RotateCcw, Scale, ShieldCheck, SkipBack, SkipForward, Sparkles, Target, Trophy, Users, X
 } from 'lucide-react';
 import { MAIA_ELO_BANDS, clampElo } from '@openchesscoach/core';
 import { analyzePosition, compareMaiaMoves, deepAnalyzePosition } from '../api/client.js';
-import { START_FEN, pgnKey, readAISettings } from '../state/library.js';
+import { START_FEN, pgnKey, pgnKeyFromParsed, readAISettings } from '../state/library.js';
 import { gameFromReview } from '../state/game-library.js';
 import { queueCoachQuestion } from '../state/coach-handoff.js';
 import { AiExplainButton } from './AiExplainButton.jsx';
+import { ClassifierFeedback } from './ClassifierFeedback.jsx';
 import { buildKeyMomentAiPrompt, isAiExplainAvailable } from './ai-explain-utils.js';
 import {
   BOARD_ORIENTATION_EVENT, BOARD_ORIENTATION_KEY,
@@ -32,9 +34,9 @@ import {
 } from '../utils/tactical-threat.js';
 import { useGlobalBoardShortcuts } from '../utils/board-shortcuts.js';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
+import { MobilePgnDial } from './ui/MobilePgnDial.jsx';
 import { MoveQualityIcon, moveQualityIcon } from './MoveQualityIcon.jsx';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
-import { MobilePgnTimeline } from './MobilePgnTimeline.jsx';
 import {
   MOVE_QUALITY_PRESENTATION, NOTABLE_BADGE_TYPES, RETRYABLE_TYPES,
   bookOpeningName, coachBubbleLine, describeEvaluationFor
@@ -380,7 +382,8 @@ function MaiaComparisonTab({
 
 function MoveCoachCard({
   record, records, selectedIndex, meColor, canRetry, nextMistakeIndex, onRetry, onExplain, onNext,
-  brilliantBurstKey = 0, effectiveType = null, bestMoveRevealed = false, onToggleBestMove, aiSettings = null
+  brilliantBurstKey = 0, effectiveType = null, bestMoveRevealed = false, onToggleBestMove, aiSettings = null,
+  pgn = ''
 }) {
   const aiEnabled = isAiExplainAvailable(aiSettings);
   const type = effectiveType || record?.classification?.type;
@@ -492,6 +495,15 @@ function MoveCoachCard({
         {record && <button type="button" className={retryPrimary ? 'primary' : 'secondary'} data-testid="analysis-retry-move" onClick={onRetry} disabled={!canRetry} aria-label={`Retry this move, ${moveLabel(record)}`}>Retry this move</button>}
         {record && aiEnabled && <button type="button" className="secondary" data-testid="analysis-explain" onClick={onExplain} aria-label="Explain this move in the AI coach chat"><Sparkles size={13} aria-hidden="true" /> Explain with AI</button>}
         <button type="button" className={retryPrimary ? 'secondary' : 'primary'} data-testid="analysis-next-mistake" onClick={onNext} disabled={nextMistakeIndex === null} aria-label="Go to the next mistake">Next mistake</button>
+        {record && (
+          <ClassifierFeedback
+            record={record}
+            index={selectedIndex}
+            pgn={pgn}
+            explanation={feedback.summary || feedback.headline || displayHeadline}
+            testIdPrefix="wrong-grade"
+          />
+        )}
       </div>
     )}
   </section>;
@@ -519,7 +531,7 @@ function MovesTab({
   filter, setFilter, meColor, listRef, brilliantBurstKey = 0, syzygyProbing = false,
   effectiveType = null, bestMoveRevealed = false, onToggleBestMove,
   deepActive = false, deepLoading = false, deepProgress = null, deepError = '', deepData = null,
-  deepLineUci = null, onSelectDeepLine, onToggleDeep, aiSettings = null
+  deepLineUci = null, onSelectDeepLine, onToggleDeep, aiSettings = null, pgn = ''
 }) {
   const record = selectedIndex >= 0 ? records[selectedIndex] : null;
   const filteredRows = filter === 'mistakes'
@@ -541,6 +553,7 @@ function MovesTab({
       bestMoveRevealed={bestMoveRevealed}
       onToggleBestMove={onToggleBestMove}
       aiSettings={aiSettings}
+      pgn={pgn}
     />
     <DeepAnalysisCard
       active={deepActive}
@@ -846,6 +859,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [drawerDragY, setDrawerDragY] = useState(0);
   const [drawerDragging, setDrawerDragging] = useState(false);
+  const deckTouchStartYRef = useRef(null);
   const sheetTouchStartYRef = useRef(null);
   const deepCacheRef = useRef(new Map());
   const maiaCacheRef = useRef(new Map());
@@ -876,20 +890,29 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const reviewPgn = review?.pgn || '';
   const targetPgnKey = useMemo(() => {
     if (!reviewPgn) return '';
+    // Saved reviews already include their parsed records, so derive the key
+    // from them instead of replaying the whole PGN with chess.js.
+    if (Array.isArray(review.records) && review.records.length) {
+      try { return pgnKeyFromParsed(review.headers || {}, review.records, reviewPgn); } catch (_error) { return ''; }
+    }
     try { return pgnKey(reviewPgn); } catch (_error) { return ''; }
-  }, [reviewPgn]);
+  }, [reviewPgn, review.headers, review.records]);
 
   const libraryItem = useMemo(() => {
     if (!targetPgnKey) return null;
     return library.find((entry) => {
-      try { return entry?.review?.pgn && (entry.sourceKey === targetPgnKey || pgnKey(entry.review.pgn) === targetPgnKey); } catch (_error) { return false; }
+      if (entry?.sourceKey) return entry.sourceKey === targetPgnKey;
+      if (!entry?.review?.pgn) return false;
+      try { return pgnKey(entry.review.pgn) === targetPgnKey; } catch (_error) { return false; }
     }) || null;
   }, [library, targetPgnKey]);
 
   const game = useMemo(() => {
     const byPgn = games.find((item) => item?.pgn === reviewPgn)
       || (targetPgnKey ? games.find((item) => {
-        try { return item?.pgn && (item.sourceKey === targetPgnKey || pgnKey(item.pgn) === targetPgnKey); } catch (_error) { return false; }
+        if (!item?.pgn) return false;
+        if (item.sourceKey) return item.sourceKey === targetPgnKey;
+        try { return pgnKey(item.pgn) === targetPgnKey; } catch (_error) { return false; }
       }) : null);
     if (byPgn) return byPgn;
     if (libraryItem) {
@@ -1320,6 +1343,17 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   const mobileCanShowBest = Boolean(selectedRecord && bestUci(selectedRecord));
   const mobileMatchTitle = `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
 
+  const handleDeckTouchStart = (event) => {
+    deckTouchStartYRef.current = event.touches?.[0]?.clientY ?? null;
+  };
+  const handleDeckTouchEnd = (event) => {
+    const startY = deckTouchStartYRef.current;
+    deckTouchStartYRef.current = null;
+    const endY = event.changedTouches?.[0]?.clientY;
+    if (startY != null && endY != null && endY - startY < -32) {
+      setMobileSheetOpen(true);
+    }
+  };
   const handleSheetTouchStart = (event) => {
     sheetTouchStartYRef.current = event.touches?.[0]?.clientY ?? null;
     setDrawerDragging(true);
@@ -1398,6 +1432,16 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
                     {mobileTopLine && <p className="coach-top-line-pv">{mobileTopLine}</p>}
                   </div>
                 )}
+                <div className="analysis-mobile-hud-foot">
+                  <ClassifierFeedback
+                    record={selectedRecord}
+                    index={selectedIndex}
+                    pgn={reviewPgn}
+                    explanation={mobileFeedback.summary || mobileFeedback.headline || (isProgressiveMove ? (mobileThreat?.message || '') : '')}
+                    variant="hud"
+                    testIdPrefix="mobile-wrong-grade"
+                  />
+                </div>
               </>
             ) : (
               <div className="analysis-mobile-hud-empty" data-testid="analysis-mobile-hud-empty">
@@ -1574,7 +1618,12 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
             <button type="button" className="secondary compact" data-testid="analysis-back-to-line" onClick={() => { clearVariation({ reset: true }); setBestArrow(false); }}>Back to game line</button>
           </div>}
           {bestArrow && <p className="analysis-best-note" data-testid="analysis-best-note" role="status">Showing the engine&apos;s best move from before {moveLabel(selectedRecord)}.</p>}
-          <div className="analysis-mobile-deck" data-testid="analysis-mobile-deck">
+          <motion.div
+            className="analysis-mobile-deck"
+            data-testid="analysis-mobile-deck"
+            onTouchStart={handleDeckTouchStart}
+            onTouchEnd={handleDeckTouchEnd}
+          >
             <button
               type="button"
               className="analysis-mobile-deck-handle"
@@ -1586,12 +1635,16 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
               <span className="analysis-mobile-grabber" aria-hidden="true" />
               <span className="analysis-mobile-deck-handle-label">Engine &amp; Moves</span>
             </button>
-            <MobilePgnTimeline
-              records={records}
-              selectedIndex={selectedIndex}
-              onSelect={selectPosition}
-              keyMoments={keyMoments}
-            />
+            {records.length > 0 && (
+              <MobilePgnDial
+                moves={records}
+                currentPly={selectedIndex}
+                onSelectPly={selectPosition}
+                className="analysis-mobile-pgn-dial"
+                testId="analysis-mobile-pgn-dial"
+                ariaLabel="Reviewed game move timeline. Swipe left or right to scrub through moves."
+              />
+            )}
             <div className="analysis-mobile-transport" role="toolbar" aria-label="Playback controls">
               <button type="button" className="analysis-tool" data-testid="mobile-first" onClick={() => selectPosition(-1)} disabled={selectedIndex <= -1} aria-label="Go to the starting position"><SkipBack size={16} /></button>
               <button type="button" className="analysis-tool" data-testid="mobile-prev" onClick={() => selectPosition(Math.max(-1, selectedIndex - 1))} disabled={selectedIndex <= -1} aria-label="Previous move"><ChevronLeft size={16} /></button>
@@ -1653,7 +1706,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
                 </div>
               </div>
             )}
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -1742,6 +1795,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
                   onSelectDeepLine={setDeepLineUci}
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
                   aiSettings={resolvedAi}
+                  pgn={reviewPgn}
                 />
                 : asideView === 'maia'
                   ? <MaiaComparisonTab

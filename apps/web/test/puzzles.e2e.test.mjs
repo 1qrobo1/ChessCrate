@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import nodeTest, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { fixtureByKey } from './puzzle-fixtures.mjs';
+import { resolveChromiumExecutable } from './chromium-executable.mjs';
 
-const HAS_CHROMIUM = (() => {
-  try { return existsSync(chromium.executablePath()); } catch (_error) { return false; }
-})();
+const EXECUTABLE_PATH = resolveChromiumExecutable();
+const HAS_CHROMIUM = Boolean(EXECUTABLE_PATH);
 const test = HAS_CHROMIUM
   ? nodeTest
   : (name) => nodeTest(name, { skip: 'Playwright Chromium is not installed' }, () => {});
@@ -31,7 +30,7 @@ before(async () => {
   });
   await server.listen();
   baseUrl = `http://127.0.0.1:${server.httpServer.address().port}/`;
-  browser = await chromium.launch();
+  browser = await chromium.launch({ executablePath: EXECUTABLE_PATH });
 });
 
 after(async () => {
@@ -44,6 +43,10 @@ async function openPuzzles(t, puzzles) {
   await context.addInitScript(({ fixtures, progress }) => {
     localStorage.setItem('openchesscoach.publicPuzzlePositions', JSON.stringify(fixtures));
     localStorage.setItem('openchesscoach.trainingProgress', JSON.stringify(progress));
+    localStorage.setItem('openchesscoach.accountOnboarding.v1', JSON.stringify({ completed: true, skipped: false }));
+    localStorage.setItem('occ.interactiveGuide.v1.seen', '1');
+    localStorage.setItem('openchesscoach.betaBannerDismissed', '1');
+    localStorage.setItem('occ_beta_notice_v1_dismissed', '1');
   }, { fixtures: puzzles, progress: PROGRESS });
   const page = await context.newPage();
   const errors = [];
@@ -126,8 +129,9 @@ test('solves a one-move puzzle, saves the review, and opens analysis at the posi
 
   await page.getByTestId('puzzle-analyse').click();
   await page.waitForURL(/\/analysis$/);
-  await page.locator('[data-testid="puzzle-analysis"]').waitFor({ state: 'visible' });
-  assert.match(await page.locator('[data-testid="analysis-solution-line"]').innerText(), /Qg7#/);
+  const puzzleBanner = page.locator('[data-testid="analysis-puzzle-banner"]');
+  await puzzleBanner.waitFor({ state: 'visible' });
+  assert.match(await puzzleBanner.innerText(), /Qg7#/);
   assert.equal(await page.locator('[data-testid="chessboard"]').getAttribute('data-fen'), fixtureByKey('fixture-mate-in-one').prevFen);
 
   await page.goto(new URL('library', baseUrl).toString(), { waitUntil: 'networkidle' });
@@ -137,7 +141,8 @@ test('solves a one-move puzzle, saves the review, and opens analysis at the posi
   assert.match(await savedRow.innerText(), /Qg7#/);
   await savedRow.getByRole('button', { name: 'Analyse' }).click();
   await page.waitForURL(/\/analysis$/);
-  await page.locator('[data-testid="puzzle-analysis"]').waitFor({ state: 'visible' });
+  await puzzleBanner.waitFor({ state: 'visible' });
+  assert.match(await puzzleBanner.innerText(), /Qg7#/);
 });
 
 test('plays a seven-ply line with automatic replies and hints available on every turn', async (t) => {
@@ -155,8 +160,11 @@ test('rejects a wrong move with an explanation, then retries and solves', async 
   const wrong = page.getByTestId('puzzle-wrong');
   await wrong.waitFor({ state: 'visible' });
   assert.match(await wrong.innerText(), /d4 is not the solution/i);
-  await page.waitForFunction(() => !document.querySelector('[data-testid="wrong-refutation"]')?.textContent.includes('Checking what that move allows'));
-  assert.match(await page.getByTestId('wrong-refutation').innerText(), /That allows|leaves the forcing line/i);
+  await page.waitForFunction(() => {
+    const text = document.querySelector('[data-testid="wrong-refutation"]')?.textContent || '';
+    return text.length > 0 && !/Checking/i.test(text);
+  });
+  assert.match(await page.getByTestId('wrong-refutation').innerText(), /lets your opponent reply (?:[KQRBN]?[a-h][1-8])[^\s]*|That allows|leaves the forcing line/i);
 
   await page.getByTestId('puzzle-wrong-retry').click();
   await page.waitForFunction((fen) => document.querySelector('[data-testid="chessboard"]')?.getAttribute('data-fen') === fen, fixtureByKey('fixture-two-ply').prevFen);
@@ -188,7 +196,7 @@ test('accepts an alternate checkmate exactly as Lichess does', async (t) => {
   await move(page, 'a1', 'g1');
   const result = await waitForResult(page);
   assert.equal(await result.locator('h2').innerText(), 'Solved.');
-  assert.match(await result.innerText(), /different checkmate/i);
+  assert.match(await result.innerText(), /alternate checkmate/i);
   assert.match(await result.innerText(), /Ra8#/);
   assert.match(await result.innerText(), /Rag1#/);
 });
@@ -219,6 +227,7 @@ test('supports keyboard shortcuts for hint, retry, next puzzle, and analysis', a
 
   await page.keyboard.press('a');
   await page.waitForURL(/\/analysis$/);
-  await page.locator('[data-testid="puzzle-analysis"]').waitFor({ state: 'visible' });
-  assert.match(await page.locator('[data-testid="analysis-solution-line"]').innerText(), /e4/);
+  const puzzleBanner = page.locator('[data-testid="analysis-puzzle-banner"]');
+  await puzzleBanner.waitFor({ state: 'visible' });
+  assert.match(await puzzleBanner.innerText(), /e4/);
 });

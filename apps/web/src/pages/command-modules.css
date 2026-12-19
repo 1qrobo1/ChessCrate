@@ -288,8 +288,8 @@
 
 .gm-stage {
   display: grid;
-  grid-template-columns: minmax(460px, var(--occ-desktop-board-size, 560px)) minmax(260px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
   align-items: start;
 }
 
@@ -718,8 +718,8 @@
 
 .occ-drill-stage {
   display: grid;
-  grid-template-columns: minmax(460px, var(--occ-desktop-board-size, 560px)) minmax(260px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
   align-items: start;
   min-width: 0;
 }
@@ -734,7 +734,10 @@
 
 .occ-drill-board-frame {
   width: 100%;
-  max-width: var(--occ-desktop-board-size, min(560px, calc(100dvh - 200px)));
+  max-width: var(--occ-board-size-desktop);
+  border-radius: var(--occ-radius-board);
+  overflow: hidden;
+  border: 1px solid var(--occ-line);
 }
 
 .occ-drill-board-frame .board-wrap,
@@ -1089,8 +1092,8 @@
   color: var(--occ-text);
 }
 
-/* Form rows & controls */
-.occ-filter-bar {
+/* Form rows & controls (canonical .occ-filter-bar lives in components/ui/primitives.css) */
+.occ-drill-filter-form {
   padding: 16px;
   display: flex;
   flex-wrap: wrap;
@@ -1447,8 +1450,8 @@
 
 .occ-drill-grid {
   display: grid;
-  grid-template-columns: minmax(460px, var(--occ-desktop-board-size, 560px)) minmax(320px, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, var(--occ-board-size-desktop)) minmax(var(--occ-rail-width), 1fr);
+  gap: var(--occ-section-gap);
   align-items: start;
 }
 
@@ -1783,36 +1786,29 @@
   justify-content: center;
 }
 
-.occ-badge {
-  display: inline-flex;
-  align-items: center;
+/* Scoped to the Blunder Fix card badge; the shared Badge base lives in components/ui/primitives.css. */
+.occ-badge.occ-blunder-badge {
   padding: 3px 8px;
   border-radius: var(--occ-radius-sm, 6px);
   border: 1px solid var(--occ-line-strong, #363A42);
   background: var(--occ-bg, #090A0B);
-  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--occ-text, #EDEDED);
 }
 
-.occ-badge.is-blunder {
-  border-color: rgba(255, 117, 112, 0.5);
-  color: #FF8E8A;
+.occ-badge.occ-blunder-badge.is-blunder {
+  border-color: color-mix(in srgb, var(--clr-blunder) 65%, var(--occ-line));
+  background: var(--occ-tile-2);
+  color: var(--occ-text);
 }
 
-.occ-badge.is-mistake,
-.occ-badge.is-miss {
-  border-color: rgba(244, 202, 100, 0.45);
-  color: #F4CA64;
-}
-
-.occ-blunder-active-fix {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.occ-badge.occ-blunder-badge.is-mistake,
+.occ-badge.occ-blunder-badge.is-miss {
+  border-color: color-mix(in srgb, var(--clr-mistake) 65%, var(--occ-line));
+  background: var(--occ-tile-2);
+  color: var(--occ-text);
 }
 
 .occ-blunder-card {
@@ -2084,7 +2080,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .occ-drill-board-frame {
-    width: var(--occ-mobile-board-size, min(calc(100vw - 16px), 440px));
+    width: var(--occ-board-size-mobile);
     max-width: 100%;
     margin-inline: auto;
   }
@@ -2103,7 +2099,7 @@
   }
   .occ-drill-board-frame,
   .occ-blindfold-shield {
-    width: var(--occ-mobile-board-size, min(calc(100vw - 16px), 440px));
+    width: var(--occ-board-size-mobile);
     max-width: 100%;
     margin-inline: auto;
   }
@@ -2161,7 +2157,7 @@
     min-width: 0;
   }
   .occ-lookup-bar > button {
-    flex: 1 1 calc(50% - 4px);
+    flex: 1 1 150px;
     min-width: 0;
     justify-content: center;
     white-space: nowrap;

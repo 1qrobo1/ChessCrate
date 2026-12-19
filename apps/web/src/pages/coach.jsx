@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { askCoach, listOllamaModels } from '../api/client.js';
-import { readAnalysisDepth, readCoachConfig, saveAnalysisDepth, saveCoachConfig } from '../state/library.js';
+import { analyzePosition, askCoach, listOllamaModels } from '../api/client.js';
+import {
+  executeAppTool,
+  getGeminiToolSchemas,
+  getOpenAIToolSchemas,
+  parseStructuredToolCalls
+} from '../ai/app-tools.js';
+import { useGameImport } from '../state/game-import.js';
+import { mergeGames, persistGames, readStoredGames } from '../state/game-library.js';
+import {
+  readAnalysisDepth,
+  readCoachConfig,
+  readTrainingProgress,
+  saveAnalysisDepth,
+  saveCoachConfig
+} from '../state/library.js';
 import {
   clientEnginePool,
   readEngineMode,
@@ -26,7 +40,7 @@ import {
   readLandscapeDesktopMode, saveLandscapeDesktopMode
 } from '../state/immersive-layout.js';
 import { requestLichessApi } from '../state/openings.js';
-import { ArrowLeft, Bot } from 'lucide-react';
+import { ArrowLeft, Bot, RefreshCw } from 'lucide-react';
 import { SettingsSubnav } from '../components/settings-subnav.jsx';
 import { RatingAccountsSettings } from '../components/rating-accounts.jsx';
 import { SettingsDataPanel } from '../components/settings-data.jsx';
@@ -35,32 +49,78 @@ import { SettingsNavigationPage } from './settings-navigation.jsx';
 import { StyleStudioPage } from './style-studio.jsx';
 import { PieceSetSettings } from '../components/piece-set-settings.jsx';
 import { SyncComputeSettings } from '../components/sync-compute-settings.jsx';
+import { Badge, EmptyState, FocusedColumnLayout, RailSection } from '../components/ui/Primitives.jsx';
+import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+import { answerLocalChessConcept } from '../utils/coach-feedback.js';
 
+const ANALYSIS_DEPTH_MIN = 8;
+const ANALYSIS_DEPTH_MAX = 24;
+const LIGHT_ANALYSIS_DEPTH = 10;
 const DEPTH_PRESETS = Object.freeze([
   { label: 'Fast', value: 10 },
   { label: 'Balanced', value: 14 },
   { label: 'Deep', value: 18 }
 ]);
 
-export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelectSection, accountSync, navigation }) {
+function clampAnalysisDepth(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(ANALYSIS_DEPTH_MIN, Math.min(ANALYSIS_DEPTH_MAX, Math.round(parsed)));
+}
+
+const SETTINGS_SECTION_ALIASES = Object.freeze({
+  account: 'accounts',
+  storage: 'data',
+  backup: 'data',
+  engine: 'review',
+  board: 'appearance'
+});
+
+const VALID_SETTINGS_SECTIONS = Object.freeze(['review', 'accounts', 'data', 'appearance', 'coach', 'navigation']);
+
+function normalizeSettingsSection(id) {
+  const mapped = SETTINGS_SECTION_ALIASES[id] || id;
+  return VALID_SETTINGS_SECTIONS.includes(mapped) ? mapped : 'review';
+}
+
+export function SettingsPage({
+  aiSettings,
+  setAISettings,
+  activeSection,
+  onSelectSection,
+  accountSync,
+  navigation,
+  connectedProfile = null,
+  onRelaunchOnboarding = null,
+  onReplayGuide = null,
+  library = [],
+  games = [],
+  gameImport = null,
+  openingProgress = null
+}) {
   const [internalSection, setInternalSection] = useState('review');
-  const rawSection = activeSection || internalSection;
-  const normalizedSection = rawSection === 'data' ? 'accounts' : rawSection;
-  const validSections = ['review', 'accounts', 'appearance', 'coach', 'navigation'];
-  const currentSection = validSections.includes(normalizedSection) ? normalizedSection : 'review';
+  const currentSection = normalizeSettingsSection(activeSection || internalSection);
   const selectSection = (id) => {
-    const resolved = id === 'data' ? 'accounts' : validSections.includes(id) ? id : 'review';
+    const resolved = normalizeSettingsSection(id);
     setInternalSection(resolved);
     onSelectSection?.(resolved);
     const nextPath = `/settings/${resolved}`;
     if (window.location.pathname !== nextPath) window.history.replaceState({}, '', nextPath);
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const ws = document.querySelector('.workspace-screen');
+    if (ws) ws.scrollTop = 0;
   };
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'auto' }); }, [activeSection]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const ws = document.querySelector('.workspace-screen');
+    if (ws) ws.scrollTop = 0;
+  }, [activeSection]);
 
-  const [depth, setDepth] = useState(() => readAnalysisDepth());
-  const [engineMode, setEngineMode] = useState(() => readEngineMode());
+  const [depth, setDepth] = useState(() => clampAnalysisDepth(readAnalysisDepth()) ?? 14);
+  const [engineMode, setEngineMode] = useState(() => {
+    if (readEngineMode() !== 'client') saveEngineMode('client');
+    return 'client';
+  });
   const [enginePerfMode, setEnginePerfMode] = useState(() => readEnginePerfMode());
   const [engineMaxWorkers, setEngineMaxWorkers] = useState(() => readEngineMaxWorkers());
   const [wakeLockBoost, setWakeLockBoost] = useState(() => readWakeLockBoostEnabled());
@@ -82,14 +142,52 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
       setWakeLockBoost(readWakeLockBoostEnabled());
     };
     window.addEventListener(ENGINE_PERF_MODE_EVENT, syncPerf);
+    if (engineMode !== 'client') {
+      saveEngineMode('client');
+      setEngineMode('client');
+    }
     return () => window.removeEventListener(ENGINE_PERF_MODE_EVENT, syncPerf);
-  }, []);
+  }, [engineMode]);
 
   const [lichessToken, setLichessToken] = useState(() => localStorage.getItem('openchesscoach.lichessToken') || '');
   const [lichessUsername, setLichessUsername] = useState(() => localStorage.getItem('openchesscoach.lichessUsername') || '');
   const [lichessStatus, setLichessStatus] = useState('');
   const [lichessStatusError, setLichessStatusError] = useState(false);
   const [checkingLichess, setCheckingLichess] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState('');
+  const [syncFeedbackError, setSyncFeedbackError] = useState(false);
+  const localGameImport = useGameImport({
+    accounts: gameImport ? [] : (accountSync?.accounts || []),
+    games: gameImport ? [] : (games || []),
+    onAddGames: gameImport ? undefined : (incoming) => {
+      try {
+        const merged = mergeGames(readStoredGames(), incoming || []);
+        persistGames(merged);
+        window.dispatchEvent(new CustomEvent('occ:games-imported', { detail: { games: incoming || [] } }));
+      } catch (_error) { /* The sync message still reports what was fetched. */ }
+    }
+  });
+  const syncApi = gameImport || localGameImport;
+  const syncAccounts = accountSync?.accounts || [];
+  const runGameSync = async ({ full = false } = {}) => {
+    if (!syncApi || syncApi.syncing) return;
+    setSyncFeedbackError(false);
+    setSyncFeedback(syncApi.online ? 'Checking connected accounts…' : 'You are offline. Reconnect, then retry.');
+    if (!syncApi.online) { setSyncFeedbackError(true); return; }
+    if (!syncAccounts.length) { setSyncFeedback('Connect an account first.'); setSyncFeedbackError(true); return; }
+    try {
+      const result = full && typeof syncApi.fullResync === 'function'
+        ? await syncApi.fullResync()
+        : await syncApi.syncAll({ force: true });
+      const added = Number(result?.added) || 0;
+      const message = result?.message || (added > 0 ? `Added ${added} new game${added === 1 ? '' : 's'}` : 'Already up to date');
+      setSyncFeedback(message);
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      setSyncFeedback(friendlyErrorMessage(error, 'Could not sync games right now. Check your connection and try again.'));
+      setSyncFeedbackError(true);
+    }
+  };
   const [coach, setCoach] = useState(readCoachConfig);
   const [saved, setSaved] = useState(false);
   const [ollamaModels, setOllamaModels] = useState([]);
@@ -129,7 +227,10 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
         setOllamaModels(data.models || []);
         setOllamaStatus(data.models?.length ? `${data.models.length} detected` : 'No models found');
       } catch (error) {
-        if (error.name !== 'AbortError') { setOllamaModels([]); setOllamaStatus(error.message); }
+        if (error.name !== 'AbortError') {
+          setOllamaModels([]);
+          setOllamaStatus(friendlyErrorMessage(error, 'Could not reach the local Ollama server. Check that it is running and try again.'));
+        }
       }
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -137,9 +238,10 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
 
   const handleDepthChange = (next) => {
     setSaved(false);
-    setDepth(next);
-    const parsed = Number(next);
-    if (Number.isInteger(parsed) && parsed >= 4 && parsed <= 30) saveAnalysisDepth(parsed);
+    const clamped = clampAnalysisDepth(next);
+    if (clamped === null) return;
+    setDepth(clamped);
+    saveAnalysisDepth(clamped);
   };
 
   const save = () => {
@@ -190,7 +292,7 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
     } catch (error) {
       if (controller.signal.aborted || error?.name === 'AbortError') return;
       setLichessStatusError(true);
-      setLichessStatus(error.message || 'Could not verify token.');
+      setLichessStatus(friendlyErrorMessage(error, 'Could not verify that Lichess token. Check your connection and try again.'));
     } finally {
       if (lichessControllerRef.current === controller) {
         lichessControllerRef.current = null;
@@ -213,7 +315,12 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
     setLichessToken(''); setLichessUsername(''); setLichessStatusError(false); setLichessStatus('');
   };
 
-  const updateAIEnabled = (enabled) => setAISettings((current) => ({ ...current, setupComplete: true, enabled }));
+  const updateAIEnabled = (enabled) => setAISettings((current) => ({
+    ...current,
+    setupComplete: true,
+    enabled,
+    features: enabled ? { ...current.features, coachChat: true } : current.features
+  }));
   const updateAIFeature = (feature, enabled) => setAISettings((current) => ({
     ...current,
     setupComplete: true,
@@ -222,28 +329,28 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
 
   if (currentSection === 'navigation') {
     return (
-      <div className="settings-shell settings-page">
+      <FocusedColumnLayout className="settings-shell settings-page">
         <SettingsSubnav active="navigation" onSelect={selectSection} />
-        <SettingsNavigationPage embedded {...navigation} />
-      </div>
+        <SettingsNavigationPage {...navigation} />
+      </FocusedColumnLayout>
     );
   }
 
   const stylesPinned = Boolean(navigation?.layout?.pinned?.includes('styles'));
   const sectionMeta = {
-    review: { title: 'Review & Engine', subtitle: 'Stockfish depth, batch review size, and account sync limits.' },
-    accounts: { title: 'Accounts & Data', subtitle: 'Public profiles, sync scope, backups, and Lichess studies.' },
-    appearance: { title: 'Appearance', subtitle: 'Theme, navigation shell, and board feedback.' },
-    coach: { title: 'OpenCoach AI', subtitle: 'Optional chat, hints, and provider settings.' }
-  }[currentSection] || { title: 'Settings', subtitle: 'Workspace preferences.' };
+    review: { title: 'Review & Engine' },
+    accounts: { title: 'Connected Accounts' },
+    data: { title: 'Data & Local Storage' },
+    appearance: { title: 'Appearance' },
+    coach: { title: 'ChessCrate Coach' }
+  }[currentSection] || { title: 'Settings' };
 
   return (
-    <div className="settings-shell settings-page">
+    <FocusedColumnLayout className="settings-shell settings-page">
       <SettingsSubnav active={currentSection} onSelect={selectSection} />
       <div className="settings-main">
         <header className="settings-head">
           <h1>{sectionMeta.title}</h1>
-          <p>{sectionMeta.subtitle}</p>
         </header>
 
         <div className="settings-stack">
@@ -251,12 +358,12 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
             <SettingsGroup title="Engine">
               <SettingsRow
                 title="Analysis depth"
-                hint="Plies searched per move in game reviews"
+                hint={`Plies searched per move in game reviews (${ANALYSIS_DEPTH_MIN}–${ANALYSIS_DEPTH_MAX})`}
                 control={
                   <SettingsStepper
                     value={depth}
-                    min={4}
-                    max={30}
+                    min={ANALYSIS_DEPTH_MIN}
+                    max={ANALYSIS_DEPTH_MAX}
                     presets={DEPTH_PRESETS}
                     ariaLabel="Default engine depth"
                     onChange={handleDepthChange}
@@ -264,10 +371,26 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                 }
               />
               <SettingsRow
+                title="Light defaults"
+                hint={`Sets review depth to Fast (${LIGHT_ANALYSIS_DEPTH}) for quicker reviews with lower CPU and battery use.`}
+                control={
+                  <button
+                    type="button"
+                    className="secondary compact"
+                    data-testid="use-light-defaults"
+                    onClick={() => handleDepthChange(LIGHT_ANALYSIS_DEPTH)}
+                  >
+                    Use light defaults
+                  </button>
+                }
+              />
+              <SettingsRow
                 title="Engine runtime"
-                hint="Local WebWorker keeps the UI smooth offline"
+                htmlFor="settings-engine-runtime"
+                hint="Runs in this browser"
                 control={
                   <select
+                    id="settings-engine-runtime"
                     className="occ-set-select"
                     data-testid="engine-runtime-select"
                     aria-label="Engine runtime"
@@ -277,16 +400,14 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                       setEngineMode(next);
                     }}
                   >
-                    <option value="client">Browser WebWorker (Recommended)</option>
-                    <option value="server">Server API (Local Node)</option>
+                    <option value="client">Browser (Recommended)</option>
                   </select>
                 }
               />
-              {engineMode === 'client' && (
-                <>
+              <>
                   <SettingsRow
                     title="CPU performance mode"
-                    hint={`${computeCaps.cores} CPU threads detected · ${activeReviewWorkers} parallel review worker${activeReviewWorkers === 1 ? '' : 's'}${computeCaps.threadedWasm ? ` · Multi-threaded WASM (${activeInteractiveThreads}T)` : ''}`}
+                    hint={`${computeCaps.cores} CPU threads · ${activeReviewWorkers} parallel analysis${computeCaps.threadedWasm ? ` · Multi-threaded engine (${activeInteractiveThreads}T)` : ''}`}
                     control={
                       <div className="occ-seg" role="group" aria-label="CPU performance mode" data-testid="engine-perf-mode-toggle">
                         <button
@@ -319,13 +440,15 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                     }
                   />
                   <SettingsRow
-                    title="Parallel review workers"
-                    hint="Concurrent Stockfish instances evaluating positions in parallel"
+                    title="Parallel review engines"
+                    htmlFor="settings-engine-workers"
+                    hint="Engines running in parallel during batch review"
                     control={
                       <select
+                        id="settings-engine-workers"
                         className="occ-set-select"
                         data-testid="engine-workers-select"
-                        aria-label="Parallel review workers"
+                        aria-label="Parallel review engines"
                         value={String(engineMaxWorkers)}
                         onChange={(event) => {
                           const next = saveEngineMaxWorkers(Number(event.target.value));
@@ -333,12 +456,12 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                           clientEnginePool.reclaimIdle();
                         }}
                       >
-                        <option value="0">Auto ({activeReviewWorkers} workers)</option>
+                        <option value="0">Auto ({activeReviewWorkers} engines)</option>
                         {[1, 2, 4, 6, 8, 12, 16]
                           .filter((n) => n <= Math.max(4, computeCaps.cores))
                           .map((n) => (
                             <option key={n} value={String(n)}>
-                              {n} worker{n === 1 ? '' : 's'}{n === computeCaps.cores ? ' (All cores)' : ''}
+                              {n} engine{n === 1 ? '' : 's'}{n === computeCaps.cores ? ' (All cores)' : ''}
                             </option>
                           ))}
                       </select>
@@ -348,42 +471,123 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                     title="Keep CPU awake during reviews"
                     hint={
                       computeCaps.wakeLockSupported || computeCaps.webLocksSupported
-                        ? 'Uses browser Wake Lock & Web Locks so the OS does not throttle Stockfish mid-review'
-                        : 'Requests browser compute priority hints when supported on this device'
+                        ? 'Keeps the engine at full speed during reviews'
+                        : 'Requests higher CPU priority when supported'
                     }
                     checked={wakeLockBoost}
                     testId="engine-wake-lock-toggle"
                     onChange={(checked) => setWakeLockBoost(saveWakeLockBoostEnabled(checked))}
                   />
-                </>
-              )}
+              </>
             </SettingsGroup>
-            {currentSection === 'review' && <SyncComputeSettings depth={depth} />}
+            {typeof onReplayGuide === 'function' && (
+              <SettingsGroup title="Interactive Guide">
+                <SettingsRow
+                  title="On-screen walkthrough"
+                  hint="Replay the tour of key controls."
+                  control={
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid="settings-replay-guide"
+                      data-guide-target="settings-replay-guide"
+                      onClick={() => onReplayGuide()}
+                    >
+                      Replay Guide
+                    </button>
+                  }
+                />
+              </SettingsGroup>
+            )}
           </div>
 
           <div className={`settings-section${currentSection === 'accounts' ? ' is-active' : ''}`} id="settings-accounts">
+            {typeof onRelaunchOnboarding === 'function' && (
+              <SettingsGroup title="Quick Setup">
+                <SettingsRow
+                  title={connectedProfile?.username ? `Connected as ${connectedProfile.username}` : 'Quick setup'}
+                  hint={
+                    connectedProfile?.username
+                      ? `Provider: ${connectedProfile.provider === 'lichess' ? 'Lichess' : (connectedProfile.provider === 'demo' ? 'Demo Profile' : 'Chess.com')} · Saved locally on this device`
+                      : 'Connect an account or load the demo profile.'
+                  }
+                  control={
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid="settings-relaunch-onboarding"
+                      onClick={() => onRelaunchOnboarding()}
+                    >
+                      Quick Setup
+                    </button>
+                  }
+                />
+              </SettingsGroup>
+            )}
             <RatingAccountsSettings accountSync={accountSync} />
-            {currentSection === 'accounts' && <SyncComputeSettings depth={depth} />}
-            <SettingsDataPanel accountSync={accountSync} navigation={navigation} onClearLichess={clearLichessAccountState} />
+            <SettingsGroup title="Game sync" testId="settings-game-sync">
+              <SettingsRow
+                title="New games from connected accounts"
+                hint={syncAccounts.length
+                  ? 'Fetches only games added since the last sync. Full resync checks the complete archive again without removing saved reviews.'
+                  : 'Connect a Chess.com or Lichess account first.'}
+                control={
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid="settings-sync-now"
+                      disabled={!syncApi.online || syncApi.syncing || !syncAccounts.length}
+                      onClick={() => { void runGameSync({ full: false }); }}
+                      title="Fetch new games from connected accounts"
+                    >
+                      {syncApi.syncing && <RefreshCw size={13} className="gr-spin" aria-hidden="true" />}
+                      {syncApi.syncing ? 'Syncing…' : 'Sync new games'}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      data-testid="settings-full-resync"
+                      disabled={!syncApi.online || syncApi.syncing || !syncAccounts.length}
+                      onClick={() => { void runGameSync({ full: true }); }}
+                      title="Check the complete archive for connected accounts"
+                    >
+                      Full resync
+                    </button>
+                  </div>
+                }
+              />
+              {(syncFeedback || syncApi.syncing) && (
+                <p
+                  className={`occ-set-status-banner${syncFeedbackError ? ' is-error' : ''}`}
+                  role={syncFeedbackError ? 'alert' : 'status'}
+                  data-testid="settings-sync-feedback"
+                >
+                  {syncApi.syncing && !syncFeedback ? 'Syncing connected accounts…' : syncFeedback}
+                </p>
+              )}
+            </SettingsGroup>
+            {currentSection === 'accounts' && <SyncComputeSettings depth={depth} onDepthChange={handleDepthChange} />}
             <SettingsGroup
               title="Lichess study token"
               action={<a href="https://lichess.org/account/oauth/token" target="_blank" rel="noopener noreferrer" className="occ-set-footnote">Create token ↗</a>}
             >
               <SettingsRow
                 title="Personal access token"
+                htmlFor="settings-lichess-token"
                 hint={lichessUsername ? `Connected as ${lichessUsername}` : 'Optional · study:read scope only'}
                 stacked
                 control={
-                  <div className="button-row" style={{ width: '100%' }}>
+                  <div className="button-row occ-token-row">
                     <input
-                      className="occ-set-input"
+                      id="settings-lichess-token"
+                      className="occ-set-input occ-token-input"
                       type="password"
                       autoComplete="off"
                       aria-label="Lichess token"
                       value={lichessToken}
                       onChange={(event) => { setLichessStatus(''); setLichessStatusError(false); setLichessToken(event.target.value); }}
                       placeholder="Paste Lichess token"
-                      style={{ flex: '1 1 200px' }}
                     />
                     <button className="secondary compact" type="button" onClick={connectLichessToken} disabled={checkingLichess}>
                       {checkingLichess ? 'Checking…' : 'Connect'}
@@ -399,6 +603,19 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
               <p className={`occ-set-status-banner${lichessStatusError ? ' is-error' : ''}`} role={lichessStatusError ? 'alert' : 'status'}>
                 {lichessStatus}
               </p>
+            )}
+          </div>
+
+          <div className={`settings-section${currentSection === 'data' ? ' is-active' : ''}`} id="settings-data">
+            {currentSection === 'data' && (
+              <SettingsDataPanel
+                library={library}
+                games={games}
+                openingProgress={openingProgress}
+                accountSync={accountSync}
+                navigation={navigation}
+                onClearLichess={clearLichessAccountState}
+              />
             )}
           </div>
 
@@ -439,13 +656,27 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                 testId="external-links-toggle"
                 onChange={(checked) => updateInteractionPreference('externalLinks', checked)}
               />
+              <SettingsToggle
+                title="GitHub button"
+                hint="Show a small GitHub link in the navigation"
+                checked={interactionPreferences.githubButton !== false}
+                testId="github-button-toggle"
+                onChange={(checked) => updateInteractionPreference('githubButton', checked)}
+              />
+              <SettingsToggle
+                title="Discord button"
+                hint="Show a small Discord link in the navigation"
+                checked={interactionPreferences.discordButton !== false}
+                testId="discord-button-toggle"
+                onChange={(checked) => updateInteractionPreference('discordButton', checked)}
+              />
             </SettingsGroup>
           </div>
 
           <div className={`settings-section${currentSection === 'coach' ? ' is-active' : ''}`} id="settings-coach">
             <SettingsGroup title="Features">
               <SettingsToggle
-                title="Enable OpenCoach"
+                title="Enable ChessCrate Coach"
                 hint="Stockfish and sparring bots always stay local"
                 checked={aiSettings.enabled}
                 onChange={updateAIEnabled}
@@ -479,9 +710,11 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                 <SettingsGroup title="Provider">
                   <SettingsRow
                     title="Coach backend"
+                    htmlFor="settings-coach-provider"
                     hint={coach.provider === 'local' ? 'Works offline with no API key' : coach.provider === 'ollama' ? 'Runs against your local Ollama endpoint' : 'Forwarded per request; key saved locally'}
                     control={
                       <select
+                        id="settings-coach-provider"
                         className="occ-set-select"
                         aria-label="Provider"
                         value={coach.provider}
@@ -496,8 +729,10 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                   {coach.provider !== 'local' && (
                     <SettingsRow
                       title={coach.provider === 'ollama' ? 'Ollama URL' : 'API base URL'}
+                      htmlFor="settings-coach-base-url"
                       control={
                         <input
+                          id="settings-coach-base-url"
                           className="occ-set-input"
                           aria-label={coach.provider === 'ollama' ? 'Ollama URL' : 'API base URL'}
                           value={coach.baseUrl}
@@ -510,10 +745,12 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                   {coach.provider === 'ollama' && (
                     <SettingsRow
                       title="Model"
+                      htmlFor="settings-ollama-model"
                       hint={ollamaStatus || 'Select a pulled Ollama model'}
                       control={
                         <div className="button-row">
                           <select
+                            id="settings-ollama-model"
                             className="occ-set-select"
                             aria-label="Detected Ollama model"
                             value={coach.model}
@@ -532,8 +769,10 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                     <>
                       <SettingsRow
                         title="Model name"
+                        htmlFor="settings-cloud-model"
                         control={
                           <input
+                            id="settings-cloud-model"
                             className="occ-set-input"
                             aria-label="Model name"
                             value={coach.model}
@@ -544,10 +783,12 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
                       />
                       <SettingsRow
                         title="Cloud API key"
+                        htmlFor="settings-cloud-api-key"
                         hint={coach.apiKey ? 'Stored locally until removed' : 'Optional OpenAI-compatible key'}
                         control={
                           <div className="button-row">
                             <input
+                              id="settings-cloud-api-key"
                               className="occ-set-input"
                               type="password"
                               autoComplete="off"
@@ -574,14 +815,335 @@ export function SettingsPage({ aiSettings, setAISettings, activeSection, onSelec
           </div>
         </div>
       </div>
-    </div>
+    </FocusedColumnLayout>
   );
 }
 
-export function CoachPage({ review, library, aiSettings, onAIFeatureRequest, onEnableLocalCoach, onOpenSettings, onBackToReview }) {
+const COACH_SYSTEM_PROMPT = 'You are ChessCrate Coach, a concise, practical chess coach inside a browser-only chess workspace. Use the available tools to read the player’s saved chess data and to perform safe navigation, analysis, practice, or board-highlight actions. Never claim to delete games, wipe saved data, or change API keys. Keep answers short, specific, and grounded in the data you read.';
+
+const COACH_TOOL_COPY = Object.freeze({
+  get_player_overview: { pending: 'Checking your recent games…', done: 'Player overview checked', failed: 'Player overview unavailable' },
+  get_recent_games: { pending: 'Checking your recent games…', done: 'Recent games checked', failed: 'Recent games unavailable' },
+  get_game_review: { pending: 'Reviewing your saved game…', done: 'Saved game checked', failed: 'Saved game unavailable' },
+  get_weakness_profile: { pending: 'Finding recurring patterns…', done: 'Recurring patterns checked', failed: 'Patterns unavailable' },
+  get_active_board_context: { pending: 'Reading the active position…', done: 'Active position checked', failed: 'Position unavailable' },
+  run_stockfish_eval: { pending: 'Verifying line with Stockfish 19…', done: 'Line verified with Stockfish 19', failed: 'Line check unavailable' },
+  navigate_workspace: { pending: 'Opening workspace…', done: 'Workspace opened', failed: 'Workspace unavailable' },
+  open_position_in_analysis: { pending: 'Opening position in Analysis…', done: 'Position opened in Analysis', failed: 'Analysis unavailable' },
+  launch_targeted_practice: { pending: 'Setting up targeted practice…', done: 'Targeted practice ready', failed: 'Practice unavailable' },
+  highlight_board_plan: { pending: 'Highlighting the plan…', done: 'Board plan highlighted', failed: 'Board highlight unavailable' }
+});
+
+function coachToolCopy(name) {
+  return COACH_TOOL_COPY[name] || { pending: 'Checking chess details…', done: 'Chess details checked', failed: 'Chess details unavailable' };
+}
+
+function friendlyCoachToolSummary(name, raw) {
+  if (!raw?.ok) return raw?.error || 'That check could not be completed.';
+  const data = raw.data || {};
+  if (name === 'get_player_overview') {
+    const nameLabel = data.player?.username || 'Player';
+    return `${nameLabel}: ${Number(data.totals?.savedReviews) || 0} saved review(s), ${Number(data.totals?.unreviewedGames) || 0} game(s) to review.`;
+  }
+  if (name === 'get_recent_games') return `${Number(data.count) || 0} game(s) checked.`;
+  if (name === 'get_game_review') return data.found ? `${data.title || 'Saved game'} · ${Number(data.plies) || 0} plies.` : 'No saved game matched.';
+  if (name === 'get_weakness_profile') return `${data.top?.label || 'Recurring patterns'} checked.`;
+  if (name === 'get_active_board_context') return data.available ? 'Active position read.' : 'No board position is open.';
+  if (name === 'run_stockfish_eval') return `Stockfish 19 depth ${Number(data.depth) || 0}.`;
+  if (name === 'navigate_workspace') return 'Workspace opened.';
+  if (name === 'open_position_in_analysis') return 'Position opened in Analysis.';
+  if (name === 'launch_targeted_practice') return 'Practice activity ready.';
+  if (name === 'highlight_board_plan') return 'Board plan highlighted.';
+  return 'Check complete.';
+}
+
+function coachNavigate(path) {
+  if (typeof window === 'undefined' || !path) return;
+  try {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new Event('popstate'));
+  } catch (_error) { /* Navigation remains optional for tool calls. */ }
+}
+
+function buildPracticeQuery(payload) {
+  const params = new URLSearchParams();
+  for (const key of ['theme', 'opening', 'eco', 'fen']) {
+    if (payload?.[key]) params.set(key, String(payload[key]));
+  }
+  return params.toString();
+}
+
+async function runCoachTool(name, args, toolContext, onStatus, signal) {
+  const copy = coachToolCopy(name);
+  onStatus?.(copy.pending);
+  let raw;
+  try {
+    raw = await executeAppTool(name, args || {}, { ...(toolContext || {}), signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    raw = { ok: false, tool: name, error: 'That check did not complete.' };
+  }
+  onStatus?.('');
+  const ok = Boolean(raw?.ok);
+  return {
+    name,
+    ok,
+    label: ok ? copy.done : copy.failed,
+    summary: friendlyCoachToolSummary(name, raw),
+    result: raw
+  };
+}
+
+function parseToolArguments(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_error) { return {}; }
+  }
+  return {};
+}
+
+async function runStructuredCoachCalls(calls, toolContext, onStatus, signal, collected) {
+  const results = [];
+  for (const call of calls) {
+    const outcome = await runCoachTool(call.name, parseToolArguments(call.arguments), toolContext, onStatus, signal);
+    collected.push(outcome);
+    results.push(outcome.result ?? { ok: outcome.ok });
+  }
+  return results;
+}
+
+function selectLocalCoachTools(question, activeReview) {
+  const lower = String(question || '').toLowerCase();
+  const calls = [];
+  const add = (name, args = {}) => {
+    if (!calls.some((entry) => entry.name === name)) calls.push({ name, args });
+  };
+  if (/biggest|mistake|blunder|accuracy|review|move/.test(lower)) add('get_game_review', {});
+  if (/opening|repertoire|line/.test(lower)) add('get_weakness_profile', {});
+  if (/train|next|priority|improve|practice|weak/.test(lower)) add('get_weakness_profile', {});
+  if (/my|recent|game|overview|profile|rating|account|history|progress/.test(lower)) add('get_player_overview', {});
+  if (/recent|game|overview|rating|account|history/.test(lower)) add('get_recent_games', { limit: 5 });
+  if (/position|fen|board|threat|plan|move/.test(lower) || activeReview) add('get_active_board_context', {});
+  const fenMatch = String(question || '').match(/(?:[rnbqkpRNBQKP1-8]+\/){7}[rnbqkpRNBQKP1-8]+\s+[wb]\s+\S+\s+\S+(?:\s+\d+\s+\d+)?/);
+  if (fenMatch) add('run_stockfish_eval', { fen: fenMatch[0], depth: 10, multiPv: 1 });
+  return calls.slice(0, 4);
+}
+
+async function callOpenAiCoachWithTools({ config, prompt, history, toolContext, onStatus, signal }) {
+  const baseUrl = String(config?.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const model = String(config?.model || 'gpt-4o-mini');
+  const apiKey = String(config?.apiKey || '').trim();
+  if (!apiKey) throw new Error('Add an API key in Settings to use the cloud coach.');
+  const messages = [
+    { role: 'system', content: COACH_SYSTEM_PROMPT },
+    ...(Array.isArray(history) ? history : []),
+    { role: 'user', content: prompt }
+  ];
+  const collected = [];
+  let lastText = '';
+  for (let step = 0; step < 4; step += 1) {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model, messages, tools: getOpenAIToolSchemas(), tool_choice: 'auto', temperature: 0.2 }),
+      signal
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error('The cloud coach could not answer right now.');
+    const message = data?.choices?.[0]?.message;
+    if (!message) throw new Error('The cloud coach returned an empty response.');
+    const nativeCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    if (nativeCalls.length) {
+      messages.push({ role: 'assistant', content: message.content || '', tool_calls: nativeCalls });
+      for (const call of nativeCalls) {
+        const name = call?.function?.name || call?.name;
+        if (!name) continue;
+        const args = parseToolArguments(call?.function?.arguments ?? call?.arguments);
+        const outcome = await runCoachTool(name, args, toolContext, onStatus, signal);
+        collected.push(outcome);
+        messages.push({ role: 'tool', tool_call_id: call.id || `call_${step}_${collected.length}`, content: JSON.stringify(outcome.result ?? { ok: outcome.ok }) });
+      }
+      continue;
+    }
+    const text = typeof message.content === 'string' ? message.content.trim() : '';
+    lastText = text;
+    const structured = parseStructuredToolCalls(text);
+    if (structured.length) {
+      const results = await runStructuredCoachCalls(structured, toolContext, onStatus, signal, collected);
+      messages.push({ role: 'assistant', content: text });
+      messages.push({ role: 'user', content: `Tool results: ${JSON.stringify(results)}` });
+      continue;
+    }
+    return { reply: text || 'The coach returned an empty response.', toolCalls: collected, provider: 'cloud' };
+  }
+  return { reply: lastText && !parseStructuredToolCalls(lastText).length ? lastText : 'The coach could not finish that check.', toolCalls: collected, provider: 'cloud' };
+}
+
+async function callOllamaCoachWithTools({ config, prompt, history, toolContext, onStatus, signal }) {
+  const baseUrl = String(config?.baseUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const model = String(config?.model || 'llama3.2');
+  const messages = [
+    { role: 'system', content: COACH_SYSTEM_PROMPT },
+    ...(Array.isArray(history) ? history : []),
+    { role: 'user', content: prompt }
+  ];
+  const collected = [];
+  let lastText = '';
+  for (let step = 0; step < 4; step += 1) {
+    const response = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, stream: false, messages, tools: getOpenAIToolSchemas() }),
+      signal
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error('Local Ollama could not answer.');
+    const message = data?.message || {};
+    const nativeCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    if (nativeCalls.length) {
+      messages.push({ role: 'assistant', content: message.content || '', tool_calls: nativeCalls });
+      for (const call of nativeCalls) {
+        const name = call?.function?.name || call?.name;
+        if (!name) continue;
+        const args = parseToolArguments(call?.function?.arguments ?? call?.arguments);
+        const outcome = await runCoachTool(name, args, toolContext, onStatus, signal);
+        collected.push(outcome);
+        messages.push({ role: 'tool', content: JSON.stringify(outcome.result ?? { ok: outcome.ok }), tool_name: name });
+      }
+      continue;
+    }
+    const text = String(message.content || '').trim();
+    lastText = text;
+    const structured = parseStructuredToolCalls(text);
+    if (structured.length) {
+      const results = await runStructuredCoachCalls(structured, toolContext, onStatus, signal, collected);
+      messages.push({ role: 'assistant', content: text });
+      messages.push({ role: 'user', content: `Tool results: ${JSON.stringify(results)}` });
+      continue;
+    }
+    return { reply: text || 'The coach returned an empty response.', toolCalls: collected, provider: 'ollama' };
+  }
+  return { reply: lastText && !parseStructuredToolCalls(lastText).length ? lastText : 'The coach could not finish that check.', toolCalls: collected, provider: 'ollama' };
+}
+
+async function callGeminiCoachWithTools({ config, prompt, history, toolContext, onStatus, signal }) {
+  const baseUrl = String(config?.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+  const model = String(config?.model || 'gemini-2.0-flash');
+  const apiKey = String(config?.apiKey || '').trim();
+  if (!apiKey) throw new Error('Add an API key in Settings to use the cloud coach.');
+  const url = baseUrl.includes(':generateContent')
+    ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}key=${encodeURIComponent(apiKey)}`
+    : `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const contents = [
+    ...(Array.isArray(history) ? history : []).map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(item.content || '') }] })),
+    { role: 'user', parts: [{ text: prompt }] }
+  ];
+  const collected = [];
+  let lastText = '';
+  for (let step = 0; step < 4; step += 1) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: COACH_SYSTEM_PROMPT }] }, ...contents], tools: getGeminiToolSchemas(), generationConfig: { temperature: 0.2 } }),
+      signal
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error('The cloud coach could not answer right now.');
+    const candidate = data?.candidates?.[0];
+    const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+    const calls = parts.filter((part) => part?.functionCall).map((part) => ({ name: part.functionCall.name, arguments: part.functionCall.args ?? {} }));
+    const text = parts.filter((part) => typeof part?.text === 'string').map((part) => part.text).join('\n').trim();
+    lastText = text;
+    if (calls.length) {
+      contents.push({ role: 'model', parts: candidate.content.parts });
+      const responses = [];
+      for (const call of calls) {
+        if (!call.name) continue;
+        const outcome = await runCoachTool(call.name, parseToolArguments(call.arguments), toolContext, onStatus, signal);
+        collected.push(outcome);
+        responses.push({ functionResponse: { name: call.name, response: { result: outcome.result ?? { ok: outcome.ok } } } });
+      }
+      contents.push({ role: 'user', parts: responses });
+      continue;
+    }
+    const structured = parseStructuredToolCalls(text);
+    if (structured.length) {
+      const results = await runStructuredCoachCalls(structured, toolContext, onStatus, signal, collected);
+      contents.push({ role: 'model', parts: [{ text }] });
+      contents.push({ role: 'user', parts: [{ text: `Tool results: ${JSON.stringify(results)}` }] });
+      continue;
+    }
+    return { reply: text || 'The coach returned an empty response.', toolCalls: collected, provider: 'cloud' };
+  }
+  return { reply: lastText && !parseStructuredToolCalls(lastText).length ? lastText : 'The coach could not finish that check.', toolCalls: collected, provider: 'cloud' };
+}
+
+function localCoachReply(collected = []) {
+  if (!collected.length) return '';
+  const lines = [];
+  for (const tool of collected) {
+    if (!tool?.ok) continue;
+    const data = tool.result?.data || {};
+    if (tool.name === 'get_game_review' && data.found) {
+      const accuracy = Number(data.accuracy?.player);
+      const counts = data.classificationCounts || {};
+      const errors = ['blunder', 'mistake', 'miss']
+        .map((type) => [type, Number(counts[type]) || 0])
+        .filter(([, value]) => value > 0)
+        .map(([type, value]) => `${value} ${type}${value === 1 ? '' : 's'}`);
+      lines.push(`${data.title || 'Saved game'}${data.opening ? ` (${data.opening})` : ''}: ${Number(data.plies) || 0} moves${Number.isFinite(accuracy) && accuracy > 0 ? `, ${accuracy}% accuracy` : ''}${errors.length ? `, ${errors.join(' and ')}` : ''}.`);
+      if (Array.isArray(data.keyMistakes) && data.keyMistakes.length) {
+        const key = data.keyMistakes[0];
+        if (key?.san) {
+          const moveText = `${key.moveNumber || ''}${key.color === 'b' ? '...' : '.'} ${key.san}`.trim();
+          lines.push(`Look at ${moveText}${key.type ? ` (${key.type})` : ''}${key.bestMove ? `; ${key.bestMove} was stronger` : ''}.`);
+        }
+      }
+    } else if (tool.name === 'get_weakness_profile' && data.top?.label) {
+      lines.push(`Top recurring theme: ${data.top.label}${Number(data.top.count) ? ` (${data.top.count} case${data.top.count === 1 ? '' : 's'})` : ''}.`);
+    } else if (tool.name === 'get_recent_games') {
+      const count = Number(data.count) || 0;
+      lines.push(`Checked ${count} recent game${count === 1 ? '' : 's'}.`);
+    } else if (tool.name === 'get_active_board_context') {
+      lines.push(data.available ? 'Read the active board position.' : 'No board position is open right now.');
+    } else if (tool.name === 'get_player_overview') {
+      const reviews = Number(data.totals?.savedReviews) || 0;
+      const waiting = Number(data.totals?.unreviewedGames) || 0;
+      lines.push(`${data.player?.username || 'Player'}: ${reviews} saved review${reviews === 1 ? '' : 's'}${waiting ? `, ${waiting} game${waiting === 1 ? '' : 's'} waiting for review` : ''}.`);
+    } else if (tool.name === 'run_stockfish_eval') {
+      lines.push(`Stockfish 19 checked the position${data.score ? ` at ${data.score}` : ''}${data.bestMove ? `; best move ${data.bestMove}` : ''}.`);
+    }
+  }
+  if (lines.length) return lines.join(' ');
+  const summaries = collected.filter((tool) => tool?.ok).map((tool) => tool.summary).filter(Boolean);
+  return summaries.join(' ');
+}
+
+async function callLocalCoachWithTools({ prompt, activeReview, toolContext, onStatus, signal }) {
+  const conceptReply = answerLocalChessConcept(prompt);
+  if (conceptReply) return { reply: conceptReply, toolCalls: [], provider: 'local' };
+  const planned = selectLocalCoachTools(prompt, activeReview);
+  if (!planned.length) {
+    return {
+      reply: 'I can explain chess ideas like forks, pins, skewers, castling, and endgame basics, or answer questions about your saved games and training. Try asking “What is a fork?” or “What was my biggest mistake?”',
+      toolCalls: [],
+      provider: 'local'
+    };
+  }
+  const collected = [];
+  await runStructuredCoachCalls(planned, toolContext, onStatus, signal, collected);
+  const reply = localCoachReply(collected);
+  return { reply: reply || 'Here is what I found in your saved chess data.', toolCalls: collected, provider: 'local' };
+}
+
+export function CoachPage({ review, library, games = [], aiSettings, onAIFeatureRequest, onEnableLocalCoach, onOpenSettings, onBackToReview }) {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [busyStatus, setBusyStatus] = useState('');
   const [selectedGameId, setSelectedGameId] = useState('');
   const [fromReview, setFromReview] = useState(false);
   const requestGeneration = useRef(0);
@@ -597,6 +1159,7 @@ export function CoachPage({ review, library, aiSettings, onAIFeatureRequest, onE
     setMessages([]);
     setQuestion('');
     setBusy(false);
+    setBusyStatus('');
   }, [selectedGameId]);
   // Explain handoff: the review coach bar queues a question and routes here.
   // Consume it by prefilling the input ONLY — nothing is sent and no request
@@ -611,23 +1174,91 @@ export function CoachPage({ review, library, aiSettings, onAIFeatureRequest, onE
   const selectedGame = library?.find((item) => String(item.id) === selectedGameId);
   const activeReview = selectedGame?.review || review || library?.[0]?.review;
   const activeTitle = selectedGame?.title || (review ? `${review.headers?.White || 'White'} vs ${review.headers?.Black || 'Black'}` : library?.[0]?.title);
-  const ask = async () => {
-    if (!aiSettings.enabled || !aiSettings.features.coachChat || !question.trim() || busy) return;
+  const buildToolContext = () => {
+    let storedGames = [];
+    try {
+      const stored = readStoredGames();
+      storedGames = Array.isArray(stored) ? stored : [];
+    } catch (_error) { storedGames = []; }
+    const resolvedGames = Array.isArray(games) && games.length ? games : storedGames;
+    const resolvedLibrary = Array.isArray(library) ? library : [];
+    let accounts = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem('openchesscoach.ratingSettings') || '{}');
+      accounts = Array.isArray(raw?.accounts) ? raw.accounts : [];
+    } catch (_error) { accounts = []; }
+    const progress = readTrainingProgress();
+    const records = Array.isArray(activeReview?.records) ? activeReview.records : [];
+    const lastRecord = records.length ? records[records.length - 1] : null;
+    const username = resolvedLibrary.find((item) => item?.username)?.username || accounts[0]?.username || '';
+    return {
+      library: resolvedLibrary,
+      games: resolvedGames,
+      progress,
+      accounts,
+      profile: { username },
+      activeBoard: activeReview ? {
+        fen: lastRecord?.fen || lastRecord?.prevFen || '',
+        pgn: activeReview.pgn || '',
+        playedMove: lastRecord ? { san: lastRecord.san, uci: lastRecord.uci, moveNumber: lastRecord.moveNumber, color: lastRecord.color } : '',
+        title: activeTitle || '',
+        opening: activeReview.opening?.name || activeReview.headers?.Opening || '',
+        engineLine: lastRecord?.classification?.bestMove || lastRecord?.engineBefore?.bestMove || '',
+        record: lastRecord
+      } : null,
+      navigate: (path) => coachNavigate(path),
+      openInAnalysis: (handoff) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('occ:open-analysis', { detail: handoff }));
+      },
+      launchPractice: (practice) => {
+        const query = buildPracticeQuery(practice);
+        coachNavigate(`${practice.path}${query ? `?${query}` : ''}`);
+      },
+      highlightBoardPlan: (payload) => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('occ:board-plan-highlight', { detail: payload }));
+      },
+      makeId: () => `coach-analysis-${Date.now().toString(36)}`,
+      runStockfishEval: async ({ fen, depth, multiPv }, { signal } = {}) => analyzePosition(fen, { depth, multiPv, signal })
+    };
+  };
+  const ask = async (overridePrompt) => {
+    const prompt = (typeof overridePrompt === 'string' ? overridePrompt : question).trim();
+    if (!aiSettings.enabled || !aiSettings.features.coachChat || !prompt || busy) return;
     askControllerRef.current?.abort();
     const controller = new AbortController();
     askControllerRef.current = controller;
-    const prompt = question.trim(); setQuestion(''); setBusy(true);
+    setQuestion(''); setBusy(true); setBusyStatus('');
     const generation = requestGeneration.current;
     const latestConfig = readCoachConfig();
+    const history = messages.slice(-20).map((item) => ({ role: item.role === 'coach' ? 'assistant' : 'user', content: item.text }));
+    const onStatus = (text) => {
+      if (!controller.signal.aborted && generation === requestGeneration.current) setBusyStatus(text || '');
+    };
     setMessages((items) => [...items.slice(-49), { role: 'user', text: prompt }]);
     try {
-      const data = await askCoach({
-        question: prompt,
-        provider: latestConfig.provider,
-        config: latestConfig,
-        review: activeReview,
-        history: messages.slice(-20).map((item) => ({ role: item.role === 'coach' ? 'assistant' : 'user', content: item.text }))
-      }, { signal: controller.signal });
+      const toolContext = buildToolContext();
+      const provider = String(latestConfig.provider || 'local').toLowerCase();
+      let data;
+      try {
+        if (provider === 'cloud') {
+          const endpoint = String(latestConfig.baseUrl || '');
+          const model = String(latestConfig.model || '');
+          if (/generativelanguage\.googleapis\.com|gemini/i.test(endpoint) || /^gemini/i.test(model)) {
+            data = await callGeminiCoachWithTools({ config: latestConfig, prompt, history, toolContext, onStatus, signal: controller.signal });
+          } else {
+            data = await callOpenAiCoachWithTools({ config: latestConfig, prompt, history, toolContext, onStatus, signal: controller.signal });
+          }
+        } else if (provider === 'ollama') {
+          data = await callOllamaCoachWithTools({ config: latestConfig, prompt, history, toolContext, onStatus, signal: controller.signal });
+        } else {
+          data = await callLocalCoachWithTools({ prompt, activeReview, toolContext, onStatus, signal: controller.signal });
+        }
+      } catch (providerError) {
+        if (providerError?.name === 'AbortError' || controller.signal.aborted) throw providerError;
+        // Keep the coach useful when a local model or cloud key is unavailable:
+        // fall back to the built-in tool-driven coach instead of dead-ending.
+        data = await callLocalCoachWithTools({ prompt, activeReview, toolContext, onStatus, signal: controller.signal });
+      }
       if (!controller.signal.aborted && generation === requestGeneration.current) {
         const toolCalls = Array.isArray(data.toolCalls) ? data.toolCalls : [];
         setMessages((items) => [...items.slice(-49), {
@@ -638,98 +1269,123 @@ export function CoachPage({ review, library, aiSettings, onAIFeatureRequest, onE
       }
     } catch (error) {
       if (!controller.signal.aborted && error?.name !== 'AbortError' && generation === requestGeneration.current) {
-        setMessages((items) => [...items.slice(-49), { role: 'coach', text: error.message, toolCalls: [] }]);
+        setMessages((items) => [...items.slice(-49), { role: 'coach', text: friendlyErrorMessage(error, 'The coach could not answer right now. Please try again.'), toolCalls: [] }]);
       }
     } finally {
       if (askControllerRef.current === controller) askControllerRef.current = null;
-      if (generation === requestGeneration.current) setBusy(false);
+      if (generation === requestGeneration.current) { setBusy(false); setBusyStatus(''); }
     }
   };
   const providerLabel = config.provider === 'ollama' ? `Ollama · ${config.model}` : config.provider === 'cloud' ? `Cloud · ${config.model}` : 'Built-in local coach';
   const coachEnabled = aiSettings.enabled && aiSettings.features.coachChat;
-  return <div className="page coach-page">
-    <section className="hero">
-      <div>
-        <span className="eyebrow">OpenCoach · {providerLabel}</span>
-        <h1>Ask better questions about your games.</h1>
-        <p>
-          {activeTitle ? `Using review evidence from ${activeTitle}. ` : 'Save reviewed games or paste any FEN to analyze live. '}
-          Grounded with Stockfish, Move Classifier, Tactical Analyzer, ECO Openings, and Offline Puzzles.
-        </p>
-        {onBackToReview && (fromReview || review) && (
-          <div className="button-row" style={{ marginTop: 10 }}>
-            <button type="button" className="secondary compact" data-testid="coach-back-to-review" onClick={onBackToReview}>
-              <ArrowLeft size={14} aria-hidden="true" /> Back to review
-            </button>
-          </div>
-        )}
-      </div>
-      <Bot size={40} />
-    </section>
-    <section className="panel coach-panel">
-      {!coachEnabled ? (
-        <div className="ai-feature-disabled">
-          <span className="feature-empty-icon" aria-hidden="true"><Bot size={28} /></span>
-          <span className="eyebrow">Optional AI feature</span>
-          <h3>OpenCoach chat is turned off</h3>
-          <p>Turn it on to ask game-specific questions backed by Stockfish, Move Classifier, and your local or cloud AI model.</p>
-          <div className="button-row">
-            {onEnableLocalCoach && <button className="primary compact" data-testid="enable-local-coach" onClick={onEnableLocalCoach}>Enable built-in local coach</button>}
-            <button className={onEnableLocalCoach ? 'secondary compact' : 'primary compact'} onClick={onOpenSettings}>Open AI settings</button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {library?.length > 1 && (
+  const starterPrompts = [
+    'What is a fork?',
+    'What was my biggest mistake?',
+    'How did my opening go?',
+    'What should I train next?'
+  ];
+  return (
+    <FocusedColumnLayout
+      className="coach-page"
+      testId="coach-page"
+      eyebrow={providerLabel}
+      title="ChessCrate Coach"
+      actions={
+        onBackToReview && (fromReview || review) ? (
+          <button type="button" className="secondary compact" data-testid="coach-back-to-review" onClick={onBackToReview}>
+            <ArrowLeft size={14} aria-hidden="true" /> Back to review
+          </button>
+        ) : null
+      }
+    >
+      <RailSection
+        className="occ-coach-card"
+        eyebrow={activeTitle ? `Evidence · ${activeTitle}` : 'Analysis'}
+        title={coachEnabled ? 'Coach session' : 'Optional AI feature'}
+        action={
+          coachEnabled && library?.length > 1 ? (
             <label className="coach-game-select">
-              Game evidence
-              <select value={selectedGameId} onChange={(event) => setSelectedGameId(event.target.value)}>
+              <span className="sr-only">Game evidence</span>
+              <select aria-label="Game evidence" value={selectedGameId} onChange={(event) => setSelectedGameId(event.target.value)}>
                 <option value="">Latest saved game</option>
                 {library.map((item) => <option value={String(item.id)} key={item.id}>{item.title}</option>)}
               </select>
             </label>
-          )}
-          <div className="chat-log">
-            {messages.length === 0 ? (
-              <div className="empty-state">
-                Try “What was my biggest mistake?”, “What if I played Nf3 instead?”, or paste any FEN position to run Stockfish and the Move Classifier.
-              </div>
-            ) : messages.map((message, index) => (
-              <div className={`chat-message ${message.role}`} key={index}>
-                <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong>
-                <span>{message.text}</span>
-                {message.role === 'coach' && Array.isArray(message.toolCalls) && message.toolCalls.length > 0 && (
-                  <details className="coach-tools-disclosure" data-testid="coach-tool-badges">
-                    <summary>
-                      Verified with {message.toolCalls.map((t) => t.label || t.name).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
-                    </summary>
-                    <ul className="coach-tools-list">
-                      {message.toolCalls.map((tool, toolIdx) => (
-                        <li key={`${tool.name}-${toolIdx}`} className={tool.ok ? 'is-ok' : 'is-warn'}>
-                          <strong>{tool.label || tool.name}</strong>
-                          {tool.args ? <span className="coach-tool-args"> ({tool.args})</span> : null}
-                          <span> — {tool.summary}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="chat-input">
-            <input
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter') ask(); }}
-              placeholder="Ask about your games, test an alternative move, or paste a FEN…"
-            />
-            <button className="primary compact" onClick={ask} disabled={busy || !question.trim()}>
-              {busy ? 'Checking tools…' : 'Ask'}
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  </div>;
+          ) : null
+        }
+      >
+        {!coachEnabled ? (
+          <EmptyState
+            icon={Bot}
+            title="ChessCrate Coach chat is turned off"
+            description="Turn it on to ask questions about your games."
+            action={onEnableLocalCoach ? (
+              <button type="button" className="primary compact" data-testid="enable-local-coach" onClick={onEnableLocalCoach}>
+                Enable built-in local coach
+              </button>
+            ) : (
+              <button type="button" className="primary compact" onClick={onOpenSettings}>
+                Open AI settings
+              </button>
+            )}
+          />
+        ) : (
+          <>
+            <div className="chat-log">
+              {messages.length === 0 ? (
+                <div className="coach-starters">
+                  <p className="coach-starters-title">Try a starter question</p>
+                  <div className="button-row">
+                    {starterPrompts.map((prompt) => (
+                      <button key={prompt} type="button" className="secondary compact" onClick={() => { void ask(prompt); }} disabled={busy}>
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : messages.map((message, index) => (
+                <div className={`chat-message ${message.role}`} key={index}>
+                  <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong>
+                  <span>{message.text}</span>
+                  {message.role === 'coach' && Array.isArray(message.toolCalls) && message.toolCalls.length > 0 && (
+                    <details className="coach-tools-disclosure" data-testid="coach-tool-badges">
+                      <summary>
+                        Verified with {message.toolCalls.map((t) => t.label || t.name).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+                      </summary>
+                      <ul className="coach-tools-list">
+                        {message.toolCalls.map((tool, toolIdx) => (
+                          <li key={`${tool.name}-${toolIdx}`} className={tool.ok ? 'is-ok' : 'is-warn'}>
+                            <strong>{tool.label || tool.name}</strong>
+                            {tool.args ? <span className="coach-tool-args"> ({tool.args})</span> : null}
+                            <span> — {tool.summary}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              ))}
+            </div>
+            {busy && busyStatus && (
+              <p className="coach-tool-status" data-testid="coach-tool-status" role="status" aria-live="polite">
+                {busyStatus}
+              </p>
+            )}
+            <div className="chat-input">
+              <input
+                data-testid="coach-question"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') void ask(); }}
+                placeholder="Ask about your games, test an alternative move, or paste a FEN…"
+              />
+              <button type="button" className="primary compact" data-testid="coach-ask" onClick={() => { void ask(); }} disabled={busy || !question.trim()}>
+                {busy ? 'Checking tools…' : 'Ask'}
+              </button>
+            </div>
+          </>
+        )}
+      </RailSection>
+    </FocusedColumnLayout>
+  );
 }

@@ -16,7 +16,6 @@
     "dev:all": "concurrently \"npm run dev --workspace @openchesscoach/api\" \"npm run dev --workspace @openchesscoach/web\"",
     "build": "npm run build --workspace @openchesscoach/web",
     "lint": "node scripts/lint.mjs",
-    "sync:web-data": "node scripts/sync-web-data.mjs",
     "test": "npm run test --workspaces --if-present",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "check:network": "node scripts/check-network-hosts.mjs",
@@ -44,9 +43,8 @@
     "framer-motion": "^15.0.1",
     "fuse.js": "^7.5.0",
     "gsap": "^3.15.1",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
     "react-router-dom": "^7.18.7",
+    "stockfish": "^19.0.1",
     "three": "^0.187.0",
     "vite-plugin-pwa": "^2.0.0"
   }

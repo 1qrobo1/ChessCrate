@@ -14,7 +14,7 @@ export const ENGINE_MODE_KEY = 'openchesscoach.engineMode';
 export const ENGINE_MODE_EVENT = 'occ:engine-mode';
 export const STOCKFISH_SINGLE_WORKER_URL = '/stockfish/stockfish-19-lite-single.js';
 export const STOCKFISH_THREADED_WORKER_URL = '/stockfish/stockfish-19-lite.js';
-const WORKER_INIT_TIMEOUT_MS = 18_000;
+const WORKER_INIT_TIMEOUT_MS = 45_000;
 const WORKER_SEARCH_TIMEOUT_MS = 90_000;
 const STOCKFISH_HASH_MB = 32;
 const MAX_WORKER_QUEUE = 128;
@@ -67,6 +67,23 @@ export function computeSafeReviewConcurrency({
   if (knownMem && mem <= 2) return Math.min(2, cores);
   if (knownMem && mem <= 4) return Math.min(4, cores);
   return Math.min(12, Math.max(4, cores));
+}
+
+export function computeBackgroundReviewConcurrency({
+  hardwareConcurrency = 4,
+  deviceMemory = 4,
+  isMobile = false
+} = {}) {
+  const cores = Math.max(1, Number(hardwareConcurrency) || 4);
+  const mem = Number(deviceMemory);
+  const knownMem = Number.isFinite(mem) && mem > 0;
+  if (isMobile) {
+    if (knownMem && mem <= 2) return 1;
+    return Math.min(2, Math.max(1, Math.floor(cores / 2)));
+  }
+  if (knownMem && mem <= 2) return 1;
+  if (knownMem && mem <= 4) return Math.min(2, cores);
+  return Math.min(4, Math.max(2, Math.floor(cores / 2)));
 }
 
 export function computeWorkerHashMb({
@@ -172,7 +189,7 @@ export class StockfishWebWorker {
     this.worker = null;
     this.ready = false;
     this.initPromise = null;
-    this.engineName = 'Stockfish 19 WASM (WebWorker)';
+    this.engineName = 'Stockfish 19 (Browser)';
     this.currentMultiPv = this.initialMultiPv;
     this.needsReadySync = false;
     this.queue = [];
@@ -180,6 +197,9 @@ export class StockfishWebWorker {
     this.sequence = 0;
     this.completedSearches = 0;
     this.idleTimer = null;
+    this.bootTimer = null;
+    this.bootReject = null;
+    this.workerGeneration = 0;
   }
 
   workerScriptUrl() {
@@ -218,6 +238,13 @@ export class StockfishWebWorker {
   terminateIdle() {
     this.clearIdleTimer();
     if (this.active || this.queue.length > 0) return false;
+    const rejectBoot = this.bootReject;
+    this.bootReject = null;
+    if (this.bootTimer !== null) {
+      clearTimeout(this.bootTimer);
+      this.bootTimer = null;
+    }
+    this.workerGeneration += 1;
     if (this.worker) {
       const worker = this.worker;
       this.worker = null;
@@ -229,6 +256,12 @@ export class StockfishWebWorker {
     this.currentMultiPv = this.initialMultiPv;
     this.needsReadySync = false;
     this.completedSearches = 0;
+    if (rejectBoot) {
+      const bootError = makeAbortError();
+      bootError.message = 'Stockfish WebWorker was terminated during startup.';
+      bootError.bootCancelled = true;
+      rejectBoot(bootError);
+    }
     return true;
   }
 
@@ -251,15 +284,42 @@ export class StockfishWebWorker {
       this.worker = worker;
       this.ready = false;
       this.currentMultiPv = this.initialMultiPv;
+      const generation = ++this.workerGeneration;
       let phase = 'uci';
+      let bootSettled = false;
+      let failBoot = null;
+      const settleBoot = () => {
+        if (bootSettled) return false;
+        bootSettled = true;
+        clearTimeout(timer);
+        if (this.bootTimer === timer) this.bootTimer = null;
+        if (failBoot && this.bootReject === failBoot) this.bootReject = null;
+        return true;
+      };
+      failBoot = (error) => {
+        if (!settleBoot()) return false;
+        reject(error);
+        return true;
+      };
+      this.bootReject = failBoot;
       const timer = setTimeout(() => {
+        if (!settleBoot()) return;
+        // Ignore a stale boot timer from a superseded worker (for example the
+        // threaded worker timing out after the single-threaded fallback began).
+        if (this.worker !== worker || this.workerGeneration !== generation) return;
         const bootTimeout = makeWorkerUnavailableError('Stockfish WebWorker initialization timed out.');
+        this.worker = null;
+        this.ready = false;
+        try { worker.onmessage = null; worker.onerror = null; } catch (_error) { /* noop */ }
+        try { worker.terminate(); } catch (_error) { /* noop */ }
+        this.workerGeneration += 1;
         this.failAll(bootTimeout);
         reject(bootTimeout);
       }, WORKER_INIT_TIMEOUT_MS);
+      this.bootTimer = timer;
 
       const handleLine = (raw) => {
-        if (this.worker !== worker) return;
+        if (this.worker !== worker || this.workerGeneration !== generation) return;
         const text = typeof raw === 'string' ? raw : String(raw || '');
         const lines = text.split(/\r?\n/);
         for (const line of lines) {
@@ -281,7 +341,7 @@ export class StockfishWebWorker {
             continue;
           }
           if (phase === 'ready' && trimmed === 'readyok') {
-            clearTimeout(timer);
+            if (!settleBoot()) return;
             phase = 'idle';
             this.ready = true;
             this.needsReadySync = false;
@@ -296,16 +356,16 @@ export class StockfishWebWorker {
 
       worker.onmessage = (event) => handleLine(event.data);
       worker.onerror = (event) => {
-        clearTimeout(timer);
+        if (this.worker !== worker || this.workerGeneration !== generation) return;
+        const wasBooting = phase !== 'idle';
+        if (wasBooting && !settleBoot()) return;
         const message = event?.message || 'Stockfish WebWorker encountered an error.';
-        const err = phase !== 'idle' ? makeWorkerUnavailableError(message) : new Error(message);
-        if (phase === 'idle') {
+        const err = wasBooting ? makeWorkerUnavailableError(message) : new Error(message);
+        if (!wasBooting) {
           this.failAll(err);
         } else {
-          if (this.worker === worker) {
-            this.worker = null;
-            try { worker.onmessage = null; worker.onerror = null; worker.terminate(); } catch (_err) { /* noop */ }
-          }
+          this.worker = null;
+          try { worker.onmessage = null; worker.onerror = null; worker.terminate(); } catch (_err) { /* noop */ }
           reject(err);
         }
       };
@@ -317,14 +377,22 @@ export class StockfishWebWorker {
     const primaryThreads = primaryUrl === STOCKFISH_THREADED_WORKER_URL ? this.threads : 1;
 
     this.initPromise = bootOnce(primaryUrl, primaryThreads).catch((error) => {
+      // A pool-level terminate/fail during startup already rejected this boot;
+      // never spawn a fallback worker behind a cancelled operation.
+      if (error?.bootCancelled) throw error;
       if (primaryUrl === STOCKFISH_THREADED_WORKER_URL) {
         // Gracefully fall back to single-threaded WASM if pthread worker fails to boot.
         this.threadedBootFailed = true;
-        return bootOnce(STOCKFISH_SINGLE_WORKER_URL, 1).catch((fallbackError) => {
+        const fallbackPromise = bootOnce(STOCKFISH_SINGLE_WORKER_URL, 1).catch((fallbackError) => {
           this.initPromise = null;
+          if (fallbackError?.bootCancelled) throw fallbackError;
           this.failAll(fallbackError);
           throw fallbackError;
         });
+        // Keep initPromise pointed at the fallback so concurrent ensureReady()
+        // callers share the same boot instead of spawning a competing worker.
+        this.initPromise = fallbackPromise;
+        return fallbackPromise;
       }
       this.initPromise = null;
       this.failAll(error);
@@ -597,6 +665,13 @@ export class StockfishWebWorker {
 
   failAll(error) {
     this.clearIdleTimer();
+    const rejectBoot = this.bootReject;
+    this.bootReject = null;
+    if (this.bootTimer !== null) {
+      clearTimeout(this.bootTimer);
+      this.bootTimer = null;
+    }
+    this.workerGeneration += 1;
     if (this.worker) {
       const worker = this.worker;
       this.worker = null;
@@ -617,6 +692,11 @@ export class StockfishWebWorker {
     for (const task of this.queue.splice(0)) {
       this.cleanupTask(task);
       task.reject(error);
+    }
+    if (rejectBoot) {
+      const bootError = error || makeWorkerUnavailableError('Stockfish WebWorker stopped during startup.');
+      if (bootError && typeof bootError === 'object') bootError.bootCancelled = true;
+      rejectBoot(bootError);
     }
   }
 
@@ -717,7 +797,16 @@ export class ClientEnginePool {
     });
   }
 
-  ensureReviewWorkers(desired = this.reviewConcurrency(), { initialMultiPv = 3 } = {}) {
+  backgroundReviewConcurrency() {
+    const host = this.detectHostHardware();
+    return computeBackgroundReviewConcurrency({
+      hardwareConcurrency: host.cores,
+      deviceMemory: host.memoryGb,
+      isMobile: host.isMobile
+    });
+  }
+
+  ensureReviewWorkers(desired = this.reviewConcurrency(), { initialMultiPv = 1 } = {}) {
     const count = Math.max(1, Number(desired) || 1);
     const host = this.detectHostHardware();
     const hashMb = computeWorkerHashMb({
@@ -760,16 +849,18 @@ export class ClientEnginePool {
     return this.reviewWorkers.slice(0, count);
   }
 
-  prewarmReview(count = null, { initialMultiPv = 3 } = {}) {
+  prewarmReview(count = null, { initialMultiPv = 1 } = {}) {
     if (!this.isSupported()) return Promise.resolve([]);
     const desired = Math.max(1, Math.min(this.reviewConcurrency(), Number(count) || this.reviewConcurrency()));
     const workers = this.ensureReviewWorkers(desired, { initialMultiPv });
     return Promise.all(workers.map((worker) => worker.ensureReady().catch(() => false)));
   }
 
-  getReviewWorker(workerIndex = null) {
-    const desired = this.reviewConcurrency();
-    const workers = this.ensureReviewWorkers(desired);
+  getReviewWorker(workerIndex = null, desiredOverride = null) {
+    const desired = Number.isInteger(desiredOverride) && desiredOverride > 0
+      ? desiredOverride
+      : this.reviewConcurrency();
+    const workers = this.ensureReviewWorkers(desired, { initialMultiPv: 1 });
     if (workers.length === 1) return workers[0];
     if (Number.isInteger(workerIndex) && workerIndex >= 0) {
       return workers[workerIndex % workers.length];
@@ -788,9 +879,55 @@ export class ClientEnginePool {
     return best;
   }
 
-  analyze(fen, depth = 14, onUpdate = undefined, signal = undefined, multiPv = 1, lane = 'interactive', workerIndex = null) {
-    const worker = lane === 'review' ? this.getReviewWorker(workerIndex) : this.getInteractiveWorker();
+  analyze(fen, depth = 14, onUpdate = undefined, signal = undefined, multiPv = 1, lane = 'interactive', workerIndex = null, desiredWorkers = null) {
+    const worker = lane === 'review' ? this.getReviewWorker(workerIndex, desiredWorkers) : this.getInteractiveWorker();
     return worker.analyze(fen, depth, onUpdate, signal, multiPv);
+  }
+
+  /**
+   * Create a scoped review worker session with guaranteed cleanup on cancel/unmount.
+   * Workers stay warm across consecutive games in the same session and are cleanly
+   * terminated if `terminateOnDispose` is true (or reclaimed when idle).
+   */
+  createReviewSession({ background = false, concurrency = null, signal = null, terminateOnDispose = false } = {}) {
+    const resolvedConcurrency = Number.isInteger(concurrency) && concurrency > 0
+      ? concurrency
+      : (background ? this.backgroundReviewConcurrency() : this.reviewConcurrency());
+    let disposed = false;
+    const prewarm = () => this.prewarmReview(resolvedConcurrency, { initialMultiPv: 1 });
+    const analyze = (fen, depth = 14, onUpdate = undefined, sig = signal, multiPv = 1, workerIndex = null) => {
+      if (disposed || sig?.aborted) return Promise.reject(makeAbortError());
+      return this.analyze(fen, depth, onUpdate, sig, multiPv, 'review', workerIndex, resolvedConcurrency);
+    };
+    const dispose = ({ forceTerminate = terminateOnDispose } = {}) => {
+      if (disposed) return;
+      disposed = true;
+      if (forceTerminate) {
+        this.terminateReviewWorkers();
+      } else {
+        this.reclaimIdle();
+      }
+    };
+    const onAbort = () => dispose({ forceTerminate: terminateOnDispose });
+    if (signal) {
+      if (signal.aborted) dispose({ forceTerminate: terminateOnDispose });
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    return {
+      concurrency: resolvedConcurrency,
+      prewarm,
+      analyze,
+      dispose: (opts) => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        dispose(opts);
+      }
+    };
+  }
+
+  terminateReviewWorkers() {
+    for (const worker of this.reviewWorkers.splice(0)) {
+      worker.terminate();
+    }
   }
 
   activeWorkers() {
@@ -810,7 +947,7 @@ export class ClientEnginePool {
     const readyWorkers = allWorkers.filter((item) => item.ready).length;
     const busyWorkers = allWorkers.filter((item) => Boolean(item.active)).length;
     const queueLength = allWorkers.reduce((sum, item) => sum + item.queue.length, 0);
-    const engineName = allWorkers[0]?.engineName || 'Stockfish 19 WASM (WebWorker)';
+    const engineName = allWorkers[0]?.engineName || 'Stockfish 19 (Browser)';
     const host = this.detectHostHardware();
     const maxReviewWorkers = this.reviewConcurrency();
     const interactiveThreads = this.interactiveThreads();

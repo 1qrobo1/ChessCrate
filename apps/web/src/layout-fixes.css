@@ -284,13 +284,16 @@
 
 .occ .review-summary-screen .review-summary-side {
   width: var(--occ-review-rail);
-  height: calc(100dvh - var(--occ-bar-height, 56px) - 20px);
-  max-height: calc(100dvh - var(--occ-bar-height, 56px) - 20px);
+  max-width: 100%;
+  height: var(--occ-review-board-h, var(--occ-review-board));
+  max-height: var(--occ-review-board-h, var(--occ-review-board));
+  align-self: center;
   padding: 0;
   gap: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .occ .review-side-tabs {
@@ -331,13 +334,17 @@
 }
 
 .occ .review-summary-tab-body {
-  --summary-cols: 1fr 48px 36px 48px;
+  --summary-cols: minmax(0, 1fr) minmax(56px, 66px) 28px minmax(56px, 66px);
   --summary-gap: 4px;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
-  padding: 10px 16px 8px;
+  padding: 10px 14px 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -403,6 +410,20 @@
 .occ .review-summary-screen .review-summary-tab-body .review-summary-player.is-b {
   grid-column: 3 / 5 !important;
   justify-self: end;
+}
+
+/* Keep the right-column rating-source tooltip inside the rail so it never
+   widens .review-summary-tab-body's horizontal scrollWidth. */
+.occ .review-summary-screen .review-summary-tab-body .review-summary-player.is-b .review-source-tooltip {
+  left: auto;
+  right: 0;
+  transform-origin: bottom right;
+  transform: translateY(2px) scale(0.96);
+}
+
+.occ .review-summary-screen .review-summary-tab-body .review-summary-player.is-b .review-source-tip:focus-visible .review-source-tooltip,
+.occ .review-summary-screen .review-summary-tab-body .review-summary-player.is-b .review-source-tip:hover .review-source-tooltip {
+  transform: translateY(0) scale(1);
 }
 
 .occ .review-summary-screen .review-summary-tab-body .summary-player-heading {
@@ -645,30 +666,164 @@
 
 .occ .review-summary-primary-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
 }
 
 .occ .review-summary-screen .review-summary-side .review-summary-actions .review-start {
   flex: 1 1 auto;
-  min-height: 36px;
-  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--occ-control-h, 40px);
+  height: var(--occ-control-h, 40px);
+  margin: 0;
   padding: 0 14px;
   font-size: 13.5px;
+  line-height: 1;
+  box-sizing: border-box;
 }
 
 .occ .review-summary-screen .review-summary-side .review-summary-actions .review-practice-btn {
   flex: 0 0 auto;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--occ-control-h, 40px);
+  height: var(--occ-control-h, 40px);
+  margin: 0;
+  padding: 0 12px;
   border: 1px solid var(--occ-line-strong);
   border-radius: var(--occ-radius-control, 10px);
   background: var(--occ-tile-2);
   color: var(--occ-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* Dedicated Practice mode inside Game Review */
+.occ .review-practice-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+}
+
+.occ .review-practice-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   font-weight: 600;
+  color: var(--occ-accent, var(--occ-mint));
   white-space: nowrap;
+}
+
+.occ .review-practice-body {
+  justify-content: flex-start;
+  padding: 16px;
+}
+
+.occ .review-practice-card,
+.occ .review-practice-complete {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.occ .review-practice-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.occ .review-practice-turn {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--occ-muted);
+}
+
+.occ .review-practice-quality {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--occ-text);
+}
+
+.occ .review-practice-card h3,
+.occ .review-practice-complete h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.3;
+  color: var(--occ-text);
+}
+
+.occ .review-practice-hint,
+.occ .review-practice-complete p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--occ-muted);
+}
+
+.occ .review-practice-feedback {
+  padding: 10px 12px;
+  border-radius: var(--occ-radius-control, 8px);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile-2);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--occ-text);
+}
+
+.occ .review-practice-feedback.is-correct {
+  border-color: color-mix(in srgb, var(--occ-accent, #10b981) 55%, var(--occ-line));
+}
+
+.occ .review-practice-solution {
+  font-size: 0.86rem;
+  color: var(--occ-text);
+}
+
+.occ .review-practice-complete {
+  padding-top: 12px;
+}
+
+.occ .review-practice-complete-icon {
+  color: var(--occ-accent, var(--occ-mint));
+}
+
+.occ .review-practice-complete-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.occ .review-practice-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: var(--occ-control-h, 40px);
+  height: var(--occ-control-h, 40px);
+  padding: 0 14px;
+  border-radius: var(--occ-radius-control, 10px);
+  font-size: 13px;
+  font-weight: 600;
+  box-sizing: border-box;
 }
 
 .occ .review-summary-secondary-row {
@@ -751,7 +906,7 @@
   right: 4px;
   transform: none;
   z-index: 4;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -812,7 +967,7 @@
 .occ .analysis-panel-topbar .analysis-tabs button {
   min-height: 28px;
   padding: 0 5.5px;
-  font-size: 11.5px;
+  font-size: 12px;
   border-radius: var(--occ-radius-control, 8px);
   gap: 3px;
   white-space: nowrap;
@@ -839,7 +994,7 @@
 .occ .analysis-panel-utils button {
   min-height: 26px;
   padding: 0 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   gap: 4px;
 }
 
@@ -1128,60 +1283,6 @@
     height: auto;
     max-height: none;
   }
-}
-
-/* 5. Sparring & Settings micro-consistency fixes */
-.occ .bot-roster .bot-card {
-  border-radius: 0;
-}
-
-.occ .sparring-toolbar {
-  justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px solid var(--occ-line);
-}
-
-.occ .sparring-toolbar .review-board-caption {
-  margin: 0;
-  color: var(--occ-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.occ .sparring-toolbar .review-board-nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.occ .sparring-toolbar .review-board-nav-button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control, 8px);
-  color: var(--occ-text-soft, var(--occ-muted));
-  background: var(--occ-tile);
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .occ .sparring-toolbar .review-board-nav-button:hover:not(:disabled) {
-    border-color: var(--occ-line-strong);
-    color: var(--occ-text);
-    background: var(--occ-tile-2);
-  }
-}
-
-.occ .sparring-toolbar .review-board-nav-button:disabled {
-  opacity: .38;
-  cursor: not-allowed;
-}
-
-.occ .rating-add-account {
-  grid-template-columns: minmax(134px, .75fr) minmax(0, 1.35fr) auto;
 }
 
 /* 6. Chessboard check highlight: replace harsh thick circle ring with a soft
@@ -1914,32 +2015,8 @@
 .occ .dna-v2-filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
-}
-
-.occ .dna-v2-seg {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control, 10px);
-  background: var(--occ-tile);
-  gap: 2px;
-}
-
-.occ .dna-v2-seg button {
-  padding: 6px 11px;
-  border: 0;
-  border-radius: var(--occ-radius-control, 7px);
-  background: transparent;
-  color: var(--occ-muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.occ .dna-v2-seg button.is-active {
-  background: var(--occ-tile-2);
-  color: var(--occ-text);
 }
 
 .occ .dna-panel-head {
@@ -2378,9 +2455,10 @@
   position: relative;
   aspect-ratio: 1;
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, .05);
+  border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-sm, 4px);
-  background: rgba(255, 255, 255, .04);
+  background: color-mix(in srgb, var(--occ-text) 8%, transparent);
+  color: var(--occ-text);
   padding: 0;
   cursor: pointer;
 }
@@ -2389,7 +2467,7 @@
 .occ .dna-heat-cell.lvl-2 { background: rgba(245, 184, 46, .48); }
 .occ .dna-heat-cell.lvl-3 { background: rgba(245, 184, 46, .74); }
 .occ .dna-heat-cell.lvl-4 { background: var(--dna-accent-amber, var(--occ-mint)); }
-.occ .dna-heat-cell.is-today { box-shadow: inset 0 0 0 1.5px #f8fafc; }
+.occ .dna-heat-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--occ-text); }
 
 .occ .dna-heat-cell.has-review::after {
   content: '';
@@ -2751,9 +2829,9 @@
 .occ .shield-v2-layout,
 .occ .blunder-fix-v2-layout {
   display: grid;
-  grid-template-columns: minmax(320px, var(--occ-desktop-board-size, 560px)) minmax(0, 1fr);
+  grid-template-columns: minmax(320px, var(--occ-board-size-desktop)) minmax(0, 1fr);
   gap: 24px;
-  align-items: center;
+  align-items: start;
 }
 
 .occ .shield-v2-board .board-footer-bar,
@@ -2770,21 +2848,26 @@
 .occ .shield-v2-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 14px;
 }
 
 .occ .shield-v2-turn {
   font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: .12em;
-  color: var(--occ-muted);
+  letter-spacing: .04em;
+  color: var(--occ-text);
 }
 
 .occ .shield-v2-count {
   font-size: 12px;
   color: var(--occ-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.occ .shield-v2-rating {
+  margin-left: auto;
 }
 
 .occ .shield-v2-choices {
@@ -2889,10 +2972,9 @@
 }
 
 .occ .shield-v2-prompt-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--occ-muted);
 }
 
@@ -2945,6 +3027,34 @@
   color: #34d399;
 }
 
+.occ .shield-v2-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--occ-muted);
+  overflow-wrap: anywhere;
+}
+
+.occ .shield-v2-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -8px;
+}
+
+.occ .shield-v2-source {
+  font-size: 11.5px;
+  color: var(--occ-muted);
+  opacity: .78;
+  text-decoration: none;
+}
+
+.occ .shield-v2-source:hover,
+.occ .shield-v2-source:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 /* Blunder Fix diagnosis card (Image 5) */
 .occ .blunder-fix-v2-card {
   display: flex;
@@ -2953,7 +3063,8 @@
   padding: 22px;
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile, 16px);
-  background: rgba(0, 0, 0, .22);
+  background: var(--occ-tile-2);
+  color: var(--occ-text);
 }
 
 .occ .blunder-fix-v2-card-top {
@@ -3051,17 +3162,17 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .09em;
-  color: var(--clr-blunder, #f87171);
+  color: var(--occ-text);
 }
 
-.occ .blunder-tag.is-miss { color: var(--clr-miss, #f06e68); }
-.occ .blunder-tag.is-mistake { color: var(--clr-mistake, #e89b44); }
-.occ .blunder-tag.is-inaccuracy { color: var(--clr-inaccuracy, #e5c453); }
+.occ .blunder-tag.is-miss { color: var(--occ-text); }
+.occ .blunder-tag.is-mistake { color: var(--occ-text); }
+.occ .blunder-tag.is-inaccuracy { color: var(--occ-text); }
 
 .occ .blunder-reason {
   margin: 4px 0 0;
   font-size: 14px;
-  color: #cbd5e1;
+  color: var(--occ-text);
   line-height: 1.45;
 }
 
@@ -3073,7 +3184,8 @@
 }
 
 .occ .blunder-prompt-line.is-warn {
-  color: #fca5a5;
+  color: var(--occ-text);
+  font-weight: 700;
 }
 
 .occ .blunder-fix-v2-actions {
@@ -3201,205 +3313,10 @@
   color: var(--occ-muted);
 }
 
-/* 15. Human-like Bot Cards (Image 7) */
-.occ .bot-roster-v2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-
-@media (min-width: 1180px) {
-  .occ .bot-roster-v2 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-.occ .bot-card-v2 {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 13px 14px;
-  border: 1.5px solid var(--occ-line);
-  border-radius: var(--occ-radius-tile, 14px);
-  background: var(--occ-tile);
-  color: var(--occ-text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 150ms var(--occ-ease-out), background-color 150ms var(--occ-ease-out), transform 150ms var(--occ-ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .occ .bot-card-v2:hover:not(:disabled) {
-    border-color: var(--occ-line-strong);
-    background: var(--occ-tile-2);
-  }
-}
-
-.occ .bot-card-v2:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.occ .bot-card-v2.is-active {
-  border-color: var(--dna-accent-amber, var(--occ-mint));
-  background: linear-gradient(180deg, rgba(245, 184, 46, .08) 0%, var(--occ-tile) 100%);
-}
-
-.occ .bot-card-v2-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.occ .bot-card-v2-id {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.occ .bot-card-v2-id strong {
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.occ .bot-card-v2-id span {
-  font-size: 11.5px;
-  color: var(--occ-muted);
-}
-
-.occ .bot-elo-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 5px 9px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control, 9px);
-  background: rgba(0, 0, 0, .28);
-  min-width: 58px;
-  flex: none;
-}
-
-.occ .bot-elo-box small {
-  font-size: 9.5px;
-  color: var(--occ-muted);
-  line-height: 1;
-}
-
-.occ .bot-elo-box strong {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.occ .bot-elo-box.is-compact strong {
-  font-size: 16px;
-}
-
-.occ .bot-card-v2-body {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
+/* 15. Bot Avatar (legacy v2 bot cards pruned; active sparring styles live in pages/sparring.css) */
 .occ .bot-avatar-svg {
   flex: none;
   border-radius: var(--occ-radius-control, 10px);
-}
-
-.occ .bot-card-v2 .bot-avatar-svg {
-  width: 54px;
-  height: 54px;
-}
-
-.occ .bot-speech-bubble {
-  position: relative;
-  flex: 1 1 auto;
-  padding: 9px 12px;
-  border-radius: var(--occ-radius-control, 10px);
-  background: var(--occ-tile-2);
-  border: 1px solid var(--occ-line);
-  color: var(--occ-text);
-  font-size: 12.5px;
-  line-height: 1.42;
-}
-
-.occ .bot-speech-bubble p {
-  margin: 0;
-  color: var(--occ-text);
-}
-
-.occ .bot-speech-bubble.is-live {
-  flex: 0 0 auto;
-  font-size: 14px;
-  padding: 13px 15px;
-  border-color: color-mix(in srgb, var(--occ-mint) 32%, transparent);
-  background: var(--occ-mint-tint);
-}
-
-.occ .bot-speech-bubble.is-tilted {
-  background: rgba(248, 113, 113, 0.1);
-  border-color: rgba(248, 113, 113, 0.42);
-}
-
-.occ .sparring-bot-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.occ .sparring-bot-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 auto;
-}
-
-.occ .sparring-bot-meta strong {
-  font-size: 16px;
-}
-
-.occ .sparring-bot-meta span {
-  font-size: 12.5px;
-  color: var(--occ-muted);
-}
-
-.occ .sparring-tilt-meter {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--dna-accent-amber, var(--occ-mint));
-}
-
-.occ .sparring-tilt-meter span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.occ .sparring-tilt-track {
-  flex: 1 1 auto;
-  height: 7px;
-  border-radius: var(--occ-radius-sm, 4px);
-  background: rgba(255, 255, 255, .08);
-  overflow: hidden;
-}
-
-.occ .sparring-tilt-track i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--dna-accent-amber, var(--occ-mint)), #ef4444);
-}
-
-.occ .sparring-start-hint {
-  margin: 0;
-  font-size: 13.5px;
-  color: var(--occ-muted);
 }
 
 /* 16. Opening Trainer Guided Courses & Coach Card (Image 8) */
@@ -3573,12 +3490,17 @@
   padding: 13px 0;
 }
 
+@media (min-width: 961px) and (max-width: 1120px) {
+  .occ .blunder-fix-v2-layout,
+  .occ .shield-v2-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 960px) {
   .occ .dna-overview-grid,
   .occ .dna-middle-grid,
   .occ .dna-tactics-layout,
-  .occ .dna-deep-hero-grid,
-  .occ .dna-two-col-grid,
   .occ .shield-v2-layout,
   .occ .blunder-fix-v2-layout,
   .occ .opening-v2-lesson-grid {
@@ -3587,9 +3509,9 @@
   .occ .dna-last30-tiles {
     grid-template-columns: repeat(15, minmax(0, 1fr));
   }
-  .occ .dna-openings-row {
-    grid-template-columns: minmax(140px, 1.4fr) minmax(100px, 1fr) 56px 56px;
-  }
+  /* The deep-report grids (.dna-deep-hero-grid, .dna-two-col-grid,
+     .dna-openings-row) are declared later in this file, so their mobile
+     overrides live in pages/dna-fixes.css where they win the cascade. */
   .occ .dna-openings-row > :nth-child(5),
   .occ .dna-openings-row > :nth-child(6) {
     display: none;
@@ -5189,13 +5111,10 @@
 
 /* =========================================================================
    CM-CHESSBOARD REFINEMENT & MAIA VS ENGINE DUAL ARROWS
+   (Board corner radius lives canonically in apple-redesign.css via --occ-radius-board.)
    ========================================================================= */
-.occ .cm-board .cm-chessboard {
-  border-radius: 0;
-  box-shadow: 0 0 0 1px var(--occ-line);
-}
 
-/* Polish overrides across Courses, Review tabs, Coach, Library, and Training callouts */
+/* Polish overrides across Courses, Review tabs, Library, and Training callouts */
 .occ.app-shell:not(.review-app) .page .opening-card p {
   font-family: var(--font-sans);
   font-size: 13.5px;
@@ -5213,15 +5132,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.occ .coach-panel {
-  min-height: 300px;
-}
-.occ .coach-panel > .ai-feature-disabled {
-  padding: clamp(24px, 3.6vw, 44px);
-}
-
 .occ .library-controls {
   align-items: center;
+  min-height: 66px;
+}
+@media (max-width: 760px) {
+  .occ .library-controls {
+    min-height: 144px;
+  }
 }
 .occ .library-limit-control {
   display: flex;
@@ -5424,32 +5342,7 @@ body,
   justify-content: center;
 }
 
-/* Canonical Chess.com move classification palette + pure black (#000000) / white (#FFFFFF) WCAG AA+ glyph ink */
-:root,
-.occ {
-  --clr-brilliant: #26C2A3;
-  --clr-great: #5C8BB0;
-  --clr-only-move: #5B9BD5;
-  --clr-best: #81B64C;
-  --clr-excellent: #96BC4B;
-  --clr-good: #96AF8B;
-  --clr-book: #A88865;
-  --clr-inaccuracy: #F7C631;
-  --clr-mistake: #E6912C;
-  --clr-miss: #FF7769;
-  --clr-blunder: #CA3431;
-  --clr-brilliant-ink: #000000;
-  --clr-great-ink: #000000;
-  --clr-only-move-ink: #000000;
-  --clr-best-ink: #000000;
-  --clr-excellent-ink: #000000;
-  --clr-good-ink: #000000;
-  --clr-book-ink: #000000;
-  --clr-inaccuracy-ink: #000000;
-  --clr-mistake-ink: #000000;
-  --clr-miss-ink: #000000;
-  --clr-blunder-ink: #FFFFFF;
-}
+/* Move classification palette tokens (--clr-*) live canonically in styles/tokens.css. */
 
 .occ button.primary,
 .occ .primary,
@@ -5513,7 +5406,35 @@ body,
   border-radius: var(--occ-radius-pill, 999px);
 }
 
+/* Mobile horizontal timeline swipe container in AnalysisWorkspace */
+.occ .analysis-swipe-rail {
+  touch-action: pan-y;
+  cursor: grab;
+  will-change: transform;
+}
+
+.occ .analysis-swipe-rail:active {
+  cursor: grabbing;
+}
+
+.occ .analysis-swipe-hint {
+  display: none;
+}
+
 html[data-viewport-mode="mobile"] {
+  .occ .analysis-swipe-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--occ-muted);
+    letter-spacing: 0.01em;
+    user-select: none;
+  }
+
   /* Command Palette & Secondary Modals transform into Pull-to-Dismiss Bottom Sheets on mobile */
   .occ-palette-backdrop {
     align-items: flex-end !important;
@@ -5592,6 +5513,11 @@ html[data-viewport-mode="mobile"] {
 
 html[data-viewport-mode="mobile"] .occ-pwa-tip {
   bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Keep the install tip clear of the floating background-review pill. */
+html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip {
+  bottom: calc(var(--occ-mobile-nav-clearance, 76px) + 64px + env(safe-area-inset-bottom, 0px));
 }
 
 .occ-pwa-tip-icon {
@@ -5740,6 +5666,7 @@ html[data-viewport-mode="mobile"] .occ-pwa-tip {
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--occ-muted);
+  white-space: nowrap;
 }
 
 .occ .dash-mode-divider .is-ai-on {

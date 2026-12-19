@@ -25,38 +25,51 @@ export const MAX_ITEM_WIDTH = 480;
 export const MAX_PINS = 12;
 export const MAX_FOLDERS = 8;
 
-// Every tab the workspace has ever exposed is listed here: the palette searches
-// this registry, Settings › Navigation pins from it and the folders pick from
-// it, so a route that is missing here is a route the reader cannot find.
-export const NAV_PAGES = [
-  { id: 'dashboard', label: 'Today', path: '/dashboard', group: 'Train', icon: 'home', hint: 'h' },
-  { id: 'daily', label: 'Daily plan', path: '/daily', group: 'Train', icon: 'calendar', hint: 'y' },
-  { id: 'puzzles', label: 'Puzzles', path: '/puzzles', group: 'Train', icon: 'target', hint: 'p' },
-  { id: 'woodpecker', label: 'Woodpecker Sprints', path: '/woodpecker', group: 'Train', icon: 'zap', hint: 'w' },
-  { id: 'shield', label: 'Blunder Shield', path: '/shield', group: 'Train', icon: 'shield', hint: 'b' },
-  { id: 'training', label: 'Tactical Audit', path: '/training', group: 'Train', icon: 'wrench', hint: 'f' },
-  { id: 'conversion', label: 'Conversion Trainer', path: '/conversion', group: 'Train', icon: 'target', hint: 'v' },
-  { id: 'endgames', label: 'Endgame Trainer', path: '/endgames', group: 'Train', icon: 'trophy', hint: 'e' },
-  { id: 'telemetry', label: 'Guess GM Move', path: '/telemetry', group: 'Train', icon: 'compass', hint: 'g' },
-  { id: 'openings', label: 'Opening DNA', path: '/openings', group: 'Train', icon: 'book', hint: 'o' },
-  { id: 'sparring', label: 'Sparring', path: '/sparring', group: 'Play', icon: 'bot', hint: 's' },
-  { id: 'review', label: 'Game review', path: '/review', group: 'Review', icon: 'chart', hint: 'r' },
-  { id: 'analysis', label: 'Analysis', path: '/analysis', group: 'Review', icon: 'cpu', hint: 'i' },
-  { id: 'library', label: 'Game library', path: '/library', group: 'Review', icon: 'file', hint: 'l' },
-  { id: 'dna', label: 'Chess DNA', path: '/dna', group: 'Review', icon: 'activity', hint: 'd' },
-  { id: 'account', label: 'Player account', path: '/account', group: 'Review', icon: 'user', hint: 'u' },
-  { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', group: 'Review', icon: 'trophy', hint: 't' },
-  { id: 'courses', label: 'Courses', path: '/courses', group: 'Learn', icon: 'cap', hint: 'a' },
-  { id: 'coach', label: 'Coach chat', path: '/coach', group: 'Coach', icon: 'bot', hint: 'c' },
-  { id: 'settings', label: 'Settings', path: '/settings', group: 'Coach', icon: 'settings', hint: ',' },
-  { id: 'settings-navigation', label: 'Navigation settings', path: '/settings/navigation', group: 'Coach', icon: 'compass', hint: 'n' },
-  { id: 'styles', label: 'UI Styles', path: '/styles', group: 'Coach', icon: 'palette', hint: 'x' }
-];
+import { ROUTE_MANIFEST } from '../routes/route-manifest.js';
+
+const NAV_GROUP_BY_ROUTE = Object.freeze({
+  dashboard: 'Review',
+  review: 'Review',
+  library: 'Review',
+  analysis: 'Review',
+  dna: 'Progress',
+  pacing: 'Progress',
+  puzzles: 'Train',
+  audit: 'Train',
+  endgames: 'Train',
+  shield: 'Train',
+  openings: 'Train',
+  sparring: 'Play',
+  coach: 'Coach',
+  'gm-games': 'Study Drills',
+  maneuvers: 'Study Drills',
+  visualization: 'Study Drills',
+  prophylaxis: 'Study Drills',
+  'eval-drill': 'Study Drills',
+  settings: 'Settings',
+  'settings-navigation': 'Settings',
+  'settings-review': 'Settings',
+  'settings-accounts': 'Settings',
+  'settings-data': 'Settings',
+  'settings-coach': 'Settings',
+  'settings-appearance': 'Settings'
+});
+
+// The single route manifest drives the palette, the mobile More menu and this
+// pin/folder registry, so every listed destination can be found and pinned.
+export const NAV_PAGES = ROUTE_MANIFEST.map((route) => ({
+  id: route.id,
+  label: route.label,
+  path: route.path,
+  group: NAV_GROUP_BY_ROUTE[route.id] || 'Review',
+  icon: route.icon,
+  hint: route.hint
+}));
 
 export const NAV_ACTIONS = [
   { id: 'analyse', label: 'Analyse a new game', section: 'review', group: 'Actions', hint: 'N', keywords: 'review import pgn analyse analyze' },
-  { id: 'mistake', label: 'Practise this mistake', section: 'training', group: 'Actions', hint: 'M', keywords: 'blunder training practise practice' },
-  { id: 'styles', label: 'Switch UI style', section: 'styles', group: 'Actions', hint: '', keywords: 'theme design ui ux style studio light dark' },
+  { id: 'mistake', label: 'Practise this mistake', section: 'audit', group: 'Actions', hint: 'M', keywords: 'blunder fix audit practise practice' },
+  { id: 'styles', label: 'Switch UI style', section: 'settings-appearance', group: 'Actions', hint: '', keywords: 'theme design ui ux style appearance light dark' },
   { id: 'folder', label: 'Edit folders', section: 'settings-navigation', group: 'Actions', hint: '', keywords: 'folders navigation top bar' },
   { id: 'customise', label: 'Customise top bar', section: 'settings-navigation', group: 'Actions', hint: '', keywords: 'bar layout edit reset export import' }
 ];
@@ -93,8 +106,7 @@ function isFolderId(id) {
 
 export function defaultFolders() {
   return [
-    { id: 'training', name: 'Training', pages: ['puzzles', 'woodpecker', 'shield', 'training', 'conversion', 'openings'] },
-    { id: 'review', name: 'Review', pages: ['library', 'dna', 'leaderboard', 'courses'] }
+    { id: 'study-drills', name: 'Study Drills', pages: ['gm-games', 'maneuvers', 'visualization', 'prophylaxis', 'eval-drill'] }
   ];
 }
 
@@ -103,17 +115,22 @@ export function defaultLayout() {
     version: NAV_LAYOUT_VERSION,
     items: [
       { key: 'pin:review', width: null, iconOnly: false },
+      { key: 'pin:library', width: null, iconOnly: false },
       { key: 'pin:analysis', width: null, iconOnly: false },
       { key: 'pin:puzzles', width: null, iconOnly: false },
-      { key: 'pin:woodpecker', width: null, iconOnly: false },
-      { key: 'pin:shield', width: null, iconOnly: false },
-      { key: 'folder:training', width: null, iconOnly: false },
-      { key: 'folder:review', width: null, iconOnly: false },
+      { key: 'pin:audit', width: null, iconOnly: false },
+      { key: 'pin:openings', width: null, iconOnly: false },
+      { key: 'pin:endgames', width: null, iconOnly: false },
+      { key: 'pin:sparring', width: null, iconOnly: false },
+      { key: 'pin:dna', width: null, iconOnly: false },
+      { key: 'pin:pacing', width: null, iconOnly: false },
+      { key: 'pin:coach', width: null, iconOnly: false },
+      { key: 'folder:study-drills', width: null, iconOnly: false },
       { key: 'search', width: 168, iconOnly: false },
       { key: 'settings', width: null, iconOnly: true },
       { key: 'rating', width: null, iconOnly: false }
     ],
-    pinned: ['review', 'analysis', 'puzzles', 'woodpecker', 'shield'],
+    pinned: ['review', 'library', 'analysis', 'puzzles', 'audit', 'openings', 'endgames', 'sparring', 'dna', 'pacing', 'coach'],
     folders: defaultFolders(),
     removed: [],
     grid: { lock: true, size: DEFAULT_GRID_SIZE },
@@ -494,7 +511,7 @@ export function shortcutFromEvent(event) {
   // Shifted combinations are a different shortcut, not this one; the model only
   // stores a modifier plus a single character, so refuse rather than silently
   // recording the unshifted key.
-  if (event.shiftKey) return null;
+  if (event.shiftKey || event.altKey) return null;
   // Uppercase also reaches here from a shifted letter or Caps Lock; both are a
   // different gesture from the lowercase shortcut we store.
   const key = String(event.key || '');
@@ -507,7 +524,7 @@ export function matchesShortcut(event, shortcut) {
   const key = String(event.key || '').toLowerCase();
   if (key !== shortcut.key) return false;
   if (shortcut.mod !== Boolean(event.metaKey || event.ctrlKey)) return false;
-  return !event.altKey;
+  return !event.altKey && !event.shiftKey;
 }
 
 // -------------------------------------------------------------- import/export

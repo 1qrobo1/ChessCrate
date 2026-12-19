@@ -1,0 +1,204 @@
+/* Interactive On-Screen Pointer Guide
+   Uses a 4-panel spotlight cutout so the real highlighted control stays
+   directly clickable, plus a viewport-clamped directional helper bubble. */
+
+.occ-guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+}
+
+.occ-guide-dim {
+  position: fixed;
+  background: rgba(6, 10, 18, 0.56);
+  pointer-events: auto;
+  transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.occ-guide-ring {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid var(--occ-accent, #10b981);
+  border-radius: var(--occ-radius-md, 10px);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--occ-accent, #10b981) 28%, transparent),
+    0 0 22px color-mix(in srgb, var(--occ-accent, #10b981) 42%, transparent);
+  transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.occ-guide-bubble {
+  position: fixed;
+  pointer-events: auto;
+  width: min(328px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: var(--occ-radius-lg, 14px);
+  background: var(--occ-surface-elevated, var(--occ-surface, #161b26));
+  color: var(--occ-text, #f4f7fb);
+  border: 1px solid color-mix(in srgb, var(--occ-accent, #10b981) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 952;
+  transition: top 180ms ease, left 180ms ease;
+}
+
+.occ-guide-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--occ-surface-elevated, var(--occ-surface, #161b26));
+  border: 1px solid color-mix(in srgb, var(--occ-accent, #10b981) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
+  transform: rotate(45deg);
+}
+
+/* Bubble sits ABOVE target -> arrow on bottom edge pointing DOWN */
+.occ-guide-bubble.is-placement-top .occ-guide-arrow {
+  bottom: -7px;
+  margin-left: -6px;
+  border-top: none;
+  border-left: none;
+}
+
+/* Bubble sits BELOW target -> arrow on top edge pointing UP */
+.occ-guide-bubble.is-placement-bottom .occ-guide-arrow {
+  top: -7px;
+  margin-left: -6px;
+  border-bottom: none;
+  border-right: none;
+}
+
+/* Bubble sits RIGHT of target -> arrow on left edge pointing LEFT */
+.occ-guide-bubble.is-placement-right .occ-guide-arrow {
+  left: -7px;
+  margin-top: -6px;
+  border-top: none;
+  border-right: none;
+}
+
+/* Bubble sits LEFT of target -> arrow on right edge pointing RIGHT */
+.occ-guide-bubble.is-placement-left .occ-guide-arrow {
+  right: -7px;
+  margin-top: -6px;
+  border-bottom: none;
+  border-left: none;
+}
+
+.occ-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.occ-guide-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--occ-radius-pill, 999px);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--occ-accent, #10b981);
+  background: color-mix(in srgb, var(--occ-accent, #10b981) 14%, transparent);
+}
+
+.occ-guide-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--occ-radius-sm, 6px);
+  background: transparent;
+  color: var(--occ-text-muted, #9aa4b2);
+  cursor: pointer;
+}
+
+.occ-guide-close:hover {
+  background: var(--occ-surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--occ-text, #f4f7fb);
+}
+
+.occ-guide-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--occ-text, #f4f7fb);
+}
+
+.occ-guide-body {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--occ-text-muted, #b3becc);
+}
+
+.occ-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.occ-guide-actions-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.occ-guide-text-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--occ-text-muted, #9aa4b2);
+  cursor: pointer;
+  border-radius: var(--occ-radius-sm, 6px);
+}
+
+.occ-guide-text-btn:hover {
+  color: var(--occ-text, #f4f7fb);
+}
+
+.occ-guide-secondary-btn,
+.occ-guide-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: var(--occ-radius-sm, 8px);
+  cursor: pointer;
+}
+
+.occ-guide-secondary-btn {
+  background: transparent;
+  color: var(--occ-text, #f4f7fb);
+  border: 1px solid var(--occ-border, rgba(255, 255, 255, 0.16));
+}
+
+.occ-guide-secondary-btn:hover {
+  background: var(--occ-surface-hover, rgba(255, 255, 255, 0.08));
+}
+
+.occ-guide-primary-btn {
+  background: var(--occ-accent, #10b981);
+  color: var(--occ-accent-contrast, #04130d);
+  border: 1px solid transparent;
+}
+
+.occ-guide-primary-btn:hover {
+  filter: brightness(1.06);
+}
