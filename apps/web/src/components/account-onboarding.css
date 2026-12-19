@@ -539,7 +539,7 @@ html[data-viewport-mode="mobile"] .occ-bg-review-pill {
 
 @media (max-width: 767px) {
   .occ.app-shell .page.occ-layout-focused.occ-onboarding-shell {
-    padding: 16px 14px calc(104px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 14px 16px;
   }
   .occ.app-shell .page.occ-onboarding-shell .occ-layout-eyebrow {
     display: inline-flex;

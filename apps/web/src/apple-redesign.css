@@ -288,13 +288,13 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 
 /* ── 6. MOBILE 390x844 NATIVE iOS PWA ERGONOMICS (accessibility.md) ──────── */
 @media (max-width: 768px) {
-  /* Respect floating Liquid Glass bottom tab bar + safe area across all pages */
+  /* .main owns the floating bottom tab bar clearance; keep inner pages compact */
   .occ .page,
   .occ .dash,
   .occ .settings-shell,
   .occ .gr-home,
   .occ .dna-v2-page {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: 16px !important;
   }
 
   /* BetaBanner: slim height yet comfortable 40px touch hit regions */
@@ -1005,7 +1005,8 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
    and spacing for the inertial mobile PGN dial.
    ============================================================================ */
 @media (max-width: 768px) {
-  /* Keep scrollable page content above the fixed bottom tab bar + review pill. */
+  /* Single source of truth for fixed bottom tab bar clearance: .main only.
+     Prevents double-stacking 112px + 112px blank void below pages like Puzzles. */
   html[data-viewport-mode="mobile"] .occ .page,
   html[data-viewport-mode="mobile"] .occ .dash,
   html[data-viewport-mode="mobile"] .occ .settings-shell,
@@ -1015,14 +1016,14 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   html[data-viewport-mode="mobile"] .occ .puzzle-page,
   html[data-viewport-mode="mobile"] .occ .analysis-board-page,
   html[data-viewport-mode="mobile"] .occ .ab-screen {
-    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: 16px !important;
   }
 
   html[data-viewport-mode="mobile"] .occ .main:has(.puzzle-page),
   html[data-viewport-mode="mobile"] .occ .main:has(.occ-drill-page),
   html[data-viewport-mode="mobile"] .occ .main:has(.ab-screen),
   html[data-viewport-mode="mobile"] .occ .main:has(.review-screen) {
-    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   /* Drill / Endgames / Prophylaxis headers: keep the shared 48px board header

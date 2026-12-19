@@ -147,3 +147,20 @@ test('describePuzzleWrongMove turns White-perspective refutation scores into pla
   });
   assert.match(whiteMate.headline, /allows mate in 3/i);
 });
+
+test('describePuzzleCorrectStep forwards real coach follow-up and extended tactic motifs', () => {
+  const forkFen = '3q4/4k3/8/4N3/8/8/8/4K3 w - - 0 1';
+  const [forkStep] = buildLine(forkFen, ['e5c6']);
+  const fb = describePuzzleCorrectStep({
+    prevFen: forkStep.fenBefore,
+    fenAfter: forkStep.fenAfter,
+    move: forkStep,
+    puzzle: { themes: ['fork'] },
+    stepIndex: 0,
+    totalSteps: 3
+  });
+  assert.equal(fb.motif, 'royal-fork');
+  assert.doesNotMatch(fb.detail, /^That keeps maximum pressure on your opponent/i);
+  assert.match(fb.detail, /king|queen/i);
+});
+

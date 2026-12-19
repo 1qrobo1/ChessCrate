@@ -7,7 +7,10 @@ import {
   computePullDownProgress,
   shouldTriggerPullDown,
   computeTabScrubIndex,
-  resolveHorizontalSwipeAction
+  resolveHorizontalSwipeAction,
+  APPLE_RUBBER_BAND_CONSTANT,
+  computeAppleRubberBand,
+  resolveScrollBoundaryOverscroll
 } from './apple-gestures.js';
 
 test('isGestureBlockedTarget protects chessboards, inputs, and horizontal scrollers', () => {
@@ -73,4 +76,45 @@ test('resolveHorizontalSwipeAction distinguishes deliberate swipes from vertical
   // Diagonal vertical scroll should not trigger horizontal tab swipe
   assert.equal(resolveHorizontalSwipeAction({ dx: -70, dy: 65 }), null);
   assert.equal(resolveHorizontalSwipeAction({ dx: 20, dy: 2 }), null);
+});
+
+test('computeAppleRubberBand matches UIScrollView hyperbolic damping in both directions', () => {
+  assert.equal(APPLE_RUBBER_BAND_CONSTANT, 0.55);
+  assert.equal(computeAppleRubberBand(0, 844), 0);
+  const smallPos = computeAppleRubberBand(40, 844);
+  const largePos = computeAppleRubberBand(400, 844);
+  assert.ok(smallPos > 0 && smallPos < 40);
+  assert.ok(largePos > smallPos && largePos < 400);
+  assert.equal(computeAppleRubberBand(-120, 844), -computeAppleRubberBand(120, 844));
+  // Asymptotically bounded below dimension
+  assert.ok(computeAppleRubberBand(10000, 844) < 844);
+});
+
+test('resolveScrollBoundaryOverscroll detects top, bottom, and non-scrollable boundaries', () => {
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 0, clientHeight: 844, scrollHeight: 1600, deltaY: 30 }),
+    { edge: 'top', overscroll: 30 }
+  );
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 756, clientHeight: 844, scrollHeight: 1600, deltaY: -45 }),
+    { edge: 'bottom', overscroll: -45 }
+  );
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 200, clientHeight: 844, scrollHeight: 1600, deltaY: 40 }),
+    { edge: null, overscroll: 0 }
+  );
+  // Short page that fits in viewport rubber-bands in both directions
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 0, clientHeight: 844, scrollHeight: 844, deltaY: -25 }),
+    { edge: 'bottom', overscroll: -25 }
+  );
+  // Top pull-down disabled so it never overlaps Spotlight pull-down pill
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 0, clientHeight: 844, scrollHeight: 844, deltaY: 30, allowTop: false }),
+    { edge: null, overscroll: 0 }
+  );
+  assert.deepEqual(
+    resolveScrollBoundaryOverscroll({ scrollTop: 0, clientHeight: 844, scrollHeight: 844, deltaY: -30, allowTop: false }),
+    { edge: 'bottom', overscroll: -30 }
+  );
 });

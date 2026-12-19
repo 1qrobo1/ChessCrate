@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import { PIECE_NAMES, sanForUci } from './chess.js';
 import { LICHESS_TACTIC_THEMES, detectCapturingDefender, detectExtendedTactics } from './tactics.js';
 import { sanitizeFeedbackClaims } from './grounded-commentary.js';
+import { buildPositionalNote, comparePositions } from './position-evaluator.js';
 
 export { LICHESS_TACTIC_THEMES };
 
@@ -980,6 +981,504 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
       'Make luft or keep a heavy defender on the back rank — {best} kept your king safe.',
       'Check back-rank checks before leaving the {rank} rank unguarded; {best} prevented {reply}.'
     ]
+  },
+  // ---------------------------------------------------------------------------
+  // Position-Evaluator Driven Strategic, Structural, Opening & Endgame Buckets
+  // ---------------------------------------------------------------------------
+  bishopPairGained: {
+    headlines: [
+      '{san} secures the bishop pair, giving you long-term control over both square colors.',
+      'Smart trade! {san} leaves you with the bishop pair in the middlegame ahead.',
+      '{san} claims the bishop pair — your two bishops can sweep across both diagonals.'
+    ],
+    followups: [
+      'With the bishop pair on your side, look for pawn breaks that open the center and let both bishops breathe.',
+      'Keep your pawns flexible and avoid trading off one of your bishops without concrete compensation.'
+    ]
+  },
+  bishopPairLost: {
+    headlines: [
+      '{san} surrenders the bishop pair without enough compensation.',
+      'Positional concession: {san} gives up the bishop pair when {best} kept more control.',
+      '{san} lets go of the bishop pair, handing your opponent easier diagonal play.'
+    ],
+    followups: [
+      'In open positions the bishop pair grows stronger over time — {best} held onto your long-term edge.',
+      'If you trade a bishop for a knight, make sure the position stays closed or you win real tactical value.'
+    ]
+  },
+  knightOutpost: {
+    headlines: [
+      'Dream outpost! {san} plants the knight on {outpostSquare}, where no enemy pawn can kick it away.',
+      '{san} anchors a dominant knight outpost on {outpostSquare}.',
+      'Textbook positional play: {san} claims the protected {outpostSquare} outpost for your knight!'
+    ],
+    followups: [
+      'A pawn-supported knight on {outpostSquare} acts like a permanent wedge — coordinate your heavy pieces behind it.',
+      'Notice how enemy pawns can never chase that knight off {outpostSquare}; it controls critical squares in their camp.'
+    ]
+  },
+  knightOnRim: {
+    headlines: [
+      '{san} pushes the knight to the rim on {to}, reducing its influence over the center.',
+      'Awkward placement: {san} sidelines the knight on {to} where {best} kept it much more active.',
+      '{san} strands the knight near the edge of the board, costing valuable central control.'
+    ],
+    followups: [
+      'Knights lose half their reach on the edge files — {best} kept your pieces fighting for central squares.',
+      'Whenever you look at an edge jump like {san}, compare it with a centralizing option like {best}.'
+    ]
+  },
+  rookOpenFile: {
+    headlines: [
+      '{san} claims the open {file}-file, putting your rook on the most active highway available.',
+      'Strong rook placement: {san} grabs the open {file}-file with full vertical scope.',
+      '{san} slides the rook onto the open {file}-file to pressure the opponent\'s camp.'
+    ],
+    followups: [
+      'Rooks belong on open files — next look to double up or invade the 7th rank.',
+      'Controlling the {file}-file gives you lasting initiative and forces your opponent onto passive defense.'
+    ]
+  },
+  rookHalfOpenFile: {
+    headlines: [
+      '{san} places the rook on the half-open {file}-file to aim directly down at enemy targets.',
+      'Active rook move: {san} takes aim along the half-open {file}-file.',
+      '{san} shifts the rook to the {file}-file, building steady pressure against your opponent\'s pawn structure.'
+    ],
+    followups: [
+      'Half-open files turn backward and isolated pawns into real targets — keep piling up pressure.',
+      'Combine this rook lift with piece pressure so your opponent struggles to hold the {file}-file.'
+    ]
+  },
+  connectedRooks: {
+    headlines: [
+      '{san} finishes development and connects your rooks cleanly!',
+      'Coordinated setup: {san} links both rooks so they protect each other and share open files.',
+      '{san} unites the rooks — your army is fully mobilized and ready for middlegame action.'
+    ],
+    followups: [
+      'Connected rooks mean you have finished basic development; now steer both rooks toward the central open files.',
+      'When your rooks back each other up, back-rank tactics against your king become much harder to pull off.'
+    ]
+  },
+  fianchetto: {
+    headlines: [
+      '{san} fianchettoes the bishop to {to}, controlling the long diagonal with precision.',
+      'Harmonious development: {san} places the bishop on {to} to guard the king and pressure the center.',
+      '{san} tucks the bishop onto the long diagonal at {to}.'
+    ],
+    followups: [
+      'A fianchettoed bishop hits all the way across the board — avoid blocking it with your own pawns unnecessarily.',
+      'Keep an eye on trades along this color complex so your king stays well protected.'
+    ]
+  },
+  createsPassedPawn: {
+    headlines: [
+      '{san} creates a dangerous passed pawn on {passerSquare}!',
+      'Big strategic breakthrough: {san} establishes an unblocked passed pawn on {passerSquare}.',
+      '{san} sets a passed pawn loose on {passerSquare} — your opponent now has a permanent headache.'
+    ],
+    followups: [
+      'No enemy pawns can block or capture the {passerSquare} pawn head-on — support it with your pieces and keep it rolling.',
+      'A passed pawn forces enemy pieces into passive blockading duties, freeing your army to attack elsewhere.'
+    ]
+  },
+  connectedPassedPawns: {
+    headlines: [
+      '{san} powers up connected passed pawns ({pairA} and {pairB}) — an unstoppable duo when supported!',
+      'Connected passers! {san} keeps the {pairA} and {pairB} passed pawns working side by side.',
+      '{san} strengthens your pair of connected passed pawns on {pairA} and {pairB}.'
+    ],
+    followups: [
+      'Side-by-side passed pawns protect each other as they advance, making them far tougher to blockade.',
+      'Push them carefully together and avoid letting the enemy king step in between.'
+    ]
+  },
+  rookBehindPasser: {
+    headlines: [
+      'Textbook rook placement! {san} places the rook behind the passed pawn on {passerSquare}.',
+      '{san} follows Tarrasch\'s rule, positioning the rook right behind the {passerSquare} passer.',
+      'Smart endgame technique: {san} lines up behind the {passerSquare} passed pawn along the {file}-file.'
+    ],
+    followups: [
+      'Behind your own passed pawn, the rook grows stronger with every step forward; behind an enemy passer, it halts progress cleanly.',
+      'Classic endgame geometry — that rook stays active from start to finish.'
+    ]
+  },
+  doublesOwnPawns: {
+    headlines: [
+      '{san} doubles your pawns on the {file}-file, creating a structural target.',
+      'Structural slip: {san} leaves you with doubled pawns on the {file}-file when {best} kept things healthier.',
+      '{san} compromises your pawn structure with doubled pawns on the {file}-file.'
+    ],
+    followups: [
+      'Doubled pawns are harder to defend and leave weak squares beside them — {best} kept your pawn chain solid.',
+      'Watch out for enemy pieces blockading the front pawn and attacking the rear one along the {file}-file.'
+    ]
+  },
+  repairsDoubledPawns: {
+    headlines: [
+      '{san} straightens out your pawn structure, resolving the doubled pawns on the {file}-file.',
+      'Clean structural repair! {san} undoubles your {file}-file pawns and smooths out your position.',
+      '{san} improves your pawn skeleton by clearing the doubled pawns on the {file}-file.'
+    ],
+    followups: [
+      'Healthy pawn islands are much easier to defend in the endgame — great positional housekeeping.',
+      'With cleaner structure, your pieces now have fewer weak pawns to babysit.'
+    ]
+  },
+  isolatesOwnPawn: {
+    headlines: [
+      '{san} leaves you with an isolated pawn on the {file}-file that will need piece protection.',
+      'Careful with structure: {san} creates an isolated {file}-file pawn where {best} kept neighbors connected.',
+      '{san} strands a pawn on the {file}-file with no friendly pawns beside it.'
+    ],
+    followups: [
+      'An isolated pawn can never be defended by another pawn — {best} avoided handing your opponent a lasting target.',
+      'If you play with an isolated pawn, compensate with active pieces and avoid passive trades.'
+    ]
+  },
+  targetsWeakPawn: {
+    headlines: [
+      '{san} locks onto your opponent\'s {weakKind} pawn on {weakSquare}!',
+      'Targeted pressure: {san} directly attacks the vulnerable {weakKind} pawn on {weakSquare}.',
+      '{san} goes straight after the structural weakness — the {weakKind} pawn on {weakSquare}.'
+    ],
+    followups: [
+      'Forcing enemy pieces to stay tied down defending weak pawns gives you a free hand everywhere else.',
+      'Keep adding pressure to {weakSquare} before the opponent finds a way to trade or push it clear.'
+    ]
+  },
+  damagesKingShield: {
+    headlines: [
+      '{san} weakens the pawn shield in front of your castled king.',
+      'Risky push: {san} cracks open your king\'s protective pawns when {best} kept the shelter tight.',
+      '{san} pokes a hole in your own kingside shelter without enough concrete payoff.'
+    ],
+    followups: [
+      'Every pawn push near your castled king creates permanent weak squares — {best} kept your king safely tucked away.',
+      'Think twice before advancing your shield pawns when enemy heavy pieces are still active.'
+    ]
+  },
+  kingLuft: {
+    headlines: [
+      'Smart luft! {san} carves out breathing room for your king so back-rank mates are off the table.',
+      '{san} creates a safe escape square for your castled king — great prophylactic discipline.',
+      'Practical safety move: {san} gives the king crucial air on the back rank.'
+    ],
+    followups: [
+      'Eliminating back-rank vulnerability lets your rooks roam freely down open files without babysitting duty.',
+      'One calm pawn nudge like {san} prevents countless tactical accidents later in the game.'
+    ]
+  },
+  centralizesPiece: {
+    headlines: [
+      '{san} centralizes the {piece} on {to}, radiating pressure in every direction.',
+      'Strong positional move: {san} lifts the {piece} straight into the heart of the board.',
+      '{san} claims prime central real estate on {to} with your {piece}.'
+    ],
+    followups: [
+      'Pieces in the center control more squares and shift to either wing in a single move.',
+      'Good harmony — keep centralizing your least active piece before launching a decisive break.'
+    ]
+  },
+  spaceExpansion: {
+    headlines: [
+      '{san} seizes valuable space and cramps your opponent\'s pieces.',
+      'Ambitious pawn push: {san} gains room in the opponent\'s half and restricts their maneuvering.',
+      '{san} expands your footprint across the center, giving your pieces more room to breathe.'
+    ],
+    followups: [
+      'Extra space makes it easy to swing pieces from flank to flank while the opponent trips over their own lines.',
+      'Back up the advanced pawn firmly so it stays a strength rather than a target.'
+    ]
+  },
+  mobilityBoost: {
+    headlines: [
+      '{san} dramatically boosts your piece activity and opens new attacking lanes.',
+      'Active choice: {san} unlocks fresh diagonals and squares across the board.',
+      '{san} maximizes your coordination, freeing your pieces to work together smoothly.'
+    ],
+    followups: [
+      'High piece activity creates tactics naturally — stay alert for forcing shots as your pieces come alive.',
+      'Keep improving your least active piece to compound this initiative.'
+    ]
+  },
+  passiveRetreat: {
+    headlines: [
+      '{san} retreats the {piece} back to {to}, handing over active squares unnecessarily.',
+      'Too passive: {san} pulls the {piece} back to the rear rank when {best} kept it fighting.',
+      '{san} gives up space and activity — {best} kept your pieces far more energetic.'
+    ],
+    followups: [
+      'Avoid retreating to the back rank unless forced; {best} maintained much better coordination.',
+      'Active defense almost always beats passive crouching — look for moves that keep your pieces engaged.'
+    ]
+  },
+  earlyQueenWarning: {
+    headlines: [
+      '{san} brings the queen out before your minor pieces are developed, inviting tempo attacks.',
+      'Too early for the queen: {san} steps out while your knights and bishops wait on the back rank.',
+      '{san} risks falling behind in development — {best} brought a developing piece into play instead.'
+    ],
+    followups: [
+      'Develop knights and bishops before launching the queen so your opponent cannot chase it with tempo; {best} was cleaner.',
+      'Early queen outings often surrender the initiative once the opponent develops while attacking your queen.'
+    ]
+  },
+  openingDevelopment: {
+    headlines: [
+      '{san} develops the {piece} actively and speeds up your opening mobilization.',
+      'Textbook opening play: {san} gets another piece off the back rank toward the center.',
+      '{san} brings the {piece} into the game smoothly, keeping pace in development.'
+    ],
+    followups: [
+      'Keep bringing out your remaining minor pieces and look to castle soon.',
+      'Fast, harmonious development lays the foundation for every strong middlegame attack.'
+    ]
+  },
+  openingRepeatMove: {
+    headlines: [
+      '{san} moves the same {piece} again before finishing development — {best} got a fresh piece out.',
+      'Opening tempo slip: {san} neglects your undeveloped pieces while moving the {piece} twice.',
+      '{san} spends an extra move with the {piece} early on when {best} accelerated development.'
+    ],
+    followups: [
+      'In the opening, try to move each minor piece once before moving it a second time — {best} stayed ahead in development.',
+      'Every wasted tempo in the opening gives your opponent a head start toward the center and castling.'
+    ]
+  },
+  kingStuckCenter: {
+    headlines: [
+      '{san} delays castling while central files are open, leaving your king exposed.',
+      'King safety warning: {san} keeps the king uncastled in a wide-open center where {best} was safer.',
+      '{san} misses a chance to safeguard the king — central lines are already dangerously open.'
+    ],
+    followups: [
+      'Get your king tucked away before chasing wing plans; {best} addressed king safety immediately.',
+      'An uncastled king on an open file invites crushing checks and sacrifices.'
+    ]
+  },
+  centralBreak: {
+    headlines: [
+      'Timely central break! {san} cracks open the center to unleash your pieces.',
+      '{san} strikes at the heart of the board with a sharp pawn break.',
+      'Active middlegame plan: {san} challenges the center and opens fresh lines.'
+    ],
+    followups: [
+      'Well-timed pawn breaks activate bishops and rooks right when your pieces are best coordinated.',
+      'Recalculate newly opened diagonals and files — tactical chances appear right after a break.'
+    ]
+  },
+  oppositeBishopsEndgame: {
+    headlines: [
+      '{san} steers into an opposite-colored bishops endgame, where color control decides everything.',
+      'Key transition: {san} reaches opposite-colored bishops — blockades and initiative matter most now.',
+      '{san} leads into an opposite-colored bishop endgame where drawing chances and attacks both spike.'
+    ],
+    followups: [
+      'In opposite-colored bishop endgames, pawns can be harder to stop when supported by the king; stay focused on color-complex control.',
+      'Keep your bishop targeting the enemy pawns while avoiding passive square-locking.'
+    ]
+  },
+  endgameSimplification: {
+    headlines: [
+      'Clean simplification! {san} trades pieces while ahead to strip away counterplay.',
+      'Practical technique: {san} swaps down to turn your extra material into an easier endgame win.',
+      '{san} simplifies smartly — every trade brings your material advantage closer to the finish line.'
+    ],
+    followups: [
+      'When ahead in material, trade pieces (not pawns!) whenever it keeps the position calm and clean.',
+      'Eliminating active enemy attackers leaves your opponent with zero practical tricks.'
+    ]
+  },
+  endgameKingOpposition: {
+    headlines: [
+      'Masterful opposition! {san} faces the enemy king squarely to fight for key endgame squares.',
+      '{san} claims the opposition — a classic king-and-pawn endgame squeeze.',
+      'Sharp endgame technique: {san} steps into opposition, restricting the opponent\'s king.'
+    ],
+    followups: [
+      'With the kings facing off one square apart, whichever side has to blink first gives up critical ground.',
+      'Use this king position to shoulder the enemy king aside and escort your pawn forward.'
+    ]
+  },
+  kingSafetyImproved: {
+    headlines: [
+      '{san} sidesteps the check onto a safer square and keeps the king shielded.',
+      'Calm defense: {san} moves the king out of danger and maintains maximum escape room.',
+      '{san} stabilizes king safety with a careful king step.'
+    ],
+    followups: [
+      'Good awareness picking the safer flight square — now look to untangle your remaining pieces.',
+      'Double-check potential checks along the new rank and diagonal as you regroup.'
+    ]
+  },
+  attackingKingFile: {
+    headlines: [
+      '{san} swings the {piece} directly onto a file aimed at the enemy king!',
+      'Attacking build-up: {san} lines up heavy firepower beside the opposing king.',
+      '{san} directs the {piece} straight toward the kingside shelter, ramping up the pressure.'
+    ],
+    followups: [
+      'Heavy pieces lined up near the castled king create mating threats fast — bring one more helper piece into the attack.',
+      'Watch for sacrifices that strip away the final defending pawn in front of the king.'
+    ]
+  },
+  pawnStorm: {
+    headlines: [
+      'Pawn storm! {san} marches forward to batter down the enemy king\'s shelter.',
+      '{san} launches an aggressive flank pawn push right at the opponent\'s castled king.',
+      'Fast attacking play: {san} sends the {to} pawn charging toward the opposing wing.'
+    ],
+    followups: [
+      'Open lines near the enemy king before their own counterplay arrives — keep the tempo high.',
+      'Coordinate your rooks and minor pieces behind the storming pawns to make the breakthrough count.'
+    ]
+  },
+  tradeMistakeBehind: {
+    headlines: [
+      '{san} trades pieces while down material, making the opponent\'s conversion much easier.',
+      'Wrong simplification: {san} swaps off pieces when behind instead of keeping tension with {best}.',
+      '{san} helps your opponent simplify an already tough position; {best} kept more fight alive.'
+    ],
+    followups: [
+      'When behind in material, keep pieces on the board to maximize counterplay and tactical chances — {best} kept the game complicated.',
+      'Every piece trade while down material increases the weight of the opponent\'s extra pawn or piece.'
+    ]
+  },
+  convertsMaterialEdge: {
+    headlines: [
+      '{san} converts cleanly, keeping your big material advantage firmly under control.',
+      'Composed play: {san} gives your opponent zero counterplay while up decisive material.',
+      '{san} maintains total discipline and keeps the winning edge rock solid.'
+    ],
+    followups: [
+      'When you are well ahead, keep pieces coordinated, deny checks, and avoid giving away cheap tactics.',
+      'Steady moves like {san} turn a winning position into an effortless full point.'
+    ]
+  },
+  prophylaxis: {
+    headlines: [
+      'Prophylactic gem! {san} shuts down the opponent\'s checks and threats before they even happen.',
+      'Grandmaster instinct: {san} anticipates danger and calmly neutralizes your opponent\'s counterplay.',
+      '{san} plays a subtle, preventive stroke that takes the sting out of the opponent\'s attack.'
+    ],
+    followups: [
+      'Stopping your opponent\'s idea before chasing your own makes winning far safer and smoother.',
+      'Ask what your opponent wanted next — {san} took that weapon right out of their hands.'
+    ]
+  },
+  missedPassedPawn: {
+    headlines: [
+      '{san} misses a chance to create a passed pawn with {best}!',
+      'Strategic miss: {best} established a dangerous passed pawn on {passerSquare} instead of {san}.',
+      '{san} lets a big endgame trump slip — {best} created a passed pawn immediately.'
+    ],
+    followups: [
+      'Look for pawn breaks that clear the path to promotion: {best} would have forced your opponent onto the defensive.',
+      'In tight positions, creating a passed pawn often outweighs small short-term gains.'
+    ]
+  },
+  allowsPassedPawn: {
+    headlines: [
+      '{san} allows your opponent to create a dangerous passed pawn on {passerSquare}.',
+      'Watch the pawn race: {san} gives the opponent a free passer on {passerSquare} where {best} prevented it.',
+      '{san} lets an enemy pawn break loose on {passerSquare} — a serious endgame threat.'
+    ],
+    followups: [
+      'Blockading and fighting passed pawns eats up piece activity — {best} kept their pawns contained.',
+      'Before trading pawns, always check whether the opponent ends up with an unblocked passed pawn.'
+    ]
+  },
+  allowsOutpost: {
+    headlines: [
+      '{san} hands your opponent a dream outpost — {reply} lands safely on a protected square!',
+      'Positional slip: {san} lets {reply} anchor an enemy knight outpost when {best} kept it out.',
+      '{san} surrenders a key square where {reply} can settle in permanently.'
+    ],
+    followups: [
+      'Guard your weak squares carefully before pushing pawns past them — {best} denied that outpost.',
+      'An enemy knight parked on an outpost can paralyze your whole position.'
+    ]
+  },
+  stalemateTrap: {
+    headlines: [
+      'Stalemate blunder! {san} throws away a winning position by leaving the enemy king no legal moves.',
+      'Heartbreaker! {san} accidentally delivers stalemate instead of converting with {best}.',
+      '{san} lets the win vanish into a stalemate draw — {best} kept the king in play and won.'
+    ],
+    followups: [
+      'When you have overwhelming material, always verify your opponent has at least one legal move if you are not delivering checkmate — {best} avoided stalemate cleanly.',
+      'Make sure every quiet move leaves breathing room or gives check directly; {best} kept the win on track.'
+    ]
+  },
+  drawByRepetition: {
+    headlines: [
+      '{san} brings the game to a draw with balanced play.',
+      'Position drawn after {san} — neither side can force a breakthrough.',
+      '{san} seals a peaceful finish in a level position.'
+    ],
+    followups: [
+      'Review the earlier turning points to see where either side had the best practical chance to push for more.',
+      'Holding a draw cleanly against tough resistance is a valuable tournament skill.'
+    ]
+  },
+  givesCheck: {
+    headlines: [
+      '{san} throws in a crisp check, gaining an important tempo right on cue.',
+      'Forcing and accurate: {san} checks the king and keeps full control of the initiative.',
+      '{san} hits the king with check while improving your piece coordination.'
+    ],
+    followups: [
+      'Checking moves force an immediate answer and keep the momentum firmly on your side.',
+      'Look ahead to see how the forced king step opens new targets for your pieces.'
+    ]
+  },
+  blocksOpenFile: {
+    headlines: [
+      '{san} plugs the open {file}-file, blunting the enemy {blockedPiece}\'s pressure.',
+      'Solid block! {san} shields your camp along the {file}-file against the opponent\'s {blockedPiece}.',
+      '{san} slams the door on the {file}-file, neutralizing the {blockedPiece}\'s line.'
+    ],
+    followups: [
+      'Well-placed blockers turn open files from highways into dead ends.',
+      'Keep that square supported so the opponent cannot simply push your piece back.'
+    ]
+  },
+  badBishopTrade: {
+    headlines: [
+      'Smart positional trade! {san} swaps off your cramped bishop for an active enemy piece.',
+      '{san} solves the bad-bishop problem cleanly by exchanging it off.',
+      'Good judgment: {san} trades away the bishop trapped behind your own pawns.'
+    ],
+    followups: [
+      'Trading a passive bishop locked on the same color as your pawns immediately improves the rest of your army.',
+      'Now your remaining pieces have cleaner lanes without tripping over a restricted bishop.'
+    ]
+  },
+  pawnMajority: {
+    headlines: [
+      '{san} mobilizes your {majoritySide} pawn majority — the long-term plan for creating a passer.',
+      'Strong endgame strategy: {san} puts your {majoritySide} pawn majority in motion.',
+      '{san} advances the extra pawn on the {majoritySide}, pressing your structural advantage.'
+    ],
+    followups: [
+      'Push your pawn majority forward smoothly to force concessions and eventually create a passed pawn.',
+      'Keep your king and rooks nearby to support the advancing pawns.'
+    ]
+  },
+  batteryAlignment: {
+    headlines: [
+      'Dangerous battery! {san} teams up with your {partner} along the {line}.',
+      '{san} aligns a powerful battery with the {partner} — serious tactical force aimed down the {line}.',
+      'Heavy firepower: {san} stacks up with your {partner} on the {line}.'
+    ],
+    followups: [
+      'Batteries combine two pieces along one lane, multiplying tactical pressure against the target square.',
+      'Your opponent has to watch every single check and capture opening up along the {line}.'
+    ]
   }
 });
 
@@ -1761,6 +2260,21 @@ export function detectMoveMotifs(record, context = {}) {
     })
     : detectExtendedTactics({});
 
+  // Grounded before/after positional evaluation report
+  const positional = comparePositions({
+    chessBefore,
+    chessAfter,
+    move,
+    beforeCp,
+    afterCp,
+    type,
+    ply: record.ply || 0,
+    records,
+    index,
+    bestUci,
+    replyMove: replyPlay?.move || null
+  });
+
   // Fork conversion sequence: mover's prior move (`prev2Rec`) landed a fork and
   // the current move captures one of those forked targets!
   let forkConversion = null;
@@ -2011,6 +2525,7 @@ export function detectMoveMotifs(record, context = {}) {
     isCheck,
     isDeveloping,
     isCentralPush,
+    positional,
     ...extended,
     themes
   };
@@ -2131,6 +2646,16 @@ function generateCoachFeedbackRaw(record, context = {}) {
       'Checkmate',
       pick(COACH_FEEDBACK_DATASET.checkmate.headlines, seed),
       pick(COACH_FEEDBACK_DATASET.checkmate.followups, seed2)
+    );
+  }
+
+  // 1b. Stalemate blunder when clearly winning
+  if (m.positional?.signals?.stalemateTrap) {
+    return build(
+      'stalemate-trap',
+      'Stalemate',
+      pick(COACH_FEEDBACK_DATASET.stalemateTrap.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.stalemateTrap.followups, seed2)
     );
   }
 
@@ -2748,12 +3273,395 @@ function generateCoachFeedbackRaw(record, context = {}) {
     );
   }
 
-  // 9. Classification-specific varied feedback pools (with positional flavor for best moves)
+  // 8b. Position-Evaluator Driven Coaching (structural, strategic, opening & endgame signals)
+  const ps = m.positional?.signals || {};
+  if (isError) {
+    if (ps.allowsPassedPawn) {
+      return build(
+        'allows-passed-pawn',
+        'Passed pawn allowed',
+        pick(COACH_FEEDBACK_DATASET.allowsPassedPawn.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.allowsPassedPawn.followups, seed2),
+        { passerSquare: ps.allowsPassedPawn.square }
+      );
+    }
+    if (ps.allowsOutpost && m.replySan) {
+      return build(
+        'allows-outpost',
+        'Allows outpost',
+        pick(COACH_FEEDBACK_DATASET.allowsOutpost.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.allowsOutpost.followups, seed2)
+      );
+    }
+    if (ps.missedPassedPawn && m.bestSan) {
+      return build(
+        'missed-passed-pawn',
+        'Missed passer',
+        pick(COACH_FEEDBACK_DATASET.missedPassedPawn.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.missedPassedPawn.followups, seed2),
+        { passerSquare: ps.missedPassedPawn.square }
+      );
+    }
+    if (ps.damagesKingShield) {
+      return build(
+        'damaged-king-shield',
+        'King shield weakened',
+        pick(COACH_FEEDBACK_DATASET.damagesKingShield.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.damagesKingShield.followups, seed2)
+      );
+    }
+    if (ps.doublesOwnPawns) {
+      return build(
+        'doubled-pawns',
+        'Doubled pawns',
+        pick(COACH_FEEDBACK_DATASET.doublesOwnPawns.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.doublesOwnPawns.followups, seed2),
+        { file: ps.doublesOwnPawns.file }
+      );
+    }
+    if (ps.isolatesOwnPawn) {
+      return build(
+        'isolated-pawn',
+        'Isolated pawn',
+        pick(COACH_FEEDBACK_DATASET.isolatesOwnPawn.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.isolatesOwnPawn.followups, seed2),
+        { file: ps.isolatesOwnPawn.file }
+      );
+    }
+    if (ps.bishopPairLost) {
+      return build(
+        'bishop-pair-lost',
+        'Lost bishop pair',
+        pick(COACH_FEEDBACK_DATASET.bishopPairLost.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.bishopPairLost.followups, seed2)
+      );
+    }
+    if (ps.tradeMistakeBehind && ['mistake', 'miss', 'blunder'].includes(m.type)) {
+      return build(
+        'trade-behind',
+        'Unfavorable trade',
+        pick(COACH_FEEDBACK_DATASET.tradeMistakeBehind.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.tradeMistakeBehind.followups, seed2)
+      );
+    }
+    if (ps.earlyQueenWarning) {
+      return build(
+        'early-queen',
+        'Early queen',
+        pick(COACH_FEEDBACK_DATASET.earlyQueenWarning.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.earlyQueenWarning.followups, seed2)
+      );
+    }
+    if (ps.openingRepeatMove) {
+      return build(
+        'opening-repeat',
+        'Repeated move',
+        pick(COACH_FEEDBACK_DATASET.openingRepeatMove.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.openingRepeatMove.followups, seed2)
+      );
+    }
+    if (ps.kingStuckCenter) {
+      return build(
+        'king-stuck-center',
+        'Uncastled king',
+        pick(COACH_FEEDBACK_DATASET.kingStuckCenter.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.kingStuckCenter.followups, seed2)
+      );
+    }
+    if (ps.knightOnRim) {
+      return build(
+        'knight-on-rim',
+        'Edge knight',
+        pick(COACH_FEEDBACK_DATASET.knightOnRim.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.knightOnRim.followups, seed2)
+      );
+    }
+    if (ps.passiveRetreat) {
+      return build(
+        'passive-retreat',
+        'Passive retreat',
+        pick(COACH_FEEDBACK_DATASET.passiveRetreat.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.passiveRetreat.followups, seed2)
+      );
+    }
+  }
+
+  if (isPositive) {
+    if (ps.drawByRepetition) {
+      return build(
+        'draw',
+        'Draw',
+        pick(COACH_FEEDBACK_DATASET.drawByRepetition.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawByRepetition.followups, seed2)
+      );
+    }
+    if (ps.createsPassedPawn) {
+      return build(
+        'creates-passed-pawn',
+        'Passed pawn',
+        pick(COACH_FEEDBACK_DATASET.createsPassedPawn.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.createsPassedPawn.followups, seed2),
+        { passerSquare: ps.createsPassedPawn.square }
+      );
+    }
+    if (ps.connectedPassedPawns) {
+      return build(
+        'connected-passers',
+        'Connected passers',
+        pick(COACH_FEEDBACK_DATASET.connectedPassedPawns.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.connectedPassedPawns.followups, seed2),
+        { pairA: ps.connectedPassedPawns[0], pairB: ps.connectedPassedPawns[1] }
+      );
+    }
+    if (ps.rookBehindPasser) {
+      return build(
+        'rook-behind-passer',
+        'Rook behind passer',
+        pick(COACH_FEEDBACK_DATASET.rookBehindPasser.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.rookBehindPasser.followups, seed2),
+        { passerSquare: ps.rookBehindPasser.square, file: ps.rookBehindPasser.file }
+      );
+    }
+    if (ps.bishopPairGained) {
+      return build(
+        'bishop-pair',
+        'Bishop pair',
+        pick(COACH_FEEDBACK_DATASET.bishopPairGained.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.bishopPairGained.followups, seed2)
+      );
+    }
+    if (ps.knightOutpost) {
+      return build(
+        'knight-outpost',
+        'Outpost',
+        pick(COACH_FEEDBACK_DATASET.knightOutpost.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.knightOutpost.followups, seed2),
+        { outpostSquare: ps.knightOutpost.square }
+      );
+    }
+    if (ps.prophylaxis) {
+      return build(
+        'prophylaxis',
+        'Prophylaxis',
+        pick(COACH_FEEDBACK_DATASET.prophylaxis.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.prophylaxis.followups, seed2)
+      );
+    }
+    if (ps.batteryAlignment) {
+      return build(
+        'battery',
+        'Battery',
+        pick(COACH_FEEDBACK_DATASET.batteryAlignment.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.batteryAlignment.followups, seed2),
+        { partner: ps.batteryAlignment.partner, line: ps.batteryAlignment.line }
+      );
+    }
+    if (ps.connectedRooks) {
+      return build(
+        'connected-rooks',
+        'Connected rooks',
+        pick(COACH_FEEDBACK_DATASET.connectedRooks.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.connectedRooks.followups, seed2)
+      );
+    }
+    if (ps.rookOpenFile) {
+      return build(
+        'rook-open-file',
+        'Open file',
+        pick(COACH_FEEDBACK_DATASET.rookOpenFile.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.rookOpenFile.followups, seed2),
+        { file: ps.rookOpenFile.file }
+      );
+    }
+    if (ps.rookHalfOpenFile) {
+      return build(
+        'rook-half-open-file',
+        'Half-open file',
+        pick(COACH_FEEDBACK_DATASET.rookHalfOpenFile.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.rookHalfOpenFile.followups, seed2),
+        { file: ps.rookHalfOpenFile.file }
+      );
+    }
+    if (ps.attackingKingFile) {
+      return build(
+        'attacking-king-file',
+        'King attack',
+        pick(COACH_FEEDBACK_DATASET.attackingKingFile.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.attackingKingFile.followups, seed2)
+      );
+    }
+    if (ps.pawnStorm) {
+      return build(
+        'pawn-storm',
+        'Pawn storm',
+        pick(COACH_FEEDBACK_DATASET.pawnStorm.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.pawnStorm.followups, seed2)
+      );
+    }
+    if (ps.centralBreak) {
+      return build(
+        'central-break',
+        'Central break',
+        pick(COACH_FEEDBACK_DATASET.centralBreak.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.centralBreak.followups, seed2)
+      );
+    }
+    if (ps.repairsDoubledPawns) {
+      return build(
+        'repairs-doubled',
+        'Structure repaired',
+        pick(COACH_FEEDBACK_DATASET.repairsDoubledPawns.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.repairsDoubledPawns.followups, seed2),
+        { file: ps.repairsDoubledPawns.file }
+      );
+    }
+    if (ps.targetsWeakPawn) {
+      return build(
+        'targets-weak-pawn',
+        'Target weakness',
+        pick(COACH_FEEDBACK_DATASET.targetsWeakPawn.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.targetsWeakPawn.followups, seed2),
+        { weakKind: ps.targetsWeakPawn.kind, weakSquare: ps.targetsWeakPawn.square }
+      );
+    }
+    if (ps.blocksOpenFile) {
+      return build(
+        'blocks-open-file',
+        'Blocks file',
+        pick(COACH_FEEDBACK_DATASET.blocksOpenFile.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.blocksOpenFile.followups, seed2),
+        { file: ps.blocksOpenFile.file, blockedPiece: ps.blocksOpenFile.piece }
+      );
+    }
+    if (ps.badBishopTrade) {
+      return build(
+        'bad-bishop-trade',
+        'Smart trade',
+        pick(COACH_FEEDBACK_DATASET.badBishopTrade.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.badBishopTrade.followups, seed2)
+      );
+    }
+    if (ps.fianchetto) {
+      return build(
+        'fianchetto',
+        'Fianchetto',
+        pick(COACH_FEEDBACK_DATASET.fianchetto.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.fianchetto.followups, seed2)
+      );
+    }
+    if (ps.kingLuft) {
+      return build(
+        'king-luft',
+        'King luft',
+        pick(COACH_FEEDBACK_DATASET.kingLuft.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.kingLuft.followups, seed2)
+      );
+    }
+    if (ps.kingSafetyImproved) {
+      return build(
+        'king-safety',
+        'King safety',
+        pick(COACH_FEEDBACK_DATASET.kingSafetyImproved.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.kingSafetyImproved.followups, seed2)
+      );
+    }
+    if (ps.endgameKingOpposition) {
+      return build(
+        'opposition',
+        'Opposition',
+        pick(COACH_FEEDBACK_DATASET.endgameKingOpposition.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.endgameKingOpposition.followups, seed2)
+      );
+    }
+    if (ps.endgameSimplification) {
+      return build(
+        'simplification',
+        'Simplification',
+        pick(COACH_FEEDBACK_DATASET.endgameSimplification.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.endgameSimplification.followups, seed2)
+      );
+    }
+    if (ps.oppositeBishopsEndgame) {
+      return build(
+        'opposite-bishops',
+        'Opposite bishops',
+        pick(COACH_FEEDBACK_DATASET.oppositeBishopsEndgame.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.oppositeBishopsEndgame.followups, seed2)
+      );
+    }
+    if (ps.convertsMaterialEdge && ['best', 'great'].includes(m.type)) {
+      return build(
+        'converts-edge',
+        'Clean conversion',
+        pick(COACH_FEEDBACK_DATASET.convertsMaterialEdge.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.convertsMaterialEdge.followups, seed2)
+      );
+    }
+    if (ps.centralizesPiece) {
+      return build(
+        'centralizes',
+        'Centralized',
+        pick(COACH_FEEDBACK_DATASET.centralizesPiece.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.centralizesPiece.followups, seed2)
+      );
+    }
+    if (ps.openingDevelopment) {
+      return build(
+        'opening-dev',
+        'Development',
+        pick(COACH_FEEDBACK_DATASET.openingDevelopment.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.openingDevelopment.followups, seed2)
+      );
+    }
+    if (ps.spaceExpansion) {
+      return build(
+        'space-gain',
+        'Space',
+        pick(COACH_FEEDBACK_DATASET.spaceExpansion.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.spaceExpansion.followups, seed2)
+      );
+    }
+    if (ps.mobilityBoost && ['best', 'great', 'excellent'].includes(m.type)) {
+      return build(
+        'mobility-boost',
+        'Active play',
+        pick(COACH_FEEDBACK_DATASET.mobilityBoost.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.mobilityBoost.followups, seed2)
+      );
+    }
+    if (ps.pawnMajority && m.positional?.phase === 'endgame') {
+      return build(
+        'pawn-majority',
+        'Pawn majority',
+        pick(COACH_FEEDBACK_DATASET.pawnMajority.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.pawnMajority.followups, seed2),
+        { majoritySide: ps.pawnMajority }
+      );
+    }
+    if (ps.givesCheck && ['best', 'great', 'excellent'].includes(m.type)) {
+      return build(
+        'gives-check',
+        'Check',
+        pick(COACH_FEEDBACK_DATASET.givesCheck.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.givesCheck.followups, seed2)
+      );
+    }
+  }
+
+  // 9. Classification-specific varied feedback pools (with positional note enrichment)
+  const enrich = (motif, badge, headlineTpl, followupTpl) => {
+    const base = build(motif, badge, headlineTpl, followupTpl);
+    const note = buildPositionalNote(m.positional, `${base.headline} ${base.followup}`, 1);
+    if (!note) return base;
+    const followup = base.followup ? `${base.followup} ${note}` : note;
+    return { ...base, followup, summary: `${base.headline} ${followup}` };
+  };
+
   if (m.type === 'only-move') {
-    return build('only-move', 'Only move', pick(COACH_FEEDBACK_DATASET.onlyMove.headlines, seed), pick(COACH_FEEDBACK_DATASET.onlyMove.followups, seed2));
+    return enrich('only-move', 'Only move', pick(COACH_FEEDBACK_DATASET.onlyMove.headlines, seed), pick(COACH_FEEDBACK_DATASET.onlyMove.followups, seed2));
   }
   if (m.type === 'great') {
-    return build('great', 'Key move', pick(COACH_FEEDBACK_DATASET.great.headlines, seed), pick(COACH_FEEDBACK_DATASET.great.followups, seed2));
+    return enrich('great', 'Key move', pick(COACH_FEEDBACK_DATASET.great.headlines, seed), pick(COACH_FEEDBACK_DATASET.great.followups, seed2));
   }
   if (m.type === 'best') {
     let pool = COACH_FEEDBACK_DATASET.best.headlines;
@@ -2761,32 +3669,32 @@ function generateCoachFeedbackRaw(record, context = {}) {
     else if (m.captured) pool = COACH_FEEDBACK_DATASET.best.captureHeadlines;
     else if (m.isDeveloping) pool = COACH_FEEDBACK_DATASET.best.developHeadlines;
     else if (m.isCentralPush) pool = COACH_FEEDBACK_DATASET.best.centerHeadlines;
-    return build('best', '', pick(pool, seed), pick(COACH_FEEDBACK_DATASET.best.followups, seed2));
+    return enrich('best', '', pick(pool, seed), pick(COACH_FEEDBACK_DATASET.best.followups, seed2));
   }
   if (m.type === 'excellent') {
     const followup = m.bestSan
       ? COACH_FEEDBACK_DATASET.excellent.followups[1]
       : pick([COACH_FEEDBACK_DATASET.excellent.followups[0], COACH_FEEDBACK_DATASET.excellent.followups[2]], seed2);
-    return build('excellent', '', pick(COACH_FEEDBACK_DATASET.excellent.headlines, seed), followup);
+    return enrich('excellent', '', pick(COACH_FEEDBACK_DATASET.excellent.headlines, seed), followup);
   }
   if (m.type === 'good') {
     const headline = m.bestSan
       ? pick(COACH_FEEDBACK_DATASET.good.headlines.slice(1), seed)
       : COACH_FEEDBACK_DATASET.good.headlines[0];
     const followup = m.bestSan ? pick(COACH_FEEDBACK_DATASET.good.followups, seed2) : '';
-    return build('good', '', headline, followup);
+    return enrich('good', '', headline, followup);
   }
   if (m.type === 'inaccuracy') {
-    return build('inaccuracy', '', pick(COACH_FEEDBACK_DATASET.inaccuracy.headlines, seed), pick(COACH_FEEDBACK_DATASET.inaccuracy.followups, seed2));
+    return enrich('inaccuracy', '', pick(COACH_FEEDBACK_DATASET.inaccuracy.headlines, seed), pick(COACH_FEEDBACK_DATASET.inaccuracy.followups, seed2));
   }
   if (m.type === 'mistake') {
-    return build('mistake', '', pick(COACH_FEEDBACK_DATASET.mistake.headlines, seed), pick(COACH_FEEDBACK_DATASET.mistake.followups, seed2));
+    return enrich('mistake', '', pick(COACH_FEEDBACK_DATASET.mistake.headlines, seed), pick(COACH_FEEDBACK_DATASET.mistake.followups, seed2));
   }
   if (m.type === 'miss') {
-    return build('miss', '', pick(COACH_FEEDBACK_DATASET.miss.headlines, seed), pick(COACH_FEEDBACK_DATASET.miss.followups, seed2));
+    return enrich('miss', '', pick(COACH_FEEDBACK_DATASET.miss.headlines, seed), pick(COACH_FEEDBACK_DATASET.miss.followups, seed2));
   }
   if (m.type === 'blunder') {
-    return build('blunder', '', pick(COACH_FEEDBACK_DATASET.blunder.headlines, seed), pick(COACH_FEEDBACK_DATASET.blunder.followups, seed2));
+    return enrich('blunder', '', pick(COACH_FEEDBACK_DATASET.blunder.headlines, seed), pick(COACH_FEEDBACK_DATASET.blunder.followups, seed2));
   }
 
   return build('played', '', `${m.san} was played.`, m.bestSan ? `Compare this with ${m.bestSan}.` : '');
@@ -2834,7 +3742,35 @@ export const LOCAL_CHESS_CONCEPTS = Object.freeze([
   { pattern: /\boutpost\b/i, answer: 'An outpost is a safe square for a knight, usually on the opponent’s half of the board, protected by your pawn and impossible for enemy pawns to attack. A knight on an outpost can dominate the position.' },
   { pattern: /\bopen file\b/i, answer: 'An open file is a file with no pawns on it. A rook placed on an open file can attack along the whole file and is often strongest when it can enter the seventh rank.' },
   { pattern: /\btempo\b/i, answer: 'A tempo is one unit of time, or one move. Gaining a tempo means making a useful move while forcing your opponent to spend a move responding.' },
-  { pattern: /\bgambit\b/i, answer: 'A gambit is an opening where one side offers material, usually a pawn, to gain faster development or open lines. Accepting the material can be dangerous if you fall behind in development.' }
+  { pattern: /\bgambit\b/i, answer: 'A gambit is an opening where one side offers material, usually a pawn, to gain faster development or open lines. Accepting the material can be dangerous if you fall behind in development.' },
+  { pattern: /\bbishop pair\b/i, answer: 'The bishop pair means keeping both your light-squared and dark-squared bishops while your opponent does not. Together they cover every square color and grow stronger as the board opens up.' },
+  { pattern: /\bpassed pawn\b|\bpasser\b/i, answer: 'A passed pawn has no enemy pawns ahead of it on the same or adjacent files. It can march straight toward promotion and often ties down enemy pieces to blockade it.' },
+  { pattern: /\bisolated pawn\b|\biqp\b/i, answer: 'An isolated pawn has no friendly pawns on the neighboring files, so it can never be defended by another pawn. Pieces must protect it, though it can give you active open files in exchange.' },
+  { pattern: /\bdoubled pawns?\b/i, answer: 'Doubled pawns sit on the same file after a capture. They can be weaker because they cannot protect each other and leave holes beside them, though they sometimes open useful files for rooks.' },
+  { pattern: /\bfianchetto\b/i, answer: 'A fianchetto develops a bishop to b2, g2, b7, or g7 behind a pushed knight pawn. From there, the bishop controls the long diagonal and helps guard the castled king.' },
+  { pattern: /\bluft\b/i, answer: 'Luft is an escape square created for a castled king by pushing a shield pawn (like h3 or g3). It prevents surprise back-rank checkmates.' },
+  { pattern: /\bback[- ]rank mate\b/i, answer: 'A back-rank mate happens when a rook or queen checks a king trapped on the 1st or 8th rank behind its own unmoved pawns. Creating luft or keeping a heavy defender stops it.' },
+  { pattern: /\bsmothered mate\b/i, answer: 'A smothered mate is a checkmate delivered by a knight when the enemy king is completely boxed in by its own pieces and has zero escape squares.' },
+  { pattern: /\bdeflection\b/i, answer: 'Deflection forces an enemy piece away from an important defensive job, leaving whatever it was guarding vulnerable.' },
+  { pattern: /\battraction\b|\bdecoy\b/i, answer: 'Attraction (or a decoy) lures an enemy piece—often the king or queen—onto a bad square where a fork, skewer, or checkmate awaits.' },
+  { pattern: /\boverload(ing|ed)?\b/i, answer: 'Overloading exploits a defender that has too many jobs at once. Attacking both of its duties forces it to abandon one of them.' },
+  { pattern: /\binterference\b/i, answer: 'Interference places a piece between an enemy slider (bishop, rook, or queen) and the piece or square it defends, breaking the defensive line.' },
+  { pattern: /\bintermezzo\b|\bzwischenzug\b/i, answer: 'An intermezzo (in-between move) inserts a surprise check or stronger threat before making an expected recapture, often gaining a decisive tempo or piece.' },
+  { pattern: /\bdesperado\b/i, answer: 'A desperado happens when a doomed piece captures as much material as possible before getting taken, instead of going down for nothing.' },
+  { pattern: /\bclearance\b/i, answer: 'A clearance move vacates a square or line so a stronger friendly piece can step into it with tempo or check.' },
+  { pattern: /\bgreek gift\b/i, answer: 'The Greek Gift is the classic Bxh7+ (or Bxh2+) bishop sacrifice against a castled king to rip open its pawn shelter and launch a knight-and-queen attack.' },
+  { pattern: /\bexchange sacrifice\b/i, answer: 'An exchange sacrifice trades a rook (5 points) for a bishop or knight (3 points) to win lasting positional compensation, such as a monster outpost, ruined pawns, or a king attack.' },
+  { pattern: /\bbattery\b/i, answer: 'A battery lines up two friendly sliding pieces on the same file, rank, or diagonal—like doubled rooks or a queen and bishop—to multiply attacking force.' },
+  { pattern: /\bseventh rank\b|\b7th rank\b/i, answer: 'Putting a rook on the 7th rank (or 2nd for Black) attacks pawns from behind and traps the enemy king on the back rank. Doubled rooks on the 7th are often crushing.' },
+  { pattern: /\bsimplif(y|ication)\b/i, answer: 'Simplification means trading pieces to lower tactical complexity. When you are ahead in material, trading pieces makes the win much easier—when behind, try to keep pieces on.' },
+  { pattern: /\bstalemate\b/i, answer: 'Stalemate is a draw when the side to move is NOT in check yet has zero legal moves. When winning easily, always leave the opponent a legal move or deliver check.' },
+  { pattern: /\bopposite[- ]colored bishops\b/i, answer: 'Opposite-colored bishops happen when each side has one bishop patrolling opposite square colors. In endgames this boosts drawing chances, while in middlegames it favors the attacker.' },
+  { pattern: /\bpawn break\b/i, answer: 'A pawn break pushes a pawn into contact with an enemy pawn chain to open lines for your rooks and bishops. Timing the break when your pieces are active is key.' },
+  { pattern: /\bpawn majority\b/i, answer: 'A pawn majority is having more pawns than your opponent on one wing of the board (like 3 vs. 2 on the queenside). Advancing it properly creates a passed pawn.' },
+  { pattern: /\bdevelopment\b/i, answer: 'Development means moving your knights and bishops off their starting squares toward the center, castling early, and connecting your rooks.' },
+  { pattern: /\bcentraliz(e|ation)\b/i, answer: 'Centralization places pieces near the center squares (d4, e4, d5, e5), where they control maximum space and can swing quickly to either flank.' },
+  { pattern: /\blucena\b/i, answer: 'The Lucena position is the winning blueprint for rook-and-pawn vs. rook endgames: build a bridge with your rook on the 4th rank to shield your king from checks and promote the pawn.' },
+  { pattern: /\bphilidor\b/i, answer: 'The Philidor defense is the classic drawing setup in rook-and-pawn vs. rook endgames: keep your rook on the 3rd rank until the pawn advances, then switch behind the pawn to give checks.' }
 ]);
 
 export function answerLocalChessConcept(prompt) {

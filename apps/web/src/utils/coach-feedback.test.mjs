@@ -410,6 +410,77 @@ test('built-in local coach answers chess concepts instead of returning profile s
   assert.match(answerLocalChessConcept('Explain a pin'), /pin/i);
   assert.match(answerLocalChessConcept('How does castling work?'), /king moves two squares/i);
   assert.match(answerLocalChessConcept('What is en passant?'), /special pawn capture/i);
+  assert.match(answerLocalChessConcept('What is a bishop pair?'), /light-squared and dark-squared/i);
+  assert.match(answerLocalChessConcept('Explain luft'), /escape square/i);
+  assert.match(answerLocalChessConcept('What is the Lucena position?'), /bridge/i);
   assert.equal(answerLocalChessConcept('What was my biggest mistake?'), '');
   assert.equal(answerLocalChessConcept('How did my opening go?'), '');
 });
+
+test('expanded deterministic dataset reaches 100+ buckets with zero engine jargon or mating-net copy', () => {
+  const keys = Object.keys(COACH_FEEDBACK_DATASET);
+  assert.ok(keys.length >= 100, `expected >= 100 pattern buckets, got ${keys.length}`);
+  for (const key of keys) {
+    const bucket = COACH_FEEDBACK_DATASET[key];
+    const allLines = [
+      ...(bucket.headlines || []),
+      ...(bucket.genericHeadlines || []),
+      ...(bucket.captureHeadlines || []),
+      ...(bucket.checkHeadlines || []),
+      ...(bucket.developHeadlines || []),
+      ...(bucket.centerHeadlines || []),
+      ...(bucket.followups || []),
+      ...(bucket.lineFollowups || [])
+    ];
+    assert.ok(allLines.length >= 2, `bucket ${key} should have headlines and followups`);
+    for (const line of allLines) {
+      assert.doesNotMatch(line, /\bcentipawns?\b|\bcp loss\b|\bmating nets?\b/i, `bucket ${key} leaked forbidden jargon: ${line}`);
+    }
+  }
+});
+
+test('coach feedback leverages position evaluator for outposts, open files, king shield damage, bishop pair, and stalemate traps', () => {
+  const outpostRec = recordFromMove('4k3/pp3ppp/8/8/2P5/2N5/PP3PPP/4K3 w - - 0 20', 'Nd5', {
+    classification: { type: 'best', winDrop: 0 },
+    engineBefore: { rawCp: 120 },
+    engineAfter: { rawCp: 180 }
+  });
+  const outpostFb = generateCoachFeedback(outpostRec);
+  assert.equal(outpostFb.motif, 'knight-outpost');
+  assert.match(outpostFb.headline, /d5/);
+  assert.match(outpostFb.headline, /outpost/i);
+
+  const openFileRec = recordFromMove('4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 20', 'Rd1', {
+    classification: { type: 'best', winDrop: 0 }
+  });
+  const openFileFb = generateCoachFeedback(openFileRec);
+  assert.equal(openFileFb.motif, 'rook-open-file');
+  assert.match(openFileFb.headline, /d-file/i);
+
+  const shieldRec = recordFromMove('r4rk1/ppp2ppp/8/8/8/8/PPP2PPP/R4RK1 w - - 0 15', 'g4', {
+    classification: { type: 'inaccuracy', winDrop: 6, bestMove: 'Rfe1', bestMoveUci: 'f1e1' },
+    engineBefore: { rawCp: 40 },
+    engineAfter: { rawCp: -40 }
+  });
+  const shieldFb = generateCoachFeedback(shieldRec);
+  assert.equal(shieldFb.motif, 'damaged-king-shield');
+  assert.match(shieldFb.headline, /shield|shelter/i);
+
+  const stalemateRec = recordFromMove('7k/5Q2/8/6K1/8/8/8/8 w - - 0 60', 'Kg6', {
+    classification: { type: 'blunder', winDrop: 50, bestMove: 'Kg5', bestMoveUci: 'g5f6' },
+    engineBefore: { rawCp: 900 },
+    engineAfter: { rawCp: 0 }
+  });
+  const stalemateFb = generateCoachFeedback(stalemateRec);
+  assert.equal(stalemateFb.motif, 'stalemate-trap');
+  assert.match(stalemateFb.headline, /stalemate/i);
+  assert.match(stalemateFb.followup, /Kf6/);
+
+  const pairRec = recordFromMove('4k3/1b6/8/4p3/3b4/1N6/2B2B2/4K3 w - - 0 25', 'Nxd4', {
+    classification: { type: 'best', winDrop: 0 }
+  });
+  const pairFb = generateCoachFeedback(pairRec);
+  assert.equal(pairFb.motif, 'bishop-pair');
+  assert.match(pairFb.headline, /bishop pair/i);
+});
+

@@ -503,3 +503,265 @@ export function useHorizontalSwipe({
     };
   }, [enabled, containerRef, minDistance]);
 }
+
+/**
+ * Apple UIScrollView rubber-band constant (iOS canonical damping coefficient).
+ */
+export const APPLE_RUBBER_BAND_CONSTANT = 0.55;
+
+/**
+ * Apple UIScrollView hyperbolic rubber-band damping formula:
+ * f(x, d, c) = (x * d * c) / (d + c * x)
+ * Short pulls track fluidly; deeper pulls asymptotically resist.
+ */
+export function computeAppleRubberBand(distance, dimension = 844, constant = APPLE_RUBBER_BAND_CONSTANT) {
+  const x = Number(distance) || 0;
+  if (x === 0) return 0;
+  const sign = x < 0 ? -1 : 1;
+  const abs = Math.abs(x);
+  const d = Math.max(120, Number(dimension) || 844);
+  const c = Math.max(0.05, Math.min(1, Number(constant) || APPLE_RUBBER_BAND_CONSTANT));
+  const offset = (abs * d * c) / (d + c * abs);
+  return Math.round(sign * offset * 100) / 100;
+}
+
+/**
+ * Resolve whether a vertical drag delta (positive = finger moving down / pulling top,
+ * negative = finger moving up / pulling bottom) is overscrolling past a document boundary.
+ */
+export function resolveScrollBoundaryOverscroll({
+  scrollTop = 0,
+  clientHeight = 844,
+  scrollHeight = 844,
+  deltaY = 0,
+  tolerance = 2,
+  allowTop = true,
+  allowBottom = true
+} = {}) {
+  const top = Math.max(0, Number(scrollTop) || 0);
+  const ch = Math.max(1, Number(clientHeight) || 844);
+  const sh = Math.max(ch, Number(scrollHeight) || ch);
+  const dy = Number(deltaY) || 0;
+  const tol = Math.max(0, Number(tolerance) || 0);
+  const atTop = top <= tol;
+  const atBottom = top + ch >= sh - tol;
+  if (allowTop && dy > 0 && atTop) return { edge: 'top', overscroll: dy };
+  if (allowBottom && dy < 0 && atBottom) return { edge: 'bottom', overscroll: dy };
+  return { edge: null, overscroll: 0 };
+}
+
+function hasScrollableAncestor(target, deltaY, rootEl) {
+  if (!target || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return false;
+  }
+  let node = target instanceof Element ? target : target.parentElement;
+  let guard = 0;
+  while (node && node !== rootEl && node !== document.body && node !== document.documentElement && guard < 16) {
+    guard += 1;
+    const cs = window.getComputedStyle(node);
+    const oy = cs.overflowY;
+    if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 2) {
+      if (deltaY > 0 && node.scrollTop > 1) return true;
+      if (deltaY < 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Apple UIScrollView-style rubber-band overscroll bounce on the mobile content shell.
+ * Animates compositor-only `transform: translate3d(0, y, 0)` directly on `targetRef`
+ * with zero per-frame React state updates, clears transform on settle, and yields to
+ * chessboards, form inputs, sliders, modals, and inner scroll containers.
+ * Defaults to bottom-edge only (`allowTop: false`) so top pull-down Spotlight never overlaps.
+ */
+export function useScrollRubberBand({
+  enabled = false,
+  targetRef = null,
+  maxOffset = 96,
+  allowTop = false,
+  allowBottom = true
+} = {}) {
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return undefined;
+    const el = targetRef?.current;
+    if (!el) return undefined;
+
+    let tracking = false;
+    let engaged = false;
+    let startX = 0;
+    let startY = 0;
+    let anchorY = 0;
+    let currentOffset = 0;
+    let wheelAccum = 0;
+    let wheelSettleTimer = null;
+    let cleanupTimer = null;
+    let rafId = 0;
+
+    const getScrollMetrics = () => {
+      const doc = document.documentElement;
+      return {
+        scrollTop: window.scrollY || doc.scrollTop || 0,
+        clientHeight: window.innerHeight || doc.clientHeight || 844,
+        scrollHeight: Math.max(doc.scrollHeight || 0, document.body?.scrollHeight || 0)
+      };
+    };
+
+    const clearStyles = () => {
+      if (cleanupTimer) {
+        window.clearTimeout(cleanupTimer);
+        cleanupTimer = null;
+      }
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.willChange = '';
+      el.removeAttribute('data-rubber-band');
+      currentOffset = 0;
+    };
+
+    const applyOffset = (offsetPx) => {
+      const clamped = Math.max(-maxOffset, Math.min(maxOffset, offsetPx));
+      currentOffset = clamped;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        if (cleanupTimer) {
+          window.clearTimeout(cleanupTimer);
+          cleanupTimer = null;
+        }
+        el.setAttribute('data-rubber-band', 'active');
+        el.style.willChange = 'transform';
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0)`;
+      });
+    };
+
+    const springBack = () => {
+      if (wheelSettleTimer) {
+        window.clearTimeout(wheelSettleTimer);
+        wheelSettleTimer = null;
+      }
+      wheelAccum = 0;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (Math.abs(currentOffset) < 0.5) {
+        clearStyles();
+        return;
+      }
+      currentOffset = 0;
+      if (prefersReducedMotion()) {
+        clearStyles();
+        return;
+      }
+      el.setAttribute('data-rubber-band', 'settling');
+      el.style.transition = 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1)';
+      el.style.transform = 'translate3d(0, 0, 0)';
+      if (cleanupTimer) window.clearTimeout(cleanupTimer);
+      cleanupTimer = window.setTimeout(clearStyles, 480);
+    };
+
+    const onTouchStart = (event) => {
+      if (prefersReducedMotion()) return;
+      if (event.touches.length !== 1) return;
+      const t = event.touches[0];
+      if (t.clientX <= 28) return; // yield to iOS left-edge swipe back
+      if (isGestureBlockedTarget(event.target, { horizontal: false })) return;
+      if (event.target.closest?.('.occ-palette, .occ-mobile-sheet, .occ-feedback-dialog, [role="dialog"]')) return;
+      if (cleanupTimer) {
+        window.clearTimeout(cleanupTimer);
+        cleanupTimer = null;
+      }
+      tracking = true;
+      engaged = false;
+      startX = t.clientX;
+      startY = t.clientY;
+      anchorY = t.clientY;
+    };
+
+    const onTouchMove = (event) => {
+      if (!tracking || event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (!engaged) {
+        if (Math.abs(dx) > Math.abs(dy) * 1.1 && Math.abs(dx) > 8) {
+          tracking = false;
+          return;
+        }
+        if (Math.abs(dy) < 6) return;
+        const metrics = getScrollMetrics();
+        const { edge } = resolveScrollBoundaryOverscroll({ ...metrics, deltaY: dy, allowTop, allowBottom });
+        if (!edge || hasScrollableAncestor(event.target, dy, el)) return;
+        engaged = true;
+        anchorY = t.clientY;
+      }
+
+      const rawPull = t.clientY - anchorY;
+      const metrics = getScrollMetrics();
+      const { edge } = resolveScrollBoundaryOverscroll({ ...metrics, deltaY: rawPull, allowTop, allowBottom });
+      if (!edge) {
+        if (currentOffset !== 0) springBack();
+        return;
+      }
+      const damped = computeAppleRubberBand(rawPull, metrics.clientHeight, APPLE_RUBBER_BAND_CONSTANT);
+      applyOffset(damped);
+    };
+
+    const onTouchEnd = () => {
+      if (!tracking) return;
+      tracking = false;
+      if (engaged) {
+        engaged = false;
+        springBack();
+      }
+    };
+
+    const onWheel = (event) => {
+      if (prefersReducedMotion()) return;
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      if (isGestureBlockedTarget(event.target, { horizontal: false })) return;
+      if (event.target.closest?.('.occ-palette, .occ-mobile-sheet, .occ-feedback-dialog, [role="dialog"]')) return;
+      // Wheel down (deltaY > 0) pushes content up (finger moving up / negative pull)
+      const pullDir = -event.deltaY;
+      if (Math.abs(pullDir) < 1) return;
+      const metrics = getScrollMetrics();
+      const { edge } = resolveScrollBoundaryOverscroll({ ...metrics, deltaY: pullDir, allowTop, allowBottom });
+      if (!edge || hasScrollableAncestor(event.target, pullDir, el)) return;
+
+      wheelAccum = Math.max(-280, Math.min(280, wheelAccum + pullDir * 0.65));
+      const damped = computeAppleRubberBand(wheelAccum, metrics.clientHeight, APPLE_RUBBER_BAND_CONSTANT);
+      applyOffset(damped);
+
+      if (wheelSettleTimer) window.clearTimeout(wheelSettleTimer);
+      wheelSettleTimer = window.setTimeout(springBack, 110);
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: true });
+
+    return () => {
+      if (wheelSettleTimer) window.clearTimeout(wheelSettleTimer);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      clearStyles();
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [enabled, targetRef, maxOffset, allowTop, allowBottom]);
+}
+

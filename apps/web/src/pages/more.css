@@ -12,7 +12,7 @@
 }
 
 html[data-viewport-mode="mobile"] .occ-more-page {
-  padding: 16px 16px calc(112px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px 16px;
   gap: 18px;
 }
 

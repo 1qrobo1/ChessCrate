@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Search, X } from 'lucide-react';
 import { fetchEngineHealth, requestReview } from './api/client.js';
-import { useEdgeSwipeBack, useHorizontalSwipe, usePullDownAction } from './utils/apple-gestures.js';
+import { useEdgeSwipeBack, useHorizontalSwipe, usePullDownAction, useScrollRubberBand } from './utils/apple-gestures.js';
 import { useSheetSwipeDismiss } from './utils/sheet-gesture.js';
 import { hasBlockingDialogOpen } from './utils/board-shortcuts.js';
 import { canUseClientWorkerEngine, clientEnginePool } from './engine/stockfish-worker-pool.js';
@@ -1433,6 +1433,13 @@ function App() {
     onTrigger: () => setSearchOpen(true)
   });
 
+  const mainContentRef = useRef(null);
+  useScrollRubberBand({
+    enabled: isMobileViewport && mountGlobalNav && !searchOpen && !aiOnboardingOpen && !reviewImmersive,
+    targetRef: mainContentRef,
+    allowTop: false
+  });
+
   const MOBILE_SWIPE_TABS = ['dashboard', 'review', 'analysis', 'puzzles'];
   const activeMobileTabIdx = MOBILE_SWIPE_TABS.indexOf(section);
   useHorizontalSwipe({
@@ -1560,7 +1567,7 @@ function App() {
         onGridSize={(size) => setBarGrid({ size })}
       />
     )}
-    <main id="main-content" className="main" tabIndex={-1}>
+    <main id="main-content" ref={mainContentRef} className="main" tabIndex={-1}>
       <BetaBanner onOpenFeedback={() => setFeedbackOpen(true)} />
       {libraryReady && connectedProfile.isDemo && !demoBannerDismissed && (
         <div className="occ-demo-strip" role="region" aria-label="Demo games notice" data-testid="demo-mode-strip">

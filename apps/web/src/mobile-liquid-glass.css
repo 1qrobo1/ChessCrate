@@ -56,7 +56,7 @@ html[data-viewport-mode="mobile"][data-ui-style="forest-club"] .app-shell.occ {
 }
 
 html[data-viewport-mode="mobile"] .occ .main {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 /* 2. LIQUID GLASS BOTTOM BAR (bilalgursen/liquid-glass GlassLayer + GlassLens) */
@@ -238,7 +238,7 @@ html[data-viewport-mode="mobile"][data-ui-style="forest-club"] .occ .puzzle-stag
 
 /* Generous breathing room between mobile Dashboard & Game Review cards */
 html[data-viewport-mode="mobile"] .occ .dash.dash-mobile {
-  padding: 12px 16px 36px !important;
+  padding: 12px 16px 16px !important;
   display: flex;
   flex-direction: column;
   gap: 18px !important;
@@ -284,7 +284,7 @@ html[data-viewport-mode="mobile"] .occ .gr-game-row {
 
 html[data-viewport-mode="mobile"] .occ .gr-home {
   gap: 16px !important;
-  padding: 12px 16px 28px !important;
+  padding: 12px 16px 16px !important;
 }
 
 html[data-viewport-mode="mobile"] .occ .gr-summary-card {
@@ -293,7 +293,7 @@ html[data-viewport-mode="mobile"] .occ .gr-summary-card {
 }
 
 html[data-viewport-mode="mobile"] .occ .review-summary {
-  padding: 14px 16px calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 14px 16px 16px !important;
   gap: 18px !important;
 }
 
@@ -514,7 +514,7 @@ html[data-viewport-mode="mobile"] .occ-palette-drag-pill {
 
 /* 6. Mobile Review Summary Footer */
 html[data-viewport-mode="mobile"] .occ .review-summary {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: 16px !important;
 }
 
 html[data-viewport-mode="mobile"] .occ .review-summary-actions {

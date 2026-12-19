@@ -333,14 +333,22 @@ export function describePuzzleCorrectStep({ prevFen, fenAfter, move, puzzle, ste
 
   let extended = null;
   try {
-    if (prevFen && fenAfter && uci.length >= 4) {
-      extended = detectExtendedTactics({
-        prevFen,
-        fen: fenAfter,
-        uci,
-        san,
-        color
+    if (prevFen && uci.length >= 4) {
+      const chessBefore = new Chess(prevFen);
+      const chessAfter = new Chess(prevFen);
+      const played = chessAfter.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        ...(uci[4] ? { promotion: uci[4] } : {})
       });
+      if (played) {
+        extended = detectExtendedTactics({
+          chessBefore,
+          chessAfter,
+          move: played,
+          isCheckmate: chessAfter.isCheckmate()
+        });
+      }
     }
   } catch (_error) {
     extended = null;
@@ -351,10 +359,13 @@ export function describePuzzleCorrectStep({ prevFen, fenAfter, move, puzzle, ste
   const headline = normalizeCoachSentence(stripEngineBoilerplate(feedback?.headline))
     || (san ? `${san} keeps the winning tactic on track!` : 'Accurate move!');
 
-  let detail = normalizeCoachSentence(stripEngineBoilerplate(feedback?.detail));
+  const extendedMotif = extended
+    ? Object.keys(extended).find((key) => Boolean(extended[key])) || ''
+    : '';
+  let detail = normalizeCoachSentence(stripEngineBoilerplate(feedback?.followup || feedback?.detail));
   if (!detail) {
-    if (extended?.motif) {
-      detail = `Nice ${formatThemeTag(extended.motif).toLowerCase()} — ${remaining > 0 ? 'opponent is forced to respond.' : 'that seals the tactic.'}`;
+    if (extendedMotif) {
+      detail = `Nice ${formatThemeTag(extendedMotif).toLowerCase()} — ${remaining > 0 ? 'opponent is forced to respond.' : 'that seals the tactic.'}`;
     } else if (remaining > 0) {
       detail = 'That keeps maximum pressure on your opponent — watch their forced reply.';
     } else {
@@ -365,7 +376,7 @@ export function describePuzzleCorrectStep({ prevFen, fenAfter, move, puzzle, ste
   return {
     headline: sanitizeFeedbackClaims(headline, factOptions),
     detail: sanitizeFeedbackClaims(detail, factOptions),
-    motif: feedback?.motif || extended?.motif || ''
+    motif: feedback?.motif || extendedMotif || ''
   };
 }
 
