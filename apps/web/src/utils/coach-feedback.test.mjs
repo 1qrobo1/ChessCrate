@@ -59,8 +59,9 @@ test('detects a pawn fork splitting two minor pieces', () => {
     engineBefore: { rawCp: 100 },
     engineAfter: { rawCp: 350 }
   });
-  // Actually d5 attacks c6/e6, let's place Black pieces on c6 and e6
-  const pawnForkFen = '4k3/8/2b1n3/8/3P4/8/8/4K3 w - - 0 1';
+  // d5 attacks the bishop on c6 and knight on e6; the c4 pawn defends d5 so
+  // neither target can profitably capture the forking pawn.
+  const pawnForkFen = '4k3/8/2b1n3/8/2PP4/8/8/4K3 w - - 0 1';
   const pawnRec = recordFromMove(pawnForkFen, 'd5', { classification: { type: 'great', winDrop: 0 } });
   const feedback = generateCoachFeedback(pawnRec);
   assert.equal(feedback.motif, 'pawn-fork');
@@ -307,6 +308,99 @@ test('detects missed skewer and allowed pin on mistakes/blunders', () => {
   assert.equal(apFb.motif, 'allowed-pin');
   assert.equal(apFb.badge, 'Allows pin');
   assert.match(apFb.headline, /Bg4/);
+});
+
+test('19. Qg8+ in the demo game explains the forced mate queen sacrifice, never a fake f8 fork threat', () => {
+  // ClubPlayer vs SicilianAttack: 18. gxf7+ Kh8 19. Qg8+!! Nxg8 20. fxg8=Q#.
+  // Stored live review record: engineAfter is forced-move derived (rawCp 9900,
+  // no mate field, PV Nxg8 fxg8=Q#) and engineBefore is #M2.
+  const baseRecord = {
+    ply: 36,
+    moveNumber: 19,
+    color: 'w',
+    san: 'Qg8+',
+    uci: 'g4g8',
+    prevFen: 'r4b1k/2q2P1p/p2p1n2/1p2p2n/6Q1/1BN5/PPP2PPP/3R1RK1 w - - 1 19',
+    fen: 'r4bQk/2q2P1p/p2p1n2/1p2p2n/8/1BN5/PPP2PPP/3R1RK1 b - - 2 19',
+    captured: false,
+    playerElo: 1545,
+    engineBefore: {
+      rawCp: 9800,
+      score: '#M2',
+      bestMove: 'g4g8',
+      bestMoveUci: 'g4g8',
+      pv: ['g4g8', 'f6g8', 'f7g8q'],
+      alternatives: [{ rank: 1, rawCp: 9800, bestMoveUci: 'g4g8', depth: 10, pv: ['g4g8', 'f6g8', 'f7g8q'], mate: 2 }],
+      depth: 10
+    },
+    engineAfter: {
+      rawCp: 9900,
+      score: '+99.0',
+      bestMove: 'f6g8',
+      bestMoveUci: 'f6g8',
+      pv: ['f6g8', 'f7g8q'],
+      alternatives: [{ rank: 1, rawCp: 9900, bestMoveUci: 'f6g8', depth: 10, pv: ['f6g8', 'f7g8q'] }],
+      depth: 10,
+      forcedMoveDerived: true
+    },
+    classification: { type: 'best', winDrop: 0, beforeCp: 9800, afterCp: 9900, bestMove: 'g4g8', bestMoveUci: 'g4g8' }
+  };
+
+  for (const type of ['best', 'brilliant']) {
+    const record = { ...baseRecord, classification: { ...baseRecord.classification, type } };
+    const motifs = detectMoveMotifs(record);
+    assert.equal(motifs.fork, null);
+    assert.equal(motifs.forkSetup, null, 'must not invent a fork threat on f8/f7');
+    assert.ok(motifs.forcedMate, 'expected a forced-mate motif');
+    assert.equal(motifs.forcedMate.mate, 1);
+    assert.equal(motifs.forcedMate.replySan, 'Nxg8');
+    assert.equal(motifs.forcedMate.mateSan, 'fxg8=Q#');
+
+    const feedback = generateCoachFeedback(record);
+    assert.equal(feedback.motif, 'forced-mate-sacrifice');
+    assert.equal(feedback.badge, 'Mate in 1');
+    assert.match(feedback.headline, /queen/i);
+    assert.match(feedback.headline, /sacrifice|gives up|parts with|throws/i);
+    assert.match(feedback.headline, /mate in 1|checkmate follows in 1/i);
+    assert.match(feedback.followup, /19\.\.\. Nxg8/);
+    assert.match(feedback.followup, /20\. fxg8=Q#/);
+    assert.match(feedback.followup, /checkmate|ends the game/i);
+    for (const text of [feedback.badge, feedback.headline, feedback.followup, feedback.summary]) {
+      assert.doesNotMatch(text, /fork threat|passive defense|Qxf7|Qxf8/i);
+    }
+  }
+});
+
+test('fork threats never capture a friendly piece and always name a legal follow-up move', () => {
+  // Same 19. Qg8+ position: White's own pawn on f7 blocks any Qxf7+ idea, and
+  // the apparent Qxf8+ "royal fork" is refuted by Rxf8, so no fork threat exists.
+  const qg8 = recordFromMove(
+    'r4b1k/2q2P1p/p2p1n2/1p2p2n/6Q1/1BN5/PPP2PPP/3R1RK1 w - - 1 19',
+    'Qg8+',
+    {
+      ply: 36,
+      moveNumber: 19,
+      engineBefore: { rawCp: 9800, score: '#M2' },
+      engineAfter: { rawCp: 9900, score: '+99.0', pv: ['f6g8', 'f7g8q'] },
+      classification: { type: 'best', winDrop: 0 }
+    }
+  );
+  const qg8Motifs = detectMoveMotifs(qg8);
+  assert.equal(qg8Motifs.fork, null);
+  assert.equal(qg8Motifs.forkSetup, null);
+  assert.doesNotMatch(generateCoachFeedback(qg8).summary, /Qxf7|Qxf8|Fork threat|passive defense/i);
+
+  // Control: a real fork setup (Nb5 -> Nc7+) must name a legal move on the
+  // post-move board whose capture target (if any) is an enemy piece.
+  const setupRec = recordFromMove('r3k2r/pp3ppp/8/8/8/2N5/PPP2PPP/R3K2R w KQkq - 0 1', 'Nb5', {
+    classification: { type: 'best', winDrop: 0 }
+  });
+  const setup = detectMoveMotifs(setupRec);
+  assert.ok(setup.forkSetup, 'expected a fork setup motif for Nb5');
+  const [placement, , castling, , halfmove, fullmove] = setupRec.fen.split(' ');
+  const probe = new Chess(`${placement} w ${castling} - ${halfmove} ${fullmove}`);
+  assert.ok(probe.moves().includes(setup.forkSetup.threatMove), 'threat move must be legal');
+  assert.equal(setup.forkSetup.threatMove, 'Nc7+');
 });
 
 test('built-in local coach answers chess concepts instead of returning profile status', () => {
