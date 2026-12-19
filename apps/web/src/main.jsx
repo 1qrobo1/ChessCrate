@@ -22,7 +22,7 @@ import { AppShellNav } from './components/AppShellNav.jsx';
 import { PageSkeleton } from './components/ui/PageSkeleton.jsx';
 import {
   LazyAnalysisBoardPage, LazyAuditPage, LazyCoachPage, LazyDnaPage, LazyEndgameHubPage,
-  LazyEvalDrillPage, LazyLibraryPage, LazyManeuversPage,
+  LazyEvalDrillPage, LazyLibraryPage, LazyManeuversPage, LazyMorePage,
   LazyOpeningsPage, LazyPacingPage,
   LazyProphylaxisPage, LazyPuzzleTrainingPage, LazySettingsPage, LazySparringPage,
   LazyTelemetryPage, LazyVisualizationPage
@@ -101,13 +101,10 @@ import './mobile.css';
 import './settings-unified.css';
 import './workspace-consistency.css';
 import './codebase-export-toast.css';
-import '@liqui-design/glass/tokens.css';
-import '@liqui-design/glass/styles.css';
 import './mobile-liquid-glass.css';
 import './apple-redesign.css';
 import './routes/route-split.css';
 import './pages/hub-fixes.css';
-import { LiquiThemeProvider } from '@liqui-design/glass';
 
 // Run before React reads training progress for the first time: older builds
 // stored Report-card drills inside the puzzle-training store. The migration is
@@ -1646,6 +1643,7 @@ function App() {
           <Route path="/styles" element={<Navigate to="/settings/appearance" replace />} />
           <Route path="/settings" element={<LazySettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} gameImport={gameImport} navigation={navigationSettings} connectedProfile={connectedProfile} onRelaunchOnboarding={handleRelaunchOnboarding} onReplayGuide={handleReplayGuide} library={library} games={games} />} />
           <Route path="/settings/:tab" element={<LazySettingsPage aiSettings={aiSettings} setAISettings={setAISettings} activeSection={settingsSection} onSelectSection={setSettingsSection} accountSync={accountSync} gameImport={gameImport} navigation={navigationSettings} connectedProfile={connectedProfile} onRelaunchOnboarding={handleRelaunchOnboarding} onReplayGuide={handleReplayGuide} library={library} games={games} />} />
+          <Route path="/more" element={<LazyMorePage onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} onOpenFeedback={() => setFeedbackOpen(true)} onReplayGuide={handleReplayGuide} />} />
                         <Route path="*" element={<CatchAllRedirect />} />
             </Routes>
             </Suspense>
@@ -1741,27 +1739,8 @@ function App() {
 
 createRoot(document.getElementById('root')).render(
   <AppErrorBoundary>
-    <LiquiThemeProvider
-      injectTokens={false}
-      theme={{
-        glass: {
-          material: 'auto',
-          profile: 'squircle',
-          finish: 'classic',
-          frost: 0.22,
-          specular: 0.94,
-          dispersion: 0.14,
-          saturation: 1.9,
-          radiusScale: 1,
-          refractionScale: 1,
-          bezelScale: 1,
-          blurScale: 1
-        }
-      }}
-    >
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </LiquiThemeProvider>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </AppErrorBoundary>
 );

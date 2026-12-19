@@ -965,40 +965,4 @@ html {
   left: 0;
 }
 
-/* ------------------------------------------------------------ mobile More */
-.occ-mobile-sheet-backdrop.occ-mobile-more-backdrop {
-  z-index: 96;
-}
-.occ-mobile-more-sheet {
-  max-height: 88dvh;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-}
-.occ-mobile-more-sheet .occ-mobile-sheet-scroll {
-  padding-bottom: 8px;
-}
-.occ-mobile-more-sheet .occ-mobile-sheet-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-.occ-mobile-more-sheet .occ-mobile-sheet-item {
-  white-space: normal;
-  min-height: 46px;
-}
-.occ-mobile-quick-feedback {
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-/* Decorative lens highlight for the mobile tab bar (kept aria-hidden). */
-html[data-viewport-mode="mobile"] .occ-mobile-tab-lens {
-  position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: var(--lens-x, 10%);
-  width: calc(20% - 8px);
-  border-radius: var(--radius-pill, 999px);
-  border: 1px solid color-mix(in srgb, var(--occ-mint) 32%, transparent);
-  background: color-mix(in srgb, var(--occ-mint) 14%, transparent);
-  pointer-events: none;
-  z-index: 1;
-  will-change: left, top, bottom, transform;
-}
+/* Mobile More is now a dedicated page at /more (see pages/more.jsx). */

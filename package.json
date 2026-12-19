@@ -2,16 +2,9 @@
   "name": "openchesscoach",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "npm@12.2.0",
   "license": "AGPL-3.0-only",
   "description": "Open-source local-first chess review and training workspace.",
-  "workspaces": [
-    "apps/web",
-    "apps/api",
-    "packages/chess-core",
-    "packages/scoresheet-core",
-    "packages/occ-contracts"
-  ],
+  "workspaces": ["apps/web", "apps/api", "packages/chess-core", "packages/scoresheet-core", "packages/occ-contracts"],
   "scripts": {
     "dev": "HOST=0.0.0.0 PORT=${PORT:-3000} node apps/api/src/server.js",
     "dev:all": "concurrently \"npm run dev --workspace @openchesscoach/api\" \"npm run dev --workspace @openchesscoach/web\"",
@@ -42,6 +35,7 @@
     "@fontsource/plus-jakarta-sans": "^5.3.0",
     "@liqui-design/glass": "^0.8.0",
     "@react-three/fiber": "8.18.0",
+    "esbuild": "^0.28.2",
     "framer-motion": "^15.0.1",
     "fuse.js": "^7.5.0",
     "gsap": "^3.15.1",
@@ -50,6 +44,7 @@
     "react-router-dom": "^7.18.7",
     "stockfish": "^19.0.1",
     "three": "^0.187.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-window": "^7.4.1"
   }
 }

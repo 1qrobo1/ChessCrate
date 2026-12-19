@@ -27,6 +27,7 @@ const loadCommandModules = () => loadModule('command-modules', () => import('../
 const loadCourses = () => loadModule('courses', () => import('../pages/courses.jsx'));
 const loadInsights = () => loadModule('insights', () => import('../pages/insights.jsx'));
 const loadLibrary = () => loadModule('library', () => import('../components/shared.jsx'));
+const loadMore = () => loadModule('more', () => import('../pages/more.jsx'));
 const loadOpenings = () => loadModule('openings', () => import('../pages/openings.jsx'));
 const loadPlayerAccount = () => loadModule('player-account', () => import('../pages/player-account.jsx'));
 const loadPuzzleAnalysis = () => loadModule('puzzle-analysis', () => import('../pages/puzzleAnalysis.jsx'));
@@ -57,6 +58,7 @@ export const LazyPlayerAccountPage = lazyNamed('player-account', () => import('.
 export const LazyCoursesPage = lazyNamed('courses', () => import('../pages/courses.jsx'), 'CoursesPage');
 export const LazyStyleStudioPage = lazyNamed('style-studio', () => import('../pages/style-studio.jsx'), 'StyleStudioPage');
 export const LazyLibraryPage = lazyNamed('library', () => import('../components/shared.jsx'), 'LibraryPage');
+export const LazyMorePage = lazyNamed('more', () => import('../pages/more.jsx'), 'MorePage');
 
 // Routes that stay in the initial entry chunk (landing surfaces).
 const EAGER_SECTIONS = new Set(['dashboard', 'review', 'immersive-review']);
@@ -94,7 +96,8 @@ const ROUTE_PRELOADERS = Object.freeze({
   account: loadPlayerAccount,
   courses: loadCourses,
   styles: loadStyleStudio,
-  library: loadLibrary
+  library: loadLibrary,
+  more: loadMore
 });
 
 export function prefetchRoute(target) {

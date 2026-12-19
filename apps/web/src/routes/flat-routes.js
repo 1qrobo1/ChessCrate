@@ -53,7 +53,8 @@ const KNOWN_SECTIONS = new Set([
   'eval-drill',
   'intuition-storm',
   'maneuvers',
-  'opening-weakness'
+  'opening-weakness',
+  'more'
 ]);
 
 const SETTINGS_TAB_BY_SECTION = Object.freeze({
@@ -152,7 +153,8 @@ const SECTION_TITLES = Object.freeze({
   'eval-drill': 'Eval Drill',
   'intuition-storm': 'Intuition Storm',
   maneuvers: 'Maneuvers',
-  'opening-weakness': 'Openings'
+  'opening-weakness': 'Openings',
+  more: 'More'
 });
 
 export function titleForSection(section) {

@@ -1,0 +1,415 @@
+/* Dedicated /more directory page using canonical --occ-* tokens so it matches
+ * Obsidian Dark, Light mode, and every Style Studio theme without blur/glass. */
+
+.occ-more-page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+html[data-viewport-mode="mobile"] .occ-more-page {
+  padding: 16px 16px calc(112px + env(safe-area-inset-bottom, 0px));
+  gap: 18px;
+}
+
+.occ-more-header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.occ-more-title-block h1 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--occ-text);
+}
+
+.occ-more-title-block p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--occ-muted);
+}
+
+.occ-more-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-viewport-mode="mobile"] .occ-more-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-viewport-mode="mobile"] .occ-more-quick-actions > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.occ-more-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control, 12px);
+  background: var(--occ-tile);
+  color: var(--occ-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.occ-more-action-btn:hover {
+  background: var(--occ-tile-2);
+  border-color: var(--occ-line-strong, var(--occ-line));
+}
+
+.occ-more-action-btn:active {
+  transform: scale(0.97);
+}
+
+.occ-more-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.occ-more-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.occ-more-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--occ-muted);
+  pointer-events: none;
+}
+
+.occ-more-search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 40px 0 40px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control, 12px);
+  background: var(--occ-tile);
+  color: var(--occ-text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+html[data-viewport-mode="mobile"] .occ-more-search-field input {
+  font-size: 16px;
+}
+
+.occ-more-search-field input::placeholder {
+  color: var(--occ-muted);
+}
+
+.occ-more-search-field input:focus {
+  border-color: var(--occ-mint);
+  background: var(--occ-tile-2);
+}
+
+.occ-more-search-clear {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--occ-radius-pill, 999px);
+  background: transparent;
+  color: var(--occ-muted);
+  cursor: pointer;
+}
+
+.occ-more-search-clear:hover {
+  background: var(--occ-tile-2);
+  color: var(--occ-text);
+}
+
+.occ-more-category-rail {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.occ-more-category-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.occ-more-chip {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-pill, 999px);
+  background: var(--occ-tile);
+  color: var(--occ-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.occ-more-chip:hover {
+  color: var(--occ-text);
+  border-color: var(--occ-line-strong, var(--occ-line));
+}
+
+.occ-more-chip.is-active {
+  background: var(--occ-mint-tint, color-mix(in srgb, var(--occ-mint) 16%, transparent));
+  border-color: color-mix(in srgb, var(--occ-mint) 55%, var(--occ-line));
+  color: var(--occ-mint);
+}
+
+.occ-more-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.occ-more-result-meta {
+  margin: -6px 0 -8px;
+  font-size: 12.5px;
+  color: var(--occ-muted);
+}
+
+.occ-more-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.occ-more-group-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.occ-more-group-head h2 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--occ-text);
+}
+
+.occ-more-group-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--occ-muted);
+}
+
+.occ-more-group-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--occ-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ-more-list,
+.occ-more-community-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 16px);
+  background: var(--occ-tile);
+  overflow: hidden;
+}
+
+.occ-more-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--occ-line);
+  background: transparent;
+  color: var(--occ-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.occ-more-row:last-child {
+  border-bottom: 0;
+}
+
+.occ-more-row:hover {
+  background: var(--occ-tile-2);
+}
+
+.occ-more-row:active {
+  background: color-mix(in srgb, var(--occ-mint) 10%, var(--occ-tile-2));
+}
+
+.occ-more-row-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--occ-radius-control, 10px);
+  border: 1px solid var(--occ-line);
+  background: var(--occ-tile-2);
+  color: var(--occ-mint);
+}
+
+.occ-more-row-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.occ-more-row-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--occ-text);
+}
+
+.occ-more-row-subtitle {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--occ-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.occ-more-row-chevron {
+  flex: 0 0 auto;
+  color: var(--occ-muted);
+  opacity: 0.72;
+}
+
+.occ-more-social-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.occ-more-social-row .occ-mobile-sheet-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control, 12px);
+  background: var(--occ-tile-2);
+  color: var(--occ-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.occ-more-social-row .occ-mobile-sheet-item:hover {
+  border-color: var(--occ-line-strong, var(--occ-line));
+  background: var(--occ-tile);
+}
+
+.occ-more-social-row:empty {
+  display: none;
+}
+
+.occ-more-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 20px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 16px);
+  background: var(--occ-tile);
+  text-align: center;
+}
+
+.occ-more-empty h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--occ-text);
+}
+
+.occ-more-empty p {
+  margin: 0;
+  max-width: 340px;
+  font-size: 13px;
+  color: var(--occ-muted);
+}
+
+/* Desktop wide view: show items inside each group in a crisp two-column grid */
+@media (min-width: 769px) {
+  .occ-more-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .occ-more-list .occ-more-row {
+    border-right: 1px solid var(--occ-line);
+  }
+
+  .occ-more-list .occ-more-row:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .occ-more-list .occ-more-row:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .occ-more-list .occ-more-row:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
+}
+
+/* Keep the flat obsidian look on default theme mobile without extra shadows or blur */
+html[data-viewport-mode="mobile"] .occ-more-list,
+html[data-viewport-mode="mobile"] .occ-more-community-card,
+html[data-viewport-mode="mobile"] .occ-more-empty {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

@@ -5086,7 +5086,8 @@
 .occ .occ-brand-svg {
   display: block;
   flex: none;
-  border-radius: var(--occ-radius-control, 7px);
+  border-radius: 0;
+  overflow: visible;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.22));
 }
 
