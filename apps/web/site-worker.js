@@ -346,6 +346,12 @@ function isStaticFilePath(pathname) {
 }
 
 async function assetResponse(request, env, url) {
+  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+    return new Response('Not found', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+    });
+  }
   const response = await env.ASSETS.fetch(request);
   if (!isStaticFilePath(url.pathname)) return response;
   const contentType = String(response.headers.get('content-type') || '').toLowerCase();
@@ -359,7 +365,7 @@ async function assetResponse(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/feedback') {
       if (request.method === 'OPTIONS') {
