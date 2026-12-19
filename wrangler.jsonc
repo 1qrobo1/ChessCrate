@@ -3,6 +3,13 @@
   "name": "chesscrate",
   "main": "apps/web/site-worker.js",
   "compatibility_date": "2026-12-01",
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
   "assets": {
     "directory": "./apps/web/dist",
     "binding": "ASSETS",
