@@ -1,4 +1,8 @@
-# OpenChessCoach
+<p align="left">
+  <img src="apps/web/public/chesscrate-logo.svg" alt="ChessCrate" width="48" height="48" />
+</p>
+
+# ChessCrate (OpenChessCoach)
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
 

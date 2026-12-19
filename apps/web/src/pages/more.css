@@ -33,7 +33,7 @@ html[data-viewport-mode="mobile"] .occ-more-page {
 }
 
 .occ-more-title-block p {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 13.5px;
   color: var(--occ-muted);
 }

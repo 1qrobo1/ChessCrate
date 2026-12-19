@@ -79,7 +79,6 @@ export function MorePage({
     <div className="occ-more-page" data-testid="more-page">
       <header className="occ-more-header">
         <div className="occ-more-title-block">
-          <h1>More</h1>
           <p>{totalFeatureCount} tools, drills, and settings organized by workflow</p>
         </div>
 

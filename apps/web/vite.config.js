@@ -14,7 +14,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifestFilename: 'manifest.json',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+      includeAssets: [
+        'favicon.svg',
+        'favicon.ico',
+        'favicon-16x16.png',
+        'favicon-32x32.png',
+        'apple-touch-icon.png',
+        'icon-192.png',
+        'icon-512.png',
+        'icon-maskable-512.png',
+        'og-image.png'
+      ],
       devOptions: {
         enabled: true,
         type: 'module'
@@ -23,27 +33,27 @@ export default defineConfig({
         id: '/',
         name: 'ChessCrate',
         short_name: 'ChessCrate',
-        description: 'Local-first chess review, tactics, and training workspace.',
+        description: 'Free local-first Stockfish 19 game reviewer & training suite — no signup.',
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        theme_color: '#090A0B',
-        background_color: '#090A0B',
+        theme_color: '#0E1114',
+        background_color: '#0E1114',
         icons: [
           {
-            src: '/pwa-192x192.png',
+            src: '/icon-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: '/pwa-maskable-512x512.png',
+            src: '/icon-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'
