@@ -32,7 +32,7 @@ function writeDismissed() {
  *   Install App pill that invokes the native prompt.
  * - In standalone mode: renders nothing for install UI.
  */
-export function PWAInstallTip() {
+export function PWAInstallTip({ hidden = false }) {
   const [dismissed, setDismissed] = useState(readDismissed);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [standalone, setStandalone] = useState(() => (
@@ -80,6 +80,8 @@ export function PWAInstallTip() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  if (hidden) return null;
 
   const showIOSTip = typeof window !== 'undefined' && shouldShowIOSInstallTip({
     userAgent: window.navigator?.userAgent || '',

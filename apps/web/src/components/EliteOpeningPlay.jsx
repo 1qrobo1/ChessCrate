@@ -25,15 +25,16 @@ export function EliteOpeningPlay() {
 
   const fetchEliteReplies = async (targetFen, signal) => {
     try {
-      const token = localStorage.getItem('openchesscoach.lichessToken')?.trim();
-      const headers = { Accept: 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const params = new URLSearchParams({ fen: targetFen, moves: '8', topGames: '0', recentGames: '0' });
-      const res = await fetch(`https://explorer.lichess.ovh/masters?${params}`, { headers, credentials: 'omit', signal });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.moves) && data.moves.length > 0) {
-          return { moves: data.moves, source: 'Elite Masters Explorer' };
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('openchesscoach.lichessToken')?.trim() : '';
+      if (token) {
+        const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+        const params = new URLSearchParams({ fen: targetFen, moves: '8', topGames: '0', recentGames: '0' });
+        const res = await fetch(`https://explorer.lichess.org/masters?${params}`, { headers, credentials: 'omit', signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.moves) && data.moves.length > 0) {
+            return { moves: data.moves, source: 'Elite Masters Explorer' };
+          }
         }
       }
     } catch (_err) { /* fall back to local weighted elite book */ }

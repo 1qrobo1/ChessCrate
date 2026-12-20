@@ -820,7 +820,7 @@ function RetryPractice({ records, startRecord, libraryItemId = null, onAttempt, 
   </div>;
 }
 
-export function AnalysisWorkspace({ review, library = [], games = [], reviewingGame = null, initialPly = -1, onBackToSummary, onAttempt, aiSettings = null, onPlyChange = null }) {
+export function AnalysisWorkspace({ review, library = [], games = [], ratingAccounts = [], connectedProfile = null, reviewingGame = null, initialPly = -1, onBackToSummary, onAttempt, aiSettings = null, onPlyChange = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const records = review.records || [];
   const headers = review.headers || {};
@@ -931,14 +931,27 @@ export function AnalysisWorkspace({ review, library = [], games = [], reviewingG
   }, [games, libraryItem, reviewPgn, targetPgnKey, reviewingGame]);
 
   const meColor = useMemo(() => {
-    const username = String(game?.username || '').toLowerCase();
-    if (!username) return null;
-    const white = String(headers.White || '').toLowerCase();
-    const black = String(headers.Black || '').toLowerCase();
-    if (username === white) return 'w';
-    if (username === black) return 'b';
+    const white = String(headers.White || '').trim().toLowerCase();
+    const black = String(headers.Black || '').trim().toLowerCase();
+    const handles = new Set();
+    for (const candidate of [
+      game?.username,
+      libraryItem?.username,
+      reviewingGame?.username,
+      connectedProfile?.username,
+      ...(Array.isArray(ratingAccounts) ? ratingAccounts.map((acc) => acc?.username) : [])
+    ]) {
+      const normalized = String(candidate || '').trim().toLowerCase();
+      if (normalized) handles.add(normalized);
+    }
+    const matchesWhite = Boolean(white) && handles.has(white);
+    const matchesBlack = Boolean(black) && handles.has(black);
+    if (matchesBlack && !matchesWhite) return 'b';
+    if (matchesWhite && !matchesBlack) return 'w';
+    if (game?.userColor === 'b' || game?.userColor === 'w') return game.userColor;
+    if (reviewingGame?.userColor === 'b' || reviewingGame?.userColor === 'w') return reviewingGame.userColor;
     return null;
-  }, [game, headers.White, headers.Black]);
+  }, [game, libraryItem?.username, reviewingGame, connectedProfile?.username, ratingAccounts, headers.White, headers.Black]);
 
   useEffect(() => {
     if (meColor === 'b' || meColor === 'w') {

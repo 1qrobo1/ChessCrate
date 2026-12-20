@@ -23,7 +23,10 @@ import {
   blunderCpLoss,
   blunderSourceBadge,
   buildBlunderHeatmap,
+  clampBlunderCpLoss,
+  filterBlundersForPlayer,
   finiteNumber,
+  resolveBestMoveSan,
   resolveBlunderSquares
 } from '../utils/blunder-heatmap.js';
 import { analyzePosition } from '../api/client.js';
@@ -65,7 +68,7 @@ function normalizeStarterBlunders() {
     moveNumber: blunder.moveNumber || 18,
     playedSan: blunder.san || '?',
     playedUci: blunder.uci || '',
-    bestSan: blunder.classification?.bestMove || blunder.answerUci,
+    bestSan: resolveBestMoveSan(blunder.prevFen, blunder.classification?.bestMove, blunder.answerUci),
     bestUci: blunder.answerUci,
     answerUci: blunder.answerUci,
     type: blunder.classification?.type || 'blunder',
@@ -90,6 +93,8 @@ function normalizeQueuedBlunders(list = []) {
   return (Array.isArray(list) ? list : []).map((blunder) => ({
     id: blunder.id,
     puzzleKey: blunder.id,
+    white: blunder.gameMeta?.white || '',
+    black: blunder.gameMeta?.black || '',
     title: `${blunder.gameMeta?.white || 'White'} vs ${blunder.gameMeta?.black || 'Black'}`,
     source: `${blunder.gameMeta?.provider === 'lichess' ? 'Lichess' : (blunder.gameMeta?.provider === 'demo' ? 'Demo' : 'Chess.com')} · Move ${blunder.moveNumber || 1}`,
     platform: blunder.gameMeta?.provider || 'local',
@@ -99,7 +104,7 @@ function normalizeQueuedBlunders(list = []) {
     moveNumber: blunder.moveNumber || 1,
     playedSan: blunder.playedBlunderSan || blunder.playedBlunderUci || '?',
     playedUci: blunder.playedBlunderUci || '',
-    bestSan: blunder.bestMoveSan || blunder.bestMoveUci || '?',
+    bestSan: resolveBestMoveSan(blunder.fen, blunder.bestMoveSan, blunder.bestMoveUci),
     bestUci: blunder.bestMoveUci || '',
     answerUci: blunder.bestMoveUci || '',
     type: blunder.classificationType || 'blunder',
@@ -130,7 +135,7 @@ function handoffToGridItem(handoff) {
     moveNumber: Number.isFinite(move) && move > 0 ? Math.floor(move) : (Number.isFinite(ply) && ply >= 0 ? Math.floor(ply / 2) + 1 : 1),
     playedSan: handoff.moveSan || handoff.playedSan || 'blunder',
     playedUci: handoff.playedUci || '',
-    bestSan: bestSan || bestUci,
+    bestSan: resolveBestMoveSan(handoff.fen, bestSan, bestUci),
     bestUci,
     answerUci: bestUci,
     type: ['blunder', 'mistake', 'inaccuracy'].includes(handoff.classificationType) ? handoff.classificationType : 'mistake',
@@ -214,12 +219,13 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   }, [tab, activeId]);
 
   const localEntries = useMemo(() => {
+    const activePlayer = String(connectedProfile?.username || '').trim();
     // extractBlunderGridEntries stores classification.winDrop in evalDrop.
-    const fromLibrary = extractBlunderGridEntries(library).map((item) => ({
+    const fromLibrary = extractBlunderGridEntries(library, { username: activePlayer }).map((item) => ({
       ...item,
       winDrop: finiteNumber(item.evalDrop)
     }));
-    const fromQueue = normalizeQueuedBlunders(queuedBlunders);
+    const fromQueue = filterBlundersForPlayer(normalizeQueuedBlunders(queuedBlunders), activePlayer);
     const seen = new Set();
     const merged = [];
     for (const item of [...fromQueue, ...fromLibrary]) {
@@ -229,7 +235,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
       merged.push(item);
     }
     return merged;
-  }, [library, queuedBlunders]);
+  }, [library, queuedBlunders, connectedProfile?.username]);
   const starterEntries = useMemo(() => normalizeStarterBlunders(), []);
 
   const gridItems = useMemo(() => {
@@ -280,7 +286,9 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   }, [heatmap, selectedSquare]);
 
   const visibleAvgCp = useMemo(() => {
-    const values = visibleItems.map(blunderCpLoss).filter((value) => value !== null);
+    const values = visibleItems
+      .map((item) => clampBlunderCpLoss(blunderCpLoss(item)))
+      .filter((value) => value !== null);
     if (!values.length) return null;
     return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
   }, [visibleItems]);

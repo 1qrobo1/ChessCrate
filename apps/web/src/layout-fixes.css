@@ -5738,12 +5738,12 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-plan-col {
-  grid-column: span 6;
+  grid-column: span 5;
   height: 100%;
 }
 
 .occ .dash-puzzle-col {
-  grid-column: span 6;
+  grid-column: span 7;
   min-width: 0;
   display: flex;
 }
@@ -5854,7 +5854,7 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 /* Interactive Dashboard Puzzle Widget */
 .occ .dash-puzzle-stage {
   display: grid;
-  grid-template-columns: minmax(210px, 248px) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, 236px) minmax(0, 1fr);
   gap: 18px;
   align-items: center;
   margin-top: 14px;
@@ -5944,8 +5944,62 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 .occ .dash-puzzle-controls {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
   gap: 8px;
+}
+
+.occ .dash-puzzle-controls > .dash-link-btn {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.occ .dash-puzzle-interactive .dash-eyebrow {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .occ .dash-mobile-stack .dash-puzzle-interactive {
+    order: 3;
+  }
+
+  .occ .dash-puzzle-interactive {
+    width: 100%;
+    padding: 16px;
+  }
+
+  .occ .dash-puzzle-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .occ .dash-puzzle-board-wrap {
+    max-width: 100%;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .occ .dash-puzzle-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+
+  .occ .dash-puzzle-controls > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .occ .dash-puzzle-controls > .dash-link-btn,
+  .occ .dash-puzzle-controls > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    justify-content: center;
+  }
 }
 
 /* Chess DNA 5-Pillar List & Phase Accuracy */

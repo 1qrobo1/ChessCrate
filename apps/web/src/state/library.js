@@ -85,6 +85,63 @@ export function findSavedReview(library, sourceKey) {
   });
 }
 
+function fnv1aHex(input = '') {
+  const str = String(input || '');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= code + ((i + 1) & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const part1 = h1.toString(16).padStart(8, '0');
+  const part2 = h2.toString(16).padStart(4, '0').slice(-4);
+  return `${part1}${part2}`;
+}
+
+export function shortGameIdFor(value = '') {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return '';
+    if (/^g-[0-9a-f]{12}$/i.test(trimmed)) return trimmed.toLowerCase();
+    return `g-${fnv1aHex(trimmed)}`;
+  }
+  const sourceKey = value.sourceKey
+    || (value.pgn ? pgnKey(value.pgn) : '')
+    || (value.review?.pgn ? pgnKey(value.review.pgn) : '')
+    || value.key
+    || (value.id !== undefined && value.id !== null ? String(value.id) : '');
+  if (!sourceKey) return '';
+  return `g-${fnv1aHex(sourceKey)}`;
+}
+
+export function matchesReviewGameParam(candidate, param) {
+  const target = String(param || '').trim();
+  if (!candidate || !target) return false;
+  if (typeof candidate === 'string') {
+    return candidate === target || shortGameIdFor(candidate) === target;
+  }
+  const keys = [
+    candidate.sourceKey,
+    candidate.key,
+    candidate.id !== undefined && candidate.id !== null ? String(candidate.id) : ''
+  ].filter(Boolean);
+  if (keys.includes(target)) return true;
+  if (candidate.sourceKey && shortGameIdFor(candidate.sourceKey) === target) return true;
+  if (candidate.key && shortGameIdFor(candidate.key) === target) return true;
+  const pgn = candidate.pgn || candidate.review?.pgn || '';
+  if (pgn) {
+    try {
+      const k = pgnKey(pgn);
+      if (k === target || shortGameIdFor(k) === target) return true;
+    } catch (_error) { /* ignore malformed PGN */ }
+  }
+  return false;
+}
+
 // Background review jobs used to save review fields at the top level of a
 // library entry instead of under `review`. Normalize both shapes so old and new
 // libraries agree on titles, players, plies, accuracy, and review status.
@@ -363,25 +420,23 @@ export function saveClassifierProfile() {
 
 export const REVIEW_SPEED_KEY = 'openchesscoach.reviewSpeed';
 export const REVIEW_SPEED_EVENT = 'openchesscoach:review-speed';
-export const REVIEW_SPEEDS = ['standard', 'fast'];
+export const REVIEW_SPEEDS = ['standard'];
 
-export function normalizeReviewSpeed(value) {
-  return value === 'fast' ? 'fast' : 'standard';
+export function normalizeReviewSpeed() {
+  return 'standard';
 }
 
 export function readReviewSpeed() {
-  try { return normalizeReviewSpeed(localStorage.getItem(REVIEW_SPEED_KEY)); }
-  catch (_error) { return 'standard'; }
+  return 'standard';
 }
 
-export function saveReviewSpeed(speed) {
-  const normalized = normalizeReviewSpeed(speed);
-  try { localStorage.setItem(REVIEW_SPEED_KEY, normalized); }
-  catch (_error) { /* The choice still applies to this session. */ }
+export function saveReviewSpeed() {
+  try { localStorage.setItem(REVIEW_SPEED_KEY, 'standard'); }
+  catch (_error) { /* Standard mode applies to this session. */ }
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(REVIEW_SPEED_EVENT, { detail: normalized }));
+    window.dispatchEvent(new CustomEvent(REVIEW_SPEED_EVENT, { detail: 'standard' }));
   }
-  return normalized;
+  return 'standard';
 }
 
 export function readCoachConfig() {

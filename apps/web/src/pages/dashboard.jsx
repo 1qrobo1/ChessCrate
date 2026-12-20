@@ -142,6 +142,12 @@ function QuickStartStrip({
       inputRef.current?.focus();
       return;
     }
+    if (!/^[A-Za-z0-9_-]+$/.test(trimmed)) {
+      setError(`Enter a valid ${providerLabel} username (letters, numbers, hyphens, or underscores only).`);
+      setStatus('');
+      inputRef.current?.focus();
+      return;
+    }
     setImporting(true);
     setError('');
     setStatus(`Importing games from ${providerLabel}…`);
@@ -437,6 +443,12 @@ export function DashboardPage({
               ))}
             </ol>
           </BentoCard>
+
+          <DashboardPuzzleWidget
+            progress={progress}
+            onAttempt={onAttempt}
+            onOpenPuzzles={() => onNavigate('puzzles')}
+          />
 
           <BentoCard className="dash-card dash-mobile-snapshot" ariaLabel="Quick snapshot" compact>
             <div className="dash-numbers-row">
@@ -858,14 +870,7 @@ export function DashboardPage({
                 title="No reviewed games yet"
                 description="Import a PGN or review a game to add stats."
                 actions={
-                  <>
-                    <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('review')}>Review a game</button>
-                    {!hasAnyGames && loadDemo && (
-                      <button type="button" className="dash-ghost-sm" data-testid="dash-desktop-try-demo" onClick={() => loadDemo()}>
-                        Try Demo Games
-                      </button>
-                    )}
-                  </>
+                  <button type="button" className="dash-ghost-sm" onClick={() => onNavigate('review')}>Review a game</button>
                 }
               />
             )}

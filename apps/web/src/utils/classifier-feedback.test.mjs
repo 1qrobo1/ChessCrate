@@ -95,7 +95,7 @@ test('gating: False Brilliant only on brilliant; Missed Brilliant only on best/g
   assert.equal(defaultExpectedGrade(brilliant), 'false-brilliant');
 
   const best = bestRecord();
-  assert.deepEqual(gradeOptionsFor(best).map((o) => o.id), ['missed-brilliant', 'wrong-blunder', 'explanation-off']);
+  assert.deepEqual(gradeOptionsFor(best).map((o) => o.id), ['missed-brilliant', 'explanation-off']);
   assert.equal(defaultExpectedGrade(best), 'missed-brilliant');
 
   const great = bestRecord({ classification: { ...bestRecord().classification, type: 'great' } });

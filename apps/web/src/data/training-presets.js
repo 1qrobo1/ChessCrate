@@ -3,6 +3,8 @@
 // external imports or personal reviewed blunders are loaded.
 // Every FEN and move sequence is standard legal chess verified with chess.js.
 
+import { EXPANDED_OPENING_COURSES } from './expanded-openings.js';
+
 export const CURATED_OPENING_COURSES = Object.freeze([
   {
     id: 'course-london-system',
@@ -381,7 +383,8 @@ export const CURATED_OPENING_COURSES = Object.freeze([
       { move: 'exd4', uci: 'e5d4', color: 'b', headline: 'Black captures', explanation: 'Virtually forced to avoid losing a pawn.' },
       { move: 'Nxd4', uci: 'f3d4', color: 'w', replyHint: '...Bc5', headline: 'Dominate the center with active pieces', explanation: 'White enjoys open lines, easy development, and space.' }
     ]
-  }
+  },
+  ...EXPANDED_OPENING_COURSES
 ]);
 
 // Blunder Shield, Blunder Fix and Woodpecker starters are now sourced from the

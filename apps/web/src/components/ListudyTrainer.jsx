@@ -48,6 +48,8 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
   const [importPgn, setImportPgn] = useState('');
   const [importError, setImportError] = useState('');
   const [sideFilter, setSideFilter] = useState('all'); // all | w | b
+  const [deckQuery, setDeckQuery] = useState('');
+  const [deckEco, setDeckEco] = useState('');
   const [ecoBrowserOpen, setEcoBrowserOpen] = useState(false);
   const [ecoQuery, setEcoQuery] = useState('');
   const [ecoVolume, setEcoVolume] = useState('');
@@ -58,10 +60,17 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
     [customDecks]
   );
 
-  const visibleDecks = useMemo(
-    () => (sideFilter === 'all' ? allDecks : allDecks.filter((d) => d.side === sideFilter)),
-    [allDecks, sideFilter]
-  );
+  const visibleDecks = useMemo(() => {
+    const q = deckQuery.trim().toLowerCase();
+    const vol = String(deckEco || '').trim().toUpperCase();
+    return allDecks.filter((d) => {
+      if (sideFilter !== 'all' && d.side !== sideFilter) return false;
+      if (vol && !String(d.eco || '').toUpperCase().startsWith(vol)) return false;
+      if (!q) return true;
+      const chapterNames = (d.chapters || []).map((c) => c.name || '').join(' ');
+      return `${d.title || ''} ${d.eco || ''} ${d.description || ''} ${chapterNames}`.toLowerCase().includes(q);
+    });
+  }, [allDecks, sideFilter, deckEco, deckQuery]);
   const whiteDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'w').length, [allDecks]);
   const blackDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'b').length, [allDecks]);
 
@@ -608,7 +617,45 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
             Black ({blackDeckCount})
           </button>
         </div>
+        <div className="listudy-filter-tools">
+          <label className="listudy-deck-search" aria-label="Search repertoire decks">
+            <Search size={14} aria-hidden="true" />
+            <input
+              type="search"
+              data-testid="listudy-deck-search"
+              value={deckQuery}
+              onChange={(event) => setDeckQuery(event.target.value)}
+              placeholder="Search opening, ECO, or variation…"
+            />
+          </label>
+          <div className="listudy-eco-pills" role="group" aria-label="Filter decks by ECO volume">
+            {ECO_VOLUMES.map((vol) => (
+              <button
+                key={vol.id || 'all'}
+                type="button"
+                className={deckEco === vol.id ? 'primary compact' : 'secondary compact'}
+                aria-pressed={deckEco === vol.id}
+                onClick={() => setDeckEco(vol.id)}
+              >
+                {vol.id || 'All'}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
+
+      {visibleDecks.length === 0 ? (
+        <div className="panel listudy-empty-filter">
+          <p>No repertoire decks match that filter.</p>
+          <button
+            type="button"
+            className="secondary compact"
+            onClick={() => { setSideFilter('all'); setDeckEco(''); setDeckQuery(''); }}
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : null}
 
       <div className="listudy-deck-grid">
         {visibleDecks.map((deck) => {

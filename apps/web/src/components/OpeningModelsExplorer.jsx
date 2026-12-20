@@ -149,9 +149,15 @@ export function OpeningModelsExplorer({
         : 'You are offline. Connect to the internet, then query Lichess 2000+ again.');
       return;
     }
-    const token = localStorage.getItem('openchesscoach.lichessToken')?.trim();
-    if (targetSource === 'lichess' && !token) {
-      setLiveNote('Lichess Explorer needs a free personal access token. Add it in Settings, then query Lichess 2000+ again.');
+    const token = (() => {
+      try { return localStorage.getItem('openchesscoach.lichessToken')?.trim() || ''; } catch (_e) { return ''; }
+    })();
+    if (!token) {
+      setLiveNote(targetSource === 'masters'
+        ? (savedMastersCount
+            ? `Showing saved Masters models for ${activeOpeningLabel}. Add an optional Lichess token in Settings → Accounts for live Explorer lookups.`
+            : 'Lichess Explorer requires a free personal access token. Add an optional one in Settings → Accounts.')
+        : 'Lichess Explorer requires a free personal access token. Add an optional one in Settings → Accounts, then query Lichess 2000+ again.');
       return;
     }
     setLoading(true);
@@ -167,9 +173,8 @@ export function OpeningModelsExplorer({
         params.set('ratings', '2000,2200,2500');
         params.set('speeds', 'blitz,rapid,classical');
       }
-      const headers = { Accept: 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const response = await fetch(`https://explorer.lichess.ovh/${endpoint}?${params}`, { headers, credentials: 'omit' });
+      const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+      const response = await fetch(`https://explorer.lichess.org/${endpoint}?${params}`, { headers, credentials: 'omit' });
       if (!response.ok) throw new Error(`Explorer returned HTTP ${response.status}`);
       const data = await response.json();
       const rawGames = [...(data.topGames || []), ...(data.recentGames || [])];

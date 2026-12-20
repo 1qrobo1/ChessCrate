@@ -24,6 +24,7 @@ import { reviewGameInClient } from '../engine/client-engine-logic.js';
 import { clientEnginePool } from '../engine/stockfish-worker-pool.js';
 import { reviewPositionCache } from '../engine/review-position-cache.js';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+import { filterBlundersForPlayer } from '../utils/blunder-heatmap.js';
 
 export const BG_REVIEW_DB_NAME = 'openchesscoach-bg-review-queue';
 export const BG_REVIEW_JOBS_STORE = 'jobs';
@@ -178,7 +179,9 @@ export async function fetchRecentProviderGames(options = {}) {
     return await fetchRecentProviderGamesRaw(options);
   } catch (error) {
     if (error?.name === 'AbortError' || options?.signal?.aborted) throw error;
-    throw new Error(friendlyErrorMessage(error, 'Could not reach the provider. Check your connection and try again.'));
+    throw new Error(friendlyErrorMessage(error, 'Could not reach the provider. Check your connection and try again.', {
+      provider: options?.provider
+    }));
   }
 }
 
@@ -577,6 +580,17 @@ export function createBackgroundReviewQueue({
         };
       }
     }
+    const dedupedBlunders = new Set();
+    for (const puzzle of blunders.values()) {
+      const job = jobs.get(puzzle?.gameMeta?.gameKey);
+      const filtered = filterBlundersForPlayer([puzzle], job?.username || '');
+      if (!filtered.length) continue;
+      const gameKey = String(puzzle?.gameMeta?.gameKey || '').trim();
+      const key = (puzzle?.fen && puzzle?.playedBlunderUci)
+        ? `${gameKey}|${puzzle.fen}|${puzzle.playedBlunderUci}`
+        : puzzle?.id;
+      if (key) dedupedBlunders.add(key);
+    }
     return {
       state: running ? (paused ? 'paused' : 'running') : (paused ? 'paused' : 'idle'),
       total: jobs.size,
@@ -584,7 +598,7 @@ export function createBackgroundReviewQueue({
       completed,
       failed,
       activeGame,
-      blunderCount: blunders.size
+      blunderCount: dedupedBlunders.size
     };
   };
 
@@ -632,7 +646,6 @@ export function createBackgroundReviewQueue({
     provider = 'pgn',
     username = '',
     depth = null,
-    fastMode = false,
     classifierProfile = null,
     autoStart = true
   } = {}) => {
@@ -657,7 +670,7 @@ export function createBackgroundReviewQueue({
         white: String(raw?.white || '').trim(),
         black: String(raw?.black || '').trim(),
         depth: depth ? Number(depth) : null,
-        fastMode: Boolean(fastMode),
+        fastMode: false,
         classifierProfile: classifierProfile || null,
         status: 'pending',
         enqueuedAt: Date.now(),
@@ -685,7 +698,6 @@ export function createBackgroundReviewQueue({
     autoReviewLimit = DEFAULT_AUTO_REVIEW_LIMIT,
     enqueueLimit,
     depth = null,
-    fastMode = false,
     classifierProfile = null,
     autoStart = true,
     signal
@@ -708,7 +720,6 @@ export function createBackgroundReviewQueue({
           provider,
           username,
           depth,
-          fastMode,
           classifierProfile,
           autoStart
         })
@@ -780,7 +791,7 @@ export function createBackgroundReviewQueue({
             concurrency,
             signal: activeController.signal,
             classifierProfile: resolvedProfile,
-            fastMode: Boolean(job.fastMode),
+            fastMode: false,
             enableSyzygy: false,
             positionCache,
             onProgress: (progress) => {

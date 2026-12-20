@@ -1037,6 +1037,9 @@ html[data-viewport-mode="mobile"] {
     font-size: 12px;
     white-space: nowrap;
   }
+  .ab-toolbar-export > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .ab-toolbar-group .analysis-tool {
     flex: 1 1 0;
     min-width: 0;

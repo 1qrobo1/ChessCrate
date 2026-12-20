@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { resolveBestMoveSan } from './blunder-heatmap.js';
 
 export const EVAL_SYMBOLS = Object.freeze([
   { symbol: '+-', label: 'White is winning', short: 'White winning', minCp: 220, band: '+2.2 or more' },
@@ -618,8 +619,16 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
       const type = rec?.classification?.type;
       if (type !== 'blunder' && type !== 'miss' && type !== 'mistake') continue;
       if (lowerUser) {
-        const moverName = rec.color === 'b' ? black : white;
-        if (!moverName.toLowerCase().includes(lowerUser)) continue;
+        const wLower = white.toLowerCase();
+        const bLower = black.toLowerCase();
+        const userIsWhite = wLower === lowerUser;
+        const userIsBlack = bLower === lowerUser;
+        if (userIsWhite && !userIsBlack && rec.color !== 'w') continue;
+        if (userIsBlack && !userIsWhite && rec.color !== 'b') continue;
+        if (!userIsWhite && !userIsBlack) {
+          const moverName = rec.color === 'b' ? bLower : wLower;
+          if (!moverName.includes(lowerUser)) continue;
+        }
       }
       if (!rec.prevFen || !rec.classification?.bestMoveUci) continue;
       const key = `${rec.prevFen}|${rec.uci}`;
@@ -631,6 +640,8 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
         puzzleKey: key,
         title,
         source: title,
+        white,
+        black,
         platform: item.importSource || 'local',
         fen: rec.prevFen,
         prevFen: rec.prevFen,
@@ -638,11 +649,12 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
         moveNumber: rec.moveNumber || Math.ceil((rec.ply || 1) / 2),
         playedSan: rec.san,
         playedUci: rec.uci,
-        bestSan: rec.classification.bestMove || rec.classification.bestMoveUci,
+        bestSan: resolveBestMoveSan(rec.prevFen, rec.classification.bestMove, rec.classification.bestMoveUci),
         bestUci: rec.classification.bestMoveUci,
         answerUci: rec.classification.bestMoveUci,
         type,
         evalDrop: Number(rec.classification.winDrop || 0),
+        centipawnLoss: rec.classification.centipawnLoss,
         beforeCp: rec.classification.beforeCp,
         afterCp: rec.classification.afterCp
       });

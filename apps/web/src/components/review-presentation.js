@@ -36,18 +36,24 @@ export function describeEvaluation(evaluation) {
   if (!Number.isFinite(rawCp)) return null;
   // Mate distance: prefer the numeric mate field; fall back to the score
   // string ("#M3"), both White-oriented.
-  const scoreMate = String(evaluation?.score || '').match(/^#?M(-?\d+)/);
+  const scoreMate = String(evaluation?.score || '').match(/^#?(-?)M(-?\d+)/i);
+  const parsedScoreMate = scoreMate
+    ? (scoreMate[1] === '-' ? -Math.abs(Number(scoreMate[2])) : Number(scoreMate[2]))
+    : null;
   const mate = evaluation?.mate !== undefined && evaluation?.mate !== null
     ? Number(evaluation.mate)
-    : scoreMate ? Number(scoreMate[1]) : null;
-  if (Math.abs(rawCp) >= 9900) {
-    const whiteWins = rawCp > 0;
-    const distance = mate !== null && Number.isFinite(mate) ? Math.abs(mate) : null;
+    : parsedScoreMate;
+  const hasExplicitMate = mate !== null && Number.isFinite(mate) && mate !== 0;
+  if (hasExplicitMate || Math.abs(rawCp) >= 9000) {
+    const whiteWins = hasExplicitMate ? mate > 0 : rawCp > 0;
+    const distance = hasExplicitMate
+      ? Math.abs(mate)
+      : Math.max(1, Math.round((10000 - Math.min(9999, Math.abs(rawCp))) / 100));
     return {
-      label: `${whiteWins ? '' : '-'}M${distance ?? ''}`,
+      label: `${whiteWins ? '' : '-'}M${distance}`,
       aria: whiteWins
-        ? `White has a forced mate${distance ? ` in ${distance}` : ''}`
-        : `Black has a forced mate${distance ? ` in ${distance}` : ''}`
+        ? `White has a forced mate in ${distance}`
+        : `Black has a forced mate in ${distance}`
     };
   }
   const display = Math.max(-10, Math.min(10, rawCp / 100));

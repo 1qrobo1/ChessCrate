@@ -1128,3 +1128,77 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     max-height: 190px;
   }
 }
+
+/* Global mobile polish: eliminate ragged left-aligned button rows leaving dead space on the right. */
+@media (max-width: 760px) {
+  .occ .opening-course-card .button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .occ .opening-course-card .button-row > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .occ .opening-course-card .button-row > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .occ .opening-header-kpis > button {
+    width: 100%;
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .occ .lichess-study-controls > button {
+    width: 100%;
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .occ .occ-board-workspace-rail .button-row,
+  .occ .occ-endgame-hub .button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .occ .occ-board-workspace-rail .button-row > button,
+  .occ .occ-endgame-hub .button-row > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .occ .occ-board-workspace-rail .button-row > :last-child:nth-child(odd),
+  .occ .occ-endgame-hub .button-row > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .occ .settings-page .occ-rail-section .button-row,
+  .occ .settings-page .occ-bento-card .button-row,
+  .occ .settings-page .settings-form .button-row,
+  .occ .settings-page .settings-subsection .button-row,
+  .occ .settings-page .occ-data-card .button-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .occ .settings-page .occ-rail-section .button-row > button,
+  .occ .settings-page .occ-bento-card .button-row > button,
+  .occ .settings-page .settings-form .button-row > button,
+  .occ .settings-page .settings-subsection .button-row > button,
+  .occ .settings-page .occ-data-card .button-row > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+  .occ .settings-page .occ-rail-section > button.secondary,
+  .occ .settings-page .occ-rail-section > button.primary,
+  .occ .settings-page .occ-bento-card > button.secondary,
+  .occ .settings-page .occ-bento-card > button.primary,
+  .occ .settings-page [data-testid="settings-relaunch-onboarding"] {
+    width: 100%;
+    justify-content: center;
+  }
+}

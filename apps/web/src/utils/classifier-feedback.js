@@ -155,7 +155,9 @@ export function gradeOptionsFor(record) {
   if ((grade === 'best' || grade === 'great') && !missedBrilliantBlockReason(record)) {
     options.push({ id: 'missed-brilliant', label: 'Missed Brilliant' });
   }
-  options.push({ id: 'wrong-blunder', label: 'Wrong Blunder / Miss' });
+  if (grade !== 'best') {
+    options.push({ id: 'wrong-blunder', label: 'Wrong Blunder / Miss' });
+  }
   options.push({ id: 'explanation-off', label: 'Explanation feels off' });
   return options;
 }

@@ -7,11 +7,66 @@ import { Chess } from 'chess.js';
 
 export const HEAT_FILES = Object.freeze(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
 export const HEAT_RANKS = Object.freeze(['8', '7', '6', '5', '4', '3', '2', '1']);
+export const BLUNDER_CP_LOSS_CAP = 1000;
 
 export function finiteNumber(value) {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+export function clampBlunderCpLoss(value, cap = BLUNDER_CP_LOSS_CAP) {
+  const num = finiteNumber(value);
+  if (num === null) return null;
+  if (num <= 0) return 0;
+  return Math.min(cap, Math.round(num));
+}
+
+export function resolveBestMoveSan(fen, bestSan, bestUci) {
+  const san = String(bestSan || '').trim();
+  const uci = String(bestUci || '').trim().toLowerCase();
+  const isRawUci = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(san.toLowerCase());
+  if (san && !isRawUci && san !== '?') return san;
+  const targetUci = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)
+    ? uci
+    : (isRawUci ? san.toLowerCase() : '');
+  if (fen && targetUci) {
+    try {
+      const chess = new Chess(fen);
+      const move = chess.move({
+        from: targetUci.slice(0, 2),
+        to: targetUci.slice(2, 4),
+        ...(targetUci[4] ? { promotion: targetUci[4] } : {})
+      });
+      if (move?.san) return move.san;
+    } catch (_error) { /* ignore invalid FEN/UCI */ }
+  }
+  return san || uci || '—';
+}
+
+export function filterBlundersForPlayer(items = [], username = '') {
+  const list = Array.isArray(items) ? items : [];
+  const handle = String(username || '').trim().toLowerCase();
+  if (!handle) return list;
+  return list.filter((item) => {
+    if (!item) return false;
+    let white = String(item.white || item.gameMeta?.white || '').trim().toLowerCase();
+    let black = String(item.black || item.gameMeta?.black || '').trim().toLowerCase();
+    if (!white && !black) {
+      const match = /^(.+?)\s+vs\.?\s+(.+)$/i.exec(String(item.title || '').trim());
+      if (match) {
+        white = match[1].trim().toLowerCase();
+        black = match[2].trim().toLowerCase();
+      }
+    }
+    if (!white && !black) return true;
+    const isWhite = white === handle;
+    const isBlack = black === handle;
+    if (!isWhite && !isBlack) return true;
+    if (isWhite && isBlack) return true;
+    const side = (item.color || item.playerColor) === 'b' ? 'b' : 'w';
+    return isBlack ? side === 'b' : side === 'w';
+  });
 }
 
 export function resolveBlunderSquares(item) {
@@ -83,7 +138,7 @@ export function buildBlunderHeatmap(items = [], { side = 'all', squareType = 'de
     if (side !== 'all' && itemSide !== side) continue;
     const squares = resolveBlunderSquares(item);
     const square = squares ? (squareType === 'origin' ? squares.from : squares.to) : null;
-    const cpLoss = blunderCpLoss(item);
+    const cpLoss = clampBlunderCpLoss(blunderCpLoss(item));
     entries.push({ item, squares, square, cpLoss, side: itemSide });
     if (cpLoss !== null) {
       totalCpSum += cpLoss;

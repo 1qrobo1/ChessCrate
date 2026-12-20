@@ -1,4 +1,4 @@
-import { readAnalysisDepth, readClassifierProfile, readReviewSpeed } from '../state/library.js';
+import { readAnalysisDepth, readClassifierProfile } from '../state/library.js';
 import {
   canUseClientWorkerEngine,
   clientEnginePool,
@@ -148,8 +148,8 @@ export const requestReview = async (
   }
   const depth = Number(readAnalysisDepth());
   const classifierProfile = readClassifierProfile();
-  const resolvedFastMode = fastMode !== undefined ? Boolean(fastMode) : readReviewSpeed() === 'fast';
-  const dedupKey = `${String(pgn || '').trim()}|d${depth}|${classifierProfile}|${resolvedFastMode ? 'fast' : 'std'}|${deferSyzygy ? 'defer' : 'sync'}`;
+  const resolvedFastMode = false;
+  const dedupKey = `${String(pgn || '').trim()}|d${depth}|${classifierProfile}|std|${deferSyzygy ? 'defer' : 'sync'}`;
 
   let entry = inFlightReviews.get(dedupKey);
   if (!entry) {
@@ -206,7 +206,7 @@ export const requestReview = async (
       const request = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pgn, depth, queue, classifierProfile, fastMode: resolvedFastMode }),
+        body: JSON.stringify({ pgn, depth, queue, classifierProfile, fastMode: false }),
         timeoutMs: REQUEST_TIMEOUTS.review,
         signal: sharedSignal
       };

@@ -105,7 +105,10 @@ export const ONBOARDING_DEMO_PGNS = Object.freeze([
 ]);
 
 export function createDemoGameEntry() {
-  const { games } = parsePgnText(DEMO_GAME_PGN);
+  const { games } = parsePgnText(DEMO_GAME_PGN, {
+    provider: 'demo',
+    username: DEMO_GAME_META.white
+  });
   const first = games[0];
   if (!first) return null;
   return {
@@ -119,7 +122,10 @@ export function createDemoGameEntry() {
 
 export function createOnboardingDemoGames() {
   return ONBOARDING_DEMO_PGNS.flatMap((pgn, idx) => {
-    const { games } = parsePgnText(pgn);
+    const { games } = parsePgnText(pgn, {
+      provider: 'demo',
+      username: 'ClubPlayer'
+    });
     const entry = games[0];
     if (!entry) return [];
     return [{

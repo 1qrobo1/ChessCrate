@@ -9,6 +9,9 @@ import { EliteOpeningPlay } from '../components/EliteOpeningPlay.jsx';
 import { OpeningWeaknessFinder } from '../components/OpeningWeaknessFinder.jsx';
 import { OpeningModelsExplorer } from '../components/OpeningModelsExplorer.jsx';
 import { OpeningGuide } from '../components/openings/OpeningGuide.jsx';
+import { OpeningEcoExplorer } from '../components/openings/OpeningEcoExplorer.jsx';
+import { findEcoSlugForCourse } from '../data/opening-eco-tree.js';
+import { annotateOpeningMoves } from '../utils/opening-move-annotator.js';
 import { useUrlSearch, useUrlTab } from '../components/hubs/useUrlTab.js';
 import {
   STARTER_LISTUDY_DECKS,
@@ -51,15 +54,33 @@ function matchesEcoFilter(course, eco) {
 
 function hydrateCuratedCourse(course) {
   const chess = new Chess(course.startFen || START_FEN);
-  const moves = (course.moves || []).map((entry) => {
+  const rawMoves = (course.moves || []).map((entry) => {
     const fenBefore = chess.fen();
     const played = playOpeningMove(chess, entry);
     const fenAfter = chess.fen();
     return {
       ...entry,
+      san: played?.san || entry.move,
+      piece: played?.piece || '',
+      from: played?.from || '',
+      to: played?.to || '',
+      captured: played?.captured || '',
       uci: entry.uci || (played ? `${played.from}${played.to}${played.promotion || ''}` : ''),
       fenBefore,
       fenAfter
+    };
+  });
+  const enriched = annotateOpeningMoves(rawMoves, {
+    variationName: course.name,
+    ecoCode: course.eco || '',
+  });
+  const moves = rawMoves.map((mv, i) => {
+    const existingText = String(mv.explanation || '').trim();
+    const needsUpgrade = existingText.length < 48 || /^(king-pawn opening|natural development|symmetrical central response|white opens|queen-pawn opening|white recaptures|black captures|white supports the chain)/i.test(existingText);
+    return {
+      ...mv,
+      headline: mv.headline || enriched[i].headline,
+      explanation: needsUpgrade ? enriched[i].explanation : mv.explanation,
     };
   });
   return { ...course, builtIn: true, startFen: course.startFen || START_FEN, moves };
@@ -112,7 +133,9 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
   const requestController = useRef(null);
   useEffect(() => () => { requestController.current?.abort(); requestController.current = null; }, []);
   const loadSuggestions = async () => {
-    const token = localStorage.getItem('openchesscoach.lichessToken')?.trim();
+    const token = (() => {
+      try { return localStorage.getItem('openchesscoach.lichessToken')?.trim() || ''; } catch (_e) { return ''; }
+    })();
     const cacheKey = `${database}:${fen}`;
     const cached = OPENING_EXPLORER_CACHE.get(cacheKey);
     if (cached) {
@@ -120,6 +143,12 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
       OPENING_EXPLORER_CACHE.set(cacheKey, cached);
       setData(cached);
       setError('');
+      return;
+    }
+    if (!token) {
+      setData(null);
+      setLoading(false);
+      setError('Lichess Explorer requires a free personal access token. Add an optional one in Settings → Accounts.');
       return;
     }
     requestController.current?.abort();
@@ -133,14 +162,13 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
       params.set('speeds', 'blitz,rapid,classical');
       params.set('ratings', '1600,1800,2000,2200,2500');
     }
-    const headers = { Accept: 'application/json' };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const dedupKey = `${cacheKey}:${token ? 'auth' : 'anon'}`;
+    const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+    const dedupKey = `${cacheKey}:auth`;
     try {
       let pending = inFlightExplorerRequests.get(dedupKey);
       if (!pending) {
         pending = (async () => {
-          const response = await fetch(`https://explorer.lichess.ovh/${database}?${params}`, { headers, credentials: 'omit' });
+          const response = await fetch(`https://explorer.lichess.org/${database}?${params}`, { headers, credentials: 'omit' });
           const responseText = await response.text();
           let parsed;
           try { parsed = responseText ? JSON.parse(responseText) : {}; }
@@ -737,6 +765,55 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
               </section>
 
               <OpeningExplorerPanel key={`explorer-${selected.id}-${clampedStep}`} fen={currentFen} onMoveSelected={(uci) => setExplorerMove(uci ? { fen: currentFen, uci } : null)} />
+
+              {(() => {
+                const familySlug = findEcoSlugForCourse(selected);
+                if (!familySlug) return null;
+                return (
+                  <OpeningEcoExplorer
+                    openingSlug={familySlug}
+                    activeVariationId={selected.id}
+                    testId="course-eco-explorer"
+                    compact
+                    onSelectVariation={(ecoVar) => {
+                      if (!ecoVar) return;
+                      const courseLike = {
+                        id: ecoVar.id,
+                        name: `${ecoVar.ecoName}`,
+                        variation: `${ecoVar.eco} · ${ecoVar.lineSan}`,
+                        eco: ecoVar.eco,
+                        preferredColor: selected.preferredColor || 'w',
+                        tagline: `Full annotated ${ecoVar.subFamily} variation from the CC0 Lichess ECO catalog — step through every move or switch to Recall practice.`,
+                        builtIn: true,
+                        startFen: START_FEN,
+                        moves: ecoVar.moves.map((m) => ({
+                          move: m.san,
+                          san: m.san,
+                          uci: m.uci,
+                          color: m.color,
+                          piece: m.piece,
+                          from: m.from,
+                          to: m.to,
+                          captured: m.captured,
+                          fenBefore: m.fenBefore,
+                          fenAfter: m.fenAfter,
+                          headline: m.headline,
+                          explanation: m.explanation,
+                        })),
+                      };
+                      setSelected(courseLike);
+                      setStep(0);
+                      setTrainerMode('learn');
+                      setPracticeStarted(false);
+                      setSessionComplete(false);
+                      setPracticeFeedback('');
+                      setTimeline(null);
+                      setBoardRevision((r) => r + 1);
+                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                );
+              })()}
             </>
           ) : (
             <section className="opening-practice-panel">

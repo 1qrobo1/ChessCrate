@@ -3,7 +3,8 @@ import { Chess } from 'chess.js';
 import { ArrowRight, Check, Lightbulb, RotateCcw, SkipForward } from 'lucide-react';
 import { Board } from './Board.jsx';
 import { isDatabaseBackedPoolItem, readWoodpeckerPool } from '../state/library.js';
-import { solutionLineForPuzzle } from '../state/training.js';
+import { queryOfflinePuzzleDatabase } from '../state/puzzle-database.js';
+import { normalizePublicWoodpeckerPuzzles, solutionLineForPuzzle } from '../state/training.js';
 import {
   describePuzzleCorrectStep,
   describePuzzleOpeningCue,
@@ -16,6 +17,14 @@ function moveToUci(move) {
   return `${move?.from || ''}${move?.to || ''}${move?.promotion || ''}`.toLowerCase();
 }
 
+function seededRandom(seed) {
+  let state = (Number(seed) || 1) >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
 function normalizePool(pool) {
   if (!Array.isArray(pool) || pool.length === 0) return [];
   return pool.filter((item) => (
@@ -25,11 +34,16 @@ function normalizePool(pool) {
 }
 
 export function DashboardPuzzleWidget({ progress, onAttempt, onOpenPuzzles }) {
-  const pool = useMemo(() => normalizePool(readWoodpeckerPool()), [progress?.attempts, progress?.rating]);
   const daySeed = useMemo(() => {
     const today = todayKey();
     return Math.abs(Math.floor(new Date(`${today}T00:00:00`).getTime() / 86_400_000));
   }, []);
+  const pool = useMemo(() => {
+    const saved = normalizePool(readWoodpeckerPool());
+    if (saved.length > 0) return saved;
+    const offline = queryOfflinePuzzleDatabase({ count: 24, theme: 'mix', random: seededRandom(daySeed) });
+    return normalizePool(normalizePublicWoodpeckerPuzzles(offline?.puzzles || []));
+  }, [daySeed, progress?.attempts, progress?.rating]);
 
   const [offset, setOffset] = useState(0);
   const puzzle = pool.length > 0 ? pool[(daySeed + offset) % pool.length] : null;
@@ -223,7 +237,7 @@ export function DashboardPuzzleWidget({ progress, onAttempt, onOpenPuzzles }) {
     >
       <div className="dash-card-head">
         <div>
-          <span className="dash-eyebrow">Interactive Tactic</span>
+          <span className="dash-eyebrow">Daily Tactic</span>
           <h2 id="dash-puzzle-title" className="dash-section-title">
             {status === 'solved' ? 'Tactic solved' : `${turnLabel} to move`}
           </h2>

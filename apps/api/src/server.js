@@ -545,7 +545,7 @@ app.post('/api/review', async (req, res) => {
   const classifierProfiles = ['none', 'chesscom-hybrid', ...Object.keys(CLASSIFICATION_PROFILES)];
   const classifierProfile = req.body.classifierProfile === undefined ? 'none' : req.body.classifierProfile;
   if (!classifierProfiles.includes(classifierProfile)) return res.status(400).json({ error: `classifierProfile must be one of: ${classifierProfiles.join(', ')}` });
-  const fastMode = Boolean(req.body.fastMode);
+  const fastMode = false;
   const engine = await ensureEngineReady();
   if (!engine.available) return res.status(503).json({ error: `Stockfish is unavailable: ${engine.lastError || engine.lastProbeError || 'no ready worker'}`, hint: engine.hint, engine });
   const reviewAnalyze = req.body.queue === 'interactive' ? analyze : analyzeBatch;

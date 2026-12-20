@@ -75,7 +75,22 @@ export function ClassifierFeedback({
   // Move focus into the dialog when it opens, and close it when the user
   // clicks/taps outside so the move list underneath stays usable.
   useEffect(() => {
-    if (open) popoverRef.current?.focus?.();
+    if (!open) return undefined;
+    const ensureFocusInside = () => {
+      const dialog = popoverRef.current;
+      if (!dialog) return;
+      if (dialog.contains(document.activeElement)) return;
+      const firstControl = dialog.querySelector('button[role="radio"]:not([disabled]), button:not([disabled]), textarea:not([disabled])');
+      if (firstControl && typeof firstControl.focus === 'function') {
+        firstControl.focus({ preventScroll: true });
+      }
+      if (!dialog.contains(document.activeElement)) {
+        dialog.focus?.({ preventScroll: true });
+      }
+    };
+    ensureFocusInside();
+    const rafId = window.requestAnimationFrame(ensureFocusInside);
+    return () => window.cancelAnimationFrame(rafId);
   }, [open]);
 
   useEffect(() => {

@@ -7,7 +7,7 @@ import {
 } from '../state/appearance.js';
 import './social-buttons.css';
 
-const GITHUB_REPO_URL = 'https://github.com/1qrobo1/OpenChessCoach';
+const GITHUB_REPO_URL = 'https://github.com/1qrobo1/ChessCrate';
 const DISCORD_INVITE_URL = 'https://discord.gg/MArsSK8Hrc';
 
 function DiscordIcon({ size = 16 }) {

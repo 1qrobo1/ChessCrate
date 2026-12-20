@@ -382,6 +382,7 @@ export function mergeGames(...lists) {
     const betterPlayedAt = (isNoonFallbackTimestamp(existing.playedAt) && !isNoonFallbackTimestamp(game.playedAt))
       ? game.playedAt
       : existing.playedAt;
+    const upgradeAttribution = !existing.username && Boolean(game.username);
     const upgraded = {
       ...existing,
       playedAt: betterPlayedAt,
@@ -390,7 +391,17 @@ export function mergeGames(...lists) {
       accountLabel: existing.accountLabel || game.accountLabel,
       accountTag: existing.accountTag || game.accountTag,
       url: existing.url || game.url,
-      externalId: existing.externalId || game.externalId
+      externalId: existing.externalId || game.externalId,
+      ...(upgradeAttribution
+        ? {
+            username: game.username,
+            userColor: game.userColor,
+            opponent: game.opponent,
+            outcome: game.outcome,
+            youRating: game.youRating,
+            opponentRating: game.opponentRating
+          }
+        : {})
     };
     unique.set(identity, upgraded);
   }

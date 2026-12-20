@@ -33,7 +33,7 @@
  * Exit code is 1 when any check fails.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,9 +134,11 @@ if (VIEWPORT_FILTER.length && REQUESTED_VIEWPORTS.length !== VIEWPORT_FILTER.len
   process.exit(1);
 }
 
+const rootViteBin = path.join(ROOT, 'node_modules/vite/bin/vite.js');
+const viteBin = existsSync(rootViteBin) ? rootViteBin : path.join(WEB_ROOT, 'node_modules/vite/bin/vite.js');
 const server = spawn(
   process.execPath,
-  [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
+  [viteBin, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
   { cwd: WEB_ROOT, stdio: 'ignore' }
 );
 

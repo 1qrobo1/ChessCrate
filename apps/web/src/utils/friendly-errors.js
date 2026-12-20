@@ -18,7 +18,7 @@ export function isRawTechnicalError(value) {
   return RAW_JSON_PATTERN.test(raw) || RAW_PARSER_PATTERN.test(raw) || RAW_RUNTIME_PATTERN.test(raw);
 }
 
-export function friendlyErrorMessage(error, fallback = DEFAULT_REQUEST_ERROR) {
+export function friendlyErrorMessage(error, fallback = DEFAULT_REQUEST_ERROR, options = {}) {
   const raw = rawMessage(error);
   const name = String(error?.name || '');
   const status = Number(error?.status);
@@ -30,6 +30,13 @@ export function friendlyErrorMessage(error, fallback = DEFAULT_REQUEST_ERROR) {
   if (status === 404 || /^No .+ account named/i.test(raw)) return raw || 'We could not find that account.';
   if (isRawTechnicalError(raw)) return fallback;
   if (name === 'TypeError' || NETWORK_PATTERN.test(raw)) {
+    const provider = String(options?.provider || '').toLowerCase();
+    const isOnline = typeof options?.isOnline === 'boolean'
+      ? options.isOnline
+      : (typeof navigator === 'undefined' || navigator.onLine !== false);
+    if (provider === 'chesscom' && isOnline) {
+      return 'Chess.com blocked or could not be reached from this network (common on VPNs, strict ad/privacy blockers, or cloud IPs). Try disabling your VPN, importing from Lichess, or pasting a PGN.';
+    }
     return 'You appear to be offline or the service could not be reached. Check your connection and try again.';
   }
   if (/timeout|timed out/i.test(raw)) return 'The request took too long. Check your connection and try again.';

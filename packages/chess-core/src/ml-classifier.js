@@ -869,6 +869,19 @@ function classifyGameHybrid(records, helpers, {
       Object.assign(map, extractPieceGraphFeatures(rec.prevFen, rec.fen, rec.uci));
     }
 
+    const isFastMateQueenSac = Boolean(
+      useFastMode
+      && isForcedSingle === 0
+      && isTop1 === 1
+      && isCheck === 1
+      && !deliveredMate
+      && mateBSign > 0
+      && mateASign > 0
+      && (mB == null || mA == null || mA <= mB)
+      && pvSim.movedVal >= 900
+      && pvSim.pv2NetLoss >= 500
+    );
+
     rowMaps.push(map);
     metaRows.push({
       v2,
@@ -878,7 +891,7 @@ function classifyGameHybrid(records, helpers, {
       deliveredMate: deliveredMate === 1,
       walkedIntoMate: walkedIntoMate === 1,
       winBeforeElo: epMaxB,
-      isV2Brilliant: v2.type === 'brilliant'
+      isV2Brilliant: v2.type === 'brilliant' || isFastMateQueenSac
     });
 
     prevOppEpMaxDrop = epMaxDrop;

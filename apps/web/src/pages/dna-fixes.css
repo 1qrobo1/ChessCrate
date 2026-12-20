@@ -131,4 +131,17 @@
     min-width: 0;
     max-width: 100%;
   }
+
+  .occ .dna-v2 [data-testid^="dna-actions-"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .occ .dna-v2 [data-testid^="dna-actions-"] > button,
+  .occ .dna-v2 [data-testid^="dna-actions-"] > a {
+    width: 100%;
+    justify-content: center;
+  }
 }

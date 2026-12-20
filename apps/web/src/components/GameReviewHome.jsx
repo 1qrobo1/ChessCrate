@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import core from '@openchesscoach/core';
 import {
   AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, BarChart3, Check, ChevronLeft, ChevronRight,
-  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Trash2, Upload, WifiOff, X
+  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Trash2, Upload, UserPlus, WifiOff, X
 } from 'lucide-react';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MoveQualityIcon } from './MoveQualityIcon.jsx';
@@ -11,8 +11,8 @@ import { BoardFrame, EmptyState, FilterBar } from './ui/Primitives.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { gradeOverallGameForSide } from '../utils/review-metrics.js';
 import {
-  REVIEW_SPEED_EVENT, REVIEW_SPEED_KEY, START_FEN,
-  pgnKey, readReviewSpeed, saveReviewSpeed
+  START_FEN,
+  pgnKey
 } from '../state/library.js';
 import {
   BOARD_ORIENTATION_EVENT, BOARD_ORIENTATION_KEY,
@@ -150,7 +150,7 @@ export function GameReviewHome({
   message = '', busy = false, batchBusy = false, batchStatus = null, onReview, onReviewBatch, onCancelBatch,
   onOpenReview, onAddGames, onRemoveGame, onOpenAccountSettings
 }) {
-  const compact = useMediaQuery('(max-width: 1279px)');
+  const compact = useMediaQuery('(max-width: 1199px)');
   const [isPhone, setIsPhone] = useState(() => readCurrentViewportState().isMobileViewport);
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -191,7 +191,6 @@ export function GameReviewHome({
   const [submitting, setSubmitting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [orientation, setOrientation] = useState(() => readBoardOrientation() || 'w');
-  const [reviewSpeed, setReviewSpeed] = useState(() => readReviewSpeed());
   const [syncPrefs, setSyncPrefs] = useState(() => readSyncPreferences());
   const [positionIndex, setPositionIndex] = useState(-1);
   const dialogOpenRef = useRef(false);
@@ -202,24 +201,16 @@ export function GameReviewHome({
   dialogOpenRef.current = Boolean(dialog);
 
   useEffect(() => {
-    const syncSpeed = (event) => setReviewSpeed(event?.detail || readReviewSpeed());
     const syncPreferences = (event) => setSyncPrefs(event?.detail || readSyncPreferences());
     const onStorage = (event) => {
-      if (event.key === REVIEW_SPEED_KEY) syncSpeed();
       if (event.key === SYNC_PREFERENCES_KEY) syncPreferences();
     };
-    window.addEventListener(REVIEW_SPEED_EVENT, syncSpeed);
     window.addEventListener(SYNC_PREFERENCES_EVENT, syncPreferences);
     window.addEventListener('storage', onStorage);
     return () => {
-      window.removeEventListener(REVIEW_SPEED_EVENT, syncSpeed);
       window.removeEventListener(SYNC_PREFERENCES_EVENT, syncPreferences);
       window.removeEventListener('storage', onStorage);
     };
-  }, []);
-
-  const handleChangeReviewSpeed = useCallback((nextSpeed) => {
-    setReviewSpeed(saveReviewSpeed(nextSpeed));
   }, []);
 
   const addGames = useCallback((incoming) => {
@@ -574,7 +565,7 @@ export function GameReviewHome({
     setAccountFilter('all');
     setQuery('');
     setDialog(null);
-    void startReview(demo, { fastMode: true });
+    void startReview(demo);
   }, [onAddGames, startReview]);
 
   const syncText = (() => {
@@ -637,6 +628,18 @@ export function GameReviewHome({
       </div>
       {showHeaderActions && (
         <div className="gr-games-heading-actions">
+          {showNoAccounts && games.length > 0 && onOpenAccountSettings && (
+            <button
+              type="button"
+              className="gr-sync"
+              data-testid="gr-header-connect-account"
+              onClick={() => onOpenAccountSettings()}
+              title="Connect a Chess.com or Lichess account"
+            >
+              <UserPlus size={15} aria-hidden="true" />
+              Connect account
+            </button>
+          )}
           {games.length > 0 && (
             <button
               type="button"
@@ -674,19 +677,6 @@ export function GameReviewHome({
                 Full resync
               </button>
             </>
-          )}
-          {canLoadOlder && (
-            <button
-              className="gr-sync gr-sync-secondary"
-              type="button"
-              data-testid="gr-load-older"
-              onClick={() => { void handleLoadOlderGames(); }}
-              disabled={loadingOlder || gameImport.syncing || !gameImport.online}
-              title={!gameImport.online ? 'You are offline.' : 'Load older games from your account archive'}
-            >
-              {loadingOlder ? <Loader2 className="gr-spin" size={14} aria-hidden="true" /> : null}
-              Load older
-            </button>
           )}
           {canLoadOlder && (
             <button
@@ -810,8 +800,28 @@ export function GameReviewHome({
           icon={Upload}
           title="Bring in your first game"
           description="Connect an account or add a PGN to review your games."
-          action={
-            <button className="gr-primary gr-compact" type="button" data-testid="gr-empty-add-games" onClick={(event) => openAddGames('', event.currentTarget)}>Add games</button>
+          actions={
+            <div className="gr-empty-actions">
+              {onOpenAccountSettings && (
+                <button
+                  className="gr-primary gr-compact"
+                  type="button"
+                  data-testid="gr-empty-connect-account"
+                  onClick={() => onOpenAccountSettings()}
+                >
+                  <UserPlus size={15} aria-hidden="true" />
+                  Connect account
+                </button>
+              )}
+              <button
+                className={`${onOpenAccountSettings ? 'gr-secondary' : 'gr-primary'} gr-compact`}
+                type="button"
+                data-testid="gr-empty-add-games"
+                onClick={(event) => openAddGames('', event.currentTarget)}
+              >
+                Add games
+              </button>
+            </div>
           }
         />
         : showImportingEmpty
@@ -840,7 +850,7 @@ export function GameReviewHome({
                 reviewFor={reviewFor}
                 accounts={accounts}
                 onSelect={(game) => setSelectedKey(game.key)}
-                onActivate={(game) => activate(game, { fastMode: true })}
+                onActivate={(game) => activate(game)}
                 activateOnClick={isPhone}
                 onRemoveGame={requestRemoveGame}
               />
@@ -933,9 +943,7 @@ export function GameReviewHome({
           engine={engine}
           busy={busy || submitting}
           error={reviewError || (message ? friendlyErrorMessage(message, '') : '')}
-          reviewSpeed={reviewSpeed}
-          onChangeReviewSpeed={handleChangeReviewSpeed}
-          onReview={() => activate(selectedGame, { fastMode: reviewSpeed === 'fast' })}
+          onReview={() => activate(selectedGame)}
           onOpenReview={() => selectedReview && onOpenReview?.(selectedReview)}
           onRemove={onRemoveGame ? () => requestRemoveGame(selectedGame) : null}
           onOpenAccountSettings={onOpenAccountSettings}
@@ -962,7 +970,7 @@ export function GameReviewHome({
       cancel={gameImport.cancel}
       retry={gameImport.retry}
       onAddGames={onAddGames}
-      onReviewGame={(game) => startReview(game, { fastMode: true })}
+      onReviewGame={(game) => startReview(game)}
       onTryDemoGame={handleTryDemoGame}
       onOpenAccountSettings={onOpenAccountSettings}
       onClose={closeAddGames}
@@ -1108,7 +1116,7 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
   </div>;
 }
 
-function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, reviewSpeed = 'standard', onChangeReviewSpeed, onReview, onOpenReview, onRemove, onOpenAccountSettings }) {
+function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, onReview, onOpenReview, onRemove, onOpenAccountSettings }) {
   const [perfMode, setPerfMode] = useState(() => readEnginePerfMode());
   useEffect(() => {
     const sync = () => setPerfMode(readEnginePerfMode());
@@ -1127,17 +1135,16 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
   const disabled = !reviewItem && (busy || !engineReady || hostLocked);
   const engineReason = engine.error || (engine.warmingUp ? 'Stockfish is starting.' : 'No ready Stockfish worker was found.');
   const engineFix = engine.hint || 'Start the local API and Stockfish, then reload this page.';
-  const isFast = reviewSpeed === 'fast';
   const isTurbo = perfMode === 'turbo';
   const estSeconds = estimateReviewDurationSeconds({
     plies: Number(game?.plies || 64),
     concurrency: activeWorkers,
-    fastMode: isFast
+    fastMode: false
   });
   const note = reviewItem
     ? 'Saved on this device — opens immediately.'
     : engineReady
-      ? `${isFast ? `Fast 1-PV (~${estSeconds}s` : `Standard MultiPV=3 (~${estSeconds}s`} · ${activeWorkers} worker${activeWorkers === 1 ? '' : 's'}).${engine.busyWorkers > 0 || engine.queueLength > 0 ? ' The engine is busy; this review will wait its turn.' : ''} Saved locally.`
+      ? `Standard MultiPV=3 (~${estSeconds}s · ${activeWorkers} worker${activeWorkers === 1 ? '' : 's'}).${engine.busyWorkers > 0 || engine.queueLength > 0 ? ' The engine is busy; this review will wait its turn.' : ''} Saved locally.`
       : `${engineReason} ${engineFix}`;
   const handleTogglePerfMode = (nextMode) => {
     setPerfMode(saveEnginePerfMode(nextMode));
@@ -1182,27 +1189,6 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
         </div>
       </div>;
     })()}
-    {!reviewItem && <div className="gr-speed-row">
-      <span className="gr-speed-label">Review mode</span>
-      <div className="gr-speed-toggle" role="group" aria-label="Review speed mode" data-testid="review-speed-toggle">
-        <button
-          type="button"
-          className={!isFast ? 'is-active' : ''}
-          aria-pressed={!isFast}
-          data-testid="review-speed-standard"
-          title="MultiPV=3 Stockfish analysis with 7-piece Syzygy tablebases"
-          onClick={() => onChangeReviewSpeed?.('standard')}
-        >Standard</button>
-        <button
-          type="button"
-          className={isFast ? 'is-active' : ''}
-          aria-pressed={isFast}
-          data-testid="review-speed-fast"
-          title="Fast 1-PV Stockfish analysis with 7-piece Syzygy tablebases"
-          onClick={() => onChangeReviewSpeed?.('fast')}
-        >Fast (1-PV)</button>
-      </div>
-    </div>}
     {!reviewItem && canUseClientWorkerEngine() && <div className="gr-speed-row">
       <span className="gr-speed-label">CPU power</span>
       <div className="gr-speed-toggle" role="group" aria-label="CPU performance mode" data-testid="review-cpu-boost-toggle">

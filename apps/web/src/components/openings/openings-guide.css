@@ -1181,3 +1181,252 @@
     top: 4px;
   }
 }
+
+/* ── Per-move idea coaching card & full ECO variation explorer ───────────── */
+
+.og-section {
+  scroll-margin-top: 64px;
+}
+
+.og-move-coach {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+
+.og-move-coach-kicker {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.og-move-coach strong {
+  font-size: 14.5px;
+  color: var(--foreground);
+  line-height: 1.3;
+}
+
+.og-move-coach p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.og-eco-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.og-eco-browser.is-compact {
+  margin-top: 16px;
+}
+
+.og-eco-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.og-eco-head strong {
+  display: block;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.og-eco-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.og-eco-count {
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.og-eco-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.og-eco-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none !important;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+
+.og-eco-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.og-eco-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.og-eco-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: none !important;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.og-eco-chip span {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  opacity: 0.78;
+}
+
+.og-eco-chip:hover {
+  color: var(--foreground);
+  border-color: var(--ring);
+}
+
+.og-eco-chip.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--background));
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.og-eco-chip.is-more {
+  color: var(--foreground);
+  border-style: dashed;
+}
+
+.og-eco-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.og-eco-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  animation: none !important;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.og-eco-row:hover {
+  border-color: var(--ring);
+}
+
+.og-eco-row.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--background));
+}
+
+.og-eco-row-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.og-eco-badge {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--primary);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
+  flex: 0 0 auto;
+}
+
+.og-eco-row-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.og-eco-row-moves {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  line-height: 1.35;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.og-eco-show-more {
+  width: 100%;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.og-eco-show-more:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+

@@ -6,6 +6,8 @@ import { EmbeddedVideoLesson } from '../EmbeddedVideoLesson.jsx';
 import { lessonsForPlacement } from '../../data/curated-video-lessons.js';
 import { OpeningStrategyStrip, ReplayBoard } from './OpeningBoardOverlays.jsx';
 import { StudyImporter } from './StudyImporter.jsx';
+import { OpeningEcoExplorer } from './OpeningEcoExplorer.jsx';
+import { annotateOpeningMoves } from '../../utils/opening-move-annotator.js';
 import {
   FEATURED_OPENINGS,
   OPENING_COLOR_OPTIONS,
@@ -41,7 +43,17 @@ const LIVE_BANDS = Object.freeze([
   { band: 2500, label: '2400+' }
 ]);
 
-const EXPLORER_HOSTS = Object.freeze(['https://explorer.lichess.ovh']);
+const EXPLORER_HOSTS = Object.freeze(['https://explorer.lichess.org']);
+
+function readOptionalLichessToken() {
+  try {
+    return typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('openchesscoach.lichessToken')?.trim() || '')
+      : '';
+  } catch (_error) {
+    return '';
+  }
+}
 
 function readOpeningSlug(search) {
   try {
@@ -171,7 +183,7 @@ function explorerUrl(host, fen, band) {
   return `${host}/lichess?${params.toString()}`;
 }
 
-async function fetchExplorerJson(url, outerSignal, timeoutMs = 4000) {
+async function fetchExplorerJson(url, outerSignal, timeoutMs = 4000, token = '') {
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   if (outerSignal) {
@@ -180,8 +192,10 @@ async function fetchExplorerJson(url, outerSignal, timeoutMs = 4000) {
   }
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers,
       credentials: 'omit',
       signal: controller.signal
     });
@@ -193,22 +207,23 @@ async function fetchExplorerJson(url, outerSignal, timeoutMs = 4000) {
   }
 }
 
-async function fetchExplorerBand(host, fen, band, signal) {
-  const data = await fetchExplorerJson(explorerUrl(host, fen, band), signal);
+async function fetchExplorerBand(host, fen, band, signal, token = '') {
+  const data = await fetchExplorerJson(explorerUrl(host, fen, band), signal, 4000, token);
   const white = Math.max(0, Number(data?.white) || 0);
   const draws = Math.max(0, Number(data?.draws) || 0);
   const black = Math.max(0, Number(data?.black) || 0);
   return { white, draws, black, games: white + draws + black };
 }
 
-async function loadLiveStats(fen, signal) {
+async function loadLiveStats(fen, signal, token = '') {
+  if (!token) throw new Error('Lichess token required');
   // Probe the canonical Lichess Opening Explorer host; an offline or blocked
   // network settles in one timeout window.
   let winner;
   try {
     winner = await Promise.any(EXPLORER_HOSTS.map(async (host) => ({
       host,
-      probe: await fetchExplorerBand(host, fen, 1600, signal)
+      probe: await fetchExplorerBand(host, fen, 1600, signal, token)
     })));
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -218,7 +233,7 @@ async function loadLiveStats(fen, signal) {
   const rest = await Promise.all(
     LIVE_BANDS.filter((item) => item.band !== 1600).map(async (item) => ({
       ...item,
-      ...(await fetchExplorerBand(host, fen, item.band, signal))
+      ...(await fetchExplorerBand(host, fen, item.band, signal, token))
     }))
   );
   const bands = LIVE_BANDS.map((item) => (
@@ -303,12 +318,19 @@ function scrollToSection(id) {
 }
 
 function LiveStatsPanel({ fen }) {
-  const [state, setState] = useState({ status: 'loading', data: null });
+  const [state, setState] = useState(() => (readOptionalLichessToken()
+    ? { status: 'loading', data: null }
+    : { status: 'needs-token', data: null }));
 
   useEffect(() => {
+    const token = readOptionalLichessToken();
+    if (!token) {
+      setState({ status: 'needs-token', data: null });
+      return undefined;
+    }
     const controller = new AbortController();
     setState({ status: 'loading', data: null });
-    loadLiveStats(fen, controller.signal)
+    loadLiveStats(fen, controller.signal, token)
       .then((data) => {
         if (controller.signal.aborted) return;
         setState({ status: 'ready', data });
@@ -334,6 +356,13 @@ function LiveStatsPanel({ fen }) {
         <strong>Live Lichess Explorer</strong>
         <span>Blitz · Rapid · Classical</span>
       </div>
+      {state.status === 'needs-token' && (
+        <div className="og-offline-note" data-testid="live-token-note">
+          <strong>Using local opening guide statistics.</strong>
+          <p>Lichess now requires a free personal access token for live Explorer queries. Add an optional token in Settings → Accounts, or open this line directly on Lichess.</p>
+          <a className="og-inline-link" href={analysisUrl} target="_blank" rel="noopener noreferrer">Open on Lichess ↗</a>
+        </div>
+      )}
       {state.status === 'loading' && (
         <p className="og-muted" data-testid="live-loading" role="status">Loading live Lichess statistics…</p>
       )}
@@ -470,12 +499,31 @@ function EssentialsSection({ opening, stats, onNavigate }) {
 
 function VariationsSection({ opening, onNavigate }) {
   const [variationId, setVariationId] = useState(opening.variations[0]?.id || '');
-  const variation = opening.variations.find((item) => item.id === variationId) || opening.variations[0];
-  const moves = variation?.moves || [];
+  const [ecoVariation, setEcoVariation] = useState(null);
+
+  useEffect(() => {
+    setVariationId(opening.variations[0]?.id || '');
+    setEcoVariation(null);
+  }, [opening.slug]);
+
+  const curatedVariation = opening.variations.find((item) => item.id === variationId) || opening.variations[0];
+  const variation = ecoVariation || curatedVariation;
+
+  const annotatedMoves = useMemo(() => {
+    if (!variation?.moves?.length) return [];
+    if (variation.moves[0]?.explanation) return variation.moves;
+    return annotateOpeningMoves(variation.moves, {
+      variationName: variation.name,
+      ecoCode: variation.eco,
+    });
+  }, [variation]);
+
+  const moves = annotatedMoves;
   const positions = variation?.positions || [];
   const replay = useReplay(moves.length, `${opening.slug}:${variation?.id || ''}`);
   const step = Math.min(replay.step, moves.length);
   const currentFen = positions[step] || positions[0] || opening.strategy.strategyFen;
+  const currentMove = step > 0 ? moves[step - 1] : null;
   const timelineMove = step > 0 && moves[step - 1]
     ? { id: `${variation.id}-${step}`, from: moves[step - 1].from, to: moves[step - 1].to }
     : null;
@@ -492,9 +540,9 @@ function VariationsSection({ opening, onNavigate }) {
 
   return (
     <section id="dossier-variations" className="og-section" data-testid="dossier-variations">
-      <h3>Variations</h3>
-      <p className="og-section-sub">Pick a line, step through the moves, then practice it against a bot or open it in Analysis.</p>
-      <div className="og-pill-list" role="group" aria-label="Opening variations">
+      <h3>Variations &amp; Annotated Lines</h3>
+      <p className="og-section-sub">Pick any signature line or browse all {opening.variationCount}+ documented ECO variations—every move explains the idea behind it.</p>
+      <div className="og-pill-list" role="group" aria-label="Featured opening variations">
         {opening.variations.map((item) => (
           <button
             key={item.id}
@@ -502,8 +550,11 @@ function VariationsSection({ opening, onNavigate }) {
             className="og-pill"
             data-testid="variation-pill"
             data-variation-id={item.id}
-            aria-pressed={item.id === variation.id}
-            onClick={() => setVariationId(item.id)}
+            aria-pressed={!ecoVariation && item.id === curatedVariation?.id}
+            onClick={() => {
+              setEcoVariation(null);
+              setVariationId(item.id);
+            }}
           >
             <span>{item.name}</span>
             <small>{item.eco}</small>
@@ -514,7 +565,7 @@ function VariationsSection({ opening, onNavigate }) {
         <div className="og-board-column">
           <ReplayBoard
             fen={currentFen}
-            orientation="w"
+            orientation={opening.color === 'black' ? 'b' : 'w'}
             timelineMove={timelineMove}
             testId="variation-board"
             ariaLabel={`${opening.name} ${variation.name} board`}
@@ -539,6 +590,19 @@ function VariationsSection({ opening, onNavigate }) {
           <div className="og-replay-meta">
             <strong>{variation.name} · {variation.eco}</strong>
             <span>{variation.ecoName}</span>
+          </div>
+          <div className="og-move-coach" data-testid="variation-move-coach">
+            <span className="og-move-coach-kicker">
+              {currentMove
+                ? `${Math.floor((step - 1) / 2) + 1}${(step - 1) % 2 === 0 ? '.' : '…'} ${currentMove.san} — Move ${step} of ${moves.length}`
+                : `Line overview · ${moves.length} moves`}
+            </span>
+            <strong>
+              {currentMove?.headline || `${variation.name} (${variation.eco})`}
+            </strong>
+            <p>
+              {currentMove?.explanation || 'Press Next or click any move below to see the strategic idea, pawn break, and tactical goal behind every ply.'}
+            </p>
           </div>
           <p className="og-replay-line" data-testid="variation-line">{variation.lineSan}</p>
           <ol className="og-move-list" aria-label="Variation moves">
@@ -565,6 +629,16 @@ function VariationsSection({ opening, onNavigate }) {
           </div>
         </div>
       </div>
+      <OpeningEcoExplorer
+        openingSlug={opening.slug}
+        activeVariationId={ecoVariation?.id || ''}
+        testId="opening-eco-explorer"
+        onSelectVariation={(selectedEco) => {
+          if (!selectedEco) return;
+          setEcoVariation(selectedEco);
+          replay.goTo(1);
+        }}
+      />
     </section>
   );
 }

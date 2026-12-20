@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { expectedScore, replayPgn } from '@openchesscoach/core';
 import {
   Activity, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, Download, ExternalLink, Info, Loader2,
-  Minus, Pause, Play, Plus, RefreshCw, Repeat, RotateCcw, ShieldCheck, SkipBack, SkipForward, Target, X
+  Minus, Pause, Play, Plus, Repeat, RotateCcw, ShieldCheck, SkipBack, SkipForward, Target, X
 } from 'lucide-react';
 import { analyzePosition } from '../api/client.js';
 import { START_FEN, readAISettings } from '../state/library.js';
@@ -51,9 +51,9 @@ function safeFen(candidate, fallback = START_FEN) {
 // icons (sparkles for brilliant, flame for great, star for best, and so on).
 // Each renders as an SVG inside a circular badge colored by the existing
 // --clr-* move-quality tokens; one map feeds the summary, move list and board.
-export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, busy, reviewProgress = null, message, onReview, onReReviewStandard = null, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, connectedProfile = null, onLoadOlderGames = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
+export function ReviewPage({ pgn, setPgn, review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, busy, reviewProgress = null, message, onReview, onReviewBatch, batchBusy, batchStatus, onCancelBatch, onNewGame, ratingAccounts = [], onOpenAccountSettings, library = [], games = [], onAddGames, onRemoveGame = null, gameImport = null, accountSync = null, connectedProfile = null, onLoadOlderGames = null, reviewingGame = null, onOpenReview, initialGameKey = '', onPracticeBlunders, onAttempt, aiSettings = null, onCancelReview = null }) {
   if (busy && reviewingGame?.pgn) return <ReviewWorkspaceLayout><ReviewLaunching game={reviewingGame} progress={reviewProgress} onCancel={onCancelReview} /></ReviewWorkspaceLayout>;
-  if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onImmersivePlyChange={onImmersivePlyChange} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
+  if (review) return <ReviewWorkspaceLayout><ReviewWorkspace review={review} immersive={immersive} immersivePly={immersivePly} onEnterImmersive={onEnterImmersive} onExitImmersive={onExitImmersive} onImmersivePlyChange={onImmersivePlyChange} onNewGame={onNewGame} busy={busy} library={library} games={games} ratingAccounts={ratingAccounts} connectedProfile={connectedProfile} reviewingGame={reviewingGame} onPracticeBlunders={onPracticeBlunders} onAttempt={onAttempt} aiSettings={aiSettings} /></ReviewWorkspaceLayout>;
   return <ReviewWorkspaceLayout><GameReviewHome
     pgn={pgn}
     library={library}
@@ -246,11 +246,7 @@ function ReviewLaunching({ game, progress = null, onCancel = null }) {
               ? 'Deep-checking critical moves'
               : isMultiPvPhase
                 ? 'Checking candidate lines'
-                : game?.fastMode === true
-                  ? 'Fast 1-PV review'
-                  : game?.fastMode === false
-                    ? 'Standard MultiPV=3 review'
-                    : 'Reviewing game'}
+                : 'Standard MultiPV=3 review'}
           </span>
         </div>
         {liveMoveLabel && (
@@ -473,7 +469,7 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
   </>;
 }
 
-export function ReviewSummary({ review, records, defaultOrientation = null, onStart, onNewGame, onReReviewStandard = null, busy = false, onOpenPly, onPracticeBlunders, engineAvailable, engineWarming = false, engineError = '', engineHint = '', engineBusy = 0, engineQueue = 0, aiSettings = null, platform = '', initialPositionIndex = null }) {
+export function ReviewSummary({ review, records, defaultOrientation = null, onStart, onNewGame, busy = false, onOpenPly, onPracticeBlunders, engineAvailable, engineWarming = false, engineError = '', engineHint = '', engineBusy = 0, engineQueue = 0, aiSettings = null, platform = '', initialPositionIndex = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const aiEnabled = isAiExplainAvailable(resolvedAi);
   const headers = review.headers || {};
@@ -854,20 +850,6 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
             <button type="button" className={`primary review-start${startBlocked ? ' is-muted' : ''}`} data-testid="start-review" data-guide-target="review-start-cta" onClick={onStart} aria-label="Start the move-by-move review" aria-disabled={startBlocked ? 'true' : undefined} disabled={startBlocked} title={startBlocked ? [engineError, engineHint].filter(Boolean).join(' ') || 'The local Stockfish engine is not available' : undefined}><Play size={15} aria-hidden="true" /> Start Review</button>
             {mistakeCount > 0 && onPracticeBlunders && <button type="button" className="secondary review-practice-btn" data-testid="summary-practice-blunders" onClick={onPracticeBlunders}><Target size={14} aria-hidden="true" /> Practice ({mistakeCount})</button>}
           </div>
-          {Boolean(review?.analysisSettings?.fastMode || Number(review?.analysisSettings?.multiPv) === 1) && typeof onReReviewStandard === 'function' && review?.pgn && (
-            <button
-              type="button"
-              className="secondary review-rereview-standard"
-              data-testid="re-review-standard"
-              disabled={startBlocked || busy}
-              onClick={() => onReReviewStandard(review)}
-              title="Upgrade from Fast 1-PV to Standard MultiPV=3 Stockfish analysis"
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              <span>Re-review with Standard</span>
-              <small className="review-rereview-tag">Fast 1-PV</small>
-            </button>
-          )}
           <div className="review-summary-secondary-row">
             <button type="button" className="secondary" data-testid="export-pgn" onClick={exportAnnotatedPgn} title="Download PGN with coach comments and move classifications"><Download size={14} aria-hidden="true" /> {pgnExportStatus || 'Export PGN'}</button>
             <button type="button" className="secondary" onClick={onNewGame}><RotateCcw size={14} /> New review</button>
@@ -904,7 +886,7 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
   </div>;
 }
 
-export function ReviewWorkspace({ review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, onNewGame, onReReviewStandard = null, busy = false, library = [], games = [], ratingAccounts = [], reviewingGame = null, onPracticeBlunders, onAttempt, aiSettings = null }) {
+export function ReviewWorkspace({ review, immersive = undefined, immersivePly = -1, onEnterImmersive = null, onExitImmersive = null, onImmersivePlyChange = null, onNewGame, busy = false, library = [], games = [], ratingAccounts = [], connectedProfile = null, reviewingGame = null, onPracticeBlunders, onAttempt, aiSettings = null }) {
   const rawRecords = Array.isArray(review.records) ? review.records : [];
   const records = useMemo(() => rawRecords.map((record) => {
     const prev = safeFen(record?.prevFen || record?.fenBefore, START_FEN);
@@ -957,6 +939,7 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
     const black = String(headers.Black || '').trim().toLowerCase();
     const handles = new Set();
     if (reviewingGame?.username) handles.add(String(reviewingGame.username).trim().toLowerCase());
+    if (connectedProfile?.username) handles.add(String(connectedProfile.username).trim().toLowerCase());
     for (const acc of Array.isArray(ratingAccounts) ? ratingAccounts : []) {
       if (acc?.username) handles.add(String(acc.username).trim().toLowerCase());
     }
@@ -967,7 +950,7 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
     if (matchingGame?.userColor === 'b' || matchingGame?.userColor === 'w') return matchingGame.userColor;
     if (reviewingGame?.userColor === 'b' || reviewingGame?.userColor === 'w') return reviewingGame.userColor;
     return null;
-  }, [games, ratingAccounts, review, reviewingGame]);
+  }, [connectedProfile?.username, games, ratingAccounts, review, reviewingGame]);
   if (practiceActive && !started) {
     return <ReviewPracticeSession
       review={review}
@@ -984,13 +967,15 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
   }
   if (!started) {
     return <div className="review-screen review-summary-screen">
-      <ReviewSummary review={review} records={records} defaultOrientation={defaultOrientation} onStart={() => openImmersive(-1)} onNewGame={onNewGame} onReReviewStandard={onReReviewStandard} busy={busy} onOpenPly={(index) => openImmersive(index)} onPracticeBlunders={() => setPracticeActive(true)} engineAvailable={engine.available} engineWarming={engine.warmingUp} engineError={engine.error} engineHint={engine.hint} engineBusy={engine.busyWorkers} engineQueue={engine.queueLength} aiSettings={aiSettings} platform={platformSource} initialPositionIndex={immersivePly >= 0 ? immersivePly : null} />
+      <ReviewSummary review={review} records={records} defaultOrientation={defaultOrientation} onStart={() => openImmersive(-1)} onNewGame={onNewGame} busy={busy} onOpenPly={(index) => openImmersive(index)} onPracticeBlunders={() => setPracticeActive(true)} engineAvailable={engine.available} engineWarming={engine.warmingUp} engineError={engine.error} engineHint={engine.hint} engineBusy={engine.busyWorkers} engineQueue={engine.queueLength} aiSettings={aiSettings} platform={platformSource} initialPositionIndex={immersivePly >= 0 ? immersivePly : null} />
     </div>;
   }
   return <AnalysisWorkspace
     review={review}
     library={library}
     games={games}
+    ratingAccounts={ratingAccounts}
+    connectedProfile={connectedProfile}
     reviewingGame={reviewingGame}
     initialPly={startPly}
     onPlyChange={onImmersivePlyChange}

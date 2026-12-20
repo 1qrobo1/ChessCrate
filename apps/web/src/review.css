@@ -1946,14 +1946,44 @@
   }
 }
 
-/* Handoff action rows wrap cleanly instead of squeezing labels into 2-3 lines. */
+/* Handoff action groups fill the full card width cleanly with zero dead space. */
 .occ .review-summary-handoffs,
 .occ .review-practice-handoffs {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  width: 100%;
 }
 .occ .review-summary-handoffs > button,
-.occ .review-practice-handoffs > button {
-  flex: 0 1 auto;
+.occ .review-practice-handoffs > button,
+.occ .review-summary-handoffs > .explain-more-wrap,
+.occ .review-practice-handoffs > .explain-more-wrap,
+.occ .review-summary-handoffs > .explain-more-wrap > button,
+.occ .review-practice-handoffs > .explain-more-wrap > button {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
   white-space: nowrap;
+  font-size: 12px;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.occ .review-summary-handoffs > :last-child:nth-child(odd),
+.occ .review-practice-handoffs > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .occ .review-summary-handoffs,
+  .occ .review-practice-handoffs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .occ .review-summary-handoffs > button,
+  .occ .review-practice-handoffs > button,
+  .occ .review-summary-handoffs > .explain-more-wrap > button,
+  .occ .review-practice-handoffs > .explain-more-wrap > button {
+    min-height: 42px;
+    font-size: 13px;
+    padding-inline: 12px;
+  }
 }

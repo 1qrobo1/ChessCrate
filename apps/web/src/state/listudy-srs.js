@@ -6,6 +6,7 @@
 
 import { Chess } from 'chess.js';
 import { START_FEN } from './library.js';
+import { EXPANDED_LISTUDY_DECKS } from '../data/expanded-openings.js';
 
 export const LISTUDY_STORAGE_KEY = 'openchesscoach.listudySrs.v1';
 export const LISTUDY_DECKS_KEY = 'openchesscoach.listudyDecks.v1';
@@ -290,7 +291,8 @@ export const STARTER_LISTUDY_DECKS = Object.freeze([
         pgn: '[Event "Nimzo-Indian Classical"]\n1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2 O-O 5. a3 Bxc3+ 6. Qxc3 b6 {Develops the light-squared bishop onto the long diagonal.} 7. Bg5 Bb7'
       }
     ]
-  }
+  },
+  ...EXPANDED_LISTUDY_DECKS
 ]);
 
 export function parseStudyChapterPgn(pgn, fallbackName = 'Study Line') {

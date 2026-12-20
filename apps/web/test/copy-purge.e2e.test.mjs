@@ -845,7 +845,7 @@ test('endgame drills and conversion trainer keep source attribution out of title
   assert.deepEqual(failures, [], `Endgame attribution failures:\n${failures.join('\n')}`);
 });
 
-test('every Lichess Opening Explorer URL in the web source uses explorer.lichess.ovh', async () => {
+test('every Lichess Opening Explorer URL in the web source uses explorer.lichess.org', async () => {
   const fs = await import('node:fs');
   const srcRoot = path.join(WEB_ROOT, 'src');
   const files = [];
@@ -864,7 +864,7 @@ test('every Lichess Opening Explorer URL in the web source uses explorer.lichess
     for (const match of text.matchAll(/explorer\.lichess\.[a-z]+/gi)) {
       const host = match[0].toLowerCase();
       hosts.add(host);
-      if (host !== 'explorer.lichess.ovh') bad.push(`${path.relative(WEB_ROOT, file)}: ${match[0]}`);
+      if (host !== 'explorer.lichess.org') bad.push(`${path.relative(WEB_ROOT, file)}: ${match[0]}`);
     }
   }
   assert.ok(hosts.size > 0, 'expected at least one Lichess Opening Explorer URL in src');

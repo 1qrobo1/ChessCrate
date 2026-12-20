@@ -13,7 +13,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      manifestFilename: 'manifest.json',
+      manifest: false,
       includeAssets: [
         'favicon.svg',
         'favicon.ico',
@@ -28,37 +28,6 @@ export default defineConfig({
       devOptions: {
         enabled: true,
         type: 'module'
-      },
-      manifest: {
-        id: '/',
-        name: 'ChessCrate',
-        short_name: 'ChessCrate',
-        description: 'Free local-first Stockfish 19 game reviewer & training suite — no signup.',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        theme_color: '#0E1114',
-        background_color: '#0E1114',
-        icons: [
-          {
-            src: '/icon-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/icon-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable'
-          }
-        ]
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],

@@ -638,6 +638,28 @@
   }
 }
 
+@media (max-width: 760px) {
+  .occ .occ-drill-page .occ-heat-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .occ .occ-drill-page .occ-heat-row-actions > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .occ .occ-drill-page .occ-heat-controls > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (min-width: 1024px) {
   .occ .occ-drill-page .occ-heatmap-col {
     position: sticky;
