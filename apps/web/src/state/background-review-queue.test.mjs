@@ -317,3 +317,153 @@ test('fetchRecentProviderGames walks backward across Chess.com archives and supp
   assert.ok(seenUrls.some((u) => u.includes('until=2000')));
 });
 
+
+test('importAndEnqueue persists all fetched games (>6) while auto-queuing only 6 unreviewed games', async () => {
+  const storage = createMemoryQueueStorage();
+  const persistedLibraryGames = [];
+  const sampleGames = Array.from({ length: 12 }, (_, idx) => {
+    const n = idx + 1;
+    return {
+      key: `chesscom:game-${n}`,
+      sourceKey: `sk-${n}`,
+      externalId: `game-${n}`,
+      provider: 'chesscom',
+      username: 'Alice',
+      pgn: `[White "Alice"]\n[Black "Opp${n}"]\n[Result "1-0"]\n\n1. e4 e5 ${n}. Nf3 Nc6 *`
+    };
+  });
+
+  const fakePool = {
+    createReviewSession() {
+      return {
+        concurrency: 1,
+        prewarm: async () => [],
+        analyze: async () => ({ rawCp: 0, bestMoveUci: 'e2e4', depth: 10, alternatives: [] }),
+        dispose: () => {}
+      };
+    }
+  };
+
+  const queue = createBackgroundReviewQueue({
+    storage,
+    pool: fakePool,
+    fetchGamesFn: async ({ limit }) => {
+      assert.ok(limit >= 50, `Expected decoupled account fetch limit >= 50, got ${limit}`);
+      return sampleGames;
+    },
+    persistGamesFn: (games) => {
+      persistedLibraryGames.push(...games);
+    },
+    getReviewedKeysFn: () => ['sk-1'],
+    reviewGameFn: async (pgn) => ({ ...SAMPLE_BLUNDER_REVIEW, pgn }),
+    persistResultFn: (_job, review) => review,
+    yieldFn: async () => {}
+  });
+
+  const result = await queue.importAndEnqueue({
+    provider: 'chesscom',
+    username: 'Alice',
+    autoStart: false
+  });
+
+  assert.equal(result.fetchedCount, 12);
+  assert.equal(persistedLibraryGames.length, 12);
+  assert.equal(result.enqueuedCount, 6);
+  assert.equal(result.unreviewedCount, 5);
+  assert.deepEqual(
+    result.enqueuedGames.map((g) => g.sourceKey),
+    ['sk-2', 'sk-3', 'sk-4', 'sk-5', 'sk-6', 'sk-7']
+  );
+
+  await queue.start();
+  assert.equal(queue.status().total, 6);
+  assert.equal(queue.status().completed, 6);
+});
+
+test('fetchRecentProviderGames walks backward across Chess.com archives and supports beforeTimestamp/excludeKeys for Chess.com and Lichess', async () => {
+  const seenUrls = [];
+  const baseSec = Math.floor(Date.UTC(2026, 11, 15, 12, 0, 0) / 1000);
+  const novSec = Math.floor(Date.UTC(2026, 10, 20, 12, 0, 0) / 1000);
+  const octSec = Math.floor(Date.UTC(2026, 9, 10, 12, 0, 0) / 1000);
+
+  const ccMoves = ['1. e4 e5 2. Nf3 Nc6', '1. d4 d5 2. c4 e6', '1. c4 c5 2. Nc3 Nc6', '1. Nf3 Nf6 2. g3 g6', '1. e4 c5 2. Nf3 d6'];
+  const makeCcGame = (id, endSec) => ({
+    url: `https://www.chess.com/game/live/${id}`,
+    uuid: `uuid-${id}`,
+    rules: 'chess',
+    end_time: endSec,
+    white: { username: 'Alice' },
+    black: { username: `Bob${id}` },
+    pgn: `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "Alice"]\n[Black "Bob${id}"]\n[Result "1-0"]\n\n${ccMoves[(id - 1) % ccMoves.length]} 1-0`
+  });
+
+  const fakeFetch = async (url) => {
+    seenUrls.push(url);
+    if (url.endsWith('/archives')) {
+      return {
+        ok: true,
+        json: async () => ({
+          archives: [
+            'https://api.chess.com/pub/player/alice/games/2026/10',
+            'https://api.chess.com/pub/player/alice/games/2026/11',
+            'https://api.chess.com/pub/player/alice/games/2026/12'
+          ]
+        })
+      };
+    }
+    if (url.endsWith('/2026/12')) {
+      return { ok: true, json: async () => ({ games: [makeCcGame(1, baseSec - 60), makeCcGame(2, baseSec)] }) };
+    }
+    if (url.endsWith('/2026/11')) {
+      return { ok: true, json: async () => ({ games: [makeCcGame(3, novSec), makeCcGame(4, novSec - 10)] }) };
+    }
+    if (url.endsWith('/2026/10')) {
+      return { ok: true, json: async () => ({ games: [makeCcGame(5, octSec)] }) };
+    }
+    if (url.includes('lichess.org/api/games/user/')) {
+      const lines = [
+        JSON.stringify({ id: 'li1', variant: 'standard', lastMoveAt: 3000, pgn: '[White "Alice"]\n[Black "B1"]\n\n1. e4 e5 *' }),
+        JSON.stringify({ id: 'li2', variant: 'standard', lastMoveAt: 2000, pgn: '[White "Alice"]\n[Black "B2"]\n\n1. d4 d5 *' }),
+        JSON.stringify({ id: 'li3', variant: 'standard', lastMoveAt: 1000, pgn: '[White "Alice"]\n[Black "B3"]\n\n1. c4 c5 *' })
+      ];
+      return { ok: true, text: async () => lines.join('\n') };
+    }
+    return { ok: false, status: 404 };
+  };
+
+  // Multi-month backward walk
+  const recent = await fetchRecentProviderGames({
+    provider: 'chesscom',
+    username: 'Alice',
+    limit: 4,
+    fetchImpl: fakeFetch
+  });
+  assert.equal(recent.length, 4);
+  assert.deepEqual(recent.map((g) => g.externalId), ['uuid-2', 'uuid-1', 'uuid-3', 'uuid-4']);
+
+  // Load older using oldest timestamp and excludeKeys
+  const older = await fetchRecentProviderGames({
+    provider: 'chesscom',
+    username: 'Alice',
+    limit: 10,
+    beforeTimestamp: (novSec - 10) * 1000,
+    excludeKeys: ['uuid-4'],
+    fetchImpl: fakeFetch
+  });
+  assert.equal(older.length, 1);
+  assert.equal(older[0].externalId, 'uuid-5');
+
+  // Lichess until + excludeKeys
+  const liOlder = await fetchRecentProviderGames({
+    provider: 'lichess',
+    username: 'Alice',
+    limit: 10,
+    beforeTimestamp: 2000,
+    excludeKeys: ['li2'],
+    fetchImpl: fakeFetch
+  });
+  assert.equal(liOlder.length, 1);
+  assert.equal(liOlder[0].externalId, 'li3');
+  assert.ok(seenUrls.some((u) => u.includes('until=2000')));
+});
+

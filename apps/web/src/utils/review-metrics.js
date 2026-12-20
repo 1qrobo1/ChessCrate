@@ -200,6 +200,8 @@ function round1(value) {
 /**
  * Shared deterministic mapping from an algorithmic accuracy / performance score
  * (0..100) plus error/highlight counts to an authentic Chess.com move-icon type.
+ * Aggregate/score icons cap at 'great'; 'brilliant' is reserved strictly for
+ * individual move classification.
  */
 export function gradeMoveIconFromScore(score, {
   blunders = 0,
@@ -215,9 +217,7 @@ export function gradeMoveIconFromScore(score, {
     return { type: 'book', label: ICON_LABELS.book, score: round1(num) };
   }
   let type = 'blunder';
-  if (num >= 93 && blunders === 0 && misses === 0 && (brilliants >= 1 || num >= 96)) {
-    type = 'brilliant';
-  } else if (num >= 89 && blunders === 0 && misses === 0 && (greats >= 1 || brilliants >= 1 || num >= 91)) {
+  if (num >= 89 && blunders === 0 && misses === 0 && (greats >= 1 || brilliants >= 1 || num >= 91)) {
     type = 'great';
   } else if (num >= 83 && blunders === 0) {
     type = 'best';
@@ -236,11 +236,11 @@ export function gradeMoveIconFromScore(score, {
   }
 
   // Heavy blunder penalty caps overall/phase icon to avoid over-rewarding wild games.
-  if (blunders >= 3 && ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy'].includes(type)) {
+  if (blunders >= 3 && ['great', 'best', 'excellent', 'good', 'inaccuracy'].includes(type)) {
     type = 'mistake';
-  } else if (blunders >= 2 && ['brilliant', 'great', 'best', 'excellent'].includes(type)) {
+  } else if (blunders >= 2 && ['great', 'best', 'excellent'].includes(type)) {
     type = 'inaccuracy';
-  } else if (mistakes >= 3 && ['brilliant', 'great', 'best'].includes(type)) {
+  } else if (mistakes >= 3 && ['great', 'best'].includes(type)) {
     type = 'good';
   }
 

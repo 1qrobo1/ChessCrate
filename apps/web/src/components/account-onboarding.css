@@ -399,8 +399,8 @@
    full-width bar or steals viewport height from the page. */
 .occ-bg-review-dock {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   left: auto;
   top: auto;
   z-index: 58;
@@ -408,7 +408,7 @@
   justify-content: flex-end;
   align-items: center;
   width: fit-content;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -435,20 +435,21 @@
   pointer-events: none;
 }
 
-/* Mobile: float above the bottom tab bar using the shared nav clearance token.
-   Keyed to the JS viewport mode (<= 768px) so the 768px boundary matches the
-   mobile shell and never overlaps the tab bar. */
+/* Mobile: float above the floating liquid-glass bottom tab bar (10px bottom
+   offset + 62px height = 72px) plus safe-area inset and a clear breathing gap.
+   Keyed to the JS viewport mode so it tracks the exact visibility of the bar. */
 html[data-viewport-mode="mobile"] .occ-bg-review-dock {
-  right: 12px;
-  bottom: calc(var(--occ-mobile-nav-clearance, 76px));
-  left: auto;
-  justify-content: flex-end;
-  max-width: calc(100vw - 24px);
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  width: auto;
+  justify-content: center;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   padding: 0;
 }
 html[data-viewport-mode="mobile"] .occ-bg-review-pill {
   width: fit-content;
-  max-width: calc(100vw - 24px);
+  max-width: 100%;
   justify-content: flex-start;
   padding: 6px 10px 6px 12px;
 }

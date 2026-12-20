@@ -688,6 +688,19 @@ export function GameReviewHome({
               Load older
             </button>
           )}
+          {canLoadOlder && (
+            <button
+              className="gr-sync gr-sync-secondary"
+              type="button"
+              data-testid="gr-load-older"
+              onClick={() => { void handleLoadOlderGames(); }}
+              disabled={loadingOlder || gameImport.syncing || !gameImport.online}
+              title={!gameImport.online ? 'You are offline.' : 'Load older games from your account archive'}
+            >
+              {loadingOlder ? <Loader2 className="gr-spin" size={14} aria-hidden="true" /> : null}
+              Load older
+            </button>
+          )}
           {isPhone && (
             <button
               type="button"

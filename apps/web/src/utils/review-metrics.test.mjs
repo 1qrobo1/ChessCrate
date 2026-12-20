@@ -247,8 +247,10 @@ import {
   buildGameClassificationSummary
 } from './review-metrics.js';
 
-test('gradeMoveIconFromScore maps scores and error penalties to authentic move icons', () => {
-  assert.equal(gradeMoveIconFromScore(95, { brilliants: 1 })?.type, 'brilliant');
+test('gradeMoveIconFromScore maps scores and error penalties to authentic move icons (capped at great)', () => {
+  assert.equal(gradeMoveIconFromScore(100, { brilliants: 5, greats: 5 })?.type, 'great');
+  assert.equal(gradeMoveIconFromScore(96)?.type, 'great');
+  assert.equal(gradeMoveIconFromScore(95, { brilliants: 1 })?.type, 'great');
   assert.equal(gradeMoveIconFromScore(91, { greats: 1 })?.type, 'great');
   assert.equal(gradeMoveIconFromScore(85)?.type, 'best');
   assert.equal(gradeMoveIconFromScore(78)?.type, 'excellent');
@@ -276,14 +278,14 @@ test('buildGameClassificationSummary produces move icons for overall, opening, m
     records
   };
   const summary = buildGameClassificationSummary(review, records);
-  assert.equal(summary.overall.grades.w?.type, 'brilliant');
+  assert.equal(summary.overall.grades.w?.type, 'great');
   assert.equal(summary.overall.grades.b?.type, 'mistake');
   assert.equal(summary.opening.grades.w?.type, 'book');
-  assert.equal(summary.middlegame.grades.w?.type, 'brilliant');
+  assert.equal(summary.middlegame.grades.w?.type, 'great');
   assert.equal(summary.middlegame.grades.b?.type, 'blunder');
   assert.equal(summary.endgame.grades.w?.type, 'great');
   assert.equal(summary.endgame.grades.b?.type, 'inaccuracy');
-  assert.equal(summary.tactics.grades.w?.type, 'brilliant');
+  assert.equal(summary.tactics.grades.w?.type, 'great');
   assert.equal(summary.tactics.grades.b?.type, 'blunder');
 });
 
