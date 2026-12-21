@@ -363,7 +363,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   }
 
   .occ .occ-drill-stats-strip {
-    gap: 8px;
+    gap: 1px;
   }
 
   .occ .occ-drill-stats-strip > div {
@@ -1082,7 +1082,6 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-metric-grid {
     flex-wrap: nowrap !important;
     max-width: none !important;
-    overflow: visible !important;
   }
   html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-drill-stats-strip > div,
   html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head .occ-metric-tile {

@@ -618,15 +618,19 @@ html[data-viewport-mode="mobile"] {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     align-items: stretch !important;
-    gap: 10px !important;
+    gap: 1px !important;
     margin-top: 0 !important;
     padding-top: 0 !important;
+    border: 1px solid var(--occ-line);
+    border-radius: var(--occ-radius-tile, 12px);
+    background: var(--occ-line);
+    overflow: hidden;
   }
   .occ .dash-numbers-row > div {
     padding: 12px 8px;
-    border: 1px solid var(--occ-line);
-    border-radius: var(--occ-radius-control, 8px);
-    background: var(--occ-bg);
+    border: 0;
+    border-radius: 0;
+    background: var(--occ-tile-2, var(--occ-tile));
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -2900,12 +2904,12 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .dna-pillars-bars {
     width: 100%;
-    gap: 6px !important;
+    gap: 1px !important;
   }
   .occ .dna-pillar-col {
     min-width: 0;
     gap: 5px;
-    padding: 6px 0 !important;
+    padding: 8px 2px !important;
   }
   .occ .dna-pillar-name,
   .occ .dna-pillar-label {

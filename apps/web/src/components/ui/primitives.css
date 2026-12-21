@@ -213,12 +213,76 @@
 }
 
 /* ── MetricTile ────────────────────────────────────────────────────────────── */
+/* Straight-line bento shell: one outer hairline frame, 1px dividers between
+   square tiles, no per-tile fillets. */
 .occ-metric-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  gap: 10px;
+  gap: 1px;
   width: 100%;
   min-width: 0;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
+}
+
+.occ-metric-grid > .occ-metric-tile {
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile);
+}
+
+.occ-metric-grid > .occ-metric-tile.is-inset {
+  background: var(--occ-tile-2, var(--occ-bg));
+}
+
+/* Keep tile counts flush: fill any trailing grid slot instead of exposing a
+   background-colored void on narrower breakpoints. */
+.occ-metric-grid:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.occ-metric-grid:has(> :nth-child(4):last-child):not(.gm-score-metrics) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.occ-metric-grid:has(> :nth-child(5):last-child) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.occ-metric-grid:has(> :nth-child(7):last-child) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.occ-metric-grid:has(> :nth-child(7):last-child) > :last-child {
+  grid-column: span 2;
+}
+
+@media (max-width: 860px) {
+  .occ-metric-grid:has(> :nth-child(4):last-child):not(.gm-score-metrics) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .occ .occ-metric-grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .occ .occ-metric-grid:has(> :nth-child(3):last-child) > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .occ-metric-grid:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .occ-metric-grid:has(> :nth-child(5):last-child) > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .occ-metric-grid:has(> :nth-child(7):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* A three-tile metric grid never leaves a lone narrow tile on phones. */
@@ -289,7 +353,7 @@
 
 .sp-adaptive-card .occ-metric-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 1px;
 }
 
 .occ-metric-tile {
@@ -986,9 +1050,9 @@
 .occ .occ-layout-actions .occ-metric-label { font-size: 9.5px; letter-spacing: 0.04em; }
 .occ .occ-layout-actions .occ-metric-value { font-size: 15px; }
 .occ .occ-layout-actions .occ-metric-tile.is-inset .occ-metric-value { font-size: 14px; }
-.occ .occ-layout-actions .occ-metric-grid { gap: 6px; flex-wrap: nowrap; }
+.occ .occ-layout-actions .occ-metric-grid { gap: 1px; flex-wrap: nowrap; }
 .occ .occ-layout-actions .occ-filter-bar { gap: 6px; flex-wrap: nowrap; }
-.occ .occ-layout-actions .occ-drill-stats-strip { flex-wrap: nowrap; gap: 6px; }
+.occ .occ-layout-actions .occ-drill-stats-strip { flex-wrap: nowrap; gap: 1px; }
 .occ .occ-layout-actions .occ-drill-stats-strip > div { min-width: 0; padding: 4px 8px; gap: 1px; }
 .occ .occ-layout-actions .occ-drill-stats-strip span { font-size: 9.5px; }
 .occ .occ-layout-actions .occ-drill-stats-strip strong { font-size: 14px; }
@@ -1152,14 +1216,22 @@
 /* ── Co-located Layout Helpers for Primitive Compositions ───────────────────── */
 .opening-header-kpis {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1px;
+  flex-wrap: nowrap;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .opening-header-kpis .occ-metric-tile {
   min-width: 82px;
   padding: 7px 11px;
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile-2, var(--occ-tile));
+  flex: 1 1 0;
 }
 
 .opening-header-kpis .occ-metric-value {

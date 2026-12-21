@@ -1124,8 +1124,6 @@ html[data-ui-style="custom"][data-custom-bg="image"] .occ::after {
 [data-ui-style] .occ .occ-drill-panel,
 [data-ui-style] .occ .occ-drill-card,
 [data-ui-style] .occ .occ-drill-sidebar,
-[data-ui-style] .occ .occ-kpi-card,
-[data-ui-style] .occ .occ-endgame-stat-card,
 [data-ui-style] .occ .occ-blunder-card,
 [data-ui-style] .occ .occ-palette,
 [data-ui-style] .occ .occ-menu,
@@ -1357,7 +1355,7 @@ html[data-ui-tone="light"],
 [data-ui-tone="light"] .occ .dna-pillar-track,
 [data-ui-tone="light"] .occ .dna-track { background: rgba(15, 23, 42, .09); }
 [data-ui-tone="light"] .occ .dna-baseline-rule { background: rgba(15, 23, 42, .45); }
-[data-ui-tone="light"] .occ .dna-heat-cell.lvl-0 { background: rgba(15, 23, 42, .07); }
+[data-ui-tone="light"] .occ .dna-heat-cell.lvl-0 { background: color-mix(in srgb, var(--occ-text) 8%, var(--occ-tile)); }
 
 [data-ui-tone="light"] .occ .dna-elo-delta.up,
 [data-ui-tone="light"] .occ .dna-status-tag.is-strong,

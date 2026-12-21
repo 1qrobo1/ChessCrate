@@ -459,6 +459,9 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                 {item.onStreak ? <Flame size={13} aria-hidden="true" /> : null}
               </span>
             ))}
+            {Array.from({ length: Math.max(0, 30 - profile.last30.items.length) }).map((_, idx) => (
+              <span key={`empty-${idx}`} className="dna-tile is-empty" aria-hidden="true" />
+            ))}
           </div>
         ) : (
           <EmptyState

@@ -521,7 +521,7 @@
   min-height: 30px;
   height: auto;
   padding: 4px 8px;
-  border-radius: var(--occ-radius-sm, 6px);
+  border-radius: 0;
   transition: background-color 120ms var(--occ-ease-out);
 }
 
@@ -2290,14 +2290,18 @@
 .occ .dna-last30-tiles {
   display: grid;
   grid-template-columns: repeat(30, minmax(0, 1fr));
-  gap: 5px;
+  gap: 1px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ .dna-tile {
   display: grid;
   place-items: center;
   height: 30px;
-  border-radius: var(--occ-radius-sm, 6px);
+  border-radius: 0;
   color: #fef08a;
 }
 
@@ -2305,6 +2309,7 @@
 .occ .dna-tile.is-draw { background: #475569; }
 .occ .dna-tile.is-loss { background: #ef6b6b; }
 .occ .dna-tile.is-latest { box-shadow: inset 0 0 0 2px #f8fafc; }
+.occ .dna-tile.is-empty { background: var(--occ-tile); }
 
 .occ .dna-empty-line {
   margin: 0;
@@ -2349,9 +2354,13 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-  padding-top: 8px;
+  gap: 1px;
+  align-items: stretch;
+  padding-top: 0;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ .dna-baseline-rule {
@@ -2367,10 +2376,14 @@
 .occ .dna-pillar-col {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
   gap: 7px;
+  padding: 10px 4px;
   position: relative;
   z-index: 1;
+  border-radius: 0;
+  background: var(--occ-tile);
 }
 
 .occ .dna-pillar-elo {
@@ -2442,30 +2455,34 @@
 .occ .dna-heatmap {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 5px;
+  gap: 1px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ .dna-heatmap-col {
   display: grid;
   grid-template-rows: repeat(7, 1fr);
-  gap: 5px;
+  gap: 1px;
 }
 
 .occ .dna-heat-cell {
   position: relative;
   aspect-ratio: 1;
   width: 100%;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-sm, 4px);
-  background: color-mix(in srgb, var(--occ-text) 8%, transparent);
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--occ-text) 8%, var(--occ-tile));
   color: var(--occ-text);
   padding: 0;
   cursor: pointer;
 }
 
-.occ .dna-heat-cell.lvl-1 { background: rgba(245, 184, 46, .24); }
-.occ .dna-heat-cell.lvl-2 { background: rgba(245, 184, 46, .48); }
-.occ .dna-heat-cell.lvl-3 { background: rgba(245, 184, 46, .74); }
+.occ .dna-heat-cell.lvl-1 { background: color-mix(in srgb, #f5b82e 24%, var(--occ-tile)); }
+.occ .dna-heat-cell.lvl-2 { background: color-mix(in srgb, #f5b82e 48%, var(--occ-tile)); }
+.occ .dna-heat-cell.lvl-3 { background: color-mix(in srgb, #f5b82e 74%, var(--occ-tile)); }
 .occ .dna-heat-cell.lvl-4 { background: var(--dna-accent-amber, var(--occ-mint)); }
 .occ .dna-heat-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--occ-text); }
 
@@ -3592,20 +3609,19 @@
 }
 
 .occ .dna-pillar-col.is-clickable {
-  border: 1px solid transparent;
-  background: transparent;
+  border: 0;
+  background: var(--occ-tile);
   font: inherit;
   color: inherit;
-  padding: 8px 6px;
-  border-radius: var(--occ-radius-tile, 12px);
+  padding: 10px 4px;
+  border-radius: 0;
   cursor: pointer;
-  transition: background-color 140ms var(--occ-ease-out), border-color 140ms var(--occ-ease-out), transform 140ms var(--occ-ease-out);
+  transition: background-color 140ms var(--occ-ease-out), transform 140ms var(--occ-ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .occ .dna-pillar-col.is-clickable:hover {
-    background: var(--dna-surface-subtle);
-    border-color: var(--occ-line-strong);
+    background: var(--occ-tile-2);
   }
 }
 
@@ -5682,9 +5698,10 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 .occ .dash-kpi-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile);
-  background: var(--occ-tile);
+  background: var(--occ-line);
   overflow: hidden;
 }
 
@@ -5694,11 +5711,15 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   gap: 4px;
   padding: 15px 18px;
   min-width: 0;
-  border-right: 1px solid var(--occ-line);
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile);
 }
 
-.occ .dash-kpi-cell:last-child {
-  border-right: 0;
+@media (max-width: 1360px) {
+  .occ .dash-kpi-strip > .dash-kpi-cell:nth-child(5):last-child {
+    grid-column: span 2;
+  }
 }
 
 .occ .dash-kpi-label {
@@ -6067,8 +6088,12 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 .occ .dash-phase-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 1px;
   margin-top: 10px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 @media (max-width: 1120px) {
@@ -6082,8 +6107,8 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   flex-direction: column;
   gap: 3px;
   padding: 10px 11px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control);
+  border: 0;
+  border-radius: 0;
   background: var(--occ-tile-2);
 }
 
@@ -6125,8 +6150,12 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 .occ .dash-mq-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 1px;
   margin-top: 14px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ .dash-mq-cell {
@@ -6135,8 +6164,8 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   align-items: center;
   gap: 4px;
   padding: 9px 4px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control, 10px);
+  border: 0;
+  border-radius: 0;
   background: var(--occ-tile-2);
 }
 
@@ -6458,9 +6487,6 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 @media (max-width: 1120px) {
   .occ .dash-kpi-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .occ .dash-kpi-cell {
-    border-bottom: 1px solid var(--occ-line);
   }
   .occ .dash-plan-col,
   .occ .dash-puzzle-col,

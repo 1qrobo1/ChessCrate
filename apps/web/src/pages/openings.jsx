@@ -536,14 +536,16 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
       eyebrow={!selected ? <><BookOpen size={12} aria-hidden="true" /> Opening Trainer</> : null}
       title={!selected ? 'Openings' : null}
       actions={!selected ? (
-        <div className="opening-header-kpis">
-          <MetricTile inset label="Due" value={totalDueCount} tone={totalDueCount > 0 ? 'accent' : 'default'} />
-          <MetricTile inset label="Learned" value={learnedCount} />
-          <MetricTile inset label="Mastered" value={masteredCount} />
+        <>
+          <div className="opening-header-kpis">
+            <MetricTile inset label="Due" value={totalDueCount} tone={totalDueCount > 0 ? 'accent' : 'default'} />
+            <MetricTile inset label="Learned" value={learnedCount} />
+            <MetricTile inset label="Mastered" value={masteredCount} />
+          </div>
           {totalDueCount > 0 && (
             <button type="button" className="primary compact" onClick={handleReviewDue}>Review due ({totalDueCount})</button>
           )}
-        </div>
+        </>
       ) : null}
     >
       {!selected && (

@@ -1259,7 +1259,11 @@
 .occ-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 1px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ-kpi-card {
@@ -1267,6 +1271,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile);
+  box-shadow: none;
 }
 
 .occ-kpi-card span {
@@ -1843,7 +1851,11 @@
 .occ-endgame-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  gap: 1px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .occ-endgame-stat-card {
@@ -1851,6 +1863,14 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile);
+  box-shadow: none;
+}
+
+.occ .occ-endgame-stats-grid .occ-endgame-stat-card .occ-metric-grid {
+  border-radius: 0;
 }
 
 .occ-endgame-stat-head,
@@ -1909,21 +1929,29 @@
 
 .occ-drill-stats-strip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: stretch;
-  gap: 10px;
+  gap: 1px;
+  border: 1px solid var(--occ-line, #272A2F);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line, #272A2F);
+  overflow: hidden;
 }
 
-.occ-drill-stats-strip > div {
+.occ .occ-drill-stats-strip > div {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 3px;
   min-width: 88px;
   padding: 8px 12px;
-  border-radius: var(--occ-radius-control, 10px);
-  border: 1px solid var(--occ-line, #272A2F);
-  background: var(--occ-bg, #090A0B);
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile, #101214);
+}
+
+.occ .occ-drill-stats-strip > .occ-metric-tile.is-inset {
+  background: var(--occ-tile-2, var(--occ-tile));
 }
 
 .occ-drill-stats-strip span {
@@ -2491,14 +2519,18 @@
 .occ-dist-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 10px;
+  gap: 1px;
+  border: 1px solid var(--occ-line, #272A2F);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line, #272A2F);
+  overflow: hidden;
 }
 
 .occ-dist-cell {
   padding: 12px;
-  border-radius: var(--occ-radius-control, 10px);
-  border: 1px solid var(--occ-line, #272A2F);
-  background: var(--occ-bg, #090A0B);
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile-2, var(--occ-tile));
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -2724,7 +2756,10 @@
   .occ-step-pill:last-child:nth-child(odd) {
     flex-basis: 100%;
   }
-  .occ-kpi-grid,
+  .occ-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+  }
   .occ-storm-hud {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;

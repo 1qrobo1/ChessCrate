@@ -371,7 +371,21 @@
 .occ-onboarding-metrics-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3, 12px);
+  gap: 1px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
+}
+
+.occ-onboarding-metrics-row > .occ-metric-tile {
+  border: 0;
+  border-radius: 0;
+  background: var(--occ-tile);
+}
+
+.occ-onboarding-metrics-row > .occ-metric-tile.is-inset {
+  background: var(--occ-tile-2, var(--occ-tile));
 }
 
 .occ-onboarding-findings-grid {

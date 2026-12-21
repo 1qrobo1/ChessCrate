@@ -302,18 +302,23 @@
 .storm-stats-strip {
   display: flex;
   align-items: stretch;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 1px;
+  flex-wrap: nowrap;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 
 .storm-stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 0;
   min-width: 78px;
   padding: 6px 10px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control);
+  border: 0;
+  border-radius: 0;
   background: var(--occ-tile);
 }
 
@@ -548,7 +553,7 @@
   }
 
   .storm-stats-strip {
-    gap: 5px;
+    gap: 1px;
   }
 
   .storm-stat {

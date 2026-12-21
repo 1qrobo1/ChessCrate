@@ -600,13 +600,17 @@
 .occ .gr-summary-accuracy {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 1px;
   margin-bottom: 14px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 12px);
+  background: var(--occ-line);
+  overflow: hidden;
 }
 .occ .gr-summary-accuracy > div {
   padding: 10px 12px;
-  border: 1px solid var(--occ-line);
-  border-radius: var(--occ-radius-control);
+  border: 0;
+  border-radius: 0;
   background: var(--occ-tile-2);
 }
 .occ .gr-summary-accuracy strong {

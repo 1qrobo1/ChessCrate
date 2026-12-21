@@ -445,11 +445,17 @@
 .occ .review-summary-player small { color: var(--occ-muted); font-size: 11px; }
 /* Align the accuracy figure with the player name above it: the name starts
    after the 9px colour dot and its 8px gap. */
-.occ .review-summary-accuracy { gap: 12px; }
-.occ .review-summary-accuracy-box {
-  padding: 16px;
+.occ .review-summary-accuracy {
+  gap: 1px;
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile);
+  background: var(--occ-line);
+  overflow: hidden;
+}
+.occ .review-summary-accuracy-box {
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
   background: var(--occ-tile);
 }
 .occ .summary-accuracy-value {
@@ -936,7 +942,7 @@
   .occ .review-summary-player { min-height: 36px; padding: 0 12px; }
   .occ .review-summary-player strong { font-size: 12.5px; }
   .occ .review-summary-player small { font-size: 10px; }
-  .occ .review-summary-accuracy { gap: 10px; }
+  .occ .review-summary-accuracy { gap: 1px; }
   .occ .review-summary-accuracy-box { padding: 7px 11px; }
   .occ .summary-accuracy-value { font-size: 21px; }
   .occ .review-summary-accuracy-box small { font-size: 9.5px; }
