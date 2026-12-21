@@ -441,9 +441,9 @@
 html[data-viewport-mode="mobile"] .occ-bg-review-dock {
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  width: auto;
-  justify-content: center;
+  left: auto;
+  width: fit-content;
+  justify-content: flex-end;
   max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   padding: 0;
 }

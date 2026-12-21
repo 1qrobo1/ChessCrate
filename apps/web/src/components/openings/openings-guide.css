@@ -1303,7 +1303,7 @@
   align-items: center;
   gap: 5px;
   padding: 5px 9px;
-  border-radius: 7px;
+  border-radius: var(--occ-radius-sm, 6px);
   border: 1px solid var(--border);
   background: var(--background);
   color: var(--muted-foreground);
@@ -1354,7 +1354,7 @@
   gap: 4px;
   text-align: left;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--occ-radius-control, 8px);
   border: 1px solid var(--border);
   background: var(--background);
   color: var(--foreground);
@@ -1387,7 +1387,7 @@
   font-weight: 700;
   color: var(--primary);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--occ-radius-xs, 4px);
   border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
   flex: 0 0 auto;
 }
@@ -1415,7 +1415,7 @@
 .og-eco-show-more {
   width: 100%;
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: var(--occ-radius-control, 8px);
   border: 1px dashed var(--border);
   background: transparent;
   color: var(--foreground);

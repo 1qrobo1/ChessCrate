@@ -49,6 +49,13 @@
   align-items: start;
 }
 
+@media (min-width: 861px) {
+  .occ .occ-pacing-page .occ-two-col-grid > :first-child {
+    position: sticky;
+    top: 16px;
+  }
+}
+
 .occ .occ-pacing-page .occ-dist-strip {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
