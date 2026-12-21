@@ -603,7 +603,7 @@ test('first-run /dashboard opens with no wizard or tour, Quick Start above the f
     const demoProfile = await page.evaluate(() => {
       try { return JSON.parse(localStorage.getItem('openchesscoach.accountOnboarding.v1') || '{}'); } catch (_err) { return {}; }
     });
-    if (demoProfile.isDemo !== true || demoProfile.username !== 'ClubPlayer') failures.push(`${tag}: demo profile was not saved`);
+    if (demoProfile.isDemo !== true || demoProfile.username !== 'Demo Classics' || demoProfile.importedCount !== 5) failures.push(`${tag}: demo profile was not saved`);
     const afterDemo = await check(`${tag} demo loaded`);
     if (afterDemo.overflow > 0) failures.push(`${tag}: demo overflow ${afterDemo.overflow}px`);
     if (stripShown) {

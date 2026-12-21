@@ -7,6 +7,7 @@ import {
   gradeOverallGameForSide,
   isTacticalRecord
 } from '../utils/review-metrics.js';
+import { toBoardColor } from '../utils/featured-side.js';
 
 const DIMENSION_ROUTES = Object.freeze({
   opening: 'openings',
@@ -42,7 +43,7 @@ function collectAccountHandles(accountSync) {
 }
 
 export function resolveUserColorForItem(item, accountHandles = new Set()) {
-  const explicit = item?.userColor || item?.playerColor;
+  const explicit = toBoardColor(item?.userColor) || toBoardColor(item?.playerColor) || toBoardColor(item?.featuredSide);
   if (explicit === 'w' || explicit === 'b') return explicit;
   const headers = item?.review?.headers || item?.headers || {};
   const white = String(headers.White || item?.white || '').trim().toLowerCase();

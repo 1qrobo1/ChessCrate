@@ -6,7 +6,7 @@ import { SAMPLE_TIMED_GAMES } from '../data/advanced-drills-bank.js';
 import { CURATED_GM_GAMES } from '../data/gm-games-bank.js';
 import { analyzeOpeningWeaknesses } from '../utils/drill-engines.js';
 import { fetchRecentProviderGames } from '../state/background-review-queue.js';
-import { createOnboardingDemoGames } from '../data/demo-game.js';
+import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { START_FEN } from '../state/library.js';
 import { BentoCard, EmptyState, FilterBar, MetricTile } from './ui/Primitives.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
@@ -99,7 +99,9 @@ export function OpeningWeaknessFinder({
       black: item?.review?.headers?.Black,
       result: item?.review?.headers?.Result,
       eco: item?.review?.headers?.ECO,
-      opening: item?.review?.headers?.Opening
+      opening: item?.review?.headers?.Opening,
+      userColor: item?.userColor,
+      featuredSide: item?.featuredSide
     }))
   ].filter((game) => game?.pgn)), [games, library]);
 
@@ -110,7 +112,7 @@ export function OpeningWeaknessFinder({
 
   const effectivePlayer = fetchedGames.length
     ? query.trim()
-    : (query.trim() || connectedProfile?.username || 'ClubPlayer');
+    : (query.trim() || connectedProfile?.username || DEMO_PROFILE_USERNAME);
 
   const scopeLabel = customScopeLabel || (
     localGames.length
@@ -138,7 +140,7 @@ export function OpeningWeaknessFinder({
     try {
       let list = [];
       let isDemo = false;
-      if (connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || 'ClubPlayer').toLowerCase()) {
+      if (connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || DEMO_PROFILE_USERNAME).toLowerCase()) {
         list = createOnboardingDemoGames();
         isDemo = true;
       } else if (source === 'otb') {

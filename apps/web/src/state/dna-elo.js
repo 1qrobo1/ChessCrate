@@ -7,6 +7,7 @@
 import { buildDnaReport } from './dna.js';
 import { buildAnalyzedGameDataset, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
 import { parseClockComments } from '../utils/chess.js';
+import { toBoardColor } from '../utils/featured-side.js';
 
 export const DNA_PILLAR_ORDER = Object.freeze(['opening', 'blunders', 'tactics', 'conversion', 'clock']);
 
@@ -91,7 +92,7 @@ export function filterDnaEntries(entries = [], { timeControl = 'all', rangeDays 
 }
 
 function resolvePlayerColor(item) {
-  const explicit = item?.userColor || item?.playerColor;
+  const explicit = toBoardColor(item?.userColor) || toBoardColor(item?.playerColor) || toBoardColor(item?.featuredSide);
   if (explicit === 'w' || explicit === 'b') return explicit;
   const username = String(item?.username || '').trim().toLowerCase();
   const headers = item?.review?.headers || item?.headers || {};

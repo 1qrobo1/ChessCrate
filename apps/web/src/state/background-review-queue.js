@@ -25,6 +25,7 @@ import { clientEnginePool } from '../engine/stockfish-worker-pool.js';
 import { reviewPositionCache } from '../engine/review-position-cache.js';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import { filterBlundersForPlayer } from '../utils/blunder-heatmap.js';
+import { toBoardColor } from '../utils/featured-side.js';
 
 export const BG_REVIEW_DB_NAME = 'openchesscoach-bg-review-queue';
 export const BG_REVIEW_JOBS_STORE = 'jobs';
@@ -82,13 +83,16 @@ export function extractBlundersFromReview(review, {
   provider = 'pgn',
   gameKey = '',
   url = '',
-  includeMisses = true
+  includeMisses = true,
+  featuredSide = '',
+  userColor = ''
 } = {}) {
   if (!review || !Array.isArray(review.records) || !review.records.length) return [];
   const headers = review.headers || {};
   const sourceKey = pgnKeyFromParsed(headers, review.records, review.pgn || '');
   const resolvedGameKey = gameKey || sourceKey;
-  const targetColor = resolvePlayerColor(headers, username);
+  const explicitFeaturedColor = toBoardColor(featuredSide) || toBoardColor(userColor);
+  const targetColor = explicitFeaturedColor || resolvePlayerColor(headers, username);
   const openingName = openingNameFor(headers, review.records);
   const gameMeta = {
     gameKey: resolvedGameKey,
@@ -102,7 +106,8 @@ export function extractBlundersFromReview(review, {
     result: String(headers.Result || '*').trim(),
     date: String(headers.UTCDate || headers.Date || '').trim(),
     timeControl: String(headers.TimeControl || '').trim(),
-    openingName
+    openingName,
+    ...(explicitFeaturedColor ? { featuredSide: explicitFeaturedColor === 'b' ? 'black' : 'white' } : {})
   };
 
   const puzzles = [];
@@ -117,6 +122,9 @@ export function extractBlundersFromReview(review, {
     const bestSquares = parseUciSquares(bestUci);
     const playedSquares = parseUciSquares(rec.uci);
     if (!rec.prevFen || !bestSquares || !playedSquares) continue;
+    // A drill must ask for a better move than the one played. Skip evaluation
+    // swings where the engine's top choice was the move itself.
+    if (bestSquares.uci === playedSquares.uci) continue;
 
     const bestMoveSan = uciToSan(rec.prevFen, bestSquares.uci);
     const threatUci = rec.engineAfter?.bestMoveUci || rec.engineAfter?.bestMove || '';
@@ -491,6 +499,7 @@ export function persistCompletedReviewToUnifiedStore(game, review) {
   const provider = normalizeProvider(game?.provider || existing?.provider || 'pgn');
   const title = String(existing?.title || '').trim()
     || `${String(headers.White || game?.white || 'White').trim()} vs ${String(headers.Black || game?.black || 'Black').trim()}`;
+  const featuredColor = toBoardColor(game?.featuredSide) || toBoardColor(game?.userColor);
   const entry = normalizeLibraryEntry({
     ...(existing || {}),
     id: existing?.id || nextReviewId(library),
@@ -500,6 +509,7 @@ export function persistCompletedReviewToUnifiedStore(game, review) {
     provider,
     importSource: existing?.importSource || provider,
     username: String(game?.username || existing?.username || '').trim(),
+    ...(featuredColor ? { userColor: featuredColor, featuredSide: featuredColor === 'b' ? 'black' : 'white' } : {}),
     externalId: String(game?.externalId || existing?.externalId || '').trim(),
     url: String(game?.url || existing?.url || '').trim(),
     ...(game?.accountId || existing?.accountId ? { accountId: game?.accountId || existing?.accountId } : {}),
@@ -665,6 +675,8 @@ export function createBackgroundReviewQueue({
         pgn: String(pgn).trim(),
         provider: normalizeProvider(raw?.provider || provider),
         username: String(raw?.username || username || '').trim(),
+        userColor: toBoardColor(raw?.userColor) || '',
+        featuredSide: toBoardColor(raw?.featuredSide) ? (toBoardColor(raw?.featuredSide) === 'b' ? 'black' : 'white') : '',
         externalId: String(raw?.externalId || '').trim(),
         url: String(raw?.url || '').trim(),
         white: String(raw?.white || '').trim(),
@@ -818,7 +830,9 @@ export function createBackgroundReviewQueue({
             username: job.username,
             provider: job.provider,
             gameKey: job.gameKey,
-            url: job.url
+            url: job.url,
+            featuredSide: job.featuredSide,
+            userColor: job.userColor
           });
           const newlyAdded = [];
           for (const puzzle of discovered) {

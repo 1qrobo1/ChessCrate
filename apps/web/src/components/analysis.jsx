@@ -24,6 +24,7 @@ import { playReviewOutcomeSound, playReviewStepSound } from '../utils/audio.js';
 import { sanForUci } from '../utils/chess.js';
 import { generateCoachFeedback } from '../utils/coach-feedback.js';
 import { downloadAnnotatedPgn } from '../utils/export-pgn.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import { deriveKeyMoments } from '../utils/review-metrics.js';
 import { resolveReviewOutcome } from '../utils/review-outcome.js';
 import {
@@ -931,6 +932,13 @@ export function AnalysisWorkspace({ review, library = [], games = [], ratingAcco
   }, [games, libraryItem, reviewPgn, targetPgnKey, reviewingGame]);
 
   const meColor = useMemo(() => {
+    const explicitSide = toBoardColor(game?.userColor)
+      || toBoardColor(game?.featuredSide)
+      || toBoardColor(libraryItem?.userColor)
+      || toBoardColor(libraryItem?.featuredSide)
+      || toBoardColor(reviewingGame?.userColor)
+      || toBoardColor(reviewingGame?.featuredSide);
+    if (explicitSide) return explicitSide;
     const white = String(headers.White || '').trim().toLowerCase();
     const black = String(headers.Black || '').trim().toLowerCase();
     const handles = new Set();
@@ -951,7 +959,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], ratingAcco
     if (game?.userColor === 'b' || game?.userColor === 'w') return game.userColor;
     if (reviewingGame?.userColor === 'b' || reviewingGame?.userColor === 'w') return reviewingGame.userColor;
     return null;
-  }, [game, libraryItem?.username, reviewingGame, connectedProfile?.username, ratingAccounts, headers.White, headers.Black]);
+  }, [game, libraryItem, reviewingGame, connectedProfile?.username, ratingAccounts, headers.White, headers.Black]);
 
   useEffect(() => {
     if (meColor === 'b' || meColor === 'w') {

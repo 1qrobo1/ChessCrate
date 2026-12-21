@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { resolveBestMoveSan } from './blunder-heatmap.js';
+import { featuredColorOf, toBoardColor } from './featured-side.js';
 
 export const EVAL_SYMBOLS = Object.freeze([
   { symbol: '+-', label: 'White is winning', short: 'White winning', minCp: 220, band: '+2.2 or more' },
@@ -315,11 +316,12 @@ export function analyzeTimeManagement(games, { username = '', timeControl = 'all
     const baseSec = tcParts ? Number(tcParts[1]) : null;
     const incSec = tcParts ? Number(tcParts[2] || 0) : 0;
 
-    let playerColor = 'w';
+    let playerColor = toBoardColor(game.userColor) || toBoardColor(game.featuredSide) || 'w';
     if (lowerUser) {
       if (black.toLowerCase() === lowerUser) playerColor = 'b';
       else if (white.toLowerCase() === lowerUser) playerColor = 'w';
       else if (black.toLowerCase().includes(lowerUser) && !white.toLowerCase().includes(lowerUser)) playerColor = 'b';
+      else if (white.toLowerCase().includes(lowerUser) && !black.toLowerCase().includes(lowerUser)) playerColor = 'w';
     }
 
     const moves = parsePgnMovesWithClocks(game.pgn);
@@ -465,13 +467,14 @@ export function analyzeOpeningWeaknesses(games, { username = '', colorFilter = '
     const black = String(game.black || headers.Black || '');
     const result = String(game.result || headers.Result || '*');
 
-    let side = 'w';
+    const explicitSide = featuredColorOf(game);
+    let side = explicitSide || 'w';
     if (lowerUser) {
       const wMatch = white.toLowerCase().includes(lowerUser);
       const bMatch = black.toLowerCase().includes(lowerUser);
       if (bMatch && !wMatch) side = 'b';
       else if (wMatch) side = 'w';
-      else continue;
+      else if (!explicitSide) continue;
     }
 
     if (colorFilter !== 'both' && side !== colorFilter) continue;
@@ -614,11 +617,18 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
     const white = String(rev.headers?.White || 'White');
     const black = String(rev.headers?.Black || 'Black');
     const title = item.title || `${white} vs ${black}`;
+    const explicitSide = featuredColorOf(item);
+    // Demo classics show a populated drill board even when the featured side's
+    // loss only produced inaccuracies. Real imported accounts keep the strict
+    // blunder/miss/mistake drill set.
+    const isDemo = item.provider === 'demo' || item.importSource === 'demo' || item.platform === 'demo';
 
     for (const rec of rev.records) {
       const type = rec?.classification?.type;
-      if (type !== 'blunder' && type !== 'miss' && type !== 'mistake') continue;
-      if (lowerUser) {
+      if (type !== 'blunder' && type !== 'miss' && type !== 'mistake' && !(isDemo && type === 'inaccuracy')) continue;
+      if (explicitSide) {
+        if (rec.color !== explicitSide) continue;
+      } else if (lowerUser) {
         const wLower = white.toLowerCase();
         const bLower = black.toLowerCase();
         const userIsWhite = wLower === lowerUser;
@@ -631,6 +641,10 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
         }
       }
       if (!rec.prevFen || !rec.classification?.bestMoveUci) continue;
+      // Do not offer a "find the better move" drill when the recorded best
+      // move is the move that was played (an evaluation swing, not a fixable
+      // blunder).
+      if (String(rec.classification.bestMoveUci).toLowerCase() === String(rec.uci || '').toLowerCase()) continue;
       const key = `${rec.prevFen}|${rec.uci}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -646,6 +660,7 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
         fen: rec.prevFen,
         prevFen: rec.prevFen,
         color: rec.color === 'b' ? 'b' : 'w',
+        ...(explicitSide ? { userColor: explicitSide } : {}),
         moveNumber: rec.moveNumber || Math.ceil((rec.ply || 1) / 2),
         playedSan: rec.san,
         playedUci: rec.uci,

@@ -21,6 +21,7 @@ import {
 } from '../state/appearance.js';
 import { pgnRatingSource } from '../state/player-account.js';
 import { playReviewStepSound } from '../utils/audio.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import { downloadAnnotatedPgn } from '../utils/export-pgn.js';
 import { buildGameClassificationSummary, deriveKeyMoments } from '../utils/review-metrics.js';
 import { generateCoachFeedback } from '../utils/coach-feedback.js';
@@ -87,13 +88,14 @@ function ReviewLaunching({ game, progress = null, onCancel = null }) {
   }, [game.pgn]);
   const headers = parsed.headers || {};
   const launchOrientation = useMemo(() => {
-    if (game?.userColor === 'b' || game?.userColor === 'w') return game.userColor;
+    const explicit = toBoardColor(game?.userColor) || toBoardColor(game?.featuredSide);
+    if (explicit) return explicit;
     const handle = String(game?.username || '').trim().toLowerCase();
     if (handle && String(headers.Black || '').trim().toLowerCase() === handle && String(headers.White || '').trim().toLowerCase() !== handle) {
       return 'b';
     }
     return 'w';
-  }, [game?.userColor, game?.username, headers.Black, headers.White]);
+  }, [game?.userColor, game?.featuredSide, game?.username, headers.Black, headers.White]);
 
   // Live position display: smoothly tracks the exact FEN currently being
   // evaluated by Stockfish (with a short minimum dwell so rapid bursts stay
@@ -945,12 +947,19 @@ export function ReviewWorkspace({ review, immersive = undefined, immersivePly = 
     }
     const matchingGame = (Array.isArray(games) ? games : []).find((g) => g?.pgn && g.pgn === review?.pgn);
     if (matchingGame?.username) handles.add(String(matchingGame.username).trim().toLowerCase());
+    const matchingLibraryItem = (Array.isArray(library) ? library : []).find((item) => item?.review === review || (review?.pgn && item?.review?.pgn === review.pgn));
+    if (matchingLibraryItem?.username) handles.add(String(matchingLibraryItem.username).trim().toLowerCase());
+    const explicitSide = toBoardColor(reviewingGame?.userColor)
+      || toBoardColor(reviewingGame?.featuredSide)
+      || toBoardColor(matchingGame?.userColor)
+      || toBoardColor(matchingGame?.featuredSide)
+      || toBoardColor(matchingLibraryItem?.userColor)
+      || toBoardColor(matchingLibraryItem?.featuredSide);
+    if (explicitSide) return explicitSide;
     if (black && handles.has(black) && !handles.has(white)) return 'b';
     if (white && handles.has(white) && !handles.has(black)) return 'w';
-    if (matchingGame?.userColor === 'b' || matchingGame?.userColor === 'w') return matchingGame.userColor;
-    if (reviewingGame?.userColor === 'b' || reviewingGame?.userColor === 'w') return reviewingGame.userColor;
     return null;
-  }, [connectedProfile?.username, games, ratingAccounts, review, reviewingGame]);
+  }, [connectedProfile?.username, games, library, ratingAccounts, review, reviewingGame]);
   if (practiceActive && !started) {
     return <ReviewPracticeSession
       review={review}

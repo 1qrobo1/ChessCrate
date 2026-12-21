@@ -6,6 +6,7 @@
 import { Chess } from 'chess.js';
 import { identifyOpening } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import { scoreToElo } from './dna-elo.js';
 import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyzer.js';
 
@@ -87,7 +88,7 @@ function shortDate(item) {
 }
 
 function resolvePlayerColor(item) {
-  const explicit = item?.userColor || item?.playerColor;
+  const explicit = toBoardColor(item?.userColor) || toBoardColor(item?.playerColor) || toBoardColor(item?.featuredSide);
   if (explicit === 'w' || explicit === 'b') return explicit;
   const username = String(item?.username || '').trim().toLowerCase();
   const headers = item?.review?.headers || item?.headers || {};

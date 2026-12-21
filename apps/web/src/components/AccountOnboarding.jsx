@@ -39,7 +39,7 @@ import {
   DEFAULT_AUTO_REVIEW_LIMIT,
   backgroundReviewQueue
 } from '../state/background-review-queue.js';
-import { createOnboardingDemoGames } from '../data/demo-game.js';
+import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 import './account-onboarding.css';
 
@@ -251,7 +251,7 @@ export function AccountOnboarding({
       const demoGames = createOnboardingDemoGames();
       const profileMeta = {
         provider: 'demo',
-        username: 'ClubPlayer',
+        username: DEMO_PROFILE_USERNAME,
         focus,
         isDemo: true,
         importedCount: demoGames.length
@@ -261,7 +261,7 @@ export function AccountOnboarding({
       setLiveBlunders([]);
       await backgroundReviewQueue.enqueueGames(demoGames, {
         provider: 'demo',
-        username: 'ClubPlayer',
+        username: DEMO_PROFILE_USERNAME,
         autoStart: true
       });
       setConnecting(false);

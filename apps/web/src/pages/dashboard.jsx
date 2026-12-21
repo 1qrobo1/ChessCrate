@@ -310,7 +310,7 @@ export function DashboardPage({
   );
 
   const dnaProfile = useMemo(
-    () => buildDnaEloProfile({ library, games, progress, accountSync, includeTacticsCollection: false }),
+    () => buildDnaEloProfile({ library, games, progress, accountSync, rangeDays: 0, includeTacticsCollection: false }),
     [library, games, progress, accountSync]
   );
   const scopeGames = useMemo(() => [...library, ...games], [library, games]);

@@ -12,7 +12,8 @@ import { parsePgnText } from './game-library.js';
 import { ONBOARDING_DEMO_PGNS } from '../data/demo-game.js';
 import { persistCompletedReviewToUnifiedStore } from './background-review-queue.js';
 
-const HEADERS = { White: 'ClubPlayer', Black: 'TrapMaster', Result: '0-1', Opening: 'Italian Game: Blackburne Shilling' };
+const HEADERS = { White: 'Paul Morphy', Black: 'Duke Karl & Count Isouard', Result: '1-0', Opening: 'Philidor Defense' };
+const TITLE = 'Paul Morphy vs Duke Karl & Count Isouard';
 
 function sampleReview() {
   const records = [
@@ -28,13 +29,13 @@ test('normalizeLibraryEntry upgrades legacy flat background-review entries', () 
     id: 42,
     sourceKey: pgnKeyFromParsed(HEADERS, review.records, review.pgn),
     provider: 'demo',
-    username: 'ClubPlayer',
+    username: 'Paul Morphy',
     ...review
   };
   const normalized = normalizeLibraryEntry(legacy);
-  assert.equal(normalized.title, 'ClubPlayer vs TrapMaster');
+  assert.equal(normalized.title, TITLE);
   assert.deepEqual(normalized.review.records, review.records);
-  assert.equal(normalized.review.headers.White, 'ClubPlayer');
+  assert.equal(normalized.review.headers.White, 'Paul Morphy');
   assert.equal(normalized.review.summaries.w.accuracy, 82.5);
   assert.equal(normalized.pgn, undefined);
   assert.deepEqual(normalizeLibrary([legacy])[0], normalized);
@@ -55,27 +56,36 @@ test('persistCompletedReviewToUnifiedStore saves a nested review entry with real
     const parsed = parsePgnText(ONBOARDING_DEMO_PGNS[0]);
     const game = parsed.games[0];
     assert.ok(game, 'demo PGN should parse');
-    const review = sampleReview();
+    const review = { ...sampleReview(), pgn: game.pgn, headers: { ...reviewHeaders(game) } };
     const entry = persistCompletedReviewToUnifiedStore({
       pgn: game.pgn,
       provider: 'demo',
-      white: 'ClubPlayer',
-      black: 'TrapMaster',
-      username: 'ClubPlayer',
+      white: game.white,
+      black: game.black,
+      username: game.white,
+      userColor: 'w',
+      featuredSide: 'white',
       externalId: 'demo-onboarding-1'
     }, review);
-    assert.equal(entry.title, 'ClubPlayer vs TrapMaster');
+    assert.equal(entry.title, 'Paul Morphy vs Duke Karl & Count Isouard');
     assert.equal(entry.importSource, 'demo');
+    assert.equal(entry.username, 'Paul Morphy');
+    assert.equal(entry.userColor, 'w');
+    assert.equal(entry.featuredSide, 'white');
     assert.equal(entry.review.records.length, 2);
-    assert.equal(entry.review.headers.Result, '0-1');
+    assert.equal(entry.review.headers.Result, '1-0');
     const merged = mergeReviewLibraries([entry], []);
     assert.equal(merged.length, 1);
     assert.equal(merged[0].review.records.length, 2);
+    assert.equal(merged[0].userColor, 'w');
+    assert.equal(merged[0].featuredSide, 'white');
     // Wait for the async localStorage fallback write, then confirm stored shape.
     await new Promise((resolve) => setTimeout(resolve, 30));
     const stored = JSON.parse(store.get('openchesscoach.library') || '[]');
     assert.equal(stored.length, 1);
     assert.equal(stored[0].review.records.length, 2);
+    assert.equal(stored[0].userColor, 'w');
+    assert.equal(stored[0].featuredSide, 'white');
   } finally {
     if (previousStorage === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = previousStorage;
@@ -84,31 +94,44 @@ test('persistCompletedReviewToUnifiedStore saves a nested review entry with real
   }
 });
 
+function reviewHeaders(game) {
+  return {
+    White: game.white,
+    Black: game.black,
+    Result: game.result,
+    Opening: game.opening || 'Philidor Defense'
+  };
+}
+
 test('dashboard analytics and review lookup agree after normalizing legacy entries', () => {
   const review = sampleReview();
   const item = normalizeLibraryEntry({
     id: 7,
     sourceKey: pgnKeyFromParsed(HEADERS, review.records, review.pgn),
     provider: 'demo',
-    username: 'ClubPlayer',
+    username: 'Paul Morphy',
+    featuredSide: 'white',
+    userColor: 'w',
     ...review
   });
   const game = {
     key: `demo:${item.sourceKey}`,
     sourceKey: item.sourceKey,
     pgn: review.pgn,
-    white: 'ClubPlayer',
-    black: 'TrapMaster',
-    result: '0-1',
-    outcome: 'loss',
+    white: 'Paul Morphy',
+    black: 'Duke Karl & Count Isouard',
+    result: '1-0',
+    outcome: 'win',
     userColor: 'w',
-    username: 'ClubPlayer'
+    featuredSide: 'white',
+    username: 'Paul Morphy'
   };
   const analytics = computeDashboardAnalytics({ library: [item], games: [game], progress: {} });
   assert.equal(analytics.overview.gamesReviewed, 1);
   assert.equal(analytics.overview.totalGamesTracked, 1);
   assert.equal(analytics.overview.avgAccuracy, 82.5);
   assert.equal(analytics.recentGames.length, 1);
-  assert.equal(analytics.recentGames[0].title, 'ClubPlayer vs TrapMaster');
-  assert.equal(analytics.overview.record.losses, 1);
+  assert.equal(analytics.recentGames[0].title, TITLE);
+  assert.equal(analytics.overview.record.wins, 1);
+  assert.equal(analytics.overview.record.losses, 0);
 });

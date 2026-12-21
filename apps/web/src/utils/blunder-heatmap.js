@@ -4,6 +4,7 @@
 // games, background queue, starter pool, and mistake-drill handoffs).
 
 import { Chess } from 'chess.js';
+import { featuredColorOf } from './featured-side.js';
 
 export const HEAT_FILES = Object.freeze(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
 export const HEAT_RANKS = Object.freeze(['8', '7', '6', '5', '4', '3', '2', '1']);
@@ -50,6 +51,11 @@ export function filterBlundersForPlayer(items = [], username = '') {
   if (!handle) return list;
   return list.filter((item) => {
     if (!item) return false;
+    const explicitSide = featuredColorOf(item);
+    if (explicitSide) {
+      const side = (item.color || item.playerColor) === 'b' ? 'b' : 'w';
+      return side === explicitSide;
+    }
     let white = String(item.white || item.gameMeta?.white || '').trim().toLowerCase();
     let black = String(item.black || item.gameMeta?.black || '').trim().toLowerCase();
     if (!white && !black) {

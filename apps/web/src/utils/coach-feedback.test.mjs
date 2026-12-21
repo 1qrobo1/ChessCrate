@@ -310,51 +310,51 @@ test('detects missed skewer and allowed pin on mistakes/blunders', () => {
   assert.match(apFb.headline, /Bg4/);
 });
 
-test('19. Qg8+ in the demo game explains the forced mate queen sacrifice, never a fake f8 fork threat', () => {
-  // ClubPlayer vs SicilianAttack: 18. gxf7+ Kh8 19. Qg8+!! Nxg8 20. fxg8=Q#.
+test('16. Qb8+ in the Opera Game explains the forced mate queen sacrifice, never a fake fork threat', () => {
+  // Paul Morphy vs Duke Karl & Count Isouard (Paris, 1858): 16. Qb8+!! Nxb8 17. Rd8#.
   // Stored live review record: engineAfter is forced-move derived (rawCp 9900,
-  // no mate field, PV Nxg8 fxg8=Q#) and engineBefore is #M2.
+  // no mate field, PV Nxb8 Rd8#) and engineBefore is #M2.
   const baseRecord = {
-    ply: 36,
-    moveNumber: 19,
+    ply: 30,
+    moveNumber: 16,
     color: 'w',
-    san: 'Qg8+',
-    uci: 'g4g8',
-    prevFen: 'r4b1k/2q2P1p/p2p1n2/1p2p2n/6Q1/1BN5/PPP2PPP/3R1RK1 w - - 1 19',
-    fen: 'r4bQk/2q2P1p/p2p1n2/1p2p2n/8/1BN5/PPP2PPP/3R1RK1 b - - 2 19',
+    san: 'Qb8+',
+    uci: 'b3b8',
+    prevFen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16',
+    fen: '1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16',
     captured: false,
-    playerElo: 1545,
+    playerElo: 2690,
     engineBefore: {
       rawCp: 9800,
       score: '#M2',
-      bestMove: 'g4g8',
-      bestMoveUci: 'g4g8',
-      pv: ['g4g8', 'f6g8', 'f7g8q'],
-      alternatives: [{ rank: 1, rawCp: 9800, bestMoveUci: 'g4g8', depth: 10, pv: ['g4g8', 'f6g8', 'f7g8q'], mate: 2 }],
+      bestMove: 'b3b8',
+      bestMoveUci: 'b3b8',
+      pv: ['b3b8', 'd7b8', 'd1d8'],
+      alternatives: [{ rank: 1, rawCp: 9800, bestMoveUci: 'b3b8', depth: 10, pv: ['b3b8', 'd7b8', 'd1d8'], mate: 2 }],
       depth: 10
     },
     engineAfter: {
       rawCp: 9900,
       score: '+99.0',
-      bestMove: 'f6g8',
-      bestMoveUci: 'f6g8',
-      pv: ['f6g8', 'f7g8q'],
-      alternatives: [{ rank: 1, rawCp: 9900, bestMoveUci: 'f6g8', depth: 10, pv: ['f6g8', 'f7g8q'] }],
+      bestMove: 'd7b8',
+      bestMoveUci: 'd7b8',
+      pv: ['d7b8', 'd1d8'],
+      alternatives: [{ rank: 1, rawCp: 9900, bestMoveUci: 'd7b8', depth: 10, pv: ['d7b8', 'd1d8'] }],
       depth: 10,
       forcedMoveDerived: true
     },
-    classification: { type: 'best', winDrop: 0, beforeCp: 9800, afterCp: 9900, bestMove: 'g4g8', bestMoveUci: 'g4g8' }
+    classification: { type: 'brilliant', winDrop: 0, beforeCp: 9800, afterCp: 9900, bestMove: 'b3b8', bestMoveUci: 'b3b8' }
   };
 
   for (const type of ['best', 'brilliant']) {
     const record = { ...baseRecord, classification: { ...baseRecord.classification, type } };
     const motifs = detectMoveMotifs(record);
     assert.equal(motifs.fork, null);
-    assert.equal(motifs.forkSetup, null, 'must not invent a fork threat on f8/f7');
+    assert.equal(motifs.forkSetup, null, 'must not invent a fork threat on b8/d8');
     assert.ok(motifs.forcedMate, 'expected a forced-mate motif');
     assert.equal(motifs.forcedMate.mate, 1);
-    assert.equal(motifs.forcedMate.replySan, 'Nxg8');
-    assert.equal(motifs.forcedMate.mateSan, 'fxg8=Q#');
+    assert.equal(motifs.forcedMate.replySan, 'Nxb8');
+    assert.equal(motifs.forcedMate.mateSan, 'Rd8#');
 
     const feedback = generateCoachFeedback(record);
     assert.equal(feedback.motif, 'forced-mate-sacrifice');
@@ -362,17 +362,17 @@ test('19. Qg8+ in the demo game explains the forced mate queen sacrifice, never 
     assert.match(feedback.headline, /queen/i);
     assert.match(feedback.headline, /sacrifice|gives up|parts with|throws/i);
     assert.match(feedback.headline, /mate in 1|checkmate follows in 1/i);
-    assert.match(feedback.followup, /19\.\.\. Nxg8/);
-    assert.match(feedback.followup, /20\. fxg8=Q#/);
-    assert.match(feedback.followup, /checkmate|ends the game/i);
+    assert.match(feedback.followup, /16\.\.\. Nxb8/);
+    assert.match(feedback.followup, /17\. Rd8#/);
+    assert.match(feedback.followup, /checkmate|checkmates|ends the game/i);
     for (const text of [feedback.badge, feedback.headline, feedback.followup, feedback.summary]) {
-      assert.doesNotMatch(text, /fork threat|passive defense|Qxf7|Qxf8/i);
+      assert.doesNotMatch(text, /fork threat|passive defense|Qxf7|Qxf8|Qxb8/i);
     }
   }
 });
 
 test('fork threats never capture a friendly piece and always name a legal follow-up move', () => {
-  // Same 19. Qg8+ position: White's own pawn on f7 blocks any Qxf7+ idea, and
+  // Synthetic position: White's own pawn on f7 blocks any Qxf7+ idea, and
   // the apparent Qxf8+ "royal fork" is refuted by Rxf8, so no fork threat exists.
   const qg8 = recordFromMove(
     'r4b1k/2q2P1p/p2p1n2/1p2p2n/6Q1/1BN5/PPP2PPP/3R1RK1 w - - 1 19',

@@ -539,10 +539,28 @@ function mergePass1AlternativesIfConsistent(depthAfter, depthBefore) {
   };
 }
 
+// A verified forced-mate sacrifice (for example the Opera Game 16. Qb8+, or
+// any direct Queen sacrifice that the engine confirms as mate) is a unique
+// mating combination, not a spare flashy sacrifice for the per-game cap.
+// The cap still limits ordinary Brilliants to `maxPerGame`; protecting these
+// keeps the confirmed game-ending sacrifice from being demoted.
+export function isVerifiedForcedMateBrilliant(record) {
+  if (record?.classification?.type !== 'brilliant') return false;
+  const after = record?.engineAfter;
+  if (!after) return false;
+  const color = record?.color === 'b' ? 'b' : 'w';
+  const afterPlayerCp = color === 'w' ? Number(after.rawCp) : -Number(after.rawCp);
+  if (Number.isFinite(afterPlayerCp) && afterPlayerCp >= 9000) return true;
+  const mate = Number(after.mate);
+  if (Number.isFinite(mate) && mate !== 0) return color === 'w' ? mate > 0 : mate < 0;
+  return false;
+}
+
 export function applyClientBrilliantCap(records, maxPerGame = CLASSIFICATION_THRESHOLDS.brilliant.maxPerGame) {
   let brilliantCount = 0;
   for (const record of records) {
     if (record.classification?.type !== 'brilliant') continue;
+    if (isVerifiedForcedMateBrilliant(record)) continue;
     brilliantCount += 1;
     if (brilliantCount <= maxPerGame) continue;
     const fallbackType = record.classification.baseType || 'best';

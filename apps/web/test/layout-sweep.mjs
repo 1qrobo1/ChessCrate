@@ -172,11 +172,11 @@ async function seedCompletedReviews(page) {
       const store = tx.objectStore('jobs');
       store.put({
         id: 'sweep-toast-1', status: 'completed', enqueuedAt: Date.now() - 240000, completedAt: Date.now() - 180000,
-        pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6', white: 'ClubPlayer', black: 'TrapMaster', provider: 'pgn'
+        pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6', white: 'Paul Morphy', black: 'Duke Karl & Count Isouard', provider: 'pgn'
       });
       store.put({
         id: 'sweep-toast-2', status: 'completed', enqueuedAt: Date.now() - 120000, completedAt: Date.now() - 60000,
-        pgn: '1. d4 d5 2. c4 e6 3. Nc3 Nf6', white: 'OpeningLab', black: 'ClubPlayer', provider: 'pgn'
+        pgn: '1. d4 d5 2. c4 e6 3. Nc3 Nf6', white: 'Garry Kasparov', black: 'Deep Blue', provider: 'pgn'
       });
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);

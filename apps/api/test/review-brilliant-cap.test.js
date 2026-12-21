@@ -21,3 +21,14 @@ test('per-game Brilliant cap is configurable and defaults a missing base label t
   assert.deepEqual(records.map((record) => record.classification.type), ['brilliant', 'best']);
   assert.match(records[1].classification.brilliantLimit, /cap of 1/);
 });
+
+test('per-game Brilliant cap keeps a verified forced-mate sacrifice Brilliant after the budget is used', () => {
+  const records = [0, 1, 2, 3].map((index) => ({
+    color: 'w',
+    classification: { type: 'brilliant', baseType: 'great' },
+    engineAfter: index === 2 ? { rawCp: 9900, forcedMoveDerived: true } : { rawCp: 500 }
+  }));
+  applyBrilliantCap(records);
+  assert.deepEqual(records.map((record) => record.classification.type), ['brilliant', 'brilliant', 'brilliant', 'great']);
+  assert.match(records[3].classification.brilliantLimit, /cap of 2/);
+});

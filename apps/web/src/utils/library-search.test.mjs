@@ -3,16 +3,18 @@ import assert from 'node:assert/strict';
 import { librarySearchText, matchesLibrarySearch } from './library-search.js';
 
 const reviewItem = {
-  title: 'ClubPlayer vs TrapMaster',
-  username: 'ClubPlayer',
+  title: 'Paul Morphy vs Duke Karl & Count Isouard',
+  username: 'Paul Morphy',
+  featuredSide: 'white',
+  userColor: 'w',
   importSource: 'demo',
   review: {
     headers: {
-      White: 'ClubPlayer',
-      Black: 'TrapMaster',
-      Opening: 'Italian Game: Blackburne Shilling',
-      Result: '0-1',
-      ECO: 'C50'
+      White: 'Paul Morphy',
+      Black: 'Duke Karl & Count Isouard',
+      Opening: 'Philidor Defense',
+      Result: '1-0',
+      ECO: 'C41'
     }
   }
 };
@@ -27,8 +29,8 @@ const unreviewedGame = {
   moveNumber: 24
 };
 
-test('library search finds reviewed games by player, opening, result, and source', () => {
-  for (const query of ['ClubPlayer', 'TrapMaster', 'italian', 'blackburne', '0-1', 'C50', 'demo']) {
+test('library search finds reviewed classics by player, opening, result, and source', () => {
+  for (const query of ['Paul Morphy', 'Duke Karl', 'philidor', '1-0', 'C41', 'demo']) {
     assert.equal(matchesLibrarySearch(reviewItem, query, 'review'), true, `expected "${query}" to match`);
   }
   assert.equal(matchesLibrarySearch(reviewItem, 'sicilian', 'review'), false);
@@ -43,7 +45,8 @@ test('library search matches the visible White/Black side labels on stored games
 });
 
 test('library search indexes case-insensitively and indexes puzzle reviews separately', () => {
-  assert.match(librarySearchText(reviewItem, 'review'), /clubplayer/);
+  assert.match(librarySearchText(reviewItem, 'review'), /paul morphy/);
+  assert.match(librarySearchText(reviewItem, 'review'), /philidor/);
   assert.equal(matchesLibrarySearch(unreviewedGame, 'FRENCH', 'game'), true);
   const puzzle = { title: 'Mating Net', source: 'Lichess', solutionSan: ['Qh7+', 'Kf8', 'Qh8#'] };
   assert.equal(matchesLibrarySearch(puzzle, 'mate', 'puzzle'), false);

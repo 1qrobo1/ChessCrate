@@ -42,6 +42,7 @@ import {
 } from '../state/immersive-layout.js';
 
 import { createDemoGameEntry } from '../data/demo-game.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import {
   canUseClientWorkerEngine,
   clientEnginePool,
@@ -539,7 +540,9 @@ export function GameReviewHome({
         url: game.url,
         accountId: game.accountId,
         accountLabel: game.accountLabel,
-        title: game.title || ''
+        title: game.title || '',
+        ...(game.username && toBoardColor(game.userColor) ? { userColor: toBoardColor(game.userColor) } : {}),
+        ...(toBoardColor(game.featuredSide) ? { featuredSide: toBoardColor(game.featuredSide) === 'b' ? 'black' : 'white' } : {})
       }, options);
       if (result?.ok === false) setReviewError(friendlyErrorMessage([result.error, result.hint].filter(Boolean).join(' '), 'The review could not start. Check the game and try again.'));
     } catch (error) {

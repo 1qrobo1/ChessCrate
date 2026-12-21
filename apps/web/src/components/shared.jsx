@@ -8,6 +8,7 @@ import { EXTERNAL_LINK_BASE, IN_THE_MEANTIME_LINKS } from '../data/external-link
 import { normalizeLibraryEntry, pgnKey } from '../state/library.js';
 import { matchesLibrarySearch } from '../utils/library-search.js';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import { formatSourceAttribution } from '../utils/player-copy.js';
 import {
   EmptyState as OccEmptyState,
@@ -479,15 +480,19 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                   ? rawTitle
                   : (whiteName && blackName ? `${whiteName} vs ${blackName}` : (matchedGame?.title || 'Saved game'));
                 const userLower = String(item?.username || '').trim().toLowerCase();
+                const featuredColor = toBoardColor(item?.featuredSide) || toBoardColor(item?.userColor)
+                  || toBoardColor(matchedGame?.featuredSide) || toBoardColor(matchedGame?.userColor)
+                  || (userLower && blackName.toLowerCase() === userLower && whiteName.toLowerCase() !== userLower ? 'b' : null)
+                  || (userLower && whiteName.toLowerCase() === userLower && blackName.toLowerCase() !== userLower ? 'w' : null);
                 const whiteAcc = item?.review?.summaries?.w?.accuracy;
                 const blackAcc = item?.review?.summaries?.b?.accuracy;
                 const hasWhiteAcc = whiteAcc !== undefined && whiteAcc !== null && whiteAcc !== '';
                 const hasBlackAcc = blackAcc !== undefined && blackAcc !== null && blackAcc !== '';
                 const accuracyLabel = !hasReview
                   ? 'Pending review'
-                  : userLower && blackName.toLowerCase() === userLower && hasBlackAcc
+                  : featuredColor === 'b' && hasBlackAcc
                     ? `${blackAcc}% accuracy (Black)`
-                    : userLower && whiteName.toLowerCase() === userLower && hasWhiteAcc
+                    : featuredColor === 'w' && hasWhiteAcc
                       ? `${whiteAcc}% accuracy (White)`
                       : (hasWhiteAcc && hasBlackAcc ? `${whiteAcc}% / ${blackAcc}% accuracy` : 'Review saved');
                 const metaParts = [];

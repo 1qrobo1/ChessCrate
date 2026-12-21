@@ -37,7 +37,7 @@ import { BackgroundReviewPill } from './components/BackgroundReviewPill.jsx';
 import { BetaBanner } from './components/BetaBanner.jsx';
 import { FeedbackModal } from './components/FeedbackModal.jsx';
 import { PageErrorBoundary } from './components/PageErrorBoundary.jsx';
-import { createOnboardingDemoGames } from './data/demo-game.js';
+import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from './data/demo-game.js';
 import {
   USER_PROFILE_EVENT,
   readAccountOnboarding,
@@ -76,6 +76,7 @@ import {
 import { itemLabel } from './components/bar-editor.jsx';
 import { todayKey } from './utils/dates.js';
 import { buildAnalysisPath } from './state/analysis-board.js';
+import { toBoardColor } from './utils/featured-side.js';
 import {
   LOCAL_BACKUP_RESTORED_EVENT,
   LOCAL_DATA_WIPED_EVENT
@@ -905,7 +906,9 @@ function App() {
         username: metadata.username,
         externalId: metadata.id || metadata.url,
         ...(metadata.accountId ? { accountId: metadata.accountId } : {}),
-        ...(metadata.accountLabel ? { accountLabel: metadata.accountLabel } : {})
+        ...(metadata.accountLabel ? { accountLabel: metadata.accountLabel } : {}),
+        ...(toBoardColor(metadata.userColor) ? { userColor: toBoardColor(metadata.userColor) } : {}),
+        ...(toBoardColor(metadata.featuredSide) ? { featuredSide: toBoardColor(metadata.featuredSide) === 'b' ? 'black' : 'white' } : {})
       } : {}),
       review: data
     };
@@ -1027,7 +1030,7 @@ function App() {
       addImportedGames(demoGames);
       const next = saveAccountOnboarding({
         provider: 'demo',
-        username: 'ClubPlayer',
+        username: DEMO_PROFILE_USERNAME,
         isDemo: true,
         completed: true,
         skipped: false,
@@ -1037,7 +1040,7 @@ function App() {
       setDemoBannerDismissed(false);
       await backgroundReviewQueue.enqueueGames(demoGames, {
         provider: 'demo',
-        username: 'ClubPlayer',
+        username: DEMO_PROFILE_USERNAME,
         depth: 10,
         autoStart: true
       });
@@ -1171,7 +1174,9 @@ function App() {
             id: game.id || game.externalId,
             url: game.url,
             accountId: game.accountId,
-            accountLabel: game.accountLabel
+            accountLabel: game.accountLabel,
+            ...(game.username && toBoardColor(game.userColor) ? { userColor: toBoardColor(game.userColor) } : {}),
+            ...(toBoardColor(game.featuredSide) ? { featuredSide: toBoardColor(game.featuredSide) === 'b' ? 'black' : 'white' } : {})
           }, 'batch', {
             signal: controller.signal,
             fastMode: false
@@ -1234,7 +1239,9 @@ function App() {
       id: game.externalId,
       url: game.url,
       accountId: game.accountId,
-      accountLabel: game.accountLabel
+      accountLabel: game.accountLabel,
+      ...(game.username && toBoardColor(game.userColor) ? { userColor: toBoardColor(game.userColor) } : {}),
+      ...(toBoardColor(game.featuredSide) ? { featuredSide: toBoardColor(game.featuredSide) === 'b' ? 'black' : 'white' } : {})
     }, { fastMode: false });
   };
 
@@ -1694,7 +1701,7 @@ function App() {
           <Route path="/coach" element={<LazyCoachPage review={review} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
           <Route path="/sparring" element={<LazySparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
           <Route path="/leaderboard" element={<Navigate to="/dna" replace />} />
-          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} aiSettings={aiSettings} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
+          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
           <Route path="/account" element={<Navigate to="/settings/accounts" replace />} />
           <Route path="/courses" element={<Navigate to="/dashboard" replace />} />
           <Route path="/styles" element={<Navigate to="/settings/appearance" replace />} />

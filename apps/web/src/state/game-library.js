@@ -1,6 +1,7 @@
 import core from '@openchesscoach/core';
 import { friendlyPgnFenError } from '../utils/friendly-errors.js';
 import { pgnKeyFromParsed } from './library.js';
+import { toBoardColor } from '../utils/featured-side.js';
 
 const { OPENING_BOOK, identifyOpening, replayPgn, toAnnotatedPgn } = core;
 
@@ -235,12 +236,13 @@ export function gameFromPgn(pgn, metadata = {}) {
   const provider = normalizeProvider(metadata.provider || metadata.importSource);
   const externalId = String(metadata.externalId || metadata.id || externalIdFrom(metadata.url) || '').trim();
   const account = metadata.account || null;
-  const username = String(account?.username || metadata.username || '').trim();
   const white = String(headers.White || metadata.white || 'White').trim();
   const black = String(headers.Black || metadata.black || 'Black').trim();
+  const featuredColor = toBoardColor(metadata.featuredSide) || toBoardColor(metadata.userColor);
+  const username = String(account?.username || metadata.username || (featuredColor ? (featuredColor === 'w' ? white : black) : '')).trim();
   const accountMatchesWhite = Boolean(username) && username.toLowerCase() === white.toLowerCase();
   const accountMatchesBlack = Boolean(username) && username.toLowerCase() === black.toLowerCase();
-  const userColor = accountMatchesBlack && !accountMatchesWhite ? 'b' : 'w';
+  const userColor = featuredColor || (accountMatchesBlack && !accountMatchesWhite ? 'b' : 'w');
   const result = normalizeResult(headers.Result !== '*' ? headers.Result : metadata.result);
   const { playedAt, dateLabel } = parsePlayedDate(headers, importedAt, metadata.endTime);
   const rawTimeControl = String(headers.TimeControl || metadata.timeControl || '').trim();
@@ -271,6 +273,7 @@ export function gameFromPgn(pgn, metadata = {}) {
     opponentRating: opponentColor === 'w' ? whiteRating : blackRating,
     opponent: opponentColor === 'w' ? white : black,
     userColor,
+    ...(featuredColor ? { featuredSide: featuredColor === 'b' ? 'black' : 'white' } : {}),
     result,
     outcome,
     termination: String(headers.Termination || '').trim(),
@@ -393,9 +396,10 @@ export function mergeGames(...lists) {
       url: existing.url || game.url,
       externalId: existing.externalId || game.externalId,
       ...(upgradeAttribution
-        ? {
+                  ? {
             username: game.username,
             userColor: game.userColor,
+            ...(game.featuredSide ? { featuredSide: game.featuredSide } : {}),
             opponent: game.opponent,
             outcome: game.outcome,
             youRating: game.youRating,
@@ -423,6 +427,8 @@ export function gameFromReview(item) {
       externalId: item.externalId,
       accountId: item.accountId,
       accountLabel: item.accountLabel,
+      featuredSide: item.featuredSide,
+      userColor: item.userColor,
       importedAt: Number(item.id) || undefined
     });
   } catch (_error) {

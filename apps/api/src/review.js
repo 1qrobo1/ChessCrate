@@ -36,10 +36,25 @@ function terminalPositionEvaluation(fen, searchDepth) {
   }
 }
 
+function isVerifiedForcedMateBrilliant(record) {
+  if (record?.classification?.type !== 'brilliant') return false;
+  const after = record?.engineAfter;
+  if (!after) return false;
+  const color = record?.color === 'b' ? 'b' : 'w';
+  const afterPlayerCp = color === 'w' ? Number(after.rawCp) : -Number(after.rawCp);
+  if (Number.isFinite(afterPlayerCp) && afterPlayerCp >= 9000) return true;
+  const mate = Number(after.mate);
+  if (Number.isFinite(mate) && mate !== 0) return color === 'w' ? mate > 0 : mate < 0;
+  return false;
+}
+
 function applyBrilliantCap(records, maxPerGame = CLASSIFICATION_THRESHOLDS.brilliant.maxPerGame) {
   let brilliantCount = 0;
   for (const record of records) {
     if (record.classification?.type !== 'brilliant') continue;
+    // Verified forced-mate sacrifices are unique mating combinations and stay
+    // Brilliant even when the ordinary per-game budget is already used.
+    if (isVerifiedForcedMateBrilliant(record)) continue;
     brilliantCount += 1;
     if (brilliantCount <= maxPerGame) continue;
     const fallbackType = record.classification.baseType || 'best';

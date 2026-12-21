@@ -31,7 +31,8 @@ import {
 } from '../utils/blunder-heatmap.js';
 import { analyzePosition } from '../api/client.js';
 import { backgroundReviewQueue, fetchRecentProviderGames } from '../state/background-review-queue.js';
-import { createOnboardingDemoGames } from '../data/demo-game.js';
+import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
+import { toBoardColor } from '../utils/featured-side.js';
 import {
   blunderRepeatIntervalLabel,
   classifyBlunderFixMove,
@@ -96,6 +97,7 @@ function normalizeQueuedBlunders(list = []) {
     white: blunder.gameMeta?.white || '',
     black: blunder.gameMeta?.black || '',
     title: `${blunder.gameMeta?.white || 'White'} vs ${blunder.gameMeta?.black || 'Black'}`,
+    ...(blunder.gameMeta?.featuredSide ? { featuredSide: blunder.gameMeta.featuredSide } : {}),
     source: `${blunder.gameMeta?.provider === 'lichess' ? 'Lichess' : (blunder.gameMeta?.provider === 'demo' ? 'Demo' : 'Chess.com')} · Move ${blunder.moveNumber || 1}`,
     platform: blunder.gameMeta?.provider || 'local',
     fen: blunder.fen,
@@ -360,7 +362,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
     setLoading(true);
     setStatusMsg(`Fetching recent ${platform === 'lichess' ? 'Lichess' : 'Chess.com'} games for ${trimmed}…`);
     try {
-      const games = (connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || 'ClubPlayer').toLowerCase())
+      const games = (connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || DEMO_PROFILE_USERNAME).toLowerCase())
         ? createOnboardingDemoGames()
         : await fetchRecentProviderGames({ provider: platform, username: trimmed, limit: 10 });
       if (!games.length) {
@@ -378,7 +380,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
           chess.loadPgn(game.pgn);
           const verbose = chess.history({ verbose: true });
           const lower = trimmed.toLowerCase();
-          const userColor = String(game.black || '').toLowerCase() === lower ? 'b' : 'w';
+          const userColor = toBoardColor(game.featuredSide) || toBoardColor(game.userColor) || (String(game.black || '').toLowerCase() === lower ? 'b' : 'w');
           const replay = new Chess();
           const samplePlies = [];
           for (let i = 0; i < verbose.length; i += 1) {

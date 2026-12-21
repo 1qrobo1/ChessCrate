@@ -247,7 +247,7 @@ function trendTone(delta) {
   return delta > 0 ? 'up' : 'down';
 }
 
-export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, aiSettings = null, onOpenGame, onNavigate, onLoadDemoGames = null }) {
+export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, connectedProfile = null, aiSettings = null, onOpenGame, onNavigate, onLoadDemoGames = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const [demoBusy, setDemoBusy] = useState(false);
   const [activeReport, setActiveReport] = useState('overview');
@@ -292,6 +292,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     return Math.max(10, Math.min(96, ((elo - baselineMin) / Math.max(1, baselineMax - baselineMin)) * 100));
   };
   const baselineLinePct = Math.max(12, Math.min(88, ((profile.baselineElo - baselineMin) / Math.max(1, baselineMax - baselineMin)) * 100));
+  const displayName = connectedProfile?.isDemo ? connectedProfile.username : profile.playerName;
 
   const eloBarPercent = (elo) => {
     if (!Number.isFinite(elo)) return 0;
@@ -315,7 +316,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
         <div className="button-row" style={{ flexWrap: 'wrap', gap: 10 }}>
           <AiExplainButton
             aiSettings={resolvedAi}
-            prompt={`Analyze my Chess DNA profile for ${profile.playerName} (baseline ${profile.baselineElo} Elo across ${profile.totalGames} games): ${(profile.weakestFirst || []).map((d) => `${d.displayLabel} ${d.elo ?? 'unrated'}`).join(', ')}. Give me a concise improvement plan.`}
+            prompt={`Analyze my Chess DNA profile for ${displayName} (baseline ${profile.baselineElo} Elo across ${profile.totalGames} games): ${(profile.weakestFirst || []).map((d) => `${d.displayLabel} ${d.elo ?? 'unrated'}`).join(', ')}. Give me a concise improvement plan.`}
             review={library?.[0]?.review || null}
             label="Explain more with AI"
             testId="ai-explain-more-dna-page"

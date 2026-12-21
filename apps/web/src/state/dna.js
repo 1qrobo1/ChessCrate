@@ -14,6 +14,7 @@
 // A report uses profile games only when at least five such games and forty
 // moves are available; otherwise it uses games reviewed without that profile.
 import { parseClockComments } from '../utils/chess.js';
+import { toBoardColor } from '../utils/featured-side.js';
 
 export const DNA_CONFIG = Object.freeze({
   minimums: Object.freeze({ games: 5, moves: 40 }),
@@ -122,6 +123,8 @@ function numberOrNull(value) {
 }
 
 function identityFor(item) {
+  const explicit = toBoardColor(item?.userColor) || toBoardColor(item?.featuredSide);
+  if (explicit) return explicit;
   const username = String(item?.username || '').trim().toLowerCase();
   const headers = item?.review?.headers || {};
   if (username) {

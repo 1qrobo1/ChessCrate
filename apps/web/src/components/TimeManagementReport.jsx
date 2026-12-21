@@ -3,7 +3,7 @@ import { AlertTriangle, Clock, Loader2, Search, Sparkles, Zap } from 'lucide-rea
 import { SAMPLE_TIMED_GAMES } from '../data/advanced-drills-bank.js';
 import { analyzeTimeManagement } from '../utils/drill-engines.js';
 import { fetchRecentProviderGames } from '../state/background-review-queue.js';
-import { createOnboardingDemoGames } from '../data/demo-game.js';
+import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { gameFromPgn } from '../state/game-library.js';
 import {
   BentoCard,
@@ -58,7 +58,9 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
       timeControl: item?.review?.headers?.TimeControl,
       sourceKey: item?.sourceKey || item?.key || (item?.id !== undefined && item?.id !== null ? String(item.id) : ''),
       key: item?.key,
-      id: item?.id
+      id: item?.id,
+      userColor: item?.userColor,
+      featuredSide: item?.featuredSide
     }))
   ].filter((g) => g?.pgn && g.pgn.includes('[%clk'))), [games, library]);
 
@@ -67,8 +69,8 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
     return localTimed.length ? localTimed : SAMPLE_TIMED_GAMES;
   }, [fetchedGames, localTimed]);
 
-  const effectiveUser = username.trim() || connectedProfile?.username || 'ClubPlayer';
-  const isDemoProfile = Boolean(connectedProfile?.isDemo) || String(connectedProfile?.username || '').toLowerCase() === 'clubplayer';
+  const effectiveUser = username.trim() || connectedProfile?.username || DEMO_PROFILE_USERNAME;
+  const isDemoProfile = Boolean(connectedProfile?.isDemo) || String(connectedProfile?.username || '').toLowerCase() === DEMO_PROFILE_USERNAME.toLowerCase();
   const reportLabel = customReportLabel || (
     localTimed.length
       ? `${effectiveUser} · ${localTimed.length} locally reviewed games with clock data`
@@ -94,7 +96,7 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
     setLoading(true);
     setError('');
     try {
-      const isDemo = Boolean(connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || 'ClubPlayer').toLowerCase());
+      const isDemo = Boolean(connectedProfile?.isDemo && trimmed.toLowerCase() === String(connectedProfile.username || DEMO_PROFILE_USERNAME).toLowerCase());
       const list = isDemo
         ? (localTimed.length ? localTimed : SAMPLE_TIMED_GAMES)
         : await fetchRecentProviderGames({ provider: platform, username: trimmed, limit: gameAmount });
