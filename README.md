@@ -1,27 +1,31 @@
 # ChessCrate
 
-**ChessCrate** is a free, local-first chess game reviewer and training suite you can use now at **[chesscrate.1qrobo1.workers.dev](https://chesscrate.1qrobo1.workers.dev)** — no signup, no account, and your games stay on your device. Review games with Stockfish 19, turn your mistakes into puzzles, drill openings and endings, and play human-like Maia sparring games, all in the browser.
+**ChessCrate** is a free, open-source, local-first chess game reviewer and training suite — live now at **[chesscrate.1qrobo1.workers.dev](https://chesscrate.1qrobo1.workers.dev)** with no signup, no ads, and no cloud account. It combines the post-game training loop usually split across paid subscriptions (unlimited Stockfish 19 reviews, blunder drills, opening prep, Woodpecker sprints, and Maia sparring) into one offline-capable browser workspace.
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE) [![Live app](https://img.shields.io/badge/live-chesscrate.1qrobo1.workers.dev-76E2A3.svg)](https://chesscrate.1qrobo1.workers.dev)
+**Try it in 5 seconds:** Open the live app and click **Try Demo Games** on the dashboard to review five historical classics locally without connecting an account.
+
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE) [![Live app](https://img.shields.io/badge/live-chesscrate.1qrobo1.workers.dev-76E2A3.svg)](https://chesscrate.1qrobo1.workers.dev) [![CI](https://github.com/1qrobo1/ChessCrate/actions/workflows/ci.yml/badge.svg)](https://github.com/1qrobo1/ChessCrate/actions)
+
+
+https://github.com/user-attachments/assets/fbd80b6d-4cf7-4b4f-af3e-01902c652a42
+
 
 ## Highlights
 
 | Area | What you get |
 |---|---|
-| **Stockfish 19 WASM review** | Full-game review with Stockfish 19 in the browser: move grades, Lichess-style accuracy, estimated game rating, and plain-language explanations. |
-| **7-piece Syzygy tablebases** | Exact endgame verdicts with 7-piece Syzygy tablebases layered onto the review. |
-| **96/100 Chessigma brilliant benchmark** | A calibrated Brilliant sacrifice model that detects direct, indirect, and desperado sacrifices and scores **96/100** on the public Chessigma brilliant benchmark. |
-| **8×8 Blunder Heatmap** | Clickable board showing where you lose material, backed by a spaced-repetition blunder queue in Blunder Fix. |
-| **Woodpecker sprints** | Woodpecker Method puzzle cycles, plus Mate Drill, Quiet Moves, and Intuition Storm training. |
-| **Intuition Storm** | Rapid-fire intuition drills that train fast candidate selection and pattern recall. |
-| **Blunder Shield** | Two-choice dilemmas from your own games: pick the safe move instead of the trap and see why. |
-| **Opening Weakness Finder** | Finds the openings where you lose the most points, next to an opening guide, repertoire trainer, and GM models. |
-| **Play vs Book** | Practice your repertoire against a book opponent that punishes deviations from theory, alongside **Lichess Study import**. |
-| **Maia sparring** | Play practice games and endgames against Maia 400 to Maia 2200 with human-like mistakes. |
-| **Prophylaxis, Blindfold & GM drills** | Prophylaxis thinking-process drills, Blindfold visualization, Grandmaster Games guess-the-move, Maneuvers, and Eval Drill. |
-| **10 built-in themes + Custom Studio** | Ten hand-tuned themes plus Custom Studio for palettes, boards, and pieces. |
-| **Opt-in local Ollama / BYOK Coach** | ChessCrate Coach works with a local Ollama endpoint or your own OpenAI-compatible API key, and stays off until you enable it. |
-| **Local-first & offline** | IndexedDB storage with a localStorage fallback, full local JSON backup and restore, installable PWA, and no account or analytics. |
+| **Stockfish 19 WASM review** | Unlimited local game reviews from Chess.com, Lichess, or PGN with Turbo Boost, Lichess-style accuracy, and deterministic board-verified explanations. |
+| **7-piece Syzygy tablebases** | Exact endgame verdicts layered directly onto game reviews and free analysis. |
+| **96/100 brilliant benchmark** | Open-source move classifier detecting direct, indirect, and desperado sacrifices (**96/100 recall**, **0.40 FP/1k** on the public Chessigma benchmark) with an in-app **Wrong grade?** flag. |
+| **8×8 Blunder Heatmap & Fix** | Click any square on the board to drill mistakes from your own games, backed by a spaced-repetition queue and **Practice Mistakes** (passes any good move). |
+| **Chess DNA & Clock Pacing** | Cross-game breakdowns across Openings, Blunders, Tactics, Conversion, and time-trouble habits. |
+| **Woodpecker & Puzzle Hub** | 5-cycle Woodpecker Method sprints, **Intuition Storm**, Mate Drill, Quiet Moves, and **Blunder Shield** two-choice trap dilemmas. |
+| **Openings & Play vs Book** | **Opening Weakness Finder** (scans your games for leaks), Opening Guides with pawn-break plans, **Play vs Book**, GM models, and **Lichess Study import**. |
+| **Maia & adaptive sparring** | Play full games and endgames against human-like Maia bots (400–2200) plus adaptive personas. |
+| **Deep study drills** | Prophylaxis thinking-process trainer, Blindfold visualization, Guess the GM Move, Maneuvers, and Eval Drill. |
+| **10 themes + Custom Studio** | Ten built-in themes, Custom Theme studio, 14 board presets, `Ctrl/⌘+K` command palette, and vim-style shortcuts. |
+| **Opt-in Ollama / BYOK Coach** | Off by default; when enabled, runs tool-verified Stockfish checks via built-in offline mode, auto-detected local **Ollama**, or your own API key. |
+| **Local-first & offline PWA** | IndexedDB storage, 1-click single-file JSON backup/restore (up to 50 MB), installable PWA, and zero analytics or telemetry. |
 
 See **[FEATURES.md](FEATURES.md)** for the complete structured inventory.
 
