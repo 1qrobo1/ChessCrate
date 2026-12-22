@@ -6375,8 +6375,9 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .gr-summary-acc-val {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
 }
 

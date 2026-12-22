@@ -609,22 +609,32 @@
   overflow: hidden;
 }
 .occ .gr-summary-accuracy > div {
-  padding: 10px 12px;
+  min-width: 0;
+  padding: 10px 10px;
   border: 0;
   border-radius: 0;
   background: var(--occ-tile-2);
 }
 .occ .gr-summary-accuracy strong {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
+  min-width: 0;
   font-family: var(--font-sans);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.occ .gr-summary-accuracy > div > span { display: block; margin-top: 5px; color: var(--occ-muted); font-size: 12px; }
+.occ .gr-summary-accuracy > div > span {
+  display: block;
+  margin-top: 5px;
+  color: var(--occ-muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
 
 .occ .gr-speed-row {
   display: flex;
