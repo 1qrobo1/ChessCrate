@@ -58,6 +58,17 @@ test('serves the app shell for the root and deep links', async () => {
   }
 });
 
+test('serves the Google Search Console verification file at its exact .html path', async () => {
+  const res = await get('/google4da885b129eac811.html');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/html/);
+  assert.equal(await res.text(), 'google-site-verification: google4da885b129eac811.html');
+
+  const head = await get('/google4da885b129eac811.html', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+});
+
 test('serves existing static files with their real content type', async () => {
   const js = await get('/assets/index-abc123.js');
   assert.equal(js.status, 200);

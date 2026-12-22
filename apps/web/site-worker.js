@@ -1,3 +1,10 @@
+// Google Search Console HTML-file verification. Cloudflare static assets
+// redirect /file.html to /file by default, so the Worker answers this exact
+// path directly with the verification body.
+const SEARCH_CONSOLE_VERIFICATION = Object.freeze({
+  '/google4da885b129eac811.html': 'google-site-verification: google4da885b129eac811.html'
+});
+
 const FEEDBACK_CATEGORIES = Object.freeze({
   bug: { label: 'Bug', color: 0xef4444 },
   'confusing-ux': { label: 'Confusing UX', color: 0xf59e0b },
@@ -385,6 +392,13 @@ async function assetResponse(request, env, url) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const verificationBody = SEARCH_CONSOLE_VERIFICATION[url.pathname];
+    if (verificationBody !== undefined && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : verificationBody, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' }
+      });
+    }
     if (url.pathname === '/api/feedback') {
       if (request.method === 'OPTIONS') {
         return new Response(null, { status: 204, headers: { allow: 'POST, OPTIONS' } });
