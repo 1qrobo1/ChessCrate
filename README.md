@@ -1,176 +1,134 @@
-<p align="left">
-  <img src="apps/web/public/chesscrate-logo.svg" alt="ChessCrate" width="48" height="48" />
-</p>
+# ChessCrate
 
-# ChessCrate (OpenChessCoach)
+**ChessCrate** is a free, local-first chess game reviewer and training suite you can use now at **[chesscrate.1qrobo1.workers.dev](https://chesscrate.1qrobo1.workers.dev)** — no signup, no account, and your games stay on your device. Review games with Stockfish 19, turn your mistakes into puzzles, drill openings and endings, and play human-like Maia sparring games, all in the browser.
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE) [![Live app](https://img.shields.io/badge/live-chesscrate.1qrobo1.workers.dev-76E2A3.svg)](https://chesscrate.1qrobo1.workers.dev)
 
-OpenChessCoach is an open-source, local-first chess review and training workspace. It reviews your games with Stockfish, classifies every move, computes Lichess-style accuracy and estimated game ratings, generates training puzzles from your own mistakes, and offers optional local (Ollama) or bring-your-own-key cloud coaching. By default, reviews, puzzles, settings, and coaching **stay on your machine** — no OpenChessCoach account, no cloud upload, no telemetry. The optional public rating accounts and OpenCoach cloud provider are opt-in; see [Privacy and network requests](#privacy-and-network-requests).
+## Highlights
 
-The stack is an npm workspaces monorepo:
+| Area | What you get |
+|---|---|
+| **Stockfish 19 WASM review** | Full-game review with Stockfish 19 in the browser: move grades, Lichess-style accuracy, estimated game rating, and plain-language explanations. |
+| **7-piece Syzygy tablebases** | Exact endgame verdicts with 7-piece Syzygy tablebases layered onto the review. |
+| **96/100 Chessigma brilliant benchmark** | A calibrated Brilliant sacrifice model that detects direct, indirect, and desperado sacrifices and scores **96/100** on the public Chessigma brilliant benchmark. |
+| **8×8 Blunder Heatmap** | Clickable board showing where you lose material, backed by a spaced-repetition blunder queue in Blunder Fix. |
+| **Woodpecker sprints** | Woodpecker Method puzzle cycles, plus Mate Drill, Quiet Moves, and Intuition Storm training. |
+| **Intuition Storm** | Rapid-fire intuition drills that train fast candidate selection and pattern recall. |
+| **Blunder Shield** | Two-choice dilemmas from your own games: pick the safe move instead of the trap and see why. |
+| **Opening Weakness Finder** | Finds the openings where you lose the most points, next to an opening guide, repertoire trainer, and GM models. |
+| **Play vs Book** | Practice your repertoire against a book opponent that punishes deviations from theory, alongside **Lichess Study import**. |
+| **Maia sparring** | Play practice games and endgames against Maia 400 to Maia 2200 with human-like mistakes. |
+| **Prophylaxis, Blindfold & GM drills** | Prophylaxis thinking-process drills, Blindfold visualization, Grandmaster Games guess-the-move, Maneuvers, and Eval Drill. |
+| **10 built-in themes + Custom Studio** | Ten hand-tuned themes plus Custom Studio for palettes, boards, and pieces. |
+| **Opt-in local Ollama / BYOK Coach** | ChessCrate Coach works with a local Ollama endpoint or your own OpenAI-compatible API key, and stays off until you enable it. |
+| **Local-first & offline** | IndexedDB storage with a localStorage fallback, full local JSON backup and restore, installable PWA, and no account or analytics. |
 
-- `apps/web` — React + Vite frontend (development at `http://127.0.0.1:5173`; the production build is served by the API at `http://127.0.0.1:5000`)
-- `apps/api` — Express API hosting the Stockfish engine pool (default `http://127.0.0.1:5000`)
-- `packages/chess-core` — shared chess rules, move classification, and accuracy math
+See **[FEATURES.md](FEATURES.md)** for the complete structured inventory.
 
-## Requirements
+## Architecture
+
+ChessCrate is an npm workspaces monorepo:
+
+- `apps/web` — React + Vite frontend, Stockfish 19 WASM worker pool, PWA shell, and the static Cloudflare Worker (`site-worker.js`).
+- `apps/api` — Express API for local/self-hosted mode: native Stockfish engine pool, codebase ZIP export, and the optional `/api/feedback` endpoint.
+- `packages/chess-core` — shared chess rules, move classification, Brilliant sacrifice model, and accuracy math.
+- `packages/scoresheet-core`, `packages/occ-contracts` — shared scoresheet and contract utilities.
+
+## Run locally
+
+### Requirements
 
 - **Node.js 20 or newer** (verified on Node 24 — run `node --version` to check)
-- **Stockfish** (see setup below)
+- **Stockfish** (optional for the web-only hosted build, required for native reviews through the local API)
 
-## Stockfish setup
+### Stockfish setup
 
-Stockfish is not bundled.
+Stockfish is not bundled for the local API.
 
 1. Download a release from [stockfishchess.org/download](https://stockfishchess.org/download/).
-2. Either place the binary as `stockfish.exe` at the repository root **or** set the `STOCKFISH_PATH` environment variable to its full path.
+2. Place the binary as `stockfish.exe` at the repository root **or** set `STOCKFISH_PATH` to its full path.
 
-## Run on my PC
+### Quick start (private, this PC only)
 
-This is the normal, private mode. Only this computer can open it.
+1. Run `npm install` once on a fresh checkout.
+2. Double-click **`start.cmd`** (or run `npm start`).
+3. The first run builds the web app, then the API and web app start on `127.0.0.1` and open `http://127.0.0.1:5000`.
+4. Press **Ctrl+C** to stop. If the window was closed, double-click **`stop.cmd`** to clean up.
 
-1. Double-click **`start.cmd`**.
-2. The first run may take a minute while it builds the app. It then starts the API and web app on `127.0.0.1` and opens your browser at `http://127.0.0.1:5000`.
-3. Press **Ctrl+C** to stop. If you closed the window instead, double-click **`stop.cmd`** to clean up the saved instance.
+`npm start` builds the web app when the production build is missing or stale, serves the web app from the API on a loopback-only port, and never starts the Vite development server.
 
-Windows may ask **Terminate batch job (Y/N)?** after Ctrl+C. Press **Y**; the server has already stopped.
-
-On a fresh checkout, run `npm install` once before the first start.
-
-The same command from a terminal is:
+### Development
 
 ```sh
-npm install
-npm start
+npm run dev:all     # Express API on 127.0.0.1:5000 + Vite dev server on 127.0.0.1:5173
+npm test            # workspace tests
+npm run build       # production build of apps/web into apps/web/dist
+npm run lint        # repo lint script
 ```
 
-`npm start` builds the web app when the production build is missing or out of date, starts the API and serves the web app from the same loopback-only port, then opens the browser. It never starts the Vite development server.
+Set `WEB_PORT` and/or `API_PORT` to run parallel checkouts side by side; both servers fail fast when a port is already taken.
 
-For development with hot reload, use `npm run dev` (API on `127.0.0.1:5000`, Vite on `127.0.0.1:5173`). Set `WEB_PORT` and/or `API_PORT` to run parallel checkouts side by side; both servers fail fast when their port is already taken.
-
-Other useful commands:
+### Tests and gates
 
 ```sh
-npm test              # run all workspace tests
-npm run build         # production build of the web app
-npm run demo:video    # record desktop + mobile promo MP4s and preview GIF (requires Playwright + ffmpeg)
+npm test --workspaces --if-present
+npm run build --workspace=@openchesscoach/web
+node --test apps/web/test/copy-purge.e2e.test.mjs
+npm run sweep:layout --workspace=@openchesscoach/web
 ```
 
-## Onboarding, demo game, and review speed
+The browser-based gates use Playwright Chromium and start their own Vite or preview server. Engine-dependent API tests skip when Stockfish is not installed.
 
-- **Account onboarding wizard:** Opening review-dependent routes (`/training`, `/shield`, `/conversion`, `/openings`, `/opening-weakness`, `/library`, `/dna`, `/audit`, `/pacing`, `/daily`) before any games are reviewed launches an onboarding wizard that imports up to 25 recent Chess.com or Lichess games, runs a fast Stockfish review with live progress and weakness counts, lets you solve a personal blunder puzzle while the batch runs, and ends with a weakness report and **Continue to Training**. `/puzzles` and `/` (Dashboard) remain open without onboarding.
-- **One-click Try a Demo Game:** The Game Review home screen and Dashboard include a **Try a Demo Game** button that loads a bundled 32-move tactical sample game directly into full Stockfish review with zero network dependency.
-- **Accepts any good move in blunder fixes:** Shield, Training, Onboarding personal puzzles, and the Blunder Fix Hub accept any alternative move the classifier rates `good` or better (`good`, `excellent`, `best`, `great`, `only-move`) — not only the single engine top move.
-- **Persistent exact position cache:** Browser reviews memoize full-depth engine evaluations in an in-memory LRU + IndexedDB store (`engineVersion|fen|depth|multiPv`) so repeated opening positions across games reuse exact cached results without classification drift.
+## Self-hosting and deployment
 
-## Public beta feedback and promo video generator
+The production web build is a static PWA plus the small Cloudflare Worker in `apps/web/site-worker.js`:
 
-- **Beta notice & feedback modal:** The header displays a compact `BETA` badge, a slim dismissible beta notice (persisted via `occ_beta_notice_v1_dismissed`), and an in-app **Feedback** modal (`Bug`, `Confusing UX`, `Eval / Move Label`, `Feature Idea`, optional contact handle, and an opt-in checkbox to attach the current game PGN). Submissions post to `POST /api/feedback` with payload validation, a hidden honeypot field, and in-memory per-IP rate limiting (5 per 10 minutes). When `DISCORD_WEBHOOK_URL` is configured on the server, feedback forwards as a formatted Discord embed; otherwise it logs cleanly to the server console.
-- **Automated promo-video generator:** Run `npm run demo:video` (or `node scripts/record-demo.mjs --format=desktop|mobile|both`) to auto-start the built app, record a choreographed walkthrough with a recording-only visual cursor overlay, and export `demo-output/openchesscoach-desktop.mp4` (`1280x720`), `demo-output/openchesscoach-mobile.mp4` (`390x844` @2x), and `demo-output/openchesscoach-preview.gif` (`15fps`, `800px` wide). Adjust choreography timings in `scripts/record-demo.mjs` (`TIMING`) or swap the sample game in `apps/web/src/data/demo-game.js` (`DEMO_GAME_PGN`).
+- Static files and the SPA shell are served from `apps/web/dist` (built by `npm run build --workspace=@openchesscoach/web`).
+- The Worker handles `POST /api/feedback` and returns JSON 404 for other `/api/*` routes; `/sitemap.xml` and `/robots.txt` are served directly as static files.
+- `wrangler.jsonc` defines the assets directory, SPA fallback, and Worker-first `/api/*` routing. Deploy with `npx wrangler deploy` after building.
+- Set `DISCORD_WEBHOOK_URL` as a Worker secret to forward feedback to Discord; without it, feedback is logged only.
+- To self-host the full local stack instead, run `npm start` behind your own reverse proxy. The codebase ZIP export is available only when the local API is detected, and the UI hides that control on the hosted static site.
 
-## Supported rating providers and rate limits
-
-Rating accounts are public usernames only. No password, OAuth token, cookie, or private game import is used for ratings.
-
-| Provider | Public data used | Refresh and request behaviour |
-|---|---|---|
-| **Chess.com** | `/pub/player/{username}/stats`, the games archive list, and monthly public game archives | One serial provider queue. Waits 250 ms after stats before the archive list, then 300 ms before each monthly archive. Loads the newest 24 months initially and can load 24 older months on demand. Fresh for 12 hours. |
-| **Lichess** | `/api/user/{username}` and `/api/user/{username}/rating-history` | Two serial requests per account, with a 300 ms gap. Fresh for 15 minutes. |
-
-Both providers use the same single queue, so a slow or rate-limited request delays the next account but never blocks the page shell or interaction. A request is abandoned after 120 seconds. Cached data remains visible and is marked stale if a refresh fails. A `429` waits 60 seconds before retrying; other failures back off from 60 seconds and double up to one hour. Chess.com months already cached are not fetched again except for the current month. Lichess rating history carries rating points, not game results.
-
-The optional Lichess study token is separate from rating accounts. Opening Explorer and study import send that token only to `lichess.org`; use a token with no scopes for Explorer, or `study:read` for study import. Never grant write permissions. The token is kept in this browser's localStorage until you disconnect or use **Clear all account data**, so it survives reloads and tabs. That persistence is deliberate; the alternative is re-entering it every session.
-
-## Rating model
-
-- An account is identified by **provider + public username**, for example `chesscom:alice` and `lichess:alice` are different accounts.
-- Bullet, blitz, rapid, classical, and daily ratings are stored separately for every account. History is stored per account and per time control.
-- Ratings are **never merged, averaged, or combined across accounts or time controls**. The primary account only chooses which account the top-bar pill and default account-page view show.
-- “Include in training stats and recommendations” restricts which accounts feed training views. It does not alter the account’s own rating graph or any provider rating.
-
-## Estimate rules
-
-- **Game report rating** is an experimental calibrated estimate, not an account rating. It uses both players’ accuracy, is anchored by the average known PGN rating (1200 when neither rating is known), is rounded to the nearest 100, and is clamped to 100–3000.
-- **RatingNet game level** is the optional ONNX-backed estimate. It requires a model at `RATING_MODEL_PATH`, a Chess.com or Lichess PGN, at least 10 minutes on the clock, a clock annotation for every move, and at most 100 plies. It reports an approximate 80% prediction range. Without the model, the UI explains why no estimate is available.
-- **Account trend estimate** is a linear fit over at least 20 rating points from **one account and one time control**. The dashed band is a 95% residual range with a minimum of ±35 rating. A flat or falling trend is stated as such; the band is not a promise that the rating will rise.
-- **Training rating** starts at 1500 and is a separate practice estimate. It is not the account rating shown in the top bar.
+`/sitemap.xml` and `/robots.txt` live in `apps/web/public` and are copied into `dist` on build. Update the canonical host there and in `apps/web/index.html` plus `apps/web/src/routes/route-manifest.js` if you deploy to a custom domain.
 
 ## Privacy and network requests
 
-There is no OpenChessCoach account, analytics SDK, telemetry endpoint, or remote application backend. Game reviews, saved review history, training progress, navigation layout, and settings are stored in this browser. Stockfish analysis goes to the local Express API on your machine; that API does not forward game data to a third party.
+There is no ChessCrate account, analytics SDK, telemetry endpoint, or remote application backend. On the hosted site, reviews run in your browser with Stockfish 19 WASM, and games, reviews, training progress, settings, and navigation layout stay in this browser (IndexedDB with a localStorage fallback). In local API mode, analysis goes only to the Express API on your machine.
 
-With all optional features off, browser-originated remote requests are limited to the public provider endpoints listed above. These requests use `credentials: 'omit'` and no authorization header. The app does not send your library, review data, or local settings to Chess.com or Lichess.
-
-Optional, user-initiated exceptions are:
+With all optional features off, browser-originated remote requests are limited to public Chess.com or Lichess endpoints you explicitly use for importing games or ratings. Optional, user-initiated requests:
 
 - **Lichess Opening Explorer / study import:** requests go to `explorer.lichess.org` or `lichess.org` and include the configured Lichess token. Nothing is sent until you use those features.
-- **OpenCoach cloud provider:** only when enabled and you ask a question; the configured OpenAI-compatible endpoint receives the game/position details needed to answer. Ollama requests go to your configured local endpoint.
-- **YouTube:** curated lesson players mount a privacy-enhanced `www.youtube-nocookie.com` embed only after you click Play Lesson; "Open on YouTube" links open `www.youtube.com` in a new tab. Nothing loads before that click.
-- **In-app Beta Feedback (`POST /api/feedback`):** only sent when you explicitly submit the Feedback modal. Attaches lightweight diagnostics (route, viewport size, PWA mode, beta version) and includes the current game PGN only if you check the opt-in box. Forwarded server-side to `DISCORD_WEBHOOK_URL` when configured.
+- **ChessCrate Coach:** only when enabled and you ask a question; requests go to your configured local Ollama endpoint or your configured OpenAI-compatible endpoint, and the cloud endpoint receives only the game or position details needed to answer.
+- **YouTube:** curated lesson players mount a privacy-enhanced `www.youtube-nocookie.com` embed only after you click Play Lesson; external links open `www.youtube.com` in a new tab.
+- **Beta Feedback (`POST /api/feedback`):** only sent when you explicitly submit the Feedback modal. It attaches lightweight diagnostics (route, viewport size, PWA mode, beta version) and includes the current game PGN only if you opt in. Forwarded server-side to `DISCORD_WEBHOOK_URL` when configured.
 
-### Export, import, and clear account data
+### Backup, restore, and clear data
 
-Settings → Accounts → **Export, import, or clear account data** provides:
+Settings → Data & Storage provides:
 
-- **Export settings** downloads `openchesscoach-settings.json` locally. It contains the navigation layout and public account configuration (provider, username, label, tag, training inclusion, primary account, time control, and training scope). It **never** contains Lichess tokens, cloud API keys, rating caches, game history, reviews, or training data.
-- **Import settings** validates the format/version, navigation layout, and account fields before applying anything. Unknown providers are discarded, account fields are sanitized, and files over 200 KB are rejected. Imported accounts sync from their public provider; no secret is created or imported.
-- **Clear all account data** removes connected public usernames, cached ratings and history, the legacy account key, the username saved by the import form, and the optional Lichess study token from this browser. Saved reviews, the game library, and training progress are deliberately left intact.
+- **Export Backup (.json)** downloads `chesscrate-backup-YYYY-MM-DD.json` locally, including connected public usernames, reviewed games, blunder repeat pool, progress, settings, and navigation layout.
+- **Import Backup (.json)** validates the file before applying it.
+- **Clear all account data** removes connected public usernames, cached ratings and history, and the optional Lichess study token while leaving saved reviews and training progress intact.
 
-The export file is a local backup, not an account: nothing is uploaded when you export, import, or clear.
+The settings backup helper writes `chesscrate-settings.json` and its import accepts both `chesscrate-settings.json` and legacy `openchesscoach-settings.json` files. It contains navigation layout and public account settings only — never tokens, API keys, rating caches, or game history. Backups are local files, not accounts: nothing is uploaded when you export, import, or clear.
 
-## Review library
-
-- The library target defaults to **50** and can be set from **0 (unlimited) to 500** on the Game Library page.
-- The target is not an automatic eviction rule. Reviews are never removed when a new review is saved or when libraries are merged. If the target is exceeded, the page says how many reviews are over it and offers an explicit **Remove oldest** action after a confirmation. You can raise the target or set it to 0 instead.
-- IndexedDB is the primary store and localStorage is the fallback mirror. Writes go through one serialized, coalesced queue, so older snapshots cannot commit after newer ones. Concurrent imports receive strictly increasing review ids.
-
-## Keyboard shortcuts
-
-The search shortcut defaults to **Ctrl+K** (⌘K on macOS) and can be changed in Settings → Navigation. `/` opens search when the slash alias is enabled.
-
-| Context | Keys | Action |
-|---|---|---|
-| Global | `g` then `h` / `p` / `r` / `l` / `u` / `,` | Today / Puzzles / Game review / Game library / Player account / Settings |
-| Global | `g` then `d` / `t` / `o` / `s` / `c` / `n` | Chess DNA / Leaderboard / Opening trainer / Sparring / Coach chat / Navigation settings |
-| Review summary and workspace | `←` / `→` | Previous / next move |
-| Review summary and workspace | `Home` / `End` | Starting / final position |
-| Review summary | `Space` | Play or pause move playback |
-| Review workspace | `↑` / `↓` | Starting / final position |
-| Review workspace | `Space` | Toggle autoplay |
-| Review workspace | `R` | Reset to the starting position |
-
-Shortcuts are scoped to the review surface and ignored while typing, while the command palette is open, or when a focused button/link owns Space. Other page hints are shown in the command palette.
-
-## Review graph
-
-The Review summary evaluation graph shows move-number ticks at 12px with at least 4.5:1 contrast. Ticks use every fifth move through 30 moves and every tenth move for longer games; if a narrow rail still cannot fit the labels, the cadence is thinned further rather than hiding or clipping them.
-
-## Environment variables
+## Environment variables (local API)
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `WEB_PORT` | `5173` | Vite dev-server port; also feeds the default loopback CORS allowlist. |
-| `API_PORT` | `5000` | API and one-port production listen port (`PORT` still works as a legacy fallback). |
+| `API_PORT` / `PORT` | `5000` | API and one-port production listen port. |
+| `WEB_PORT` | `5173` | Vite dev-server port and default loopback CORS origin. |
+| `STOCKFISH_PATH` | `<repo root>/stockfish.exe` | Path to the native Stockfish binary. |
+| `STOCKFISH_WORKERS` | `min(cpus, 4)` | Native engine pool size (1–10). |
+| `STOCKFISH_HASH_MB` | `256` | Stockfish hash table per worker (256–512 MB). |
 | `OCC_MAX_ANALYSES` | `2` | Maximum concurrent analyses per client IP. |
 | `OCC_RATE_LIMIT` | `30` | Analysis requests allowed per client IP per minute. |
 | `OCC_MAX_QUEUE` | `20` | Maximum queued analyses per client IP. |
 | `OCC_QUEUE_TIMEOUT_MS` | `30000` | How long a queued analysis may wait for a slot. |
-| `ALLOWED_ORIGINS` | loopback Vite origin | Development-only comma-separated CORS allowlist for loopback mode; ignored in LAN mode. |
-| `STOCKFISH_PATH` | `<repo root>/stockfish.exe` | Path to the Stockfish binary. |
-| `STOCKFISH_WORKERS` | `min(cpus, 4)` | Engine pool size (1–10). Each worker uses at least `STOCKFISH_HASH_MB`. |
-| `STOCKFISH_HASH_MB` | `256` | Stockfish hash table per worker (256–512 MB). |
-| `RATING_MODEL_PATH` | user-app-data folder | Path to a RatingNet ONNX model for the experimental rating estimate (see below). |
-| `DISCORD_WEBHOOK_URL` | unset | Optional server-side Discord webhook URL for `POST /api/feedback` submissions. When unset, submissions are logged cleanly to the server console. |
+| `ALLOWED_ORIGINS` | loopback Vite origin | Development-only CORS allowlist. |
+| `DISCORD_WEBHOOK_URL` | unset | Optional Discord webhook for `POST /api/feedback`. |
+| `RATING_MODEL_PATH` | user-app-data folder | Optional RatingNet ONNX model for the experimental game-level rating estimate. |
 
-## Experimental: game-level rating estimate
+## License and credits
 
-The estimated game level is **experimental** and **bring-your-own-weights**: place a RatingNet ONNX model at `RATING_MODEL_PATH` (or the default app-data location) to enable it. The model file is not distributed with this repository, and the RatingNet **weights license is unverified** — confirm the terms yourself before distributing any weights. Without a model, reviews still work; the estimate simply reports a reason instead of a rating.
-
-## Known issues
-
-See [OPEN_ISSUES.md](OPEN_ISSUES.md) for the tracked backlog and deferred work.
-
-## License
-
-OpenChessCoach is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE). Third-party credits live in [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
+ChessCrate is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE). Third-party credits live in [ATTRIBUTIONS.md](ATTRIBUTIONS.md), and tracked work lives in [OPEN_ISSUES.md](OPEN_ISSUES.md).

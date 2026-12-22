@@ -2,6 +2,14 @@ import { exportLayout, importLayout } from './navigation.js';
 import { normalizeSettings } from './rating.js';
 
 export const SETTINGS_BACKUP_FORMAT = 'openchesscoach-settings';
+// New exports use the ChessCrate filename. The format string and legacy
+// filename stay accepted on import for backwards compatibility.
+export const SETTINGS_BACKUP_FILENAME = 'chesscrate-settings.json';
+export const SETTINGS_BACKUP_LEGACY_FILENAMES = Object.freeze(['openchesscoach-settings.json']);
+export function isSettingsBackupFilename(filename) {
+  const name = String(filename || '').trim().toLowerCase();
+  return name === SETTINGS_BACKUP_FILENAME || SETTINGS_BACKUP_LEGACY_FILENAMES.includes(name);
+}
 export const SETTINGS_BACKUP_VERSION = 1;
 export const SETTINGS_BACKUP_MAX_BYTES = 200_000;
 
@@ -31,6 +39,10 @@ export function buildSettingsBackup({ layout, accountSettings, exportedAt = Date
       statsScope: normalizedAccounts.statsScope
     }
   };
+}
+
+export function settingsBackupFileName() {
+  return SETTINGS_BACKUP_FILENAME;
 }
 
 export function exportSettingsJSON(options) {

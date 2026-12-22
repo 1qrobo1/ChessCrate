@@ -14,6 +14,8 @@ function makeAssets() {
     ['/stockfish/stockfish-19-lite-single.wasm', ['application/wasm', 'wasm-bytes']],
     ['/sw.js', ['text/javascript; charset=utf-8', 'self.addEventListener("fetch", () => {});']],
     ['/manifest.json', ['application/json', '{"name":"ChessCrate"}']],
+    ['/sitemap.xml', ['application/xml; charset=utf-8', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>']],
+    ['/robots.txt', ['text/plain; charset=utf-8', 'User-agent: *\nAllow: /\nSitemap: https://chesscrate.1qrobo1.workers.dev/sitemap.xml\n']],
     ['/favicon.svg', ['image/svg+xml', '<svg></svg>']]
   ]);
   return {
@@ -69,6 +71,36 @@ test('serves existing static files with their real content type', async () => {
   const manifest = await get('/manifest.json');
   assert.equal(manifest.status, 200);
   assert.match(manifest.headers.get('content-type') || '', /application\/json/);
+});
+
+test('serves sitemap.xml and robots.txt directly, never as the SPA fallback', async () => {
+  const sitemap = await get('/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('content-type') || '', /application\/xml/);
+  assert.match(await sitemap.text(), /<urlset/);
+
+  const robots = await get('/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('content-type') || '', /text\/plain/);
+  assert.match(await robots.text(), /Sitemap: https:\/\/chesscrate\.1qrobo1\.workers\.dev\/sitemap\.xml/);
+});
+
+test('missing or HTML-fallback sitemap/robots return a real 404', async () => {
+  const htmlOnlyAssets = {
+    async fetch() {
+      return new Response('<!doctype html><html><body><div id="root"></div></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' }
+      });
+    }
+  };
+  for (const path of ['/sitemap.xml', '/robots.txt']) {
+    const res = await worker.fetch(new Request(`${ORIGIN}${path}`), { ASSETS: htmlOnlyAssets });
+    assert.equal(res.status, 404, path);
+    assert.match(res.headers.get('content-type') || '', /text\/plain/, path);
+    assert.equal(res.headers.get('cache-control'), 'no-store', path);
+    assert.doesNotMatch(await res.text(), /<html|id="root"/i, path);
+  }
 });
 
 test('missing assets return a real 404 instead of the SPA HTML fallback', async () => {

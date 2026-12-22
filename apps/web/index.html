@@ -5,21 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0E1114" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="google-site-verification" content="PASTE_MY_GSC_TOKEN_HERE" />
+    <meta name="application-name" content="ChessCrate" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ChessCrate" />
-    <meta name="description" content="Free local-first Stockfish 19 game reviewer &amp; training suite — no signup." />
+    <title>ChessCrate — Free Stockfish 19 Chess Game Reviewer & Training Suite</title>
+    <meta
+      name="description"
+      content="Free local-first chess game review with Stockfish 19 WASM, 7-piece Syzygy tablebases, a clickable 8x8 blunder heatmap, Woodpecker sprints, opening weakness finder, Maia sparring, and offline IndexedDB storage — no signup."
+    />
+    <link rel="canonical" href="https://chesscrate.1qrobo1.workers.dev/" />
+    <meta property="og:site_name" content="ChessCrate" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="ChessCrate" />
-    <meta property="og:description" content="Free local-first Stockfish 19 game reviewer &amp; training suite — no signup." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://chesscrate.1qrobo1.workers.dev/" />
+    <meta property="og:title" content="ChessCrate — Free Stockfish 19 Chess Game Reviewer & Training Suite" />
+    <meta
+      property="og:description"
+      content="Free local-first chess game review with Stockfish 19 WASM, 7-piece Syzygy tablebases, a clickable 8x8 blunder heatmap, Woodpecker sprints, opening weakness finder, Maia sparring, and offline IndexedDB storage — no signup."
+    />
     <meta property="og:image" content="https://chesscrate.1qrobo1.workers.dev/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ChessCrate — free Stockfish 19 chess game reviewer and training suite" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ChessCrate" />
-    <meta name="twitter:description" content="Free local-first Stockfish 19 game reviewer &amp; training suite — no signup." />
+    <meta name="twitter:title" content="ChessCrate — Free Stockfish 19 Chess Game Reviewer & Training Suite" />
+    <meta
+      name="twitter:description"
+      content="Free local-first chess game review with Stockfish 19 WASM, 7-piece Syzygy tablebases, a clickable 8x8 blunder heatmap, Woodpecker sprints, opening weakness finder, Maia sparring, and offline IndexedDB storage — no signup."
+    />
     <meta name="twitter:image" content="https://chesscrate.1qrobo1.workers.dev/og-image.png" />
+    <meta name="twitter:image:alt" content="ChessCrate — free Stockfish 19 chess game reviewer and training suite" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -40,7 +58,49 @@
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>ChessCrate</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://chesscrate.1qrobo1.workers.dev/#website",
+            "name": "ChessCrate",
+            "alternateName": ["Chess Crate", "chesscrate"],
+            "url": "https://chesscrate.1qrobo1.workers.dev/",
+            "description": "ChessCrate is a free, local-first chess game reviewer and training suite.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://chesscrate.1qrobo1.workers.dev/#software",
+            "name": "ChessCrate",
+            "url": "https://chesscrate.1qrobo1.workers.dev/",
+            "description": "Free local-first chess game reviewer and training suite with Stockfish 19 WASM, 7-piece Syzygy tablebases, an 8x8 Blunder Heatmap, Woodpecker sprints, opening weakness finder, Maia sparring, and optional local Ollama or BYOK Coach.",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web",
+            "browserRequirements": "Requires a modern browser with WebAssembly and IndexedDB support.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "sameAs": ["https://github.com/1qrobo1/ChessCrate"],
+            "featureList": [
+              "Stockfish 19 WASM game review",
+              "7-piece Syzygy tablebases",
+              "8x8 Blunder Heatmap",
+              "Woodpecker Method puzzle sprints",
+              "Opening Weakness Finder",
+              "Chess DNA style profile",
+              "Clock & Pacing analysis",
+              "Maia sparring",
+              "Local Ollama and bring-your-own-key Coach"
+            ]
+          }
+        ]
+      }
+    </script>
     <style>
       html, body { margin: 0; background: #090A0B; color: #EDEDED; }
       .occ-boot-splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center; }
@@ -54,6 +114,26 @@
   </head>
   <body>
     <div id="root"><div class="occ-boot-splash" role="status" aria-live="polite"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="48" height="48" shape-rendering="crispEdges" role="img" aria-label="ChessCrate"><rect x="0" y="0" width="40" height="40" fill="#242933" /><rect x="2" y="2" width="36" height="36" fill="#0E1114" /><rect x="5" y="5" width="15" height="15" fill="#181C22" /><rect x="20" y="5" width="15" height="15" fill="#111419" /><rect x="5" y="20" width="15" height="15" fill="#111419" /><rect x="20" y="20" width="15" height="15" fill="#181C22" /><g fill="#76E2A3"><rect x="10" y="9" width="4" height="4" /><rect x="18" y="9" width="4" height="4" /><rect x="26" y="9" width="4" height="4" /><rect x="10" y="13" width="20" height="4" /><rect x="14" y="17" width="12" height="10" /><rect x="10" y="27" width="20" height="4" /></g></svg><strong>ChessCrate</strong><span>Loading…</span><div class="occ-boot-spinner" aria-hidden="true"></div></div></div>
+    <noscript>
+      <main>
+        <h1>ChessCrate — Free Stockfish 19 Chess Game Reviewer & Training Suite</h1>
+        <p>ChessCrate is a free, local-first chess game reviewer and training suite that runs Stockfish 19 in your browser and keeps your games and progress on your device. It needs no signup and works offline after the first load.</p>
+        <nav aria-label="ChessCrate routes">
+          <a href="/dashboard">Dashboard</a>
+          <a href="/review">Game Review</a>
+          <a href="/analysis">Analysis</a>
+          <a href="/audit">Blunder Fix</a>
+          <a href="/puzzles">Puzzles</a>
+          <a href="/openings">Openings</a>
+          <a href="/endgames">Endgames</a>
+          <a href="/sparring">Play vs Bot</a>
+          <a href="/dna">Chess DNA</a>
+          <a href="/pacing">Clock &amp; Pacing</a>
+          <a href="/gm-games">Grandmaster Games</a>
+          <a href="/coach">ChessCrate Coach</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

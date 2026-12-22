@@ -13,6 +13,7 @@ export const PALETTE_GROUP_ORDER = Object.freeze([
 export const ROUTE_MANIFEST = Object.freeze([
   {
     id: 'dashboard',
+    description: 'Daily chess training plan, performance overview and quick import from Chess.com or Lichess.',
     path: '/dashboard',
     title: 'Dashboard',
     label: 'Dashboard',
@@ -24,6 +25,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'review',
+    description: 'Review chess games with Stockfish 19, move-by-move grades, accuracy and key moments.',
     path: '/review',
     title: 'Game Review',
     label: 'Game Review',
@@ -35,6 +37,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'library',
+    description: 'Search saved chess games, reviews and storage usage from your local chess library.',
     path: '/library',
     title: 'Game Library',
     label: 'Game Library',
@@ -46,6 +49,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'analysis',
+    description: 'Free chess analysis board with Stockfish 19 engine lines, move grades and PGN or FEN loading.',
     path: '/analysis',
     title: 'Analysis',
     label: 'Analysis',
@@ -57,6 +61,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'puzzles',
+    description: 'Chess tactics, Woodpecker Method sprints, Mate Drill, Quiet Moves and Intuition Storm training.',
     path: '/puzzles',
     title: 'Puzzles',
     label: 'Puzzles',
@@ -68,6 +73,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'audit',
+    description: 'Blunder Fix: a clickable 8x8 blunder heatmap and spaced repetition queue built from your own games.',
     path: '/audit',
     title: 'Blunder Fix',
     label: 'Blunder Fix',
@@ -79,6 +85,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'openings',
+    description: 'Opening guide, repertoire trainer, Opening Weakness Finder, GM models and Play vs Book.',
     path: '/openings',
     title: 'Openings',
     label: 'Openings',
@@ -90,6 +97,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'endgames',
+    description: 'Classic endgame studies, play vs Maia, endgame drills and conversion training.',
     path: '/endgames',
     title: 'Endgames',
     label: 'Endgames',
@@ -101,6 +109,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'shield',
+    description: 'Blunder Shield: two-choice chess dilemmas that train you to pick the safe move under pressure.',
     path: '/puzzles?mode=shield',
     title: 'Blunder Fix',
     label: 'Blunder Fix Drill',
@@ -112,6 +121,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'sparring',
+    description: 'Practice chess games against Maia bots at multiple skill levels and review your results.',
     path: '/sparring',
     title: 'Play vs Bot',
     label: 'Play vs Bot',
@@ -123,6 +133,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'dna',
+    description: 'Chess DNA: your playing style profile, five weakness pillars, deep reports and activity heatmap.',
     path: '/dna',
     title: 'Chess DNA',
     label: 'Chess DNA',
@@ -134,6 +145,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'pacing',
+    description: 'Clock and Pacing report: time management, seconds per move and time-trouble patterns.',
     path: '/pacing',
     title: 'Clock & Pacing',
     label: 'Clock & Pacing',
@@ -145,6 +157,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'coach',
+    description: 'ChessCrate Coach: ask questions about your games with local, Ollama or bring-your-own-key AI.',
     path: '/coach',
     title: 'ChessCrate Coach',
     label: 'ChessCrate Coach',
@@ -156,6 +169,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'gm-games',
+    description: 'Grandmaster Games: guess the move in classic games and compare your choices with Stockfish 19.',
     path: '/gm-games',
     title: 'Grandmaster Games',
     label: 'Grandmaster Games',
@@ -167,6 +181,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'maneuvers',
+    description: 'Maneuvers: play multi-move grandmaster piece reroutes one move at a time.',
     path: '/maneuvers',
     title: 'Maneuvers',
     label: 'Maneuvers',
@@ -178,6 +193,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'visualization',
+    description: 'Blindfold: board visualization exercises that train coordinates, memory and calculation.',
     path: '/visualization',
     title: 'Blindfold',
     label: 'Blindfold',
@@ -189,6 +205,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'prophylaxis',
+    description: 'Prophylaxis: a structured thinking-process drill for spotting threats and candidate moves.',
     path: '/prophylaxis',
     title: 'Prophylaxis',
     label: 'Prophylaxis',
@@ -200,6 +217,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'eval-drill',
+    description: 'Eval Drill: judge chess positions with evaluation symbols and improve positional assessment.',
     path: '/eval-drill',
     title: 'Eval Drill',
     label: 'Eval Drill',
@@ -211,6 +229,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings',
+    description: 'ChessCrate settings for review engine, connected accounts, data, coach, appearance and navigation.',
     path: '/settings',
     title: 'Settings',
     label: 'Settings',
@@ -222,6 +241,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-navigation',
+    description: 'Navigation settings for the sidebar, top bar, folders, shortcuts and grid.',
     path: '/settings/navigation',
     title: 'Navigation Settings',
     label: 'Navigation',
@@ -233,6 +253,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-review',
+    description: 'Review and engine settings for Stockfish depth, speed and review behaviour.',
     path: '/settings/review',
     title: 'Review & Engine Settings',
     label: 'Review & Engine',
@@ -244,6 +265,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-accounts',
+    description: 'Connected accounts for Chess.com and Lichess, sync controls and account settings.',
     path: '/settings/accounts',
     title: 'Connected Accounts',
     label: 'Accounts',
@@ -255,6 +277,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-data',
+    description: 'Data and storage settings for local backup, restore, storage protection and reset.',
     path: '/settings/data',
     title: 'Data & Storage',
     label: 'Data & Storage',
@@ -266,6 +289,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-coach',
+    description: 'ChessCrate Coach settings for AI features, local Ollama and bring-your-own-key providers.',
     path: '/settings/coach',
     title: 'ChessCrate Coach Settings',
     label: 'ChessCrate Coach Settings',
@@ -277,6 +301,7 @@ export const ROUTE_MANIFEST = Object.freeze([
   },
   {
     id: 'settings-appearance',
+    description: 'Appearance settings for boards, pieces, layout and themes including Custom Studio.',
     path: '/settings/appearance',
     title: 'Appearance',
     label: 'Appearance',

@@ -338,6 +338,13 @@ async function deliverWebhook(env, discordPayload, consoleFallback) {
 // A missing file must not fall through to the single-page-app fallback: a
 // removed chunk requested by an old tab would then arrive as HTML and fail
 // as a module script. Paths that look like files get a real 404 instead.
+// sitemap.xml and robots.txt must come straight from the static assets with
+// their declared content types; a SPA HTML fallback is always a 404 here.
+const STATIC_META_FILES = Object.freeze({
+  '/sitemap.xml': 'xml',
+  '/robots.txt': 'text/plain'
+});
+
 function isStaticFilePath(pathname) {
   if (pathname === '/' || pathname === '/index.html') return false;
   if (pathname.startsWith('/assets/')) return true;
@@ -353,6 +360,17 @@ async function assetResponse(request, env, url) {
     });
   }
   const response = await env.ASSETS.fetch(request);
+  const requiredMetaType = STATIC_META_FILES[url.pathname];
+  if (requiredMetaType) {
+    const metaType = String(response.headers.get('content-type') || '').toLowerCase();
+    if (response.status !== 200 || !metaType.includes(requiredMetaType)) {
+      return new Response('Not found', {
+        status: 404,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
+    return response;
+  }
   if (!isStaticFilePath(url.pathname)) return response;
   const contentType = String(response.headers.get('content-type') || '').toLowerCase();
   if (response.status === 200 && contentType.includes('text/html')) {

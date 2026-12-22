@@ -1,3 +1,5 @@
+import { ROUTE_MANIFEST_BY_ID } from './route-manifest.js';
+
 /**
  * Flat top-level routing registry for ChessCrate's Command-Driven architecture.
  *
@@ -157,6 +159,67 @@ const SECTION_TITLES = Object.freeze({
   more: 'More'
 });
 
+export const SITE_ORIGIN = 'https://chesscrate.1qrobo1.workers.dev';
+
+const DEFAULT_ROUTE_DESCRIPTION = 'Free local-first chess game review and training with Stockfish 19, 7-piece Syzygy tablebases, an 8x8 blunder heatmap, Woodpecker sprints, Maia sparring and offline storage — no signup.';
+
+// Legacy section ids resolve to the canonical route-manifest entry so every
+// title, description and canonical URL comes from one manifest.
+const SECTION_TO_MANIFEST_ID = Object.freeze({
+  sandbox: 'analysis',
+  'immersive-review': 'review',
+  'puzzle-analysis': 'analysis',
+  'opening-weakness': 'openings',
+  matrix: 'openings',
+  woodpecker: 'puzzles',
+  'mate-drill': 'puzzles',
+  'quiet-moves': 'puzzles',
+  'intuition-storm': 'puzzles',
+  shield: 'shield',
+  training: 'audit',
+  conversion: 'endgames',
+  telemetry: 'gm-games',
+  daily: 'dashboard',
+  courses: 'dashboard',
+  leaderboard: 'dna',
+  account: 'settings-accounts',
+  styles: 'settings-appearance',
+  more: 'dashboard'
+});
+
+const SETTINGS_PATH_TO_MANIFEST_ID = Object.freeze({
+  '/settings/navigation': 'settings-navigation',
+  '/settings/review': 'settings-review',
+  '/settings/accounts': 'settings-accounts',
+  '/settings/account': 'settings-accounts',
+  '/settings/data': 'settings-data',
+  '/settings/coach': 'settings-coach',
+  '/settings/appearance': 'settings-appearance'
+});
+
+/**
+ * Single source of per-route SEO metadata: browser title, meta description
+ * and canonical URL derived from route-manifest.js.
+ */
+export function routeMetadataForSection(section, pathname = '') {
+  const cleanPath = String(pathname || '').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  let manifestId = null;
+  if (section === 'settings' && cleanPath.startsWith('/settings')) {
+    manifestId = SETTINGS_PATH_TO_MANIFEST_ID[cleanPath] || 'settings';
+  } else {
+    manifestId = SECTION_TO_MANIFEST_ID[section] || section;
+  }
+  const entry = ROUTE_MANIFEST_BY_ID[manifestId] || null;
+  const title = `${(entry && entry.title) || SECTION_TITLES[section] || 'Workspace'} — ChessCrate`;
+  const description = (entry && entry.description) || DEFAULT_ROUTE_DESCRIPTION;
+  const canonicalPath = entry && entry.path ? entry.path.split('?')[0] : '/';
+  return {
+    title,
+    description,
+    canonical: `${SITE_ORIGIN}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`
+  };
+}
+
 export function titleForSection(section) {
-  return `${SECTION_TITLES[section] || 'Workspace'} — ChessCrate`;
+  return routeMetadataForSection(section).title;
 }

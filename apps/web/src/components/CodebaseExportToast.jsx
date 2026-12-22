@@ -16,24 +16,51 @@ function readDismissed() {
   }
 }
 
+// The codebase ZIP export only exists on the local Express API. Production
+// builds (the static Cloudflare Worker, any static host, and previews) never
+// mount the toast or probe the endpoint, so no button can ever hit a 404.
+// Development mode probes the local API first and only then shows the toast.
+function isHostedStaticDeploy() {
+  try {
+    return /\.workers\.dev$/i.test(window.location.hostname || '');
+  } catch (_error) {
+    return false;
+  }
+}
+
 export function CodebaseExportToast() {
-  const isStaticProd = Boolean(import.meta.env?.PROD);
-  const [dismissed, setDismissed] = useState(() => isStaticProd || readDismissed());
+  const isStaticBuild = Boolean(import.meta.env?.PROD);
+  const [dismissed, setDismissed] = useState(() => isStaticBuild || readDismissed());
+  const [available, setAvailable] = useState(false);
   const [info, setInfo] = useState(null);
   const [status, setStatus] = useState('idle'); // 'idle' | 'packing' | 'done' | 'error'
   const [result, setResult] = useState(null);
   const [errorText, setErrorText] = useState('');
 
   useEffect(() => {
-    if (dismissed || isStaticProd) return undefined;
+    if (dismissed || isStaticBuild) return undefined;
+    if (isHostedStaticDeploy()) {
+      setAvailable(false);
+      return undefined;
+    }
     const controller = new AbortController();
+    let active = true;
     fetchCodebaseExportInfo(controller.signal)
-      .then((data) => setInfo(data))
-      .catch(() => { /* Keep clean fallback subtitle if info probe fails. */ });
-    return () => controller.abort();
-  }, [dismissed, isStaticProd]);
+      .then((data) => {
+        if (!active) return;
+        setInfo(data);
+        setAvailable(true);
+      })
+      .catch(() => {
+        if (active) setAvailable(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [dismissed, isStaticBuild]);
 
-  if (dismissed || isStaticProd) return null;
+  if (dismissed || !available) return null;
 
   const dismiss = () => {
     setDismissed(true);

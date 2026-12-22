@@ -54,7 +54,7 @@ import {
   fetchRecentProviderGames
 } from './state/background-review-queue.js';
 import { registerSW } from 'virtual:pwa-register';
-import { pathToSection, sectionToPath, settingsTabForSection, titleForSection } from './routes/flat-routes.js';
+import { pathToSection, routeMetadataForSection, sectionToPath, settingsTabForSection } from './routes/flat-routes.js';
 import {
   IMMERSIVE_REVIEW_PATH,
   LANDSCAPE_DESKTOP_EVENT,
@@ -519,9 +519,26 @@ function App() {
     }
   }, [location.pathname, location.search, location.key, libraryReady, games]);
 
+  // Keep the document title, meta description and canonical URL in sync with
+  // the active route so shared links and crawlers see route-specific metadata.
   useEffect(() => {
-    document.title = titleForSection(section);
-  }, [section]);
+    const meta = routeMetadataForSection(section, location.pathname);
+    document.title = meta.title;
+    let description = document.querySelector('meta[name="description"]');
+    if (!description) {
+      description = document.createElement('meta');
+      description.setAttribute('name', 'description');
+      document.head.appendChild(description);
+    }
+    description.setAttribute('content', meta.description);
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', meta.canonical);
+  }, [section, location.pathname]);
   useEffect(() => {
     setReviewImmersive(isImmersiveRoute(location.pathname));
     const parts = location.pathname.replace(/^\/+|\/+$/g, '').split('/');

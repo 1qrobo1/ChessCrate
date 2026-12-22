@@ -79,7 +79,7 @@ check(exported.navigation?.items?.length > 0, 'export includes the navigation la
 check(!exportedText.includes('PRIVATE-LICHESS-TOKEN'), 'export excludes the Lichess token');
 check(!exportedText.includes('PRIVATE-CACHE-MARKER'), 'export excludes rating cache/history data');
 check(!exportedText.includes('private_import_name'), 'export excludes the import-form username preference');
-check(download.suggestedFilename() === 'openchesscoach-settings.json', 'export has a stable local filename', download.suggestedFilename());
+check(download.suggestedFilename() === 'chesscrate-settings.json', 'export has a stable local filename', download.suggestedFilename());
 
 const imported = {
   ...exported,
