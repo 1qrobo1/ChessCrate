@@ -136,5 +136,6 @@ The settings backup helper writes `chesscrate-settings.json` and its import acce
 | `RATING_MODEL_PATH` | user-app-data folder | Optional RatingNet ONNX model for the experimental game-level rating estimate. |
 
 ## License and credits
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
 ChessCrate is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE). Third-party credits live in [ATTRIBUTIONS.md](ATTRIBUTIONS.md), and tracked work lives in [OPEN_ISSUES.md](OPEN_ISSUES.md).
