@@ -6,8 +6,7 @@
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE) [![Live app](https://img.shields.io/badge/live-chesscrate.1qrobo1.workers.dev-76E2A3.svg)](https://chesscrate.1qrobo1.workers.dev) [![CI](https://github.com/1qrobo1/ChessCrate/actions/workflows/ci.yml/badge.svg)](https://github.com/1qrobo1/ChessCrate/actions)
 
-
-![ChessCrate dashboard](https://github.com/user-attachments/assets/fbd80b6d-4cf7-4b4f-af3e-01902c652a42)
+<img width="1891" height="978" alt="Screenshot 2026-12-22 135705" src="https://github.com/user-attachments/assets/2930c261-1289-485d-8037-3851e41eb9ab" />
 
 https://github.com/user-attachments/assets/5c8b8dc2-ebf6-4572-a12f-fa9ffa7534ea
 
