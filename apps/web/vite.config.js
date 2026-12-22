@@ -34,7 +34,7 @@ export default defineConfig({
         globIgnores: ['**/stockfish/**'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//]
+        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/i, /^\/robots\.txt$/i, /\.(xml|txt)(\?.*)?$/i]
       }
     })
   ],

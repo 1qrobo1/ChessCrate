@@ -788,14 +788,18 @@
 }
 .ab-move-empty { display: block; }
 .ab-move-badge {
-  flex: none;
+  flex: 0 0 auto;
   width: 18px;
   height: 18px;
+  padding: 0;
   border-radius: 50%;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   color: #000000;
 }
+.ab-move-badge svg { display: block; flex-shrink: 0; }
 .ab-move-badge.brilliant { background: var(--clr-brilliant); color: var(--clr-brilliant-ink, #000000); }
 .ab-move-badge.great { background: var(--clr-great); color: var(--clr-great-ink, #000000); }
 .ab-move-badge.only-move { background: var(--clr-only-move); color: var(--clr-only-move-ink, #000000); }

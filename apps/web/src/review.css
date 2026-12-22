@@ -560,19 +560,21 @@
 /* One symbol per classification, colored by the --clr-* move-quality tokens.
    The symbol is decorative; the adjacent label or aria-label names the type. */
 .occ .quality-notation {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   width: 22px;
   height: 22px;
   padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 50%;
   color: var(--clr-good-ink, #000000);
   background: var(--clr-good);
   line-height: 1;
 }
-.occ .quality-notation svg { display: block; }
+.occ .quality-notation svg { display: block; flex-shrink: 0; }
 .occ .summary-count-label .quality-notation { width: 20px; height: 20px; }
 .occ .quality-notation.brilliant { color: var(--clr-brilliant-ink, #000000); background: var(--clr-brilliant); }
 .occ .quality-notation.great { color: var(--clr-great-ink, #000000); background: var(--clr-great); }

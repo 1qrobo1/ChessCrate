@@ -74,6 +74,8 @@
   border-radius: var(--occ-radius-control, 8px);
   background: var(--bg-panel, var(--occ-tile));
   color: var(--text-hi, var(--occ-text));
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   cursor: pointer;
   transition: border-color 150ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), background-color 150ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), color 150ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 150ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));

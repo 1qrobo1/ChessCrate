@@ -117,12 +117,8 @@
 .occ-video-poster::after {
   content: '';
   position: absolute;
-  right: -34px;
-  bottom: -34px;
-  width: 136px;
-  height: 136px;
-  border-radius: 50%;
-  border: 18px solid color-mix(in srgb, var(--primary) 10%, transparent);
+  inset: 0;
+  background: radial-gradient(circle 102px at calc(100% + 34px) calc(100% + 34px), transparent 49px, color-mix(in srgb, var(--primary) 10%, transparent) 50px, color-mix(in srgb, var(--primary) 10%, transparent) 68px, transparent 69px);
   pointer-events: none;
 }
 

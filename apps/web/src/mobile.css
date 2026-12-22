@@ -905,10 +905,13 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .gr-home.is-phone-view-games .gr-games-heading-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     width: 100%;
     gap: 8px;
+  }
+  .occ .gr-home.is-phone-view-games .gr-games-heading-actions > button[data-testid="gr-header-connect-account"] {
+    grid-column: 1 / -1;
   }
   .occ .gr-home.is-phone-view-games .gr-games-count {
     margin: 0 !important;

@@ -88,7 +88,8 @@
 }
 
 .occ .gr-games-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.occ .gr-games-heading-actions > button { flex: 1 1 0; min-width: 72px; justify-content: center; white-space: nowrap; }
+.occ .gr-games-heading-actions > button { flex: 1 1 auto; min-width: 0; justify-content: center; white-space: nowrap; }
+.occ .gr-games-heading-actions > button[data-testid="gr-header-connect-account"] { flex: 1 1 100%; }
 .occ .gr-games-heading-actions .gr-sync-secondary { flex: 1 1 auto; min-width: 0; padding: 0 12px; color: var(--occ-muted); white-space: nowrap; }
 
 .occ .gr-sync-feedback {
@@ -614,14 +615,16 @@
   background: var(--occ-tile-2);
 }
 .occ .gr-summary-accuracy strong {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-sans);
   font-size: 24px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.occ .gr-summary-accuracy span { display: block; margin-top: 5px; color: var(--occ-muted); font-size: 12px; }
+.occ .gr-summary-accuracy > div > span { display: block; margin-top: 5px; color: var(--occ-muted); font-size: 12px; }
 
 .occ .gr-speed-row {
   display: flex;
@@ -704,17 +707,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-height: 44px;
   margin-top: 16px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid var(--occ-line-strong);
   border-radius: var(--occ-radius-control);
   color: var(--occ-text);
   background: transparent;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
 }
 .occ .gr-provider-link.is-static { color: var(--occ-muted); border-style: dashed; }
