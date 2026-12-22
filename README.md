@@ -9,6 +9,8 @@
 
 ![ChessCrate dashboard](https://github.com/user-attachments/assets/fbd80b6d-4cf7-4b4f-af3e-01902c652a42)
 
+https://github.com/user-attachments/assets/5c8b8dc2-ebf6-4572-a12f-fa9ffa7534ea
+
 
 ## Highlights
 
