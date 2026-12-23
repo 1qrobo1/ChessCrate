@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import core from '@openchesscoach/core';
 import {
-  AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, BarChart3, Check, ChevronLeft, ChevronRight,
-  ExternalLink, Loader2, RefreshCw, Search, SkipBack, SkipForward, Sparkles, Trash2, Upload, UserPlus, WifiOff, X
+  AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, Loader2,
+  Search, SkipBack, SkipForward, UserPlus, WifiOff
 } from 'lucide-react';
+import {
+  ChartColumnIncreasingIcon, ChevronLeftIcon, ChevronRightIcon, DeleteIcon,
+  ExternalLinkIcon, RefreshCwIcon, SparklesIcon, UploadIcon, XIcon
+} from './icons/animated/index.js';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MoveQualityIcon } from './MoveQualityIcon.jsx';
 import { useEngineHealth } from './shared.jsx';
@@ -652,7 +656,7 @@ export function GameReviewHome({
               onClick={handleTryDemoGame}
               title="Load a bundled demo game into Game Review"
             >
-              <Sparkles size={15} aria-hidden="true" />
+              <SparklesIcon size={15} aria-hidden="true" />
               Demo
             </button>
           )}
@@ -666,7 +670,7 @@ export function GameReviewHome({
                 disabled={gameImport.syncing || !gameImport.online}
                 title={!gameImport.online ? 'You are offline.' : 'Sync new games from connected accounts'}
               >
-                {gameImport.syncing ? <Loader2 className="gr-spin" size={16} aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+                {gameImport.syncing ? <Loader2 className="gr-spin" size={16} aria-hidden="true" /> : <RefreshCwIcon size={16} aria-hidden="true" />}
                 Sync
               </button>
               <button
@@ -701,12 +705,12 @@ export function GameReviewHome({
               data-testid="gr-phone-add-pgn"
               onClick={(event) => openAddGames('', event.currentTarget)}
             >
-              <Upload size={14} aria-hidden="true" />
+              <UploadIcon size={14} aria-hidden="true" />
               Add PGN
             </button>
           )}
           <button className="gr-games-close" type="button" onClick={closeMobileGames} aria-label="Close Your games" data-autofocus>
-            <X size={18} aria-hidden="true" />
+            <XIcon size={18} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -788,7 +792,7 @@ export function GameReviewHome({
               )}
             </span>
             <button type="button" className="secondary compact" data-testid="review-batch-button" disabled={busy || submitting} onClick={() => onReviewBatch(batchTarget)}>
-              <BarChart3 size={14} aria-hidden="true" /> Review next {batchTarget.length}
+              <ChartColumnIncreasingIcon size={14} aria-hidden="true" /> Review next {batchTarget.length}
             </button>
           </>
         )}
@@ -800,7 +804,7 @@ export function GameReviewHome({
         ? <EmptyState
           className="gr-empty"
           testId="games-empty-no-accounts"
-          icon={Upload}
+          icon={UploadIcon}
           title="Bring in your first game"
           description="Connect an account or add a PGN to review your games."
           actions={
@@ -860,21 +864,21 @@ export function GameReviewHome({
               : <EmptyState
                 className="gr-empty"
                 testId="games-empty"
-                icon={Upload}
+                icon={UploadIcon}
                 title="No games here yet"
                 description="Drop a PGN, paste one with Ctrl V, or add games below."
               />}
     </div>
 
     <button className="gr-dropbar" type="button" onClick={(event) => openAddGames('', event.currentTarget)}>
-      <Upload size={18} aria-hidden="true" />
+      <UploadIcon size={18} aria-hidden="true" />
       <span>Drop a PGN anywhere, or paste with Ctrl V</span>
       <strong>Add games</strong>
     </button>
   </div>;
 
   return <div ref={homeRootRef} className={`gr-home${isEmptyHome ? ' is-empty-home' : ''}${isPhone ? ` is-phone-view-${activePhoneView}` : ''}`} data-testid="game-review-home">
-    {notice && <div className="gr-home-notice" role="alert"><AlertCircle size={16} aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss notice"><X size={14} aria-hidden="true" /></button></div>}
+    {notice && <div className="gr-home-notice" role="alert"><AlertCircle size={16} aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss notice"><XIcon size={14} aria-hidden="true" /></button></div>}
     {pendingRemoveGame && (
       <div className="gr-home-notice gr-remove-confirm" role="alertdialog" aria-label="Confirm removing game" data-testid="gr-remove-confirm">
         <AlertTriangle size={16} aria-hidden="true" />
@@ -926,8 +930,8 @@ export function GameReviewHome({
       </div>
       <div className="gr-board-toolbar" ref={boardToolbarRef} role="group" aria-label="Board controls">
         <button type="button" className="gr-icon-button" aria-label="Go to the starting position" title="First move" disabled={!records.length || safeIndex <= -1} onClick={() => stepToPosition(-1)}><SkipBack size={17} aria-hidden="true" /></button>
-        <button type="button" className="gr-icon-button" aria-label="Previous move" title="Previous move" disabled={!records.length || safeIndex <= -1} onClick={() => stepToPosition(safeIndex - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <button type="button" className="gr-icon-button" aria-label="Next move" title="Next move" disabled={!records.length || safeIndex >= finalIndex} onClick={() => stepToPosition(safeIndex + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
+        <button type="button" className="gr-icon-button" aria-label="Previous move" title="Previous move" disabled={!records.length || safeIndex <= -1} onClick={() => stepToPosition(safeIndex - 1)}><ChevronLeftIcon size={18} aria-hidden="true" /></button>
+        <button type="button" className="gr-icon-button" aria-label="Next move" title="Next move" disabled={!records.length || safeIndex >= finalIndex} onClick={() => stepToPosition(safeIndex + 1)}><ChevronRightIcon size={18} aria-hidden="true" /></button>
         <button type="button" className="gr-icon-button" aria-label="Go to the final position" title="Last move" disabled={!records.length || safeIndex >= finalIndex} onClick={() => stepToPosition(finalIndex)}><SkipForward size={17} aria-hidden="true" /></button>
         <span className="gr-toolbar-divider" aria-hidden="true" />
         <button type="button" className="gr-icon-button" data-testid="home-flip" aria-label="Flip board" aria-pressed={orientation === 'b'} title="Flip & save board side (F)" onClick={flipBoard}><ArrowUpDown size={17} aria-hidden="true" /></button>
@@ -953,7 +957,7 @@ export function GameReviewHome({
         />
         : <EmptyState
           className="gr-summary-card gr-summary-empty"
-          icon={Sparkles}
+          icon={SparklesIcon}
           title="Select a game to review"
           description="Pick any game from Your games to preview its final position and run Stockfish analysis."
         />}
@@ -1110,7 +1114,7 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
               title="Remove game and its review"
               onClick={(event) => { event.stopPropagation(); onRemoveGame(game); }}
             >
-              <Trash2 size={14} aria-hidden="true" />
+              <DeleteIcon size={14} aria-hidden="true" />
             </button>
           )}
         </div>;
@@ -1220,7 +1224,7 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
       onClick={reviewItem ? onOpenReview : onReview}
       title={disabled && !hostLocked ? `${engineReason} ${engineFix}` : undefined}
     >
-      {busy && !reviewItem ? <Loader2 className="gr-spin" size={18} aria-hidden="true" /> : reviewItem ? <BarChart3 size={18} aria-hidden="true" /> : <BarChart3 size={18} aria-hidden="true" />}
+      {busy && !reviewItem ? <Loader2 className="gr-spin" size={18} aria-hidden="true" /> : reviewItem ? <ChartColumnIncreasingIcon size={18} aria-hidden="true" /> : <ChartColumnIncreasingIcon size={18} aria-hidden="true" />}
       {busy && !reviewItem ? 'Starting review…' : actionLabel}
     </button>
     {onRemove && (
@@ -1232,7 +1236,7 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
         onClick={onRemove}
         title="Delete this game, its saved review, and its blunder drills from this device"
       >
-        <Trash2 size={14} aria-hidden="true" /> Remove game
+        <DeleteIcon size={14} aria-hidden="true" /> Remove game
       </button>
     )}
     {hostLocked && <button type="button" className="gr-unlock-link" onClick={onOpenAccountSettings}>Open host settings</button>}
@@ -1241,7 +1245,7 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
     {game.url
       ? <a className="gr-provider-link" href={game.url} target="_blank" rel="noopener noreferrer">
         <PlatformIcon platform={game.provider} size={15} decorative />
-        Open on {game.providerName}<ExternalLink size={14} aria-hidden="true" />
+        Open on {game.providerName}<ExternalLinkIcon size={14} aria-hidden="true" />
       </a>
       : <div className="gr-provider-link is-static">{game.provider === 'analysis' ? 'From Analysis board · stored on this device' : game.provider === 'demo' ? 'Demo game · stored on this device' : 'Local PGN · stored on this device'}</div>}
   </div>;
@@ -1333,7 +1337,7 @@ function AddGamesDialog({
       <header className="gr-dialog-head">
         <h2 id="gr-add-games-title">Add games</h2>
         <button type="button" className="gr-dialog-close" onClick={onClose} aria-label="Close Add games" data-autofocus>
-          <X size={20} aria-hidden="true" />
+          <XIcon size={20} aria-hidden="true" />
         </button>
       </header>
       <div className="gr-dialog-scroll">
@@ -1343,7 +1347,7 @@ function AddGamesDialog({
           onDragLeave={() => setDropActive(false)}
           onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(false); void readFiles(event.dataTransfer.files); }}
         >
-          <Upload size={24} aria-hidden="true" />
+          <UploadIcon size={24} aria-hidden="true" />
           <strong>Drop PGN files here</strong>
           <div className="gr-dropzone-hint">
             <button type="button" className="gr-dropzone-choose" onClick={() => inputRef.current?.click()}>or choose files</button>
@@ -1434,7 +1438,7 @@ function AddGamesDialog({
             <button type="button" className="gr-secondary" onClick={() => { onClose(); onOpenAccountSettings?.(); }}>Manage accounts</button>
             {onTryDemoGame && (
               <button type="button" className="gr-secondary" data-testid="dialog-try-demo-game" onClick={() => onTryDemoGame()}>
-                <Sparkles size={14} aria-hidden="true" /> Try a Demo Game
+                <SparklesIcon size={14} aria-hidden="true" /> Try a Demo Game
               </button>
             )}
           </div>

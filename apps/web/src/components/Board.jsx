@@ -29,7 +29,8 @@ import {
   PROMOTION_DIALOG_RESULT_TYPE
 } from './cm-board-controller.js';
 import { isSpecialChessMove, shouldAnimatePositionChange } from './board-sync.js';
-import { Settings, Volume2, VolumeX } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { SettingsIcon, useAnimatedIconHover } from './icons/animated/index.js';
 
 const prefersReducedMotion = () => {
   try { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; }
@@ -201,6 +202,7 @@ export function Board({
   const previousTimelineRef = useRef(timelineMove?.id ?? null);
   const appearanceControlRef = useRef(null);
   const appearancePopoverRef = useRef(null);
+  const appearanceIcon = useAnimatedIconHover();
   const appearancePopoverStyle = useBoardAppearancePopoverStyle(appearanceOpen, appearanceControlRef, appearancePopoverRef);
 
   const canInteract = interactive || Boolean(onMove);
@@ -639,8 +641,9 @@ export function Board({
                   aria-haspopup="dialog"
                   title="Board and piece appearance"
                   onClick={() => setAppearanceOpen((open) => !open)}
+                  {...appearanceIcon.hoverProps}
                 >
-                  <Settings size={16} />
+                  <SettingsIcon ref={appearanceIcon.iconRef} size={16} />
                 </button>
                 {appearanceOpen && createPortal(
                   <section
@@ -806,6 +809,7 @@ export function BoardAppearanceControl() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const appearanceControlRef = useRef(null);
   const appearancePopoverRef = useRef(null);
+  const appearanceIcon = useAnimatedIconHover();
   const appearancePopoverStyle = useBoardAppearancePopoverStyle(appearanceOpen, appearanceControlRef, appearancePopoverRef);
   useEffect(() => {
     const syncAppearance = (event) => setBoardAppearance(normalizeBoardAppearance(event?.detail || readBoardAppearance()));
@@ -851,8 +855,9 @@ export function BoardAppearanceControl() {
         aria-haspopup="dialog"
         title="Board appearance"
         onClick={() => setAppearanceOpen((open) => !open)}
+        {...appearanceIcon.hoverProps}
       >
-        <Settings size={16} />
+        <SettingsIcon ref={appearanceIcon.iconRef} size={16} />
       </button>
       {appearanceOpen && createPortal(
         <section

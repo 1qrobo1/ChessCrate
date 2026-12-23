@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronLeft, Search, X } from 'lucide-react';
 import { fetchEngineHealth, requestReview } from './api/client.js';
 import { useEdgeSwipeBack, useHorizontalSwipe, usePullDownAction, useScrollRubberBand } from './utils/apple-gestures.js';
@@ -1819,9 +1820,13 @@ function App() {
 }
 
 createRoot(document.getElementById('root')).render(
-  <AppErrorBoundary>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </AppErrorBoundary>
+  <MotionConfig reducedMotion="user">
+    <LazyMotion features={domAnimation}>
+      <AppErrorBoundary>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AppErrorBoundary>
+    </LazyMotion>
+  </MotionConfig>
 );

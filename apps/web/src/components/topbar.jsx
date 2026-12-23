@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, Clock, Compass, Cpu, Database,
-  ExternalLink, Eye, FileText, Folder, GraduationCap, Home, MessageSquare, MoreHorizontal, Palette, Pin, PinOff,
-  Plus, Search, Settings, Shield, SlidersHorizontal, Target, Trophy, UserRound, Wrench, Zap
+  CalendarDays, ChevronDown, Database, Eye, FileText, Folder, GraduationCap,
+  MessageSquare, MoreHorizontal, Palette, Pin, PinOff, Plus, Search, Settings, Shield, Target, Trophy
 } from 'lucide-react';
+import {
+  ActivityIcon, BookTextIcon, BotIcon, ChartColumnIncreasingIcon, ClockIcon, CompassIcon,
+  CpuIcon, ExternalLinkIcon, HomeIcon, SettingsIcon, SlidersHorizontalIcon, UserIcon, WrenchIcon, ZapIcon
+} from './icons/animated/index.js';
 import {
   MAX_ITEM_WIDTH, MIN_ITEM_WIDTH, pageById, shortcutLabel, snapToGrid
 } from '../state/navigation.js';
@@ -13,16 +16,24 @@ import { SocialButtons } from './SocialButtons.jsx';
 import { prefetchRoute } from '../routes/lazy-pages.js';
 
 const ICONS = {
-  home: Home, chart: BarChart3, file: FileText, activity: Activity, trophy: Trophy,
-  target: Target, zap: Zap, shield: Shield, book: BookOpen, bot: Bot, settings: Settings,
-  calendar: CalendarDays, wrench: Wrench, cap: GraduationCap, link: ExternalLink, compass: Compass, user: UserRound,
-  palette: Palette, cpu: Cpu, clock: Clock, database: Database, eye: Eye, sliders: SlidersHorizontal
+  home: HomeIcon, chart: ChartColumnIncreasingIcon, file: FileText, activity: ActivityIcon, trophy: Trophy,
+  target: Target, zap: ZapIcon, shield: Shield, book: BookTextIcon, bot: BotIcon, settings: SettingsIcon,
+  calendar: CalendarDays, wrench: WrenchIcon, cap: GraduationCap, link: ExternalLinkIcon, compass: CompassIcon, user: UserIcon,
+  palette: Palette, cpu: CpuIcon, clock: ClockIcon, database: Database, eye: Eye, sliders: SlidersHorizontalIcon
 };
 
-export function PageIcon({ name, size = 16, strokeWidth = 1.85 }) {
+const ANIMATED_PAGE_ICON_KEYS = new Set([
+  'home', 'chart', 'activity', 'zap', 'book', 'bot', 'settings',
+  'wrench', 'link', 'compass', 'user', 'cpu', 'clock', 'sliders'
+]);
+
+export const PageIcon = forwardRef(function PageIcon({ name, size = 16, strokeWidth = 1.85 }, ref) {
   const Icon = ICONS[name] || Target;
+  if (ANIMATED_PAGE_ICON_KEYS.has(name)) {
+    return <Icon ref={ref} size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
+  }
   return <Icon size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
-}
+});
 
 function useDismiss(ref, onClose, active) {
   useEffect(() => {

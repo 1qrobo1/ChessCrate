@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
-import { MessageSquare, Search, Settings, X } from 'lucide-react';
+import { MessageSquareIcon, SearchIcon, SettingsIcon, XIcon } from './icons/animated/index.js';
 import { groupCommandPaletteResults } from '../state/command-palette.js';
 import {
   SHEET_SPRING_TRANSITION,
@@ -206,7 +206,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                         title="Suggest a change"
                         onClick={() => { onClose(); onOpenFeedback(); }}
                       >
-                        <MessageSquare size={15} aria-hidden="true" />
+                        <MessageSquareIcon size={15} aria-hidden="true" />
                         <span>Suggest a change</span>
                       </button>
                     )}
@@ -217,7 +217,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                         aria-label="Open Settings"
                         onClick={() => { onClose(); onOpenSettings(); }}
                       >
-                        <Settings size={15} aria-hidden="true" />
+                        <SettingsIcon size={15} aria-hidden="true" />
                         <span>Settings</span>
                       </button>
                     )}
@@ -227,7 +227,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
                       aria-label="Close search"
                       onClick={onClose}
                     >
-                      <X size={17} aria-hidden="true" />
+                      <XIcon size={17} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -235,7 +235,7 @@ export function CommandPalette({ open, onClose, onNavigate, onOpenSettings, onOp
             )}
 
             <div className="occ-palette-field">
-              <Search size={18} aria-hidden="true" />
+              <SearchIcon size={18} aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"

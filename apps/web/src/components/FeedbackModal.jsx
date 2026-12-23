@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, Copy, Loader2, MessageSquare, Send, X } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckIcon, CopyIcon, MessageSquareIcon, SendIcon, XIcon } from './icons/animated/index.js';
 import { submitFeedback } from '../api/client.js';
 import './beta-feedback.css';
 
@@ -225,7 +226,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
       >
         <header className="occ-feedback-head">
           <div className="occ-feedback-head-title">
-            <MessageSquare size={17} aria-hidden="true" />
+            <MessageSquareIcon size={17} aria-hidden="true" />
             <div>
               <h2 id="occ-feedback-title">Suggest a change</h2>
               <small>Every note gets read — no ticket queue.</small>
@@ -238,7 +239,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
             onClick={() => onClose?.()}
             aria-label="Close feedback dialog"
           >
-            <X size={17} aria-hidden="true" />
+            <XIcon size={17} aria-hidden="true" />
           </button>
         </header>
 
@@ -387,8 +388,8 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
                   <div className="occ-feedback-fallback-actions">
                     <button type="button" className="secondary compact" data-testid="feedback-copy-btn" onClick={handleCopyNote}>
                       {copied
-                        ? <><Check size={14} aria-hidden="true" /> Copied</>
-                        : <><Copy size={14} aria-hidden="true" /> Copy note</>}
+                        ? <><CheckIcon size={14} aria-hidden="true" /> Copied</>
+                        : <><CopyIcon size={14} aria-hidden="true" /> Copy note</>}
                     </button>
                     {copyError && <span className="occ-feedback-copy-hint" data-testid="feedback-copy-hint">{copyError}</span>}
                   </div>
@@ -407,7 +408,7 @@ export function FeedbackModal({ open, onClose, currentPath = '/' }) {
                 >
                   {submitting
                     ? <><Loader2 size={14} className="gr-spin" aria-hidden="true" /> Sending…</>
-                    : <><Send size={14} aria-hidden="true" /> Send note</>}
+                    : <><SendIcon size={14} aria-hidden="true" /> Send note</>}
                 </button>
               </div>
             </form>

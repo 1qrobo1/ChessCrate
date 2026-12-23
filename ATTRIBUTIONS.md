@@ -55,6 +55,14 @@ Chess move generation, validation, and PGN parsing (https://github.com/jhlywa/ch
 
 The experimental game-level rating estimator uses the RatingNet architecture (https://github.com/alankbi/ratingnet); its code is MIT licensed. **The trained weights are not distributed** with this project, and the **weights license is unverified** — confirm the terms before obtaining or sharing any weights yourself (see README.md).
 
+### lucide-animated (`pqoqubbw/icons`)
+
+Selective interactive UI icons adapted from https://lucide-animated.com (https://github.com/pqoqubbw/icons), licensed under the MIT License. Converted to plain JS `.jsx` modules under `apps/web/src/components/icons/animated/` using `LazyMotion` (`m.*`) and flex-centered `<span aria-hidden="true">` wrappers with `stroke="currentColor"`. Move-classification badges, accuracy badges, brand marks, and chess piece SVGs remain untouched.
+
+### motion (`motion.dev`)
+
+Animation runtime powering the adapted `lucide-animated` UI icons (`motion/react` with `<MotionConfig reducedMotion="user">` and `<LazyMotion features={domAnimation}>`), licensed under the MIT License (https://motion.dev).
+
 ## Provenance rule
 
 Any code adapted from a third-party project must carry a header comment naming the source repository, the upstream commit, the upstream file path, the upstream license, and what was changed. Do not copy code without that record.

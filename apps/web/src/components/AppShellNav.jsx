@@ -1,8 +1,12 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, ChevronUp,
-  Folder, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Trophy, X
+  Folder, Trophy
 } from 'lucide-react';
+import {
+  MessageSquareIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, SearchIcon, SettingsIcon, XIcon,
+  useAnimatedIconMap
+} from './icons/animated/index.js';
 import { pageById, shortcutLabel } from '../state/navigation.js';
 import {
   UI_STYLE_EVENT, applySidebarCollapsed, readNavShell, readSidebarCollapsed
@@ -93,6 +97,7 @@ export function AppShellNav(props) {
   const flyoutRef = useRef(null);
   const dockBarRef = useRef(null);
   const sidebarNavRef = useRef(null);
+  const navIcons = useAnimatedIconMap();
 
   useOutsideDismiss(flyoutRef, Boolean(flyoutFolderId), () => setFlyoutFolderId(null));
 
@@ -338,8 +343,9 @@ export function AppShellNav(props) {
               className={`occ-dock-item${section === 'dashboard' ? ' is-active' : ''}`}
               aria-current={section === 'dashboard' ? 'page' : undefined}
               onClick={() => onNavigate('dashboard')}
+              {...navIcons.hoverProps('dock-home')}
             >
-              <PageIcon name="home" size={17} />
+              <PageIcon ref={navIcons.setRef('dock-home')} name="home" size={17} />
               <span>Today</span>
             </button>
             {dockEntries.map((entry, idx) => {
@@ -397,7 +403,7 @@ export function AppShellNav(props) {
                           title="Remove from bar"
                           onClick={() => onRemoveItem?.(key)}
                         >
-                          <X size={12} aria-hidden="true" />
+                          <XIcon size={12} aria-hidden="true" />
                         </button>
                       </span>
                     )}
@@ -413,10 +419,14 @@ export function AppShellNav(props) {
                     data-guide-target={`nav-${page.id}`}
                     aria-current={section === page.id ? 'page' : undefined}
                     onPointerEnter={() => { if (!editing) prefetchRoute(page.id); }}
-                    onFocus={() => { if (!editing) prefetchRoute(page.id); }}
                     onClick={() => (editing ? onSelectItem?.(key) : onNavigate(page.id))}
+                    {...navIcons.hoverProps(`dock-${key}`)}
+                    onFocus={() => {
+                      if (!editing) prefetchRoute(page.id);
+                      navIcons.hoverProps(`dock-${key}`).onFocus();
+                    }}
                   >
-                    <PageIcon name={page.icon} size={17} />
+                    <PageIcon ref={navIcons.setRef(`dock-${key}`)} name={page.icon} size={17} />
                     <span>{page.label}</span>
                   </button>
                   {editing && (
@@ -448,7 +458,7 @@ export function AppShellNav(props) {
                         title="Remove from bar"
                         onClick={() => onRemoveItem?.(key)}
                       >
-                        <X size={12} aria-hidden="true" />
+                        <XIcon size={12} aria-hidden="true" />
                       </button>
                     </span>
                   )}
@@ -462,8 +472,9 @@ export function AppShellNav(props) {
               onClick={onOpenSearch}
               title={`Search (${hint})`}
               aria-label={`Search (${hint})`}
+              {...navIcons.hoverProps('dock-search')}
             >
-              <Search size={16} aria-hidden="true" />
+              <SearchIcon ref={navIcons.setRef('dock-search')} size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -482,8 +493,9 @@ export function AppShellNav(props) {
                 onClick={onOpenFeedback}
                 title="Suggest a change"
                 aria-label="Suggest a change"
+                {...navIcons.hoverProps('dock-feedback')}
               >
-                <MessageSquare size={16} aria-hidden="true" />
+                <MessageSquareIcon ref={navIcons.setRef('dock-feedback')} size={16} aria-hidden="true" />
               </button>
             )}
             <SocialButtons variant="dock" />
@@ -496,8 +508,9 @@ export function AppShellNav(props) {
               title="Settings & Customise"
               aria-label="Settings"
               aria-current={section === 'settings' ? 'page' : undefined}
+              {...navIcons.hoverProps('dock-settings')}
             >
-              <Settings size={17} aria-hidden="true" />
+              <SettingsIcon ref={navIcons.setRef('dock-settings')} size={17} aria-hidden="true" />
             </button>
           </div>
         </nav>
@@ -541,10 +554,11 @@ export function AppShellNav(props) {
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!sidebarCollapsed}
+            {...navIcons.hoverProps('sidebar-collapse')}
           >
             {sidebarCollapsed
-              ? <PanelLeftOpen size={17} aria-hidden="true" />
-              : <PanelLeftClose size={17} aria-hidden="true" />}
+              ? <PanelLeftOpenIcon ref={navIcons.setRef('sidebar-collapse')} size={17} aria-hidden="true" />
+              : <PanelLeftCloseIcon ref={navIcons.setRef('sidebar-collapse')} size={17} aria-hidden="true" />}
           </button>
         </div>
 
@@ -555,8 +569,9 @@ export function AppShellNav(props) {
           onClick={onOpenSearch}
           title={`Search (${hint})`}
           aria-label={`Open Command Palette (${hint})`}
+          {...navIcons.hoverProps('sidebar-search')}
         >
-          <Search size={17} aria-hidden="true" />
+          <SearchIcon ref={navIcons.setRef('sidebar-search')} size={17} aria-hidden="true" />
           <span className="occ-sidebar-label">Jump to…</span>
           <kbd className="occ-kbd occ-sidebar-label">{hint}</kbd>
         </button>
@@ -578,8 +593,9 @@ export function AppShellNav(props) {
               aria-label="Dashboard"
               aria-current={section === 'dashboard' ? 'page' : undefined}
               onClick={() => onNavigate('dashboard')}
+              {...navIcons.hoverProps('sidebar-home')}
             >
-              <PageIcon name="home" size={17} />
+              <PageIcon ref={navIcons.setRef('sidebar-home')} name="home" size={17} />
               <span className="occ-sidebar-label">Dashboard</span>
             </button>
             {sidebarEntries.map((entry, idx) => {
@@ -643,7 +659,7 @@ export function AppShellNav(props) {
                             title="Remove from sidebar"
                             onClick={() => onRemoveItem?.(key)}
                           >
-                            <X size={12} aria-hidden="true" />
+                            <XIcon size={12} aria-hidden="true" />
                           </button>
                         </span>
                       )}
@@ -654,18 +670,22 @@ export function AppShellNav(props) {
                           const page = pageById(pageId);
                           if (!page) return null;
                           return (
-                            <button
-                              key={page.id}
-                              type="button"
-                              className={`occ-sidebar-sub-link${section === page.id ? ' is-active' : ''}`}
-                              aria-current={section === page.id ? 'page' : undefined}
-                              onPointerEnter={() => prefetchRoute(page.id)}
-                              onFocus={() => prefetchRoute(page.id)}
-                              onClick={() => onNavigate(page.id)}
-                            >
-                              <PageIcon name={page.icon} size={15} />
-                              <span>{page.label}</span>
-                            </button>
+                              <button
+                                key={page.id}
+                                type="button"
+                                className={`occ-sidebar-sub-link${section === page.id ? ' is-active' : ''}`}
+                                aria-current={section === page.id ? 'page' : undefined}
+                                onPointerEnter={() => prefetchRoute(page.id)}
+                                onClick={() => onNavigate(page.id)}
+                                {...navIcons.hoverProps(`sub-${page.id}`)}
+                                onFocus={() => {
+                                  prefetchRoute(page.id);
+                                  navIcons.hoverProps(`sub-${page.id}`).onFocus();
+                                }}
+                              >
+                                <PageIcon ref={navIcons.setRef(`sub-${page.id}`)} name={page.icon} size={15} />
+                                <span>{page.label}</span>
+                              </button>
                           );
                         })}
                       </div>
@@ -690,10 +710,14 @@ export function AppShellNav(props) {
                     aria-label={page.label}
                     aria-current={section === page.id ? 'page' : undefined}
                     onPointerEnter={() => { if (!editing) prefetchRoute(page.id); }}
-                    onFocus={() => { if (!editing) prefetchRoute(page.id); }}
                     onClick={() => (editing ? onSelectItem?.(key) : onNavigate(page.id))}
+                    {...navIcons.hoverProps(`sidebar-${key}`)}
+                    onFocus={() => {
+                      if (!editing) prefetchRoute(page.id);
+                      navIcons.hoverProps(`sidebar-${key}`).onFocus();
+                    }}
                   >
-                    <PageIcon name={page.icon} size={17} />
+                    <PageIcon ref={navIcons.setRef(`sidebar-${key}`)} name={page.icon} size={17} />
                     <span className="occ-sidebar-label">{page.label}</span>
                   </button>
                   {editing && !sidebarCollapsed && (
@@ -725,7 +749,7 @@ export function AppShellNav(props) {
                         title="Remove from sidebar"
                         onClick={() => onRemoveItem?.(key)}
                       >
-                        <X size={12} aria-hidden="true" />
+                        <XIcon size={12} aria-hidden="true" />
                       </button>
                     </span>
                   )}
@@ -749,8 +773,9 @@ export function AppShellNav(props) {
             onPointerEnter={() => prefetchRoute('settings')}
             onFocus={() => prefetchRoute('settings')}
             onClick={onOpenSettings}
+            {...navIcons.hoverProps('sidebar-settings')}
           >
-            <Settings size={17} aria-hidden="true" />
+            <SettingsIcon ref={navIcons.setRef('sidebar-settings')} size={17} aria-hidden="true" />
             <span className="occ-sidebar-label">Settings</span>
           </button>
           {onOpenFeedback && (
@@ -763,8 +788,9 @@ export function AppShellNav(props) {
               title="Suggest a change"
               aria-label="Suggest a change"
               onClick={onOpenFeedback}
+              {...navIcons.hoverProps('sidebar-feedback')}
             >
-              <MessageSquare size={17} aria-hidden="true" />
+              <MessageSquareIcon ref={navIcons.setRef('sidebar-feedback')} size={17} aria-hidden="true" />
               <span className="occ-sidebar-label">Suggest a change</span>
             </button>
           )}
