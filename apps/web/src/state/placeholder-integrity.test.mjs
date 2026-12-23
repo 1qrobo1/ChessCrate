@@ -11,6 +11,13 @@ import {
 import { buildDnaEloProfile } from './dna-elo.js';
 import { computeDashboardAnalytics } from './dashboard-stats.js';
 import { timePressureReport, accuracyTrend, mistakeTypeCounts, openingMistakeStats } from './dnaStats.js';
+import {
+  buildSideGameSummary,
+  computeGameQuality,
+  computeGameRating,
+  eloForMetricValue,
+  smoothedMetricAtElo
+} from './game-rating.js';
 
 const SAMPLE_LINES = [
   {
@@ -325,6 +332,105 @@ test('placeholder-integrity: reports and analytics never crash or emit NaN/Infin
   assertCleanValue(mistakeTypeCounts(safePolluted.flatMap((g) => g?.review?.records || [])), 'mistakeCountsB');
   assertCleanValue(openingMistakeStats(idA), 'openingMistakeA');
   assertCleanValue(openingMistakeStats(idB), 'openingMistakeB');
+});
+
+test('placeholder-integrity: Game Rating and Game Quality never leak NaN/undefined on malformed or unreviewed inputs', () => {
+  // Curve helpers stay finite across and beyond the benchmark range.
+  for (const elo of [-100, 0, 500, 1100, 1500, 2550, 4000, NaN, '1500', null]) {
+    for (const metric of ['accuracy', 'acpl', 'blundersPerGame', 'mistakesPerGame']) {
+      assertCleanValue(smoothedMetricAtElo(metric, elo), `curve.${metric}@${elo}`);
+    }
+  }
+  for (const value of [-50, 0, 50, 76.23, 77.46, 100, 150, 9999, NaN, 'NaN', null, undefined, '']) {
+    for (const metric of ['accuracy', 'acpl', 'blundersPerGame', 'mistakesPerGame']) {
+      const elo = eloForMetricValue(metric, value);
+      assert.ok(elo === null || Number.isFinite(elo), `eloForMetricValue(${metric}, ${value}) must be finite or null, got ${elo}`);
+    }
+  }
+
+  // Unreviewed / empty / malformed side stats: null or finite, never NaN/undefined.
+  const malformedStats = [
+    null, undefined, {}, [], 'accuracy 80', 42, true,
+    { accuracy: null, acpl: undefined },
+    { accuracy: NaN, acpl: NaN, blundersPerGame: NaN, mistakesPerGame: NaN },
+    { accuracy: Infinity, acpl: -Infinity },
+    { accuracy: 'NaN', acpl: 'Infinity', blundersPerGame: '?', mistakesPerGame: '' },
+    { accuracy: -10, acpl: -5, blundersPerGame: -1, mistakesPerGame: -3 },
+    { accuracy: 500, acpl: 99999, blundersPerGame: 500, mistakesPerGame: 500 },
+    { accuracy: '80%', acpl: '70 cp', blundersPerGame: '1 blunder' },
+    { accuracy: 80, acpl: 60, blundersPerGame: 1, mistakesPerGame: 2, knownRating: '?', moves: 'many' },
+    { accuracy: 80, knownRating: 1500, moves: NaN },
+    { accuracy: 80, knownRating: Infinity, moves: -50 }
+  ];
+  for (const stats of malformedStats) {
+    let rating = null;
+    try {
+      rating = computeGameRating(stats, { knownRating: '?', result: '', moves: NaN });
+    } catch (_error) {
+      assert.fail(`computeGameRating threw on malformed stats: ${String(stats)}`);
+    }
+    assert.ok(rating === null || (typeof rating === 'number' && Number.isFinite(rating)), `rating must be null or finite, got ${rating}`);
+    assertCleanValue(rating, 'rating');
+  }
+  assert.equal(computeGameRating(null), null);
+  assert.equal(computeGameRating({}), null);
+  assert.equal(computeGameRating({ accuracy: 'NaN' }), null);
+
+  // Quality tiers: null or a clean object with finite strings only.
+  const malformedCounts = [
+    null, undefined, 'blunder', 42, [],
+    {},
+    { blunder: NaN, mistake: Infinity, miss: 'NaN', inaccuracy: null, book: 20 },
+    { blunder: -3, mistake: -1, inaccuracy: -2 },
+    { blunder: '1', mistake: '2 blunders', inaccuracy: undefined },
+    { blunder: 1e9, mistake: 1e9, inaccuracy: 1e9, book: 10 }
+  ];
+  for (const counts of malformedCounts) {
+    for (const options of [undefined, null, {}, { nonBookMoves: NaN, accuracy: NaN }, { nonBookMoves: -5 }]) {
+      let quality = null;
+      try {
+        quality = computeGameQuality(counts, options);
+      } catch (_error) {
+        assert.fail(`computeGameQuality threw on malformed counts: ${JSON.stringify(counts)}`);
+      }
+      assertCleanValue(quality, 'quality');
+      if (quality !== null) {
+        assert.equal(typeof quality.tier, 'string');
+        assert.equal(typeof quality.label, 'string');
+        assert.equal(typeof quality.tone, 'string');
+        assert.equal(typeof quality.reason, 'string');
+        assert.ok(!/undefined|null/.test(quality.reason), `quality reason leaked placeholder text: ${quality.reason}`);
+        assert.ok(!/undefined|null/.test(quality.label), `quality label leaked placeholder text: ${quality.label}`);
+      }
+    }
+  }
+  assert.equal(computeGameQuality(null), null);
+  assert.equal(computeGameQuality('blunder'), null);
+  assert.equal(computeGameQuality({}, { nonBookMoves: 0 }).tier, 'too-short');
+
+  // Whole-review adapter: baseline, polluted and degenerate reviews stay clean.
+  const baseline = makeBaselineDataset();
+  const polluted = makePollutedRecords();
+  for (const review of [
+    ...baseline.map((item) => item?.review),
+    ...polluted.map((item) => item?.review),
+    null, {}, { records: null, summaries: null, headers: null, pgn: null },
+    { records: [null, {}, { color: 'w' }], summaries: { w: { accuracy: 'NaN' } }, headers: { WhiteElo: '?' } }
+  ]) {
+    for (const color of ['w', 'b']) {
+      let summary = null;
+      try {
+        summary = buildSideGameSummary(review, color);
+      } catch (_error) {
+        assert.fail(`buildSideGameSummary threw for color ${color}`);
+      }
+      assertCleanValue(summary, `sideSummary.${color}`);
+      if (summary) {
+        assert.ok(summary.rating === null || Number.isFinite(summary.rating), `summary rating must be finite or null, got ${summary.rating}`);
+        assert.ok(summary.quality === null || typeof summary.quality === 'object');
+      }
+    }
+  }
 });
 
 test('placeholder-integrity: cross-variable non-contamination (stubs/clockless/NaN evals do not dilute valid stats)', () => {

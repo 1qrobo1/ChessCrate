@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import core from '@openchesscoach/core';
 import {
   AlertCircle, AlertTriangle, ArrowDownToLine, ArrowUpDown, Loader2,
@@ -14,6 +14,7 @@ import { useEngineHealth } from './shared.jsx';
 import { BoardFrame, EmptyState, FilterBar } from './ui/Primitives.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { gradeOverallGameForSide } from '../utils/review-metrics.js';
+import { buildSideGameSummary } from '../state/game-rating.js';
 import {
   START_FEN,
   pgnKey
@@ -1123,6 +1124,56 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
   </div>;
 }
 
+function ratingTooltipText(summary) {
+  const method = summary.knownRating !== null
+    ? `Estimated performance Elo for this game: the calibrated benchmark curve (accuracy, ACPL, blunders, mistakes) blended with the PGN rating (${summary.knownRating}) as an anchor, which carries more weight in short games.`
+    : 'Estimated performance Elo for this game: inverted from the calibrated benchmark curve (accuracy, ACPL, blunders, mistakes). No PGN rating was available, so this is pure move performance.';
+  return `${method} Single-game variance is wide, so treat it as a snapshot of this game, not a rating change.`;
+}
+
+function qualityTooltipText(summary) {
+  const quality = summary.quality;
+  if (!quality) return '';
+  return `Game Quality: ${quality.label} — ${quality.reason}. Graded from non-book move classifications across ${summary.nonBookMoves} rated move${summary.nonBookMoves === 1 ? '' : 's'}.`;
+}
+
+function SideGameMetrics({ summary, side }) {
+  const ratingTipId = useId();
+  const qualityTipId = useId();
+  const ratingTip = ratingTooltipText(summary);
+  const qualityTip = qualityTooltipText(summary);
+  const hasAnchor = summary.knownRating !== null;
+  return <div className="gr-summary-rating">
+    <span className="gr-summary-rating-key">Game Rating</span>
+    {summary.rating !== null
+      ? <span
+        className="gr-rating-tip-trigger gr-rating-value"
+        tabIndex={0}
+        role="note"
+        aria-label={`Game Rating ${summary.rating}${hasAnchor ? `, versus PGN rating ${summary.knownRating}` : ''}`}
+        aria-describedby={ratingTipId}
+        data-testid={`gr-game-rating-${side}`}
+      >
+        {summary.rating}
+        {hasAnchor && <small>vs {summary.knownRating}</small>}
+        <span className="gr-rating-tooltip" role="tooltip" id={ratingTipId}>{ratingTip}</span>
+      </span>
+      : <span className="gr-rating-value is-empty" data-testid={`gr-game-rating-${side}`}>—</span>}
+    {summary.quality && <span
+      className="gr-rating-tip-trigger gr-quality-pill"
+      tabIndex={0}
+      role="note"
+      aria-label={`Game Quality ${summary.quality.label}: ${summary.quality.reason}`}
+      aria-describedby={qualityTipId}
+      data-tone={summary.quality.tone}
+      data-testid={`gr-game-quality-${side}`}
+    >
+      {summary.quality.label}
+      <span className="gr-rating-tooltip" role="tooltip" id={qualityTipId}>{qualityTip}</span>
+    </span>}
+  </div>;
+}
+
 function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine, busy, error, onReview, onOpenReview, onRemove, onOpenAccountSettings }) {
   const [perfMode, setPerfMode] = useState(() => readEnginePerfMode());
   useEffect(() => {
@@ -1168,11 +1219,22 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
     </div>
     <div className="gr-summary-rule" />
     {reviewItem && (() => {
-      const userGrade = gradeOverallGameForSide(reviewItem.review, reviewItem.review?.records, game.userColor);
-      const oppColor = game.userColor === 'w' ? 'b' : 'w';
-      const oppGrade = gradeOverallGameForSide(reviewItem.review, reviewItem.review?.records, oppColor);
-      return <div className="gr-summary-accuracy" aria-label="Accuracy and overall score">
-        <div>
+      const review = reviewItem.review;
+      const userColor = game.userColor === 'w' ? 'w' : 'b';
+      const oppColor = userColor === 'w' ? 'b' : 'w';
+      const result = review?.headers?.Result || game.result || '';
+      const userGrade = gradeOverallGameForSide(review, review?.records, userColor);
+      const oppGrade = gradeOverallGameForSide(review, review?.records, oppColor);
+      const userSummary = buildSideGameSummary(review, userColor, {
+        knownRating: userColor === 'w' ? game.whiteRating : game.blackRating,
+        result
+      });
+      const oppSummary = buildSideGameSummary(review, oppColor, {
+        knownRating: oppColor === 'w' ? game.whiteRating : game.blackRating,
+        result
+      });
+      return <div className="gr-summary-accuracy" aria-label="Accuracy, Game Rating and Game Quality">
+        <div className="gr-summary-acc-cell">
           <strong className="gr-summary-acc-val">
             {userGrade && (
               <span className={`quality-notation ${userGrade.type}`} data-testid="gr-summary-grade-you" title={`Overall score: ${userGrade.label}`}>
@@ -1181,9 +1243,10 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
             )}
             {accuracyText(userAccuracy)}
           </strong>
-          <span>Your accuracy</span>
+          <span className="gr-summary-acc-label">Your accuracy</span>
+          {userSummary && <SideGameMetrics summary={userSummary} side="you" />}
         </div>
-        <div>
+        <div className="gr-summary-acc-cell">
           <strong className="gr-summary-acc-val">
             {oppGrade && (
               <span className={`quality-notation ${oppGrade.type}`} data-testid="gr-summary-grade-opp" title={`Opponent overall score: ${oppGrade.label}`}>
@@ -1192,7 +1255,8 @@ function SummaryCard({ game, reviewItem, userAccuracy, opponentAccuracy, engine,
             )}
             {accuracyText(opponentAccuracy)}
           </strong>
-          <span>Opponent</span>
+          <span className="gr-summary-acc-label">Opponent</span>
+          {oppSummary && <SideGameMetrics summary={oppSummary} side="opp" />}
         </div>
       </div>;
     })()}

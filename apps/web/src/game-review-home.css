@@ -600,20 +600,30 @@
 
 .occ .gr-summary-accuracy {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1px;
   margin-bottom: 14px;
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile, 12px);
   background: var(--occ-line);
-  overflow: hidden;
+  /* Visible so the Game Rating / Game Quality tooltips are not clipped. */
+  overflow: visible;
 }
 .occ .gr-summary-accuracy > div {
+  position: relative;
   min-width: 0;
   padding: 10px 10px;
   border: 0;
   border-radius: 0;
   background: var(--occ-tile-2);
+}
+.occ .gr-summary-accuracy > div:first-child {
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+}
+.occ .gr-summary-accuracy > div:last-child {
+  border-top-right-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 .occ .gr-summary-accuracy strong {
   display: flex;
@@ -634,6 +644,132 @@
   color: var(--occ-muted);
   font-size: 12px;
   line-height: 1.25;
+}
+
+/* Game Rating (estimated Elo) + Game Quality tier, per side */
+.occ .gr-summary-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--occ-line);
+}
+.occ .gr-summary-rating-key {
+  display: block;
+  color: var(--occ-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.occ .gr-rating-tip-trigger {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--occ-radius-control, 8px);
+  cursor: help;
+}
+.occ .gr-rating-tip-trigger:focus-visible {
+  outline: 2px solid var(--occ-mint);
+  outline-offset: 2px;
+}
+.occ .gr-rating-value {
+  color: var(--occ-text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.occ .gr-rating-value small {
+  color: var(--occ-muted);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.occ .gr-rating-value.is-empty {
+  color: var(--occ-muted);
+  font-weight: 500;
+}
+.occ .gr-quality-pill {
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--occ-radius-pill, 999px);
+  color: #ffffff;
+  background: #4b5563;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.occ .gr-quality-pill[data-tone="neutral"] {
+  color: var(--occ-text);
+  background: var(--occ-tile);
+  border-color: var(--occ-line-strong);
+}
+.occ .gr-quality-pill[data-tone="elite"] { background: #7a5b00; }
+.occ .gr-quality-pill[data-tone="strong"] { background: #1c6b43; }
+.occ .gr-quality-pill[data-tone="solid"] { background: #2c5f7a; }
+.occ .gr-quality-pill[data-tone="mixed"] { background: #8a5510; }
+.occ .gr-quality-pill[data-tone="poor"] { background: #9a3a1c; }
+.occ .gr-quality-pill[data-tone="severe"] { background: #8c1c1c; }
+
+.occ .gr-rating-tooltip {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 216px;
+  padding: 8px 10px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-control, 8px);
+  color: var(--occ-text);
+  background: var(--occ-tile);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition: opacity 140ms var(--occ-ease-out, ease) 0ms, transform 140ms var(--occ-ease-out, ease) 0ms, visibility 0s linear 140ms;
+}
+.occ .gr-summary-accuracy > div:last-child .gr-rating-tooltip {
+  left: auto;
+  right: 0;
+}
+.occ .gr-rating-tip-trigger:focus-visible .gr-rating-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 140ms var(--occ-ease-out, ease) 0ms, transform 140ms var(--occ-ease-out, ease) 0ms, visibility 0s linear 0ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .occ .gr-rating-tip-trigger:hover .gr-rating-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition: opacity 140ms var(--occ-ease-out, ease) 0ms, transform 140ms var(--occ-ease-out, ease) 0ms, visibility 0s linear 0ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .occ .gr-rating-tooltip { transition: none; transform: none; }
 }
 
 .occ .gr-speed-row {
