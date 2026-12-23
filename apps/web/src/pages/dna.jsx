@@ -247,6 +247,40 @@ function trendTone(delta) {
   return delta > 0 ? 'up' : 'down';
 }
 
+function formatTopPercent(value) {
+  if (!Number.isFinite(value)) return '—';
+  return value < 10 ? value.toFixed(1) : String(Math.round(value));
+}
+
+function formatPeerRank(peer) {
+  if (!peer || !Number.isFinite(peer.percentile)) return '—';
+  return peer.tier === 'Below average'
+    ? `Bottom ${formatTopPercent(peer.percentile)}%`
+    : `Top ${formatTopPercent(peer.topPercent)}%`;
+}
+
+function formatPeerMean(key, mean) {
+  if (!Number.isFinite(mean)) return '—';
+  if (key === 'accuracy') return `${mean.toFixed(1)}%`;
+  if (key === 'acpl') return `${Math.round(mean)} cp`;
+  return String(Number(mean.toFixed(2)));
+}
+
+function peerTone(tier) {
+  if (tier === 'Above average') return 'good';
+  if (tier === 'Below average') return 'watch';
+  return 'steady';
+}
+
+const LOSS_PEER_KEYS = new Set(['acpl', 'blundersPerGame', 'mistakesPerGame']);
+
+function formatPeerOutcome(key, tier) {
+  if (!LOSS_PEER_KEYS.has(key)) return tier;
+  if (tier === 'Above average') return 'Better than average';
+  if (tier === 'Below average') return 'Worse than average';
+  return tier;
+}
+
 export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, connectedProfile = null, aiSettings = null, onOpenGame, onNavigate, onLoadDemoGames = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const [demoBusy, setDemoBusy] = useState(false);
@@ -501,6 +535,37 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
 
           <RatingSparkChart rating={profile.rating} />
         </div>
+
+        {profile.peerComparisons.length > 0 && (
+          <div className="dna-peer-compare" data-testid="dna-peer-compare">
+            <div className="dna-peer-head">
+              <strong>How you compare</strong>
+              <span>Against rated {profile.peerElo} Elo peers</span>
+            </div>
+            <ul className="dna-peer-list">
+              {profile.peerComparisons.map((entry) => (
+                <li
+                  key={entry.key}
+                  className={`dna-peer-item is-${peerTone(entry.peer.tier)}`}
+                  title={entry.peer.deltaText}
+                >
+                  <span className="dna-peer-metric">{entry.label}</span>
+                  <span className="dna-peer-you">You: <strong>{entry.formattedValue}</strong></span>
+                  <span className="dna-peer-avg">{entry.peerElo} avg: <strong>{formatPeerMean(entry.key, entry.peer.peerMean)}</strong></span>
+                  <span className="dna-peer-tier">{formatPeerRank(entry.peer)} · {formatPeerOutcome(entry.key, entry.peer.tier)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {profile.calibration.totalGames > 0 && (
+          <p className="dna-calibration-note" data-testid="dna-calibration-note">
+            Calibrated on {profile.calibration.totalGames.toLocaleString()} real Chess.com games analyzed with Stockfish 19
+            {profile.calibration.reviewDepth ? ` at depth ${profile.calibration.reviewDepth}` : ''}.
+            {' '}Peer averages and your estimated Elo come from that measured sample, not a guessed formula.
+          </p>
+        )}
       </BentoCard>
 
       {/* Panel 2: Your last 30 games (Flat RailSection) */}
@@ -581,7 +646,9 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                     key={dim.id}
                     data-pillar={dim.id}
                     onClick={() => setActiveReport(dim.id)}
-                    title={`Open ${dim.displayLabel} report`}
+                    title={dim.peer
+                      ? `Open ${dim.displayLabel} report · ${dim.peer.elo} avg score ${dim.peer.mean} · ${formatPeerRank(dim.peer)}`
+                      : `Open ${dim.displayLabel} report`}
                   >
                     <span className={`dna-pillar-elo${dim.elo === null ? ' is-empty' : above ? ' is-above' : ' is-below'}`}>
                       {dim.elo !== null ? dim.elo : '—'}
@@ -594,6 +661,9 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                     </div>
                     <span className="dna-pillar-icon" aria-hidden="true"><Icon size={16} /></span>
                     <span className="dna-pillar-name">{dim.displayLabel}</span>
+                    {dim.peer && (
+                      <span className="dna-pillar-peer">{formatPeerRank(dim.peer)}</span>
+                    )}
                   </button>
                 );
               })}
@@ -686,6 +756,11 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
                     {dim.sample.games} game{dim.sample.games === 1 ? '' : 's'} · {dim.sample.moves} move{dim.sample.moves === 1 ? '' : 's'}
                     {dim.estimatedFromSmallSample ? ' · early estimate' : ` · confidence: ${dim.confidence}`}
                   </small>
+                  {dim.peer && (
+                    <small className="dna-row-peer" title={dim.peer.deltaText}>
+                      {dim.peer.elo} avg: {dim.peer.mean} · {formatPeerRank(dim.peer)} · {dim.peer.tier}
+                    </small>
+                  )}
                   <div className="button-row" data-testid={`dna-actions-${dim.id}`}>
                     <button
                       type="button"
@@ -742,8 +817,11 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
         </div>
         <p className="dna-caption">
           {hasBaseline
-            ? `Estimated from your games, anchored to ${profile.baselineElo} Elo.`
+            ? `Estimated from your games against rated ${profile.baselineElo} Elo peers.`
             : 'Review games to build your Elo baseline.'}
+          {profile.calibration.totalGames > 0
+            ? ` Calibrated on ${profile.calibration.totalGames.toLocaleString()} real Chess.com games analyzed with Stockfish 19${profile.calibration.reviewDepth ? ` at depth ${profile.calibration.reviewDepth}` : ''}.`
+            : ''}
         </p>
       </RailSection>
 

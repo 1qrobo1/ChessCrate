@@ -5,9 +5,446 @@
 // heatmap, Rating curve, and Tactics collection from saved games/reviews.
 
 import { buildDnaReport } from './dna.js';
+import { fallbackDimensionScore } from './dna-dimension-fallback.js';
 import { buildAnalyzedGameDataset, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
-import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
+
+export { fallbackDimensionScore };
+
+const BENCHMARK_METRICS = eloBenchmarks?.metrics || {};
+const BENCHMARK_BRACKETS = (Array.isArray(eloBenchmarks?.meta?.bracketKeys)
+  ? eloBenchmarks.meta.bracketKeys
+  : Object.keys(eloBenchmarks?.brackets || {}))
+  .map((key) => ({ key, ...(eloBenchmarks?.brackets?.[key] || {}) }))
+  .filter((bracket) => Number.isFinite(Number(bracket.min)) && Number.isFinite(Number(bracket.max)))
+  .sort((left, right) => Number(left.min) - Number(right.min));
+
+const METRIC_STD_FLOORS = Object.freeze({
+  accuracy: 1,
+  acpl: 5,
+  blundersPerGame: 0.15,
+  mistakesPerGame: 0.15,
+  inaccuraciesPerGame: 0.15,
+  missesPerGame: 0.15,
+  blunderRatePerMove: 0.01,
+  openingScore: 1,
+  blundersScore: 1,
+  tacticsScore: 1,
+  conversionScore: 1,
+  clockScore: 1,
+  endgameScore: 1,
+  overallScore: 1
+});
+
+const METRIC_RANGES = Object.freeze({
+  accuracy: [0, 100],
+  acpl: [0, 3000],
+  blundersPerGame: [0, 200],
+  mistakesPerGame: [0, 200],
+  inaccuraciesPerGame: [0, 200],
+  missesPerGame: [0, 200],
+  blunderRatePerMove: [0, 1.5]
+});
+
+const ESTIMATE_METRIC_WEIGHTS = Object.freeze([
+  ['accuracy', 1],
+  ['acpl', 0.8],
+  ['blundersPerGame', 0.7],
+  ['mistakesPerGame', 0.4],
+  ['inaccuraciesPerGame', 0.3],
+  ['missesPerGame', 0.3],
+  ['blunderRatePerMove', 0.3]
+]);
+
+const DNA_PILLAR_BENCHMARK_KEYS = Object.freeze({
+  opening: 'openingScore',
+  blunders: 'blundersScore',
+  tactics: 'tacticsScore',
+  conversion: 'conversionScore',
+  clock: 'clockScore'
+});
+
+const PEER_DELTA_FORMATS = Object.freeze({
+  accuracy: { suffix: '%', digits: 1 },
+  acpl: { suffix: ' cp', digits: 0 },
+  blundersPerGame: { suffix: ' blunders/game', digits: 1 },
+  mistakesPerGame: { suffix: ' mistakes/game', digits: 1 },
+  inaccuraciesPerGame: { suffix: ' inaccuracies/game', digits: 1 },
+  missesPerGame: { suffix: ' misses/game', digits: 1 },
+  blunderRatePerMove: { suffix: ' blunders/move', digits: 3 },
+  openingScore: { suffix: ' pts', digits: 0 },
+  blundersScore: { suffix: ' pts', digits: 0 },
+  tacticsScore: { suffix: ' pts', digits: 0 },
+  conversionScore: { suffix: ' pts', digits: 0 },
+  clockScore: { suffix: ' pts', digits: 0 },
+  endgameScore: { suffix: ' pts', digits: 0 },
+  overallScore: { suffix: ' pts', digits: 0 }
+});
+
+function bracketCenter(bracket) {
+  const min = Number(bracket.min);
+  const max = Number(bracket.max);
+  if (max - min >= 1000) return min + 150;
+  // Brackets are inclusive 200-point bands (e.g. 1200-1399 -> centre 1300).
+  return Math.min(min + 100, (min + max) / 2 + 0.5);
+}
+
+function metricStdFloor(metricKey) {
+  return METRIC_STD_FLOORS[metricKey] ?? 1;
+}
+
+function formatTrimmedNumber(value, digits) {
+  if (!Number.isFinite(value)) return '0';
+  const fixed = Math.abs(value).toFixed(digits);
+  return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
+}
+
+function normalCdf(z) {
+  if (!Number.isFinite(z)) return z > 0 ? 1 : 0;
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + sign * y);
+}
+
+function interpolateMetricStats(elo, metricKey) {
+  const meta = BENCHMARK_METRICS[metricKey];
+  if (!meta || !Number.isFinite(Number(elo))) return null;
+  const points = [];
+  for (const bracket of BENCHMARK_BRACKETS) {
+    const stats = bracket[metricKey];
+    if (!stats || !Number.isFinite(Number(stats.mean)) || !Number.isFinite(Number(stats.std))) continue;
+    points.push({ center: bracketCenter(bracket), key: bracket.key, uniquePlayers: Number(bracket.uniquePlayers) || 0, stats });
+  }
+  if (!points.length) return null;
+  const target = Number(elo);
+  const read = (point, bracketKey) => ({
+    key: metricKey,
+    label: meta.label || metricKey,
+    unit: meta.unit || '',
+    direction: meta.direction || 'higher',
+    mean: Number(point.stats.mean),
+    std: Number(point.stats.std),
+    median: Number.isFinite(Number(point.stats.median)) ? Number(point.stats.median) : Number(point.stats.mean),
+    p10: Number.isFinite(Number(point.stats.p10)) ? Number(point.stats.p10) : Number(point.stats.mean),
+    p25: Number.isFinite(Number(point.stats.p25)) ? Number(point.stats.p25) : Number(point.stats.mean),
+    p75: Number.isFinite(Number(point.stats.p75)) ? Number(point.stats.p75) : Number(point.stats.mean),
+    p90: Number.isFinite(Number(point.stats.p90)) ? Number(point.stats.p90) : Number(point.stats.mean),
+    n: Math.max(1, Math.round(Number(point.stats.n) || 1)),
+    elo: target,
+    bracket: bracketKey,
+    uniquePlayers: point.uniquePlayers || 0
+  });
+  if (target <= points[0].center) return read(points[0], points[0].key);
+  const last = points[points.length - 1];
+  if (target >= last.center) return read(last, last.key);
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const left = points[i];
+    const right = points[i + 1];
+    if (target < left.center || target > right.center) continue;
+    const span = Math.max(1e-6, right.center - left.center);
+    const t = clamp((target - left.center) / span, 0, 1);
+    const lerp = (a, b) => a + (b - a) * t;
+    const l = left.stats;
+    const r = right.stats;
+    const mean = lerp(Number(l.mean), Number(r.mean));
+    const fallback = (value, alt) => (Number.isFinite(Number(value)) ? Number(value) : alt);
+    const std = Math.max(0, lerp(fallback(l.std, 0), fallback(r.std, 0)));
+    return {
+      key: metricKey,
+      label: meta.label || metricKey,
+      unit: meta.unit || '',
+      direction: meta.direction || 'higher',
+      mean,
+      std,
+      median: lerp(fallback(l.median, Number(l.mean)), fallback(r.median, Number(r.mean))),
+      p10: lerp(fallback(l.p10, Number(l.mean)), fallback(r.p10, Number(r.mean))),
+      p25: lerp(fallback(l.p25, Number(l.mean)), fallback(r.p25, Number(r.mean))),
+      p75: lerp(fallback(l.p75, Number(l.mean)), fallback(r.p75, Number(r.mean))),
+      p90: lerp(fallback(l.p90, Number(l.mean)), fallback(r.p90, Number(r.mean))),
+      n: Math.max(1, Math.round(lerp(Number(l.n) || 1, Number(r.n) || 1))),
+      elo: target,
+      bracket: `${left.key}-${right.key}`,
+      uniquePlayers: Math.max(left.uniquePlayers || 0, right.uniquePlayers || 0)
+    };
+  }
+  return read(last, last.key);
+}
+
+/**
+ * Returns the empirically calibrated Chess.com peer distribution for an Elo,
+ * linearly interpolated between neighbouring bracket centres.
+ */
+export function getBenchmarkForElo(elo) {
+  if (elo === null || elo === undefined || elo === '') return null;
+  const target = Number(elo);
+  if (!Number.isFinite(target)) return null;
+  const clampedElo = clamp(target, 400, 2900);
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const bracket of BENCHMARK_BRACKETS) {
+    const n = Number(bracket.n) || 0;
+    if (n <= 0) continue;
+    const center = bracketCenter(bracket);
+    const inside = clampedElo >= Number(bracket.min) && clampedElo <= Number(bracket.max);
+    const distance = inside ? -1 : Math.abs(clampedElo - center);
+    if (distance < nearestDistance) {
+      nearest = bracket;
+      nearestDistance = distance;
+    }
+  }
+  if (!nearest) return null;
+  const metrics = {};
+  for (const key of Object.keys(BENCHMARK_METRICS)) {
+    const stats = interpolateMetricStats(clampedElo, key);
+    if (stats) metrics[key] = stats;
+  }
+  const meta = eloBenchmarks?.meta || {};
+  return {
+    elo: clampedElo,
+    bracket: nearest.key,
+    label: nearest.label || nearest.key,
+    n: Number(nearest.n) || 0,
+    uniquePlayers: Number(nearest.uniquePlayers) || 0,
+    metrics,
+    meta: {
+      source: meta.source || null,
+      calibratedAt: meta.calibratedAt || null,
+      engineVersion: meta.engineVersion || null,
+      reviewDepth: Number.isFinite(Number(meta.reviewDepth)) ? Number(meta.reviewDepth) : null,
+      timeClasses: Array.isArray(meta.timeClasses) ? [...meta.timeClasses] : [],
+      totalGames: Number(meta.totalGames) || 0,
+      totalPlayerSides: Number(meta.totalPlayerSides) || 0,
+      totalUniquePlayers: Number(meta.totalUniquePlayers) || 0
+    }
+  };
+}
+
+/**
+ * Scores one metric value against peers at a given Elo. Returns a percentile
+ * (share of peers this value beats, 0-100), a direction-aware delta vs the
+ * peer average, and an Above average / Typical / Below average tier.
+ */
+export function scoreMetricAgainstElo(metricValue, elo, metricKey) {
+  const value = Number(metricValue);
+  if (metricValue === null || metricValue === undefined || metricValue === '' || !Number.isFinite(value)) return null;
+  if (typeof metricKey !== 'string' || !BENCHMARK_METRICS[metricKey]) return null;
+  if (elo === null || elo === undefined || elo === '') return null;
+  const targetElo = Number(elo);
+  if (!Number.isFinite(targetElo)) return null;
+  const clampedElo = clamp(targetElo, 400, 2900);
+  const stats = interpolateMetricStats(clampedElo, metricKey);
+  if (!stats || !Number.isFinite(stats.mean)) return null;
+  const direction = stats.direction === 'lower' ? 'lower' : 'higher';
+  const std = Math.max(stats.std, metricStdFloor(metricKey));
+  const z = (value - stats.mean) / std;
+  const cdf = normalCdf(z);
+  const rawPercentile = direction === 'higher' ? cdf * 100 : (1 - cdf) * 100;
+  const percentile = clamp(Number(rawPercentile.toFixed(1)), 0, 100);
+  const topPercent = clamp(Number((100 - rawPercentile).toFixed(1)), 0.1, 99.9);
+  const tier = percentile >= 60 ? 'Above average' : percentile <= 40 ? 'Below average' : 'Typical';
+  const delta = value - stats.mean;
+  const deltaSpec = PEER_DELTA_FORMATS[metricKey] || { suffix: ` ${stats.unit || ''}`.trimEnd(), digits: 1 };
+  const deltaMagnitude = formatTrimmedNumber(delta, deltaSpec.digits);
+  const deltaText = delta === 0
+    ? `0${deltaSpec.suffix} vs ${Math.round(clampedElo)} avg`
+    : `${delta > 0 ? '+' : '-'}${deltaMagnitude}${deltaSpec.suffix} vs ${Math.round(clampedElo)} avg`;
+  const better = direction === 'higher' ? delta > 0 : delta < 0;
+  return {
+    metricKey,
+    label: stats.label,
+    unit: stats.unit,
+    direction,
+    elo: clampedElo,
+    value,
+    percentile,
+    topPercent,
+    tier,
+    better,
+    delta: Number(delta.toFixed(4)),
+    deltaText,
+    deltaLabel: deltaText,
+    comparison: deltaText,
+    peerMean: stats.mean,
+    average: stats.mean,
+    peerMedian: stats.median,
+    peerP25: stats.p25,
+    peerP75: stats.p75,
+    peerStd: stats.std,
+    n: stats.n,
+    bracket: stats.bracket
+  };
+}
+
+function sanitizeEstimateValue(metricKey, value) {
+  if (!Number.isFinite(value)) return null;
+  const range = METRIC_RANGES[metricKey];
+  if (!range) return value;
+  if (value < range[0] || value > range[1]) return null;
+  return value;
+}
+
+function estimateEloFromSingleMetric(metricKey, value) {
+  const meta = BENCHMARK_METRICS[metricKey];
+  if (!meta) return null;
+  const entries = [];
+  let maxLog = -Infinity;
+  for (const bracket of BENCHMARK_BRACKETS) {
+    const stats = bracket[metricKey];
+    if (!stats || !Number.isFinite(Number(stats.mean))) continue;
+    const n = Number(stats.n) || 0;
+    if (n <= 0) continue;
+    const std = Math.max(Number(stats.std) || 0, metricStdFloor(metricKey));
+    const z = clamp((value - Number(stats.mean)) / std, -3.5, 3.5);
+    const logL = -0.5 * z * z;
+    entries.push({ center: bracketCenter(bracket), logL, n });
+    if (logL > maxLog) maxLog = logL;
+  }
+  if (!entries.length || !Number.isFinite(maxLog)) return null;
+  let sum = 0;
+  let weighted = 0;
+  for (const entry of entries) {
+    const weight = Math.exp(entry.logL - maxLog) * Math.sqrt(Math.max(1, entry.n));
+    if (!Number.isFinite(weight)) continue;
+    sum += weight;
+    weighted += weight * entry.center;
+  }
+  if (!Number.isFinite(sum) || sum <= 0 || !Number.isFinite(weighted)) return null;
+  const elo = weighted / sum;
+  if (!Number.isFinite(elo)) return null;
+  return clamp(Math.round(elo / 5) * 5, 400, 2900);
+}
+
+function estimateEloFromScore(metricKey, score) {
+  const value = Number(score);
+  if (score === null || score === undefined || score === '' || !Number.isFinite(value)) return null;
+  return estimateEloFromSingleMetric(metricKey, clamp(value, 0, 100));
+}
+
+/**
+ * Estimates an empirical Chess.com Elo from playing metrics using a weighted
+ * Gaussian likelihood over the calibrated brackets. Returns null when no
+ * usable metric is supplied and never returns NaN.
+ */
+export function estimateEloFromMetrics(metrics) {
+  if (!metrics || typeof metrics !== 'object') return null;
+  const usable = [];
+  for (const [metricKey, weight] of ESTIMATE_METRIC_WEIGHTS) {
+    const raw = metrics[metricKey];
+    if (raw === null || raw === undefined || raw === '') continue;
+    const value = sanitizeEstimateValue(metricKey, Number(raw));
+    if (value === null) continue;
+    usable.push({ metricKey, weight, value });
+  }
+  if (!usable.length) return null;
+  const entries = [];
+  let maxLog = -Infinity;
+  for (const bracket of BENCHMARK_BRACKETS) {
+    let logL = 0;
+    let weightUsed = 0;
+    for (const { metricKey, weight, value } of usable) {
+      const stats = bracket[metricKey];
+      if (!stats || !Number.isFinite(Number(stats.mean))) continue;
+      const std = Math.max(Number(stats.std) || 0, metricStdFloor(metricKey));
+      const z = clamp((value - Number(stats.mean)) / std, -3.5, 3.5);
+      logL += weight * (-0.5 * z * z);
+      weightUsed += weight;
+    }
+    if (weightUsed <= 0) continue;
+    entries.push({ center: bracketCenter(bracket), logL, n: Number(bracket.n) || 0 });
+    if (logL > maxLog) maxLog = logL;
+  }
+  if (!entries.length || !Number.isFinite(maxLog)) return null;
+  let sum = 0;
+  let weighted = 0;
+  for (const entry of entries) {
+    const weight = Math.exp(entry.logL - maxLog) * Math.sqrt(Math.max(1, entry.n));
+    if (!Number.isFinite(weight)) continue;
+    sum += weight;
+    weighted += weight * entry.center;
+  }
+  if (!Number.isFinite(sum) || sum <= 0 || !Number.isFinite(weighted)) return null;
+  const elo = weighted / sum;
+  if (!Number.isFinite(elo)) return null;
+  return clamp(Math.round(elo / 5) * 5, 400, 2900);
+}
+
+export function getCalibrationMetadata() {
+  const meta = eloBenchmarks?.meta || {};
+  return {
+    source: meta.source || null,
+    calibratedAt: meta.calibratedAt || null,
+    engineVersion: meta.engineVersion || null,
+    reviewDepth: Number.isFinite(Number(meta.reviewDepth)) ? Number(meta.reviewDepth) : null,
+    classifierProfile: meta.classifierProfile || null,
+    timeClasses: Array.isArray(meta.timeClasses) ? [...meta.timeClasses] : [],
+    totalGames: Number(meta.totalGames) || 0,
+    totalPlayerSides: Number(meta.totalPlayerSides) || 0,
+    totalUniquePlayers: Number(meta.totalUniquePlayers) || 0
+  };
+}
+
+function summarizeProfileMetrics(items = []) {
+  const totals = {
+    blunders: 0,
+    mistakes: 0,
+    inaccuracies: 0,
+    misses: 0,
+    nonBookMoves: 0,
+    errorGames: 0
+  };
+  let accuracySum = 0;
+  let accuracyCount = 0;
+  let acplSum = 0;
+  let acplCount = 0;
+  for (const item of Array.isArray(items) ? items : []) {
+    const color = resolvePlayerColor(item);
+    const summary = item?.review?.summaries?.[color];
+    const accuracy = Number(summary?.accuracy);
+    if (Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100) {
+      accuracySum += accuracy;
+      accuracyCount += 1;
+    }
+    const acpl = Number(summary?.averageCentipawnLoss);
+    if (Number.isFinite(acpl) && acpl >= 0) {
+      acplSum += acpl;
+      acplCount += 1;
+    }
+    const records = Array.isArray(item?.review?.records) ? item.review.records : [];
+    const own = records.filter((record) => record && record.color === color && record.classification && typeof record.classification.type === 'string');
+    if (!own.length) continue;
+    totals.errorGames += 1;
+    for (const record of own) {
+      const type = record.classification.type;
+      if (type === 'book') continue;
+      totals.nonBookMoves += 1;
+      if (type === 'blunder') totals.blunders += 1;
+      else if (type === 'mistake') totals.mistakes += 1;
+      else if (type === 'inaccuracy') totals.inaccuracies += 1;
+      else if (type === 'miss') totals.misses += 1;
+    }
+  }
+  const games = totals.errorGames;
+  const finiteOrNull = (value) => (Number.isFinite(value) ? value : null);
+  return {
+    accuracy: accuracyCount ? finiteOrNull(Number((accuracySum / accuracyCount).toFixed(2))) : null,
+    acpl: acplCount ? finiteOrNull(Number((acplSum / acplCount).toFixed(2))) : null,
+    blundersPerGame: games ? Number((totals.blunders / games).toFixed(3)) : null,
+    mistakesPerGame: games ? Number((totals.mistakes / games).toFixed(3)) : null,
+    inaccuraciesPerGame: games ? Number((totals.inaccuracies / games).toFixed(3)) : null,
+    missesPerGame: games ? Number((totals.misses / games).toFixed(3)) : null,
+    blunderRatePerMove: totals.nonBookMoves ? Number((totals.blunders / totals.nonBookMoves).toFixed(4)) : null
+  };
+}
+
+const PROFILE_PEER_SPECS = Object.freeze([
+  { key: 'accuracy', label: 'Accuracy', format: (value) => `${Number(value).toFixed(1)}%` },
+  { key: 'blundersPerGame', label: 'Blunders/game', format: (value) => formatTrimmedNumber(Number(value), 2) },
+  { key: 'mistakesPerGame', label: 'Mistakes/game', format: (value) => formatTrimmedNumber(Number(value), 2) },
+  { key: 'acpl', label: 'Avg centipawn loss', format: (value) => `${Math.round(Number(value))} cp` }
+]);
 
 export const DNA_PILLAR_ORDER = Object.freeze(['opening', 'blunders', 'tactics', 'conversion', 'clock']);
 
@@ -18,8 +455,6 @@ export const DNA_DIMENSION_LABELS = Object.freeze({
   conversion: 'Conversion',
   clock: 'Clock'
 });
-
-const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -151,184 +586,6 @@ export function topPercentForElo(elo) {
   const tail = 1 / (1 + Math.exp(1.702 * z));
   const pct = clamp(tail * 100, 0.1, 99.5);
   return pct < 10 ? Number(pct.toFixed(1)) : Math.round(pct);
-}
-
-function parseClockValues(pgn) {
-  return parseClockComments(pgn || '').map((clk) => {
-    const parts = String(clk || '').split(':').map(Number);
-    return parts.length && parts.every(Number.isFinite) ? parts.reduce((a, b) => a * 60 + b, 0) : null;
-  });
-}
-
-function parseBaseTimeSeconds(rawTc, clocks) {
-  const text = String(rawTc || '').trim();
-  const match = text.match(/^(\d+)(?:\+(\d+))?$/);
-  if (match) {
-    const base = Number(match[1]);
-    if (Number.isFinite(base) && base >= 10) return base;
-  }
-  const firstValid = clocks.find((c) => Number.isFinite(c) && c >= 10);
-  return Number.isFinite(firstValid) ? firstValid : null;
-}
-
-function fallbackDimensionScore(dimensionId, reviewedItems) {
-  const moves = [];
-  let openingMoves = 0;
-  let openingErrors = 0;
-  let totalBlunders = 0;
-  let tacticalMoves = 0;
-  let tacticalHits = 0;
-  let winningGames = 0;
-  let winningScore = 0;
-  let clockGames = 0;
-  let pressureMoves = 0;
-  let pressureErrors = 0;
-  let calmMoves = 0;
-  let calmErrors = 0;
-  let timeForfeits = 0;
-
-  for (const item of reviewedItems) {
-    const color = resolvePlayerColor(item);
-    const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
-    const own = records.filter((rec) => rec.color === color);
-    if (!own.length) continue;
-
-    const headers = item?.review?.headers || {};
-    const outcome = outcomeForColor(headers.Result, color);
-    const sign = color === 'w' ? 1 : -1;
-    let reachedWinning = false;
-
-    const clocks = parseClockValues(item?.review?.pgn || '');
-    const baseTc = parseBaseTimeSeconds(headers.TimeControl, clocks);
-    const hasClocks = Number.isFinite(baseTc) && baseTc >= 10 && clocks.length >= Math.min(records.length, 4) && clocks.some(Number.isFinite);
-    if (hasClocks) clockGames += 1;
-
-    if (outcome === 'loss' && /time|timeout|flag/i.test(String(headers.Termination || ''))) {
-      timeForfeits += 1;
-    }
-
-    for (let i = 0; i < own.length; i += 1) {
-      const rec = own[i];
-      moves.push(rec);
-      const type = rec?.classification?.type || '';
-      const isErr = ERROR_TYPES.has(type);
-      const ply = Number.isFinite(Number(rec.ply)) ? Number(rec.ply) : i * 2;
-
-      if (ply < 20) {
-        openingMoves += 1;
-        if (isErr) openingErrors += 1;
-      }
-      if (type === 'blunder') totalBlunders += 1;
-
-      const beforeCp = Number(rec?.classification?.beforeCp);
-      const afterCp = Number(rec?.classification?.afterCp);
-      if ((Number.isFinite(beforeCp) && beforeCp * sign >= 200) || (Number.isFinite(afterCp) && afterCp * sign >= 200)) {
-        reachedWinning = true;
-      }
-
-      const critical = (Number.isFinite(beforeCp) && Math.abs(beforeCp) >= 220)
-        || /[x+#]/.test(String(rec.san || ''))
-        || ['brilliant', 'great', 'miss', 'blunder'].includes(type);
-      const bestUci = rec?.classification?.bestMoveUci || rec?.engineBefore?.bestMoveUci || '';
-      if (critical && rec.uci && bestUci) {
-        tacticalMoves += 1;
-        if (rec.uci === bestUci || ['best', 'brilliant', 'great', 'excellent'].includes(type)) {
-          tacticalHits += 1;
-        }
-      }
-
-      if (hasClocks && Number.isFinite(clocks[ply])) {
-        const sec = clocks[ply];
-        if (sec <= Math.min(60, baseTc * 0.2)) {
-          pressureMoves += 1;
-          if (isErr) pressureErrors += 1;
-        } else {
-          calmMoves += 1;
-          if (isErr) calmErrors += 1;
-        }
-      }
-    }
-
-    if (reachedWinning && outcome) {
-      winningGames += 1;
-      winningScore += outcome === 'win' ? 1 : outcome === 'draw' ? 0.5 : 0;
-    }
-  }
-
-  switch (dimensionId) {
-    case 'opening': {
-      if (!openingMoves) return null;
-      const errPer100 = (openingErrors / openingMoves) * 100;
-      const score = clamp(Math.round(96 - errPer100 * 3.4), 18, 98);
-      return {
-        score,
-        moves: openingMoves,
-        games: reviewedItems.length,
-        detail: `${openingErrors} opening error${openingErrors === 1 ? '' : 's'} across ${openingMoves} opening moves (${errPer100.toFixed(1)} per 100).`
-      };
-    }
-    case 'blunders': {
-      if (!moves.length) return null;
-      const per100 = (totalBlunders / moves.length) * 100;
-      const score = clamp(Math.round(95 - per100 * 5.2), 15, 98);
-      return {
-        score,
-        moves: moves.length,
-        games: reviewedItems.length,
-        detail: `${totalBlunders} blunder${totalBlunders === 1 ? '' : 's'} in ${moves.length} moves (${per100.toFixed(1)} per 100).`
-      };
-    }
-    case 'tactics': {
-      if (!tacticalMoves) return null;
-      const share = tacticalHits / tacticalMoves;
-      const score = clamp(Math.round(25 + share * 73), 18, 98);
-      return {
-        score,
-        moves: tacticalMoves,
-        games: reviewedItems.length,
-        detail: `${tacticalHits} of ${tacticalMoves} tactical decisions found the strong line (${Math.round(share * 100)}%).`
-      };
-    }
-    case 'conversion': {
-      if (!winningGames) return null;
-      const share = winningScore / winningGames;
-      const score = clamp(Math.round(25 + share * 72), 20, 98);
-      return {
-        score,
-        moves: winningGames,
-        games: winningGames,
-        detail: `Converted ${Math.round(share * 100)}% of ${winningGames} game${winningGames === 1 ? '' : 's'} where you reached a winning advantage.`
-      };
-    }
-    case 'clock': {
-      if (!clockGames) return null;
-      if (pressureMoves >= 2 && calmMoves >= 2) {
-        const gap = (pressureErrors / pressureMoves) - (calmErrors / calmMoves);
-        const forfeitPenalty = (timeForfeits / clockGames) * 28;
-        const score = clamp(Math.round(80 - gap * 170 - forfeitPenalty), 18, 96);
-        return {
-          score,
-          moves: pressureMoves + calmMoves,
-          games: clockGames,
-          detail: `${Math.round((pressureErrors / pressureMoves) * 100)}% errors under time pressure vs ${Math.round((calmErrors / calmMoves) * 100)}% with time.`
-        };
-      }
-      if (calmMoves >= 4) {
-        const calmErrRate = calmErrors / calmMoves;
-        const forfeitPenalty = (timeForfeits / clockGames) * 35;
-        const score = clamp(Math.round(84 - calmErrRate * 65 - forfeitPenalty), 25, 94);
-        return {
-          score,
-          moves: calmMoves + pressureMoves,
-          games: clockGames,
-          detail: `${pressureMoves === 0 ? 'Stayed out of time trouble' : `${pressureMoves} low-clock move${pressureMoves === 1 ? '' : 's'}`} across ${clockGames} timed game${clockGames === 1 ? '' : 's'}.`
-        };
-      }
-      return null;
-    }
-    default:
-      return null;
-  }
 }
 
 /**
@@ -736,13 +993,30 @@ export function buildDnaEloProfile({
 
   // Base DNA report (strict evidence + date-ordered trends)
   const rawDna = buildDnaReport(filteredAnalyzed);
+  const metricSummary = summarizeProfileMetrics(filteredAnalyzed);
+  if (averageAccuracy !== null) metricSummary.accuracy = averageAccuracy;
 
-  // Enrich each dimension with Elo rating + Elo trend delta
+  // Empirical Elo from the measured metrics is available before the pillars, so
+  // peer comparisons target the calibrated estimate rather than the declared rating.
+  const empiricalEstimate = estimateEloFromMetrics(metricSummary);
+  let estimatedElo = empiricalEstimate;
+  let estimatedEloSource = empiricalEstimate !== null ? 'empirical-benchmarks' : null;
+  const peerElo = clamp(Math.round(estimatedElo ?? baselineElo), 400, 2900);
+
+  // Enrich each dimension with an empirically calibrated Elo rating + trend delta
   const byId = new Map();
   for (const dim of rawDna.dimensions) {
     const fallback = dim.score === null ? fallbackDimensionScore(dim.id, filteredAnalyzed) : null;
     const effectiveScore = dim.score !== null ? dim.score : (fallback?.score ?? null);
-    const elo = effectiveScore !== null ? scoreToElo(effectiveScore, baselineElo) : null;
+    const benchmarkKey = DNA_PILLAR_BENCHMARK_KEYS[dim.id] || null;
+    const empiricalPillarElo = benchmarkKey && effectiveScore !== null
+      ? estimateEloFromScore(benchmarkKey, effectiveScore)
+      : null;
+    const heuristicPillarElo = effectiveScore !== null ? scoreToElo(effectiveScore, baselineElo) : null;
+    const elo = empiricalPillarElo !== null ? empiricalPillarElo : heuristicPillarElo;
+    const peerScore = benchmarkKey && effectiveScore !== null
+      ? scoreMetricAgainstElo(effectiveScore, peerElo, benchmarkKey)
+      : null;
     const eloDelta = dim.trend?.comparable && Number.isFinite(dim.trend.delta)
       ? Math.round(dim.trend.delta * 6.5)
       : null;
@@ -758,6 +1032,21 @@ export function buildDnaEloProfile({
       displayLabel: DNA_DIMENSION_LABELS[dim.id] || dim.label,
       score: effectiveScore,
       elo,
+      pillarEloSource: empiricalPillarElo !== null
+        ? 'empirical-benchmarks'
+        : (heuristicPillarElo !== null ? 'heuristic' : null),
+      peer: peerScore ? {
+        elo: peerElo,
+        metricKey: benchmarkKey,
+        value: effectiveScore,
+        mean: Number(peerScore.peerMean.toFixed(1)),
+        median: Number(peerScore.peerMedian.toFixed(1)),
+        percentile: peerScore.percentile,
+        topPercent: peerScore.topPercent,
+        tier: peerScore.tier,
+        delta: Number(peerScore.delta.toFixed(1)),
+        deltaText: peerScore.deltaText
+      } : null,
       eloDelta,
       relativeToBaseline: elo !== null ? elo - baselineElo : null,
       detail: dim.score !== null ? dim.detail : (fallback?.detail || dim.detail),
@@ -783,17 +1072,36 @@ export function buildDnaEloProfile({
     ? clamp(roundTo5((oppRatingSum / oppRatingCount) + 400 * (2 * (oppScoreSum / oppRatingCount) - 1)), 400, 2900)
     : null;
 
-  let estimatedElo = null;
-  if (scoredElos.length) {
-    const pillarAvg = scoredElos.reduce((sum, v) => sum + v, 0) / scoredElos.length;
-    estimatedElo = performanceElo !== null
-      ? roundTo5(pillarAvg * 0.8 + performanceElo * 0.2)
-      : roundTo5(pillarAvg);
-  } else if (averageAccuracy !== null) {
-    estimatedElo = scoreToElo(averageAccuracy, baselineElo);
-  } else if (hasRatingData) {
-    estimatedElo = baselineElo;
+  if (estimatedElo === null) {
+    if (scoredElos.length) {
+      const pillarAvg = scoredElos.reduce((sum, v) => sum + v, 0) / scoredElos.length;
+      estimatedElo = performanceElo !== null
+        ? roundTo5(pillarAvg * 0.8 + performanceElo * 0.2)
+        : roundTo5(pillarAvg);
+      estimatedEloSource = 'pillar-average';
+    } else if (averageAccuracy !== null) {
+      estimatedElo = scoreToElo(averageAccuracy, baselineElo);
+      estimatedEloSource = 'heuristic';
+    } else if (hasRatingData) {
+      estimatedElo = clamp(Math.round(baselineElo), 400, 2900);
+      estimatedEloSource = 'rating-baseline';
+    }
   }
+
+  const peerComparisons = PROFILE_PEER_SPECS.flatMap((spec) => {
+    const raw = metricSummary[spec.key];
+    if (!Number.isFinite(raw)) return [];
+    const peer = scoreMetricAgainstElo(raw, peerElo, spec.key);
+    if (!peer) return [];
+    return [{
+      key: spec.key,
+      label: spec.label,
+      value: raw,
+      formattedValue: spec.format(raw),
+      peerElo,
+      peer
+    }];
+  });
 
   const ratingStart = ratingPoints.length ? ratingPoints[0].rating : (hasAccountRating ? baselineElo : null);
   const ratingNow = ratingPoints.length ? ratingPoints[ratingPoints.length - 1].rating : (hasAccountRating ? baselineElo : null);
@@ -827,6 +1135,11 @@ export function buildDnaEloProfile({
     identifiedGames: rawDna.identifiedGames,
     baselineElo,
     estimatedElo,
+    estimatedEloSource,
+    peerElo,
+    peerComparisons,
+    metrics: metricSummary,
+    calibration: getCalibrationMetadata(),
     topPercent: ratingNow !== null ? topPercentForElo(ratingNow) : (estimatedElo !== null ? topPercentForElo(estimatedElo) : null),
     winRate,
     averageAccuracy,

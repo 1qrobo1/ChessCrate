@@ -1,0 +1,1739 @@
+{
+  "meta": {
+    "source": "chess.com-pubapi",
+    "calibratedAt": "2026-12-23T15:58:21.672Z",
+    "engineVersion": "Stockfish 19 Lite WASM (sf19-wasm-v1)",
+    "reviewDepth": 14,
+    "verificationDepth": 18,
+    "classifierProfile": "chesscom",
+    "timeClasses": [
+      "rapid",
+      "blitz"
+    ],
+    "totalGames": 512,
+    "totalPlayerSides": 1024,
+    "totalUniquePlayers": 565,
+    "bracketKeys": [
+      "400",
+      "600",
+      "800",
+      "1000",
+      "1200",
+      "1400",
+      "1600",
+      "1800",
+      "2000",
+      "2200",
+      "2400"
+    ]
+  },
+  "metrics": {
+    "accuracy": {
+      "label": "Accuracy",
+      "unit": "%",
+      "direction": "higher"
+    },
+    "acpl": {
+      "label": "Average centipawn loss",
+      "unit": "cp",
+      "direction": "lower"
+    },
+    "blundersPerGame": {
+      "label": "Blunders per game",
+      "unit": "/game",
+      "direction": "lower"
+    },
+    "mistakesPerGame": {
+      "label": "Mistakes per game",
+      "unit": "/game",
+      "direction": "lower"
+    },
+    "inaccuraciesPerGame": {
+      "label": "Inaccuracies per game",
+      "unit": "/game",
+      "direction": "lower"
+    },
+    "missesPerGame": {
+      "label": "Misses per game",
+      "unit": "/game",
+      "direction": "lower"
+    },
+    "blunderRatePerMove": {
+      "label": "Blunder rate per non-book move",
+      "unit": "/move",
+      "direction": "lower"
+    },
+    "openingScore": {
+      "label": "Openings score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "blundersScore": {
+      "label": "Blunders score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "tacticsScore": {
+      "label": "Tactics score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "conversionScore": {
+      "label": "Conversion score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "clockScore": {
+      "label": "Clock score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "endgameScore": {
+      "label": "Endgame conversion score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    },
+    "overallScore": {
+      "label": "Overall DNA score",
+      "unit": "/100",
+      "direction": "higher",
+      "group": "dna"
+    }
+  },
+  "brackets": {
+    "400": {
+      "label": "400-599",
+      "min": 400,
+      "max": 599,
+      "n": 90,
+      "uniquePlayers": 61,
+      "games": 51,
+      "accuracy": {
+        "n": 90,
+        "mean": 68.86,
+        "std": 14.32,
+        "p10": 50.65,
+        "p25": 60,
+        "median": 70.2,
+        "p75": 78.88,
+        "p90": 87.65
+      },
+      "acpl": {
+        "n": 90,
+        "mean": 165.22,
+        "std": 83.68,
+        "p10": 67.06,
+        "p25": 103.23,
+        "median": 157.15,
+        "p75": 201.5,
+        "p90": 283.39
+      },
+      "blundersPerGame": {
+        "n": 90,
+        "mean": 1.467,
+        "std": 1.36,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 3
+      },
+      "mistakesPerGame": {
+        "n": 90,
+        "mean": 1.944,
+        "std": 1.876,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 3,
+        "p90": 5
+      },
+      "inaccuraciesPerGame": {
+        "n": 90,
+        "mean": 2.822,
+        "std": 2.074,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 4,
+        "p90": 6
+      },
+      "missesPerGame": {
+        "n": 90,
+        "mean": 1.278,
+        "std": 1.599,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 3.1
+      },
+      "blunderRatePerMove": {
+        "n": 90,
+        "mean": 0.0531,
+        "std": 0.0557,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0466,
+        "p75": 0.0833,
+        "p90": 0.1018
+      },
+      "openingScore": {
+        "n": 90,
+        "mean": 24.21,
+        "std": 29.11,
+        "p10": 0,
+        "p25": 3,
+        "median": 19,
+        "p75": 35,
+        "p90": 65
+      },
+      "blundersScore": {
+        "n": 90,
+        "mean": 54.49,
+        "std": 27.4,
+        "p10": 18.9,
+        "p25": 33.5,
+        "median": 50,
+        "p75": 75.5,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 90,
+        "mean": 33.92,
+        "std": 18.3,
+        "p10": 16.7,
+        "p25": 26,
+        "median": 31.5,
+        "p75": 38.5,
+        "p90": 53
+      },
+      "conversionScore": {
+        "n": 66,
+        "mean": 55.12,
+        "std": 49.38,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 90,
+        "mean": 67.32,
+        "std": 11.19,
+        "p10": 56,
+        "p25": 62,
+        "median": 69,
+        "p75": 74,
+        "p90": 78
+      },
+      "endgameScore": {
+        "n": 20,
+        "mean": 51.9,
+        "std": 48.77,
+        "p10": 0,
+        "p25": 0,
+        "median": 69,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 90,
+        "mean": 46.53,
+        "std": 18.13,
+        "p10": 23.98,
+        "p25": 32.05,
+        "median": 47.88,
+        "p75": 58.4,
+        "p90": 72.05
+      }
+    },
+    "600": {
+      "label": "600-799",
+      "min": 600,
+      "max": 799,
+      "n": 92,
+      "uniquePlayers": 61,
+      "games": 63,
+      "accuracy": {
+        "n": 92,
+        "mean": 72.89,
+        "std": 14.49,
+        "p10": 51.29,
+        "p25": 63.93,
+        "median": 74.3,
+        "p75": 84,
+        "p90": 90.47
+      },
+      "acpl": {
+        "n": 92,
+        "mean": 131.66,
+        "std": 71.48,
+        "p10": 46.97,
+        "p25": 77.07,
+        "median": 118.8,
+        "p75": 171.95,
+        "p90": 231
+      },
+      "blundersPerGame": {
+        "n": 92,
+        "mean": 0.826,
+        "std": 0.904,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 92,
+        "mean": 1.696,
+        "std": 1.822,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 3,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 92,
+        "mean": 1.978,
+        "std": 1.532,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 3,
+        "p90": 4
+      },
+      "missesPerGame": {
+        "n": 92,
+        "mean": 1.043,
+        "std": 1.414,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 3
+      },
+      "blunderRatePerMove": {
+        "n": 92,
+        "mean": 0.0376,
+        "std": 0.0504,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.026,
+        "p75": 0.053,
+        "p90": 0.0909
+      },
+      "openingScore": {
+        "n": 92,
+        "mean": 32.76,
+        "std": 28.29,
+        "p10": 0,
+        "p25": 19,
+        "median": 35,
+        "p75": 35,
+        "p90": 65
+      },
+      "blundersScore": {
+        "n": 92,
+        "mean": 58.02,
+        "std": 29.3,
+        "p10": 16.2,
+        "p25": 38,
+        "median": 57.5,
+        "p75": 79,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 92,
+        "mean": 40.72,
+        "std": 17.93,
+        "p10": 21.1,
+        "p25": 29,
+        "median": 38,
+        "p75": 48,
+        "p90": 66.8
+      },
+      "conversionScore": {
+        "n": 65,
+        "mean": 57.94,
+        "std": 46.73,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 92,
+        "mean": 71.1,
+        "std": 11.11,
+        "p10": 59,
+        "p25": 64.75,
+        "median": 72.5,
+        "p75": 77,
+        "p90": 83.9
+      },
+      "endgameScore": {
+        "n": 19,
+        "mean": 59.37,
+        "std": 40.84,
+        "p10": 0,
+        "p25": 38,
+        "median": 38,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 92,
+        "mean": 51.43,
+        "std": 18.28,
+        "p10": 26.62,
+        "p25": 38.8,
+        "median": 50.43,
+        "p75": 62.63,
+        "p90": 76.69
+      }
+    },
+    "800": {
+      "label": "800-999",
+      "min": 800,
+      "max": 999,
+      "n": 94,
+      "uniquePlayers": 62,
+      "games": 65,
+      "accuracy": {
+        "n": 94,
+        "mean": 74.04,
+        "std": 13.21,
+        "p10": 56.41,
+        "p25": 66.05,
+        "median": 74.55,
+        "p75": 83.9,
+        "p90": 88.88
+      },
+      "acpl": {
+        "n": 94,
+        "mean": 104.81,
+        "std": 63.37,
+        "p10": 31.68,
+        "p25": 57.43,
+        "median": 95.35,
+        "p75": 141,
+        "p90": 185.37
+      },
+      "blundersPerGame": {
+        "n": 94,
+        "mean": 0.872,
+        "std": 0.878,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 94,
+        "mean": 1.436,
+        "std": 1.621,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 94,
+        "mean": 2.298,
+        "std": 1.543,
+        "p10": 1,
+        "p25": 1,
+        "median": 2,
+        "p75": 3,
+        "p90": 4
+      },
+      "missesPerGame": {
+        "n": 94,
+        "mean": 0.713,
+        "std": 0.963,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 94,
+        "mean": 0.0387,
+        "std": 0.0449,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0308,
+        "p75": 0.0588,
+        "p90": 0.0909
+      },
+      "openingScore": {
+        "n": 94,
+        "mean": 35.53,
+        "std": 33.74,
+        "p10": 0,
+        "p25": 3,
+        "median": 35,
+        "p75": 65,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 94,
+        "mean": 61.56,
+        "std": 28.83,
+        "p10": 25.9,
+        "p25": 38,
+        "median": 60,
+        "p75": 89.5,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 94,
+        "mean": 42.29,
+        "std": 19,
+        "p10": 21,
+        "p25": 30,
+        "median": 39,
+        "p75": 50.5,
+        "p90": 72.7
+      },
+      "conversionScore": {
+        "n": 67,
+        "mean": 69.07,
+        "std": 43.88,
+        "p10": 0,
+        "p25": 19,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 94,
+        "mean": 71.68,
+        "std": 9.32,
+        "p10": 60,
+        "p25": 67.25,
+        "median": 72,
+        "p75": 77,
+        "p90": 80
+      },
+      "endgameScore": {
+        "n": 11,
+        "mean": 71.82,
+        "std": 30.87,
+        "p10": 38,
+        "p25": 38,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 94,
+        "mean": 55.07,
+        "std": 17.72,
+        "p10": 31.37,
+        "p25": 44.2,
+        "median": 54.38,
+        "p75": 66.7,
+        "p90": 79.16
+      }
+    },
+    "1000": {
+      "label": "1000-1199",
+      "min": 1000,
+      "max": 1199,
+      "n": 91,
+      "uniquePlayers": 64,
+      "games": 62,
+      "accuracy": {
+        "n": 91,
+        "mean": 77.46,
+        "std": 10.76,
+        "p10": 65.1,
+        "p25": 70.7,
+        "median": 77.8,
+        "p75": 84.55,
+        "p90": 91.1
+      },
+      "acpl": {
+        "n": 91,
+        "mean": 84.74,
+        "std": 54.8,
+        "p10": 32.7,
+        "p25": 49.6,
+        "median": 83.6,
+        "p75": 101.95,
+        "p90": 133.6
+      },
+      "blundersPerGame": {
+        "n": 91,
+        "mean": 0.791,
+        "std": 0.884,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 91,
+        "mean": 1.505,
+        "std": 1.606,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 91,
+        "mean": 2.209,
+        "std": 1.849,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 3.5,
+        "p90": 5
+      },
+      "missesPerGame": {
+        "n": 91,
+        "mean": 0.802,
+        "std": 1.179,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 91,
+        "mean": 0.0281,
+        "std": 0.033,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0192,
+        "p75": 0.0482,
+        "p90": 0.0714
+      },
+      "openingScore": {
+        "n": 91,
+        "mean": 46.35,
+        "std": 34.45,
+        "p10": 3,
+        "p25": 19,
+        "median": 35,
+        "p75": 65,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 91,
+        "mean": 66.57,
+        "std": 26.08,
+        "p10": 30,
+        "p25": 43.5,
+        "median": 68,
+        "p75": 90,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 91,
+        "mean": 44.95,
+        "std": 18.61,
+        "p10": 27,
+        "p25": 33,
+        "median": 40,
+        "p75": 50,
+        "p90": 73
+      },
+      "conversionScore": {
+        "n": 63,
+        "mean": 65.68,
+        "std": 47.08,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 91,
+        "mean": 73.4,
+        "std": 10.34,
+        "p10": 65,
+        "p25": 69.5,
+        "median": 74,
+        "p75": 79,
+        "p90": 84
+      },
+      "endgameScore": {
+        "n": 19,
+        "mean": 57.89,
+        "std": 49.37,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 91,
+        "mean": 58.56,
+        "std": 15.64,
+        "p10": 40.8,
+        "p25": 46.23,
+        "median": 58.6,
+        "p75": 70.3,
+        "p90": 78.2
+      }
+    },
+    "1200": {
+      "label": "1200-1399",
+      "min": 1200,
+      "max": 1399,
+      "n": 91,
+      "uniquePlayers": 58,
+      "games": 63,
+      "accuracy": {
+        "n": 91,
+        "mean": 76.23,
+        "std": 12.21,
+        "p10": 60.2,
+        "p25": 67.9,
+        "median": 76,
+        "p75": 84.7,
+        "p90": 93.8
+      },
+      "acpl": {
+        "n": 91,
+        "mean": 85.3,
+        "std": 45.68,
+        "p10": 35.5,
+        "p25": 47.45,
+        "median": 75.9,
+        "p75": 111.5,
+        "p90": 155.6
+      },
+      "blundersPerGame": {
+        "n": 91,
+        "mean": 0.846,
+        "std": 0.994,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 91,
+        "mean": 1.78,
+        "std": 1.856,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 3,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 91,
+        "mean": 2.714,
+        "std": 2.284,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 4,
+        "p90": 6
+      },
+      "missesPerGame": {
+        "n": 91,
+        "mean": 0.813,
+        "std": 1.138,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 91,
+        "mean": 0.0284,
+        "std": 0.034,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0182,
+        "p75": 0.0435,
+        "p90": 0.0769
+      },
+      "openingScore": {
+        "n": 91,
+        "mean": 43.93,
+        "std": 33.36,
+        "p10": 3,
+        "p25": 19,
+        "median": 35,
+        "p75": 65,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 91,
+        "mean": 64.2,
+        "std": 26.67,
+        "p10": 28,
+        "p25": 43,
+        "median": 61,
+        "p75": 91,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 91,
+        "mean": 50.22,
+        "std": 18.83,
+        "p10": 29,
+        "p25": 38,
+        "median": 44,
+        "p75": 64.5,
+        "p90": 79
+      },
+      "conversionScore": {
+        "n": 74,
+        "mean": 65.89,
+        "std": 46.73,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 91,
+        "mean": 73.2,
+        "std": 11.27,
+        "p10": 61,
+        "p25": 67.5,
+        "median": 73,
+        "p75": 78.5,
+        "p90": 84
+      },
+      "endgameScore": {
+        "n": 10,
+        "mean": 63.8,
+        "std": 45.54,
+        "p10": 0,
+        "p25": 9.5,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 91,
+        "mean": 59.1,
+        "std": 18.4,
+        "p10": 33.8,
+        "p25": 44.13,
+        "median": 61.75,
+        "p75": 75.6,
+        "p90": 82.6
+      }
+    },
+    "1400": {
+      "label": "1400-1599",
+      "min": 1400,
+      "max": 1599,
+      "n": 91,
+      "uniquePlayers": 61,
+      "games": 58,
+      "accuracy": {
+        "n": 91,
+        "mean": 76.62,
+        "std": 10.53,
+        "p10": 63,
+        "p25": 69.6,
+        "median": 76.4,
+        "p75": 83.25,
+        "p90": 89
+      },
+      "acpl": {
+        "n": 91,
+        "mean": 80.45,
+        "std": 50.36,
+        "p10": 23.9,
+        "p25": 41.7,
+        "median": 76.1,
+        "p75": 101.1,
+        "p90": 137.9
+      },
+      "blundersPerGame": {
+        "n": 91,
+        "mean": 0.813,
+        "std": 0.824,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 91,
+        "mean": 1.89,
+        "std": 1.901,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 3,
+        "p90": 5
+      },
+      "inaccuraciesPerGame": {
+        "n": 91,
+        "mean": 2.956,
+        "std": 2.228,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 5,
+        "p90": 6
+      },
+      "missesPerGame": {
+        "n": 91,
+        "mean": 0.802,
+        "std": 0.952,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 91,
+        "mean": 0.0291,
+        "std": 0.0335,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0185,
+        "p75": 0.0471,
+        "p90": 0.0833
+      },
+      "openingScore": {
+        "n": 91,
+        "mean": 39.73,
+        "std": 33.9,
+        "p10": 0,
+        "p25": 19,
+        "median": 35,
+        "p75": 65,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 91,
+        "mean": 65.4,
+        "std": 24.6,
+        "p10": 35,
+        "p25": 43,
+        "median": 67,
+        "p75": 87.5,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 91,
+        "mean": 50.81,
+        "std": 20.69,
+        "p10": 31,
+        "p25": 36,
+        "median": 47,
+        "p75": 67.5,
+        "p90": 83
+      },
+      "conversionScore": {
+        "n": 65,
+        "mean": 66.95,
+        "std": 45.47,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 91,
+        "mean": 71.71,
+        "std": 11.61,
+        "p10": 63,
+        "p25": 68,
+        "median": 72,
+        "p75": 77,
+        "p90": 82
+      },
+      "endgameScore": {
+        "n": 16,
+        "mean": 50.88,
+        "std": 45.36,
+        "p10": 0,
+        "p25": 0,
+        "median": 38,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 91,
+        "mean": 58.34,
+        "std": 18.2,
+        "p10": 36.2,
+        "p25": 44.8,
+        "median": 56.5,
+        "p75": 72.5,
+        "p90": 83.2
+      }
+    },
+    "1600": {
+      "label": "1600-1799",
+      "min": 1600,
+      "max": 1799,
+      "n": 92,
+      "uniquePlayers": 58,
+      "games": 57,
+      "accuracy": {
+        "n": 92,
+        "mean": 81.37,
+        "std": 8.88,
+        "p10": 67.81,
+        "p25": 75.9,
+        "median": 82.65,
+        "p75": 87.75,
+        "p90": 91.89
+      },
+      "acpl": {
+        "n": 92,
+        "mean": 69.53,
+        "std": 42.36,
+        "p10": 24.79,
+        "p25": 41.47,
+        "median": 60.9,
+        "p75": 91.08,
+        "p90": 121.13
+      },
+      "blundersPerGame": {
+        "n": 92,
+        "mean": 0.685,
+        "std": 0.896,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 92,
+        "mean": 1.685,
+        "std": 1.496,
+        "p10": 0,
+        "p25": 0,
+        "median": 2,
+        "p75": 2.25,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 92,
+        "mean": 2.272,
+        "std": 1.973,
+        "p10": 0,
+        "p25": 0,
+        "median": 2,
+        "p75": 4,
+        "p90": 5
+      },
+      "missesPerGame": {
+        "n": 92,
+        "mean": 0.652,
+        "std": 1.015,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 92,
+        "mean": 0.0188,
+        "std": 0.0251,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 0.0318,
+        "p90": 0.0558
+      },
+      "openingScore": {
+        "n": 92,
+        "mean": 60.41,
+        "std": 32.59,
+        "p10": 19,
+        "p25": 35,
+        "median": 65,
+        "p75": 100,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 92,
+        "mean": 72.75,
+        "std": 20.43,
+        "p10": 41.1,
+        "p25": 61,
+        "median": 75,
+        "p75": 90,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 92,
+        "mean": 54.67,
+        "std": 22.07,
+        "p10": 30,
+        "p25": 38,
+        "median": 52.5,
+        "p75": 72,
+        "p90": 86.8
+      },
+      "conversionScore": {
+        "n": 66,
+        "mean": 64.79,
+        "std": 47.01,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 92,
+        "mean": 73.67,
+        "std": 11.86,
+        "p10": 62,
+        "p25": 69,
+        "median": 76,
+        "p75": 80,
+        "p90": 84.9
+      },
+      "endgameScore": {
+        "n": 23,
+        "mean": 65.22,
+        "std": 47.63,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 92,
+        "mean": 65.1,
+        "std": 16.64,
+        "p10": 42.4,
+        "p25": 53.94,
+        "median": 66.9,
+        "p75": 79.45,
+        "p90": 84.72
+      }
+    },
+    "1800": {
+      "label": "1800-1999",
+      "min": 1800,
+      "max": 1999,
+      "n": 98,
+      "uniquePlayers": 63,
+      "games": 69,
+      "accuracy": {
+        "n": 98,
+        "mean": 80.19,
+        "std": 8.76,
+        "p10": 68.55,
+        "p25": 74.38,
+        "median": 79.75,
+        "p75": 85.48,
+        "p90": 92.27
+      },
+      "acpl": {
+        "n": 98,
+        "mean": 66.81,
+        "std": 43.93,
+        "p10": 21.35,
+        "p25": 41.73,
+        "median": 60.95,
+        "p75": 84.28,
+        "p90": 112.94
+      },
+      "blundersPerGame": {
+        "n": 98,
+        "mean": 0.735,
+        "std": 0.875,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 98,
+        "mean": 1.959,
+        "std": 1.823,
+        "p10": 0,
+        "p25": 0,
+        "median": 2,
+        "p75": 3,
+        "p90": 5
+      },
+      "inaccuraciesPerGame": {
+        "n": 98,
+        "mean": 3.143,
+        "std": 2.075,
+        "p10": 1,
+        "p25": 1.25,
+        "median": 3,
+        "p75": 5,
+        "p90": 6
+      },
+      "missesPerGame": {
+        "n": 98,
+        "mean": 0.571,
+        "std": 0.845,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 98,
+        "mean": 0.0225,
+        "std": 0.0319,
+        "p10": 0,
+        "p25": 0,
+        "median": 0.0165,
+        "p75": 0.0359,
+        "p90": 0.0603
+      },
+      "openingScore": {
+        "n": 98,
+        "mean": 51.58,
+        "std": 32.87,
+        "p10": 3,
+        "p25": 35,
+        "median": 35,
+        "p75": 65,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 98,
+        "mean": 72.03,
+        "std": 21.07,
+        "p10": 41.7,
+        "p25": 59.25,
+        "median": 74,
+        "p75": 90,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 98,
+        "mean": 53.99,
+        "std": 21.75,
+        "p10": 30.7,
+        "p25": 40.25,
+        "median": 51.5,
+        "p75": 70,
+        "p90": 85
+      },
+      "conversionScore": {
+        "n": 65,
+        "mean": 58.09,
+        "std": 48.6,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 98,
+        "mean": 74.72,
+        "std": 10.31,
+        "p10": 62,
+        "p25": 70,
+        "median": 74.5,
+        "p75": 79.75,
+        "p90": 85.2
+      },
+      "endgameScore": {
+        "n": 23,
+        "mean": 53.83,
+        "std": 48.82,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 98,
+        "mean": 62.14,
+        "std": 15.79,
+        "p10": 42,
+        "p25": 49.55,
+        "median": 61.38,
+        "p75": 74.19,
+        "p90": 81.92
+      }
+    },
+    "2000": {
+      "label": "2000-2199",
+      "min": 2000,
+      "max": 2199,
+      "n": 91,
+      "uniquePlayers": 60,
+      "games": 62,
+      "accuracy": {
+        "n": 91,
+        "mean": 82.96,
+        "std": 8.61,
+        "p10": 72.7,
+        "p25": 77.1,
+        "median": 83.5,
+        "p75": 89.55,
+        "p90": 93.4
+      },
+      "acpl": {
+        "n": 91,
+        "mean": 54.01,
+        "std": 29.19,
+        "p10": 20.3,
+        "p25": 34,
+        "median": 47.7,
+        "p75": 69.85,
+        "p90": 89.8
+      },
+      "blundersPerGame": {
+        "n": 91,
+        "mean": 0.516,
+        "std": 0.717,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 91,
+        "mean": 1.582,
+        "std": 1.638,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 91,
+        "mean": 2.527,
+        "std": 1.699,
+        "p10": 1,
+        "p25": 1,
+        "median": 2,
+        "p75": 4,
+        "p90": 5
+      },
+      "missesPerGame": {
+        "n": 91,
+        "mean": 0.571,
+        "std": 0.814,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "blunderRatePerMove": {
+        "n": 91,
+        "mean": 0.0159,
+        "std": 0.0251,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 0.031,
+        "p90": 0.0455
+      },
+      "openingScore": {
+        "n": 91,
+        "mean": 58.9,
+        "std": 34.07,
+        "p10": 19,
+        "p25": 35,
+        "median": 65,
+        "p75": 100,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 91,
+        "mean": 74.11,
+        "std": 21.58,
+        "p10": 41,
+        "p25": 58.5,
+        "median": 78,
+        "p75": 90,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 91,
+        "mean": 57.59,
+        "std": 20.51,
+        "p10": 33,
+        "p25": 42.5,
+        "median": 57,
+        "p75": 76.5,
+        "p90": 83
+      },
+      "conversionScore": {
+        "n": 65,
+        "mean": 81.17,
+        "std": 38.16,
+        "p10": 0,
+        "p25": 100,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 91,
+        "mean": 74.2,
+        "std": 12.41,
+        "p10": 65,
+        "p25": 70.5,
+        "median": 76,
+        "p75": 79,
+        "p90": 86
+      },
+      "endgameScore": {
+        "n": 22,
+        "mean": 76.18,
+        "std": 40,
+        "p10": 0,
+        "p25": 53.5,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 91,
+        "mean": 68,
+        "std": 16.29,
+        "p10": 44.75,
+        "p25": 57.23,
+        "median": 69.4,
+        "p75": 80.5,
+        "p90": 88.6
+      }
+    },
+    "2200": {
+      "label": "2200-2399",
+      "min": 2200,
+      "max": 2399,
+      "n": 104,
+      "uniquePlayers": 70,
+      "games": 72,
+      "accuracy": {
+        "n": 104,
+        "mean": 84.16,
+        "std": 7.66,
+        "p10": 73.62,
+        "p25": 79.1,
+        "median": 84.95,
+        "p75": 90.78,
+        "p90": 92.79
+      },
+      "acpl": {
+        "n": 104,
+        "mean": 53.92,
+        "std": 37.17,
+        "p10": 18.82,
+        "p25": 24.63,
+        "median": 41.15,
+        "p75": 68.63,
+        "p90": 110.56
+      },
+      "blundersPerGame": {
+        "n": 104,
+        "mean": 0.538,
+        "std": 0.72,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 2
+      },
+      "mistakesPerGame": {
+        "n": 104,
+        "mean": 1.702,
+        "std": 1.681,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 3,
+        "p90": 4
+      },
+      "inaccuraciesPerGame": {
+        "n": 104,
+        "mean": 2.644,
+        "std": 1.77,
+        "p10": 0.3,
+        "p25": 1,
+        "median": 2,
+        "p75": 4,
+        "p90": 5
+      },
+      "missesPerGame": {
+        "n": 104,
+        "mean": 0.385,
+        "std": 0.711,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 1
+      },
+      "blunderRatePerMove": {
+        "n": 104,
+        "mean": 0.0168,
+        "std": 0.0229,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 0.0345,
+        "p90": 0.0484
+      },
+      "openingScore": {
+        "n": 104,
+        "mean": 63.12,
+        "std": 31.66,
+        "p10": 19,
+        "p25": 35,
+        "median": 65,
+        "p75": 100,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 104,
+        "mean": 78.38,
+        "std": 18.73,
+        "p10": 49.6,
+        "p25": 67,
+        "median": 81.5,
+        "p75": 94.25,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 104,
+        "mean": 57.41,
+        "std": 19.64,
+        "p10": 33,
+        "p25": 41.75,
+        "median": 54,
+        "p75": 73,
+        "p90": 87
+      },
+      "conversionScore": {
+        "n": 64,
+        "mean": 67.41,
+        "std": 45.68,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 104,
+        "mean": 77.72,
+        "std": 8.34,
+        "p10": 69.3,
+        "p25": 73.75,
+        "median": 77,
+        "p75": 80.25,
+        "p90": 91.4
+      },
+      "endgameScore": {
+        "n": 27,
+        "mean": 68.07,
+        "std": 45.67,
+        "p10": 0,
+        "p25": 0,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 104,
+        "mean": 68.49,
+        "std": 16.02,
+        "p10": 45.9,
+        "p25": 55.51,
+        "median": 71.2,
+        "p75": 82.5,
+        "p90": 88.74
+      }
+    },
+    "2400": {
+      "label": "2400+",
+      "min": 2400,
+      "max": 3600,
+      "n": 90,
+      "uniquePlayers": 57,
+      "games": 62,
+      "accuracy": {
+        "n": 90,
+        "mean": 86.03,
+        "std": 7.63,
+        "p10": 75.88,
+        "p25": 80.25,
+        "median": 86.6,
+        "p75": 92.75,
+        "p90": 96.31
+      },
+      "acpl": {
+        "n": 90,
+        "mean": 46.87,
+        "std": 30.58,
+        "p10": 11.67,
+        "p25": 23.7,
+        "median": 42.05,
+        "p75": 64.6,
+        "p90": 92.78
+      },
+      "blundersPerGame": {
+        "n": 90,
+        "mean": 0.444,
+        "std": 0.747,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 1
+      },
+      "mistakesPerGame": {
+        "n": 90,
+        "mean": 1.278,
+        "std": 1.414,
+        "p10": 0,
+        "p25": 0,
+        "median": 1,
+        "p75": 2,
+        "p90": 3
+      },
+      "inaccuraciesPerGame": {
+        "n": 90,
+        "mean": 2.211,
+        "std": 1.865,
+        "p10": 0,
+        "p25": 1,
+        "median": 2,
+        "p75": 3,
+        "p90": 5
+      },
+      "missesPerGame": {
+        "n": 90,
+        "mean": 0.522,
+        "std": 0.872,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 1,
+        "p90": 1
+      },
+      "blunderRatePerMove": {
+        "n": 90,
+        "mean": 0.0139,
+        "std": 0.0245,
+        "p10": 0,
+        "p25": 0,
+        "median": 0,
+        "p75": 0.0211,
+        "p90": 0.0456
+      },
+      "openingScore": {
+        "n": 90,
+        "mean": 73.57,
+        "std": 27.18,
+        "p10": 35,
+        "p25": 65,
+        "median": 65,
+        "p75": 100,
+        "p90": 100
+      },
+      "blundersScore": {
+        "n": 90,
+        "mean": 77.92,
+        "std": 19.33,
+        "p10": 48.8,
+        "p25": 63.25,
+        "median": 84,
+        "p75": 98.75,
+        "p90": 100
+      },
+      "tacticsScore": {
+        "n": 90,
+        "mean": 63.4,
+        "std": 21.42,
+        "p10": 38.9,
+        "p25": 48,
+        "median": 62.5,
+        "p75": 80.5,
+        "p90": 92
+      },
+      "conversionScore": {
+        "n": 62,
+        "mean": 78.03,
+        "std": 40.94,
+        "p10": 0,
+        "p25": 100,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "clockScore": {
+        "n": 90,
+        "mean": 77.48,
+        "std": 9.28,
+        "p10": 69.9,
+        "p25": 72.25,
+        "median": 78,
+        "p75": 82,
+        "p90": 84.1
+      },
+      "endgameScore": {
+        "n": 14,
+        "mean": 71.43,
+        "std": 45.18,
+        "p10": 0,
+        "p25": 25,
+        "median": 100,
+        "p75": 100,
+        "p90": 100
+      },
+      "overallScore": {
+        "n": 90,
+        "mean": 73.45,
+        "std": 13.93,
+        "p10": 53.76,
+        "p25": 62.56,
+        "median": 75.45,
+        "p75": 84.95,
+        "p90": 88.9
+      }
+    }
+  }
+}

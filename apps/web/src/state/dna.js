@@ -534,8 +534,7 @@ function sourceCaveat(labelSource) {
     : 'Labels come only from stored classifications in games reviewed without the Chess.com profile. Profile-labelled games are excluded rather than averaged in.';
 }
 
-function endgameSubMeasure(definition, endgame, labelSource) {
-  const { games: minGames, moves: minMoves } = DNA_CONFIG.minimums;
+function endgameSubMeasure(definition, endgame, labelSource, minGames = DNA_CONFIG.minimums.games, minMoves = DNA_CONFIG.minimums.moves) {
   const enough = endgame.games >= minGames && endgame.moves >= minMoves && endgame.value !== null;
   const score = enough ? scoreHigher(endgame.value, definition.bands) : null;
   const band = enough ? bandHigher(endgame.value, definition.bands) : 'insufficient';
@@ -576,7 +575,7 @@ function makeDimension(definition, metric, { labelSource, minGames = DNA_CONFIG.
     caveats.push(endgame.available
       ? 'Conversion caveat: win share after reaching +200 cp; not an endgame measure. The endgame sub-measure below uses final FEN piece count.'
       : 'Conversion caveat: win share after reaching +200 cp; not an endgame measure. Final FEN piece count is not available, so no endgame-only sub-measure is reported.');
-    if (endgame.available) subMeasures = [endgameSubMeasure(definition, endgame, labelSource)];
+    if (endgame.available) subMeasures = [endgameSubMeasure(definition, endgame, labelSource, minGames, minMoves)];
   }
   caveats.push(sourceCaveat(labelSource));
   return {
@@ -656,7 +655,7 @@ function commonControlFor(library) {
     controls.filter((control) => control === b).length - controls.filter((control) => control === a).length)[0] || null;
 }
 
-export function buildDnaReport(library = []) {
+export function buildDnaReport(library = [], { minGames = DNA_CONFIG.minimums.games, minMoves = DNA_CONFIG.minimums.moves } = {}) {
   const identified = library.flatMap((item) => {
     const playerColor = identityFor(item);
     return playerColor ? [{ item, playerColor }] : [];
@@ -664,7 +663,7 @@ export function buildDnaReport(library = []) {
   const profileGames = identified.filter((game) => isChesscomProfileGame(game.item));
   const storedGames = identified.filter((game) => !isChesscomProfileGame(game.item));
   const profileMoves = profileGames.reduce((sum, game) => sum + (game.item.review?.records || []).filter((record) => record.color === game.playerColor).length, 0);
-  const profileReady = profileGames.length >= DNA_CONFIG.minimums.games && profileMoves >= DNA_CONFIG.minimums.moves;
+  const profileReady = profileGames.length >= minGames && profileMoves >= minMoves;
   const selectedGames = profileReady
     ? profileGames
     : (storedGames.length ? storedGames : profileGames);
@@ -676,7 +675,7 @@ export function buildDnaReport(library = []) {
 
   const dimensions = DIMENSION_DEFS.map((definition) => {
     const metric = definition.metric(analyzed);
-    const dimension = makeDimension(definition, metric, { labelSource });
+    const dimension = makeDimension(definition, metric, { labelSource, minGames, minMoves });
     dimension.trend = trendFor(definition, analyzed, labelSource);
     return dimension;
   }).sort((left, right) => {

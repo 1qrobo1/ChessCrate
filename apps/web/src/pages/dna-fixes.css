@@ -145,3 +145,136 @@
     justify-content: center;
   }
 }
+
+/* Empirically calibrated peer comparisons and calibration transparency. */
+.occ .dna-peer-compare {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--occ-line);
+}
+
+.occ .dna-peer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.occ .dna-peer-head strong {
+  color: var(--occ-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.occ .dna-peer-head span {
+  color: var(--occ-muted);
+  font-size: 11.5px;
+}
+
+.occ .dna-peer-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.occ .dna-peer-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "metric tier"
+    "you avg";
+  gap: 4px 10px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--occ-line);
+  border-radius: var(--occ-radius-tile, 10px);
+  background: var(--occ-tile);
+}
+
+.occ .dna-peer-metric {
+  grid-area: metric;
+  min-width: 0;
+  color: var(--occ-muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.occ .dna-peer-tier {
+  grid-area: tier;
+  padding: 2px 7px;
+  border-radius: var(--occ-radius-pill, 999px);
+  color: var(--occ-muted);
+  background: var(--occ-tile-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.occ .dna-peer-item.is-good .dna-peer-tier {
+  color: #34d399;
+  background: rgba(52, 211, 153, .14);
+}
+
+.occ .dna-peer-item.is-watch .dna-peer-tier {
+  color: var(--dna-accent-amber, #f5b82e);
+  background: rgba(245, 184, 46, .14);
+}
+
+.occ .dna-peer-you {
+  grid-area: you;
+  color: var(--occ-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.occ .dna-peer-avg {
+  grid-area: avg;
+  color: var(--occ-muted);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.occ .dna-peer-you strong,
+.occ .dna-peer-avg strong {
+  color: var(--occ-text);
+  font-weight: 700;
+}
+
+.occ .dna-calibration-note {
+  margin: 14px 0 0;
+  color: var(--occ-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.occ .dna-pillar-peer {
+  max-width: 100%;
+  color: var(--occ-muted);
+  font-size: 9.5px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.occ .dna-row-peer {
+  color: var(--occ-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .occ .dna-peer-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

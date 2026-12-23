@@ -667,3 +667,9 @@
     align-self: start;
   }
 }
+
+.occ .occ-drill-page .occ-heat-show-more {
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin-top: 8px;
+}

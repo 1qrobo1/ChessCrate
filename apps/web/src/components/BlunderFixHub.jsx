@@ -54,6 +54,8 @@ import { useUrlSearch, useUrlTab } from './hubs/useUrlTab.js';
 import './hubs/hubs.css';
 import './blunder-heatmap.css';
 
+const HEAT_PAGE_SIZE = 48;
+
 function normalizeStarterBlunders() {
   return STARTER_BLUNDER_FIX.map((blunder, index) => ({
     id: blunder.puzzleKey || `starter-${index}`,
@@ -184,6 +186,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   const [sideFilter, setSideFilter] = useState('all');
   const [squareType, setSquareType] = useState('destination');
   const [selectedSquare, setSelectedSquare] = useState(null);
+  const [heatLimit, setHeatLimit] = useState(HEAT_PAGE_SIZE);
   const [flipped, setFlipped] = useState(false);
   const solverRef = useRef(null);
   const urlSearch = useUrlSearch();
@@ -303,6 +306,10 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   useEffect(() => {
     if (selectedSquare && !heatmap.squares[selectedSquare]) setSelectedSquare(null);
   }, [heatmap, selectedSquare]);
+
+  useEffect(() => {
+    setHeatLimit(HEAT_PAGE_SIZE);
+  }, [selectedSquare, sideFilter, squareType, themeFilter]);
 
   const toggleSquare = (square) => {
     if (!heatmap.squares[square]?.count) return;
@@ -896,8 +903,9 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
               </div>
 
               {visibleItems.length > 0 ? (
+                <>
                 <div className="occ-heat-list" data-testid="blunder-heat-list" role="list">
-                  {visibleItems.map((item) => {
+                  {visibleItems.slice(0, heatLimit).map((item) => {
                     const squares = resolveBlunderSquares(item);
                     const cpLoss = blunderCpLoss(item);
                     const winDrop = finiteNumber(item.winDrop);
@@ -960,6 +968,17 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                     );
                   })}
                 </div>
+                {visibleItems.length > heatLimit && (
+                  <button
+                    type="button"
+                    className="secondary compact occ-heat-show-more"
+                    data-testid="blunder-heat-show-more"
+                    onClick={() => setHeatLimit((limit) => limit + HEAT_PAGE_SIZE)}
+                  >
+                    Show {Math.min(HEAT_PAGE_SIZE, visibleItems.length - heatLimit)} more of {visibleItems.length - heatLimit} hidden positions
+                  </button>
+                )}
+                </>
               ) : (
                 <EmptyState
                   compact

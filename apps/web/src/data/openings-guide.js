@@ -930,18 +930,50 @@ function buildOpening(def) {
   };
 }
 
-export const FEATURED_OPENINGS = Object.freeze(OPENING_DEFS.map(buildOpening));
+// Building the featured dossiers replays every variation with chess.js. Keep
+// that work off the module-evaluation path so routes that only import a helper
+// (e.g. /openings' trainer tab) do not pay for the guide until it is shown.
+let featuredOpeningsCache = null;
+let bySlugCache = null;
 
-const BY_SLUG = Object.freeze(Object.fromEntries(FEATURED_OPENINGS.map((opening) => [opening.slug, opening])));
+function buildFeaturedOpenings() {
+  if (!featuredOpeningsCache) {
+    featuredOpeningsCache = Object.freeze(OPENING_DEFS.map(buildOpening));
+  }
+  return featuredOpeningsCache;
+}
+
+function getBySlug() {
+  if (!bySlugCache) {
+    bySlugCache = Object.freeze(Object.fromEntries(buildFeaturedOpenings().map((opening) => [opening.slug, opening])));
+  }
+  return bySlugCache;
+}
+
+export const FEATURED_OPENINGS = new Proxy([], {
+  get(_target, prop) {
+    const list = buildFeaturedOpenings();
+    const value = Reflect.get(list, prop, list);
+    return typeof value === 'function' ? value.bind(list) : value;
+  },
+  has(_target, prop) { return prop in buildFeaturedOpenings(); },
+  ownKeys() { return Reflect.ownKeys(buildFeaturedOpenings()); },
+  getOwnPropertyDescriptor(_target, prop) {
+    const list = buildFeaturedOpenings();
+    if (prop === 'length') return { value: list.length, writable: true, enumerable: false, configurable: false };
+    const descriptor = Reflect.getOwnPropertyDescriptor(list, prop);
+    return descriptor ? { ...descriptor, configurable: true } : undefined;
+  }
+});
 
 export function getFeaturedOpening(slug) {
   const key = String(slug || '').trim().toLowerCase();
-  return BY_SLUG[key] || null;
+  return getBySlug()[key] || null;
 }
 
 export function filterFeaturedOpenings({ color = 'all', style = 'all', query = '' } = {}) {
   const q = String(query || '').trim().toLowerCase();
-  return FEATURED_OPENINGS.filter((opening) => {
+  return buildFeaturedOpenings().filter((opening) => {
     if (color && color !== 'all' && opening.color !== color) return false;
     if (style && style !== 'all' && !opening.styles.includes(style)) return false;
     if (!q) return true;
@@ -961,10 +993,10 @@ export function filterFeaturedOpenings({ color = 'all', style = 'all', query = '
 export function relatedOpenings(slug) {
   const opening = getFeaturedOpening(slug);
   if (!opening) return [];
-  const list = opening.relatedSlugs.map((relatedSlug) => BY_SLUG[relatedSlug]).filter(Boolean);
+  const list = opening.relatedSlugs.map((relatedSlug) => getBySlug()[relatedSlug]).filter(Boolean);
   // Guarantee 3-4 related cards even if a slug list is short.
   if (list.length < 3) {
-    for (const candidate of FEATURED_OPENINGS) {
+    for (const candidate of buildFeaturedOpenings()) {
       if (list.length >= 4) break;
       if (candidate.slug !== opening.slug && !list.includes(candidate)) list.push(candidate);
     }
