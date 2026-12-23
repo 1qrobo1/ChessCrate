@@ -11,6 +11,7 @@
 - Do not read, search, list, or open `packages/chess-core/data/` or `C:\Base\chess-data`. Scope searches to `apps/` and `packages/chess-core/src` (or `packages/chess-core/test`).
 - Never modify, copy into the repo, or commit personal user backup files (`chesscrate-backup-*.json`) or untracked `chesscrate-demo.mp4`.
 - Do not modify classifier thresholds, Stockfish 19 WASM settings, `/api/feedback`, `wrangler.jsonc`, `apps/web/public/_headers`, Google Search Console verification tag, or `apps/web/src/state/ui-styles.test.mjs` unless explicitly requested.
+- Keep `package-lock.json` as the only lockfile: never commit `bun.lock`, `bun.lockb`, `yarn.lock`, or `pnpm-lock.yaml` (Cloudflare auto-detects them and runs a frozen install that fails on drift); after any dependency change run `npm install` and commit the updated `package-lock.json`.
 
 ## 1. No Shallow Route Sweeps
 

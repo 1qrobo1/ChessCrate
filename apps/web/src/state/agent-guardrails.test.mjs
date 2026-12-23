@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_SRC = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(WEB_SRC, '../../..');
 const UI_DIRS = [
   path.join(WEB_SRC, 'pages'),
   path.join(WEB_SRC, 'components')
@@ -34,6 +35,47 @@ function stripComments(source) {
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
 }
+
+test('guardrail: npm is the only package manager lockfile and it stays in sync with every workspace manifest', () => {
+  // Cloudflare auto-detects any lockfile at the repo root and runs that
+  // package manager with a frozen lockfile. A competing bun.lock (or yarn/pnpm
+  // lock) that drifts from package.json breaks the deploy, so npm +
+  // package-lock.json must be the only lockfile and must resolve every
+  // declared dependency.
+  const competing = ['bun.lock', 'bun.lockb', 'yarn.lock', 'pnpm-lock.yaml']
+    .filter((name) => fs.existsSync(path.join(REPO_ROOT, name)));
+  assert.deepEqual(
+    competing,
+    [],
+    `Competing lockfiles at repo root break frozen Cloudflare installs (npm + package-lock.json is canonical; delete them):\n${competing.join('\n')}`
+  );
+
+  const lockPath = path.join(REPO_ROOT, 'package-lock.json');
+  assert.ok(fs.existsSync(lockPath), 'package-lock.json must exist at the repo root');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.ok(lock.packages, 'package-lock.json must have a packages map (lockfileVersion 3)');
+
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  const manifests = ['package.json', ...(rootPkg.workspaces || []).map((ws) => `${ws}/package.json`)];
+  const missing = [];
+  for (const manifest of manifests) {
+    const file = path.join(REPO_ROOT, manifest);
+    if (!fs.existsSync(file)) continue;
+    const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      for (const name of Object.keys(pkg[field] || {})) {
+        if (!Object.prototype.hasOwnProperty.call(lock.packages, `node_modules/${name}`)) {
+          missing.push(`${manifest}: ${name} is not resolved in package-lock.json`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    missing,
+    [],
+    `package-lock.json is out of sync with package.json — run npm install and commit the updated lockfile:\n${missing.join('\n')}`
+  );
+});
 
 test('guardrail: no React page or component imports or calls synchronous buildTacticsReport or detectMoveMotifs', () => {
   const violations = [];
