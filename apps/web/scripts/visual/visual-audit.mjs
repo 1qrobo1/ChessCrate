@@ -302,6 +302,13 @@ async function main() {
           await seedApp(page, games, theme);
           await page.goto(`${BASE_URL}/library`, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await page.waitForSelector('[data-testid="library-page"]', { timeout: 20000 });
+          // Hydration race: on mobile the screenshot sometimes fired before
+          // IndexedDB reviews were merged into the list, capturing a skeleton.
+          await page.waitForFunction((expected) => {
+            const rows = document.querySelectorAll('.library-row').length;
+            const meta = (document.querySelector('.library-list .occ-rail-section-meta')?.textContent || '').trim();
+            return rows > 0 && meta === `${expected} shown`;
+          }, games.length, { timeout: 15000 }).catch(() => {});
           await page.waitForTimeout(800);
 
           const capture = async (slug, label) => {

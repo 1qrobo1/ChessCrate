@@ -534,7 +534,24 @@ test('incremental sync requests only the delta cursor, adds only new games, and 
   await reviewedRow.waitFor();
   assert.match(await reviewedRow.innerText(), /81% accuracy/);
   // 109 unreviewed: all 110 synced games minus the one with a saved review.
-  assert.equal(await page.locator('[data-testid="library-unreviewed-game"]').count(), 109, 'all synced but unreviewed games remain in the library');
+  // The combined list paginates at 25 per page, so page 1 shows the reviewed
+  // row plus the 24 newest unreviewed games.
+  assert.equal(await page.locator('[data-testid="library-filter-unreviewed"]').innerText(), 'Unreviewed (109)');
+  const gamesRows = page.locator('[data-testid="library-games-section"] .library-row:not([data-testid="library-load-older-row"])');
+  assert.equal(await gamesRows.count(), 25, 'page 1 renders 25 combined rows');
+  assert.equal(await page.locator('[data-testid="library-unreviewed-game"]').count(), 24, 'page 1 shows 24 unreviewed games after the reviewed row');
+  assert.equal(await page.locator('[data-testid="library-page-status"]').innerText(), 'Page 1 of 5');
+  assert.equal(await page.locator('[data-testid="library-range"]').innerText(), 'Showing 1\u201325 of 110');
+
+  await page.click('[data-testid="library-filter-unreviewed"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="library-range"]')?.textContent === 'Showing 1\u201325 of 109');
+  assert.equal(await page.locator('[data-testid="library-unreviewed-game"]').count(), 25, 'unreviewed tab renders 25 rows on page 1');
+  assert.equal(await page.locator('[data-testid="library-page-status"]').innerText(), 'Page 1 of 5');
+  assert.equal(await page.locator('[data-testid="library-range"]').innerText(), 'Showing 1\u201325 of 109');
+
+  await page.click('[data-testid="library-page-last"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="library-page-status"]')?.textContent === 'Page 5 of 5');
+  assert.equal(await page.locator('[data-testid="library-unreviewed-game"]').count(), 9, 'last page keeps the 9 remaining unreviewed games');
 
   assert.deepEqual(consoleErrors, [], `console errors:\n${consoleErrors.join('\n')}`);
   assert.deepEqual(pageErrors, [], `page errors:\n${pageErrors.join('\n')}`);

@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import core from '@openchesscoach/core';
 import {
-  accountDisplayName, formatTimeControl, gameFromPgn, gameIdentityKeys, mergeGames, migrateGames,
+  accountDisplayName, formatTimeControl, gameFromPgn, gameFromReview, gameIdentityKeys, mergeGames, migrateGames,
   parsePgnText, splitPgnGames
 } from '../src/state/game-library.js';
+
+const { replayPgn } = core;
 
 const RAPID = `[Event "Rated Rapid game"]
 [Site "Local fixture"]
@@ -179,5 +182,52 @@ test('mergeGames upgrades legacy noon timestamps and fills missing account metad
   assert.equal(merged[0].accountId, 'acc-1');
   assert.equal(merged[0].accountLabel, 'Main');
   assert.equal(merged[0].url, 'https://www.chess.com/game/live/9901');
+});
+
+test('gameFromReview reuses stored headers/records and matches gameFromPgn without replaying', () => {
+  const parsed = replayPgn(RAPID);
+  const item = {
+    id: 1770000000000,
+    sourceKey: 'pgn:test',
+    title: 'river_knight vs quiet_pawn',
+    importSource: 'chesscom',
+    username: 'river_knight',
+    externalId: '5555',
+    featuredSide: 'white',
+    review: {
+      pgn: RAPID,
+      headers: parsed.headers,
+      records: parsed.records,
+      finalFen: parsed.finalFen
+    }
+  };
+  const metadata = {
+    importSource: 'chesscom',
+    username: 'river_knight',
+    externalId: '5555',
+    featuredSide: 'white',
+    importedAt: Number(item.id)
+  };
+  const fromPgn = gameFromPgn(RAPID, metadata);
+  assert.deepEqual(gameFromReview(item), fromPgn);
+
+  // Legacy reviews without a stored final FEN fall back to replaying the PGN.
+  const legacy = { ...item, review: { pgn: RAPID, headers: parsed.headers, records: parsed.records } };
+  assert.deepEqual(gameFromReview(legacy), fromPgn);
+
+  // Partially-shaped stored records also fall back instead of producing a row.
+  const partialRecords = {
+    ...item,
+    review: {
+      pgn: RAPID,
+      headers: parsed.headers,
+      records: parsed.records.map(({ san }) => ({ san })),
+      finalFen: parsed.finalFen
+    }
+  };
+  assert.deepEqual(gameFromReview(partialRecords), fromPgn);
+
+  assert.equal(gameFromReview({ id: 1, review: { pgn: '' } }), null);
+  assert.equal(gameFromReview({ id: 1, review: { pgn: '1. e4 e5 2. Nf9' } }), null);
 });
 

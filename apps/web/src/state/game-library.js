@@ -215,22 +215,16 @@ export function gameKey({ provider, externalId, sourceKey }) {
 }
 
 /**
- * Build one list row from a PGN. Pure except for Date.now() when metadata does
- * not carry importedAt; parsing errors throw so import can report one bad game
- * without discarding the rest.
+ * Build one list row from an already-parsed game. Saved reviews carry their
+ * headers, move records and final FEN, so warm boots never need to replay the
+ * PGN through chess.js just to show the library.
  */
-export function gameFromPgn(pgn, metadata = {}) {
-  const text = String(pgn || '').trim();
+export function buildGameFromParsed({ text: rawText, headers: rawHeaders, records: rawRecords, finalFen, metadata = {} }) {
+  const text = String(rawText || '').trim();
   if (!text) throw new Error('The game is empty.');
-  let parsed;
-  try {
-    parsed = replayPgn(text);
-  } catch (error) {
-    throw new Error(friendlyPgnFenError(error, 'pgn'));
-  }
-  const records = Array.isArray(parsed.records) ? parsed.records : [];
+  const records = Array.isArray(rawRecords) ? rawRecords : [];
   if (!records.length) throw new Error('No moves were found in this game.');
-  const headers = parsed.headers || {};
+  const headers = rawHeaders && typeof rawHeaders === 'object' ? rawHeaders : {};
   const importedAt = Number(metadata.importedAt) || Date.now();
   const sourceKey = pgnKeyFromParsed(headers, records, text);
   const provider = normalizeProvider(metadata.provider || metadata.importSource);
@@ -284,11 +278,34 @@ export function gameFromPgn(pgn, metadata = {}) {
     opening: openingNameFor(headers, records),
     moveCount: records.length,
     moveNumber: Math.ceil(records.length / 2),
-    finalFen: parsed.finalFen,
+    finalFen: finalFen || '',
     lastMove: last?.uci ? { from: last.uci.slice(0, 2), to: last.uci.slice(2, 4), san: last.san } : null,
     pgn: text,
     importedAt
   };
+}
+
+/**
+ * Build one list row from a PGN. Pure except for Date.now() when metadata does
+ * not carry importedAt; parsing errors throw so import can report one bad game
+ * without discarding the rest.
+ */
+export function gameFromPgn(pgn, metadata = {}) {
+  const text = String(pgn || '').trim();
+  if (!text) throw new Error('The game is empty.');
+  let parsed;
+  try {
+    parsed = replayPgn(text);
+  } catch (error) {
+    throw new Error(friendlyPgnFenError(error, 'pgn'));
+  }
+  return buildGameFromParsed({
+    text,
+    headers: parsed.headers || {},
+    records: parsed.records,
+    finalFen: parsed.finalFen,
+    metadata
+  });
 }
 
 export function parsePgnText(text, metadata = {}) {
@@ -416,21 +433,48 @@ export function mergeGames(...lists) {
   });
 }
 
+function hasUsableStoredReview(review) {
+  const headers = review?.headers;
+  const records = review?.records;
+  return Boolean(
+    headers
+    && typeof headers === 'object'
+    && Object.keys(headers).length > 0
+    && Array.isArray(records)
+    && records.length > 0
+    && records.every((record) => typeof record?.san === 'string' && record.san && typeof record?.uci === 'string' && record.uci)
+    && typeof review?.finalFen === 'string'
+    && review.finalFen
+  );
+}
+
 export function gameFromReview(item) {
   const review = item?.review;
   const pgn = review?.pgn || (review?.records?.length ? toAnnotatedPgn(review) : '');
   if (!pgn) return null;
+  const metadata = {
+    importSource: item.importSource,
+    username: item.username,
+    externalId: item.externalId,
+    accountId: item.accountId,
+    accountLabel: item.accountLabel,
+    featuredSide: item.featuredSide,
+    userColor: item.userColor,
+    importedAt: Number(item.id) || undefined
+  };
+  if (hasUsableStoredReview(review)) {
+    try {
+      return buildGameFromParsed({
+        text: pgn,
+        headers: review.headers,
+        records: review.records,
+        finalFen: review.finalFen,
+        metadata
+      });
+    } catch (_error) { /* Fall back to replaying the PGN below. */ }
+  }
   try {
-    return gameFromPgn(pgn, {
-      importSource: item.importSource,
-      username: item.username,
-      externalId: item.externalId,
-      accountId: item.accountId,
-      accountLabel: item.accountLabel,
-      featuredSide: item.featuredSide,
-      userColor: item.userColor,
-      importedAt: Number(item.id) || undefined
-    });
+    return gameFromPgn(pgn, metadata);
   } catch (_error) {
     return null;
   }

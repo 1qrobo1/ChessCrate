@@ -68,12 +68,20 @@ export function librarySearchText(item, kind = 'review') {
   return parts.map(text).filter(Boolean).join(' ').toLowerCase();
 }
 
+// Match a query against a haystack that was already lowercased once (see
+// librarySearchText) so render paths never rebuild search text per keystroke.
+export function matchLibraryHaystack(haystack, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return true;
+  const text = String(haystack || '');
+  if (!text) return false;
+  if (text.includes(needle)) return true;
+  const tokens = needle.split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => text.includes(token));
+}
+
 export function matchesLibrarySearch(item, query, kind = 'review') {
   const needle = String(query || '').trim().toLowerCase();
   if (!needle) return true;
-  const haystack = librarySearchText(item, kind);
-  if (!haystack) return false;
-  if (haystack.includes(needle)) return true;
-  const tokens = needle.split(/\s+/).filter(Boolean);
-  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
+  return matchLibraryHaystack(librarySearchText(item, kind), needle);
 }

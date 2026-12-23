@@ -348,6 +348,111 @@
   align-items: stretch;
 }
 
+/* Library pagination */
+.occ .library-games-section {
+  scroll-margin-top: 72px;
+}
+
+.occ .library-list > .occ-rail-section-body {
+  gap: 0;
+}
+
+.occ .library-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--occ-line);
+}
+
+.occ .library-pagination-bottom {
+  border-top: 1px solid var(--occ-line);
+  border-bottom: 0;
+}
+
+.occ .library-list .library-row:has(+ .library-pagination-bottom) {
+  border-bottom: 0;
+}
+
+.occ .library-range,
+.occ .library-page-status {
+  color: var(--occ-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.occ .library-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--occ-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.occ .library-page-size > span {
+  word-spacing: 0.22em;
+}
+
+.occ .library-page-size select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--occ-line-strong);
+  border-radius: var(--occ-radius-control);
+  color: var(--occ-text);
+  background-color: var(--occ-tile-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.occ .library-page-size select:focus-visible {
+  outline: 2px solid var(--occ-accent);
+  outline-offset: 2px;
+}
+
+.occ .library-page-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .occ .library-pagination-bar {
+    padding: 12px 14px;
+  }
+
+  .occ .library-range {
+    white-space: normal;
+  }
+
+  .occ .library-page-status {
+    order: -1;
+    flex: 1 1 100%;
+    text-align: center;
+  }
+
+  .occ .library-page-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+
+  .occ .library-page-buttons > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+
 /* Keep short-height desktop sidebars scrollable so every accordion item is reachable */
 @media (max-height: 820px) {
   .occ .occ-sidebar-nav {

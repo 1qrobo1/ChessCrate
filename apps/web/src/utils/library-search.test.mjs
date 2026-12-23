@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { librarySearchText, matchesLibrarySearch } from './library-search.js';
+import { librarySearchText, matchLibraryHaystack, matchesLibrarySearch } from './library-search.js';
 
 const reviewItem = {
   title: 'Paul Morphy vs Duke Karl & Count Isouard',
@@ -42,6 +42,18 @@ test('library search matches the visible White/Black side labels on stored games
   assert.equal(matchesLibrarySearch(unreviewedGame, 'white', 'game'), true);
   assert.equal(matchesLibrarySearch(unreviewedGame, 'Alice Bob', 'game'), true);
   assert.equal(matchesLibrarySearch(unreviewedGame, 'Alice sicilian', 'game'), false);
+});
+
+test('matchLibraryHaystack matches precomputed lowercase text with whole and multi-token queries', () => {
+  const haystack = librarySearchText(reviewItem, 'review');
+  assert.equal(matchLibraryHaystack(haystack, ''), true);
+  assert.equal(matchLibraryHaystack(haystack, '   '), true);
+  assert.equal(matchLibraryHaystack(haystack, 'MORPHY'), true);
+  assert.equal(matchLibraryHaystack(haystack, 'Paul Philidor'), true);
+  assert.equal(matchLibraryHaystack(haystack, 'Paul Sicilian'), false);
+  assert.equal(matchLibraryHaystack('', 'anything'), false);
+  assert.equal(matchLibraryHaystack('', ''), true);
+  assert.equal(matchLibraryHaystack(null, 'anything'), false);
 });
 
 test('library search indexes case-insensitively and indexes puzzle reviews separately', () => {

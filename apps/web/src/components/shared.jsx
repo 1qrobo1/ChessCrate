@@ -1,12 +1,21 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, FileText, Target, Trash2 } from 'lucide-react';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { fetchEngineHealth } from '../api/client.js';
 import { ENGINE_MODE_EVENT } from '../engine/stockfish-worker-pool.js';
 import { readInteractionPreferences } from '../state/appearance.js';
 import { EXTERNAL_LINK_BASE, IN_THE_MEANTIME_LINKS } from '../data/external-links.js';
-import { normalizeLibraryEntry, pgnKey } from '../state/library.js';
-import { matchesLibrarySearch } from '../utils/library-search.js';
+import { normalizeLibraryEntry, pgnKey, pgnKeyFromParsed } from '../state/library.js';
+import { librarySearchText, matchLibraryHaystack } from '../utils/library-search.js';
+import {
+  DEFAULT_LIBRARY_PAGE_SIZE,
+  LIBRARY_PAGE_SIZES,
+  clampLibraryPage,
+  libraryPageCount,
+  libraryRangeLabel,
+  normalizeLibraryPageSize,
+  paginateLibraryItems
+} from '../utils/library-pagination.js';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { formatSourceAttribution } from '../utils/player-copy.js';
@@ -274,39 +283,80 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
     () => (Array.isArray(library) ? library : []).map(normalizeLibraryEntry).filter((item) => item?.review && Array.isArray(item.review.records)),
     [library]
   );
-  const safeGames = Array.isArray(games) ? games.filter(Boolean) : [];
-  const gameBySource = useMemo(() => {
+  const safeGames = useMemo(() => (Array.isArray(games) ? games.filter(Boolean) : []), [games]);
+  const safePuzzles = useMemo(() => (Array.isArray(puzzleReviews) ? puzzleReviews.filter(Boolean) : []), [puzzleReviews]);
+
+  // Fast indexes: sourceKey/key lookups never replay a PGN. A lazily built
+  // fallback map covers legacy games that only carry raw PGN text.
+  const gameIndex = useMemo(() => {
     const map = new Map();
     for (const game of safeGames) {
       if (game?.sourceKey) map.set(game.sourceKey, game);
       if (game?.key) map.set(game.key, game);
-      if (game?.pgn) {
-        try {
-          const key = pgnKey(game.pgn);
-          if (key && !map.has(key)) map.set(key, game);
-        } catch (_error) { /* Ignore malformed PGNs in the lookup map. */ }
-      }
     }
     return map;
   }, [safeGames]);
-  const gameForReviewItem = (item) => {
-    if (!item) return null;
-    if (item.sourceKey && gameBySource.has(item.sourceKey)) return gameBySource.get(item.sourceKey);
-    if (item.review?.pgn) {
-      try {
-        const key = pgnKey(item.review.pgn);
-        if (key && gameBySource.has(key)) return gameBySource.get(key);
-      } catch (_error) { /* Ignore malformed saved PGNs. */ }
+  const legacyPgnIndexRef = useRef({ source: null, map: new Map() });
+  const legacyGameForPgnKey = useCallback((key) => {
+    if (!key) return null;
+    if (legacyPgnIndexRef.current.source !== safeGames) {
+      legacyPgnIndexRef.current = { source: safeGames, map: new Map() };
     }
+    const cache = legacyPgnIndexRef.current.map;
+    if (cache.has(key)) return cache.get(key);
+    let found = null;
+    for (const game of safeGames) {
+      if (!game?.pgn || game?.sourceKey || game?.key) continue;
+      try {
+        if (pgnKey(game.pgn) === key) { found = game; break; }
+      } catch (_error) { /* Ignore malformed PGNs in the lookup map. */ }
+    }
+    cache.set(key, found);
+    return found;
+  }, [safeGames]);
+  const sourceKeyForReview = useCallback((item) => {
+    if (!item) return '';
+    if (item.sourceKey) return String(item.sourceKey);
+    const review = item.review;
+    if (!review) return '';
+    try {
+      return pgnKeyFromParsed(
+        review.headers || {},
+        Array.isArray(review.records) ? review.records : [],
+        review.pgn || ''
+      );
+    } catch (_error) {
+      return '';
+    }
+  }, []);
+  const findGameByKey = useCallback((key) => {
+    if (!key) return null;
+    return gameIndex.get(key)
+      || gameIndex.get(`pgn:${key}`)
+      || legacyGameForPgnKey(key)
+      || null;
+  }, [gameIndex, legacyGameForPgnKey]);
+  const gameForReviewItem = useCallback((item) => {
+    if (!item) return null;
+    if (item.sourceKey) {
+      const direct = findGameByKey(item.sourceKey);
+      if (direct) return direct;
+    }
+    const parsedKey = sourceKeyForReview(item);
+    if (parsedKey && parsedKey !== item.sourceKey) return findGameByKey(parsedKey);
     return null;
-  };
-  const safePuzzles = Array.isArray(puzzleReviews) ? puzzleReviews.filter(Boolean) : [];
+  }, [findGameByKey, sourceKeyForReview]);
+
   const [confirmTrim, setConfirmTrim] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'reviewed' | 'unreviewed' | 'puzzles'
   const [query, setQuery] = useState('');
+  const [pageSize, setPageSize] = useState(DEFAULT_LIBRARY_PAGE_SIZE);
+  const [currentPage, setCurrentPage] = useState(1);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderStatus, setOlderStatus] = useState('');
+  const gamesSectionRef = useRef(null);
+  const scrollOnPageChangeRef = useRef(false);
   const canLoadOlder = Boolean(
     onLoadOlderGames
     && connectedProfile
@@ -336,45 +386,68 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
   const excess = limit > 0 ? Math.max(0, safeLibrary.length - limit) : 0;
   useEffect(() => { if (excess === 0) setConfirmTrim(false); }, [excess]);
   useEffect(() => { setPendingDelete(null); }, [query, filterTab, safeLibrary.length, safeGames.length]);
+
   // Games imported from Chess.com, Lichess or a PGN live in their own store.
-  // Join them to saved reviews by the normalized PGN key so every game appears
-  // here at most once, whether it has been reviewed or not.
+  // Join them to saved reviews by normalized key once per library change so
+  // every game appears here at most once, reviewed or not.
+  const reviewEntriesBase = useMemo(() => safeLibrary.map((item, index) => ({
+    kind: 'review',
+    item,
+    key: sourceKeyForReview(item),
+    rowKey: String(item?.id ?? item?.sourceKey ?? `lib-${index}`),
+    index
+  })), [safeLibrary, sourceKeyForReview]);
   const savedBySource = useMemo(() => {
     const map = new Map();
-    for (const item of safeLibrary) {
-      if (item?.sourceKey) {
-        map.set(item.sourceKey, item);
-      } else {
-        const key = item?.review?.pgn ? pgnKey(item.review.pgn) : '';
-        if (key && !map.has(key)) map.set(key, item);
-      }
+    for (const entry of reviewEntriesBase) {
+      if (entry.key) map.set(entry.key, entry.item);
     }
     return map;
-  }, [safeLibrary]);
+  }, [reviewEntriesBase]);
   const unreviewedGames = useMemo(
-    () => safeGames.filter((game) => !game?.sourceKey || !savedBySource.has(game.sourceKey)),
+    () => safeGames.filter((game) => !(game?.sourceKey && savedBySource.has(game.sourceKey))),
     [safeGames, savedBySource]
   );
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const filteredLibrary = useMemo(() => {
-    if (!normalizedQuery) return safeLibrary;
-    return safeLibrary.filter((item) => {
-      if (matchesLibrarySearch(item, normalizedQuery, 'review')) return true;
-      const matchedGame = gameForReviewItem(item);
-      return matchedGame ? matchesLibrarySearch(matchedGame, normalizedQuery, 'game') : false;
-    });
-  }, [safeLibrary, normalizedQuery, gameBySource]);
+  // Precompute the lowercase searchable text once per library entry. Typing in
+  // the search box only tests these haystacks, never players/headers/plies again.
+  const reviewEntries = useMemo(() => reviewEntriesBase.map((entry) => {
+    const matchedGame = gameForReviewItem(entry.item);
+    const reviewText = librarySearchText(entry.item, 'review');
+    const haystack = matchedGame
+      ? `${reviewText}\u0000${librarySearchText(matchedGame, 'game')}`
+      : reviewText;
+    return { ...entry, matchedGame, haystack };
+  }), [reviewEntriesBase, gameForReviewItem]);
+  const unreviewedEntries = useMemo(() => unreviewedGames.map((game, index) => ({
+    kind: 'game',
+    item: game,
+    key: String(game?.key ?? game?.sourceKey ?? ''),
+    rowKey: String(game?.key ?? game?.sourceKey ?? game?.id ?? `game-${index}`),
+    index,
+    haystack: librarySearchText(game, 'game')
+  })), [unreviewedGames]);
+  const puzzleEntries = useMemo(() => safePuzzles.map((item) => ({
+    item,
+    haystack: librarySearchText(item, 'puzzle')
+  })), [safePuzzles]);
 
-  const filteredUnreviewed = useMemo(() => {
-    if (!normalizedQuery) return unreviewedGames;
-    return unreviewedGames.filter((game) => matchesLibrarySearch(game, normalizedQuery, 'game'));
-  }, [unreviewedGames, normalizedQuery]);
-
-  const filteredPuzzles = useMemo(() => {
-    if (!normalizedQuery) return safePuzzles;
-    return safePuzzles.filter((item) => matchesLibrarySearch(item, normalizedQuery, 'puzzle'));
-  }, [safePuzzles, normalizedQuery]);
+  // Keep typing responsive: React renders the current query immediately and
+  // commits the deferred filtering pass at idle priority.
+  const deferredQuery = useDeferredValue(query);
+  const normalizedQuery = deferredQuery.trim().toLowerCase();
+  const filteredReviewEntries = useMemo(() => {
+    if (!normalizedQuery) return reviewEntries;
+    return reviewEntries.filter((entry) => matchLibraryHaystack(entry.haystack, normalizedQuery));
+  }, [reviewEntries, normalizedQuery]);
+  const filteredUnreviewedEntries = useMemo(() => {
+    if (!normalizedQuery) return unreviewedEntries;
+    return unreviewedEntries.filter((entry) => matchLibraryHaystack(entry.haystack, normalizedQuery));
+  }, [unreviewedEntries, normalizedQuery]);
+  const filteredPuzzleEntries = useMemo(() => {
+    if (!normalizedQuery) return puzzleEntries;
+    return puzzleEntries.filter((entry) => matchLibraryHaystack(entry.haystack, normalizedQuery));
+  }, [puzzleEntries, normalizedQuery]);
 
   const filterSegments = [
     { id: 'all', label: `All (${safeLibrary.length + unreviewedGames.length})`, testId: 'library-filter-all' },
@@ -387,8 +460,75 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
   const showReviewed = filterTab === 'all' || filterTab === 'reviewed';
   const showUnreviewed = filterTab === 'all' || filterTab === 'unreviewed';
   const showPuzzlesSection = filterTab === 'all' || filterTab === 'puzzles';
-  const visibleGameCount = (showReviewed ? filteredLibrary.length : 0) + (showUnreviewed ? filteredUnreviewed.length : 0);
+  const filteredGameEntries = useMemo(() => {
+    if (filterTab === 'reviewed') return filteredReviewEntries;
+    if (filterTab === 'unreviewed') return filteredUnreviewedEntries;
+    if (filterTab === 'all') {
+      return filteredUnreviewedEntries.length
+        ? [...filteredReviewEntries, ...filteredUnreviewedEntries]
+        : filteredReviewEntries;
+    }
+    return [];
+  }, [filterTab, filteredReviewEntries, filteredUnreviewedEntries]);
+  const visibleGameCount = filterTab === 'puzzles' ? 0 : filteredGameEntries.length;
+  const totalGameEntries = visibleGameCount;
+  const pageCount = libraryPageCount(totalGameEntries, pageSize);
+  const activePage = clampLibraryPage(currentPage, totalGameEntries, pageSize);
+  const pageEntries = useMemo(() => {
+    if (!showGamesSection || totalGameEntries === 0) return [];
+    return paginateLibraryItems(filteredGameEntries, activePage, pageSize).items;
+  }, [showGamesSection, totalGameEntries, filteredGameEntries, activePage, pageSize]);
+  const rangeLabel = libraryRangeLabel(totalGameEntries, activePage, pageSize);
   const hasActiveFilter = filterTab !== 'all' || Boolean(normalizedQuery);
+  const scrollToList = useCallback(() => {
+    const node = gamesSectionRef.current;
+    if (!node || typeof node.scrollIntoView !== 'function') return;
+    const reduceMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }, []);
+
+  // Clamp the page whenever filtering or deleting shrinks the list.
+  useEffect(() => {
+    if (activePage !== currentPage) setCurrentPage(activePage);
+  }, [activePage, currentPage]);
+  useEffect(() => {
+    if (!scrollOnPageChangeRef.current) return;
+    scrollOnPageChangeRef.current = false;
+    scrollToList();
+  }, [activePage, pageSize, scrollToList]);
+
+  const resetPage = useCallback(() => {
+    scrollOnPageChangeRef.current = false;
+    setCurrentPage(1);
+  }, []);
+  const handleFilterTabChange = useCallback((nextTab) => {
+    setFilterTab(nextTab);
+    setPendingDelete(null);
+    resetPage();
+  }, [resetPage]);
+  const handleQueryChange = useCallback((nextQuery) => {
+    setQuery(nextQuery);
+    resetPage();
+  }, [resetPage]);
+  const handlePageSizeChange = useCallback((value) => {
+    setPageSize(normalizeLibraryPageSize(value));
+    resetPage();
+  }, [resetPage]);
+  const clearFilters = useCallback(() => {
+    setFilterTab('all');
+    setQuery('');
+    resetPage();
+  }, [resetPage]);
+  const goToPage = useCallback((next) => {
+    const candidate = typeof next === 'function' ? next(activePage) : next;
+    const target = clampLibraryPage(candidate, totalGameEntries, pageSize);
+    if (target !== activePage) {
+      scrollOnPageChangeRef.current = true;
+      setCurrentPage(target);
+    }
+  }, [activePage, totalGameEntries, pageSize]);
 
   return (
     <HubPageLayout
@@ -407,10 +547,10 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
       <FilterBar
         segments={filterSegments}
         activeSegment={filterTab}
-        onSegmentChange={setFilterTab}
+        onSegmentChange={handleFilterTabChange}
         segmentLabel="Filter library items"
         searchValue={query}
-        onSearchChange={setQuery}
+        onSearchChange={handleQueryChange}
         searchPlaceholder="Search players, openings, or puzzles…"
         searchTestId="library-search"
       />
@@ -438,12 +578,13 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
       </RailSection>
 
       {showGamesSection && (
-        <RailSection
-          divided
-          className="library-list"
-          title="Games & reviews"
-          meta={`${visibleGameCount} shown`}
-        >
+        <div className="library-games-section" ref={gamesSectionRef} data-testid="library-games-section">
+          <RailSection
+            divided
+            className="library-list"
+            title="Games & reviews"
+            meta={`${visibleGameCount} shown`}
+          >
           {safeLibrary.length === 0 && unreviewedGames.length === 0 ? (
             loading ? (
               <OccEmptyState icon={<FileText size={20} aria-hidden="true" />} title="Restoring saved reviews" description="Restoring saved reviews from this browser…" />
@@ -458,17 +599,32 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
               title="No matching games"
               description="Clear the search or filter to see all games."
               action={hasActiveFilter ? (
-                <button type="button" className="secondary compact" onClick={() => { setFilterTab('all'); setQuery(''); }}>
+                <button type="button" className="secondary compact" onClick={clearFilters}>
                   Clear filters
                 </button>
               ) : null}
             />
           ) : (
             <>
-              {showReviewed && filteredLibrary.map((item, idx) => {
-                const rowKey = String(item?.id ?? item?.sourceKey ?? `lib-${idx}`);
+              <div className="library-pagination-bar library-pagination-top" data-testid="library-pagination-top">
+                <span className="library-range" data-testid="library-range" aria-live="polite">{rangeLabel}</span>
+                <label className="library-page-size">
+                  <span>Page size</span>
+                  <select
+                    data-testid="library-page-size"
+                    aria-label="Games per page"
+                    value={pageSize}
+                    onChange={(event) => handlePageSizeChange(event.target.value)}
+                  >
+                    {LIBRARY_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                </label>
+              </div>
+              {pageEntries.filter((entry) => entry.kind === 'review').map((entry, idx) => {
+                const item = entry.item;
+                const rowKey = entry.rowKey;
                 const confirmingReview = pendingDelete?.kind === 'review' && pendingDelete.key === rowKey;
-                const matchedGame = gameForReviewItem(item);
+                const matchedGame = entry.matchedGame;
                 const headers = item?.review?.headers || {};
                 const records = Array.isArray(item?.review?.records) ? item.review.records : [];
                 const hasReview = records.length > 0;
@@ -507,7 +663,7 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                 const canOpen = hasReview || Boolean(matchedGame) || Boolean(item?.pgn);
                 const canAnalyse = hasReview ? Boolean(item?.review?.pgn || records.length) : Boolean(item?.pgn || matchedGame?.pgn);
                 return (
-                  <div className="library-row" key={item?.id || `lib-${idx}`}>
+                  <div className="library-row" key={entry.rowKey}>
                     <div>
                       <strong className={sourcePlatform ? 'with-icon' : undefined}>
                         {sourcePlatform && <PlatformIcon platform={sourcePlatform} size={15} decorative />}
@@ -591,14 +747,15 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                   </div>
                 );
               })}
-              {showUnreviewed && filteredUnreviewed.map((game, idx) => {
-                const rowKey = String(game?.key ?? game?.sourceKey ?? game?.id ?? `game-${idx}`);
+              {pageEntries.filter((entry) => entry.kind === 'game').map((entry, idx) => {
+                const game = entry.item;
+                const rowKey = entry.rowKey;
                 const confirmingGame = pendingDelete?.kind === 'game' && pendingDelete.key === rowKey;
                 const platform = ['chesscom', 'lichess'].includes(String(game?.provider || '').toLowerCase())
                   ? String(game.provider).toLowerCase()
                   : null;
                 return (
-                  <div className="library-row library-game-row" key={game?.key || game?.id || `game-${idx}`} data-testid="library-unreviewed-game">
+                  <div className="library-row library-game-row" key={entry.rowKey} data-testid="library-unreviewed-game">
                     <div>
                       <strong className={platform ? 'with-icon' : undefined}>
                         {platform && <PlatformIcon platform={platform} size={15} decorative />}
@@ -662,6 +819,15 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                   </div>
                 );
               })}
+              <div className="library-pagination-bar library-pagination-bottom" data-testid="library-pagination">
+                <span className="library-page-status" data-testid="library-page-status">Page {activePage} of {pageCount}</span>
+                <div className="library-page-buttons" role="group" aria-label="Library pagination">
+                  <button type="button" className="secondary compact" data-testid="library-page-first" disabled={activePage <= 1} onClick={() => goToPage(1)}>First</button>
+                  <button type="button" className="secondary compact" data-testid="library-page-prev" disabled={activePage <= 1} onClick={() => goToPage(activePage - 1)}>Prev</button>
+                  <button type="button" className="secondary compact" data-testid="library-page-next" disabled={activePage >= pageCount} onClick={() => goToPage(activePage + 1)}>Next</button>
+                  <button type="button" className="secondary compact" data-testid="library-page-last" disabled={activePage >= pageCount} onClick={() => goToPage(pageCount)}>Last</button>
+                </div>
+              </div>
             </>
           )}
           {canLoadOlder && (
@@ -683,7 +849,8 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
               </div>
             </div>
           )}
-        </RailSection>
+          </RailSection>
+        </div>
       )}
 
       {showPuzzlesSection && (
@@ -692,9 +859,9 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
           className="library-list puzzle-review-library"
           testId="puzzle-review-library"
           title="Puzzle reviews"
-          meta={`${filteredPuzzles.length} saved`}
+          meta={`${filteredPuzzleEntries.length} saved`}
         >
-          {filteredPuzzles.length === 0 ? (
+          {filteredPuzzleEntries.length === 0 ? (
             <OccEmptyState
               icon={<Target size={20} aria-hidden="true" />}
               title={puzzleReviews.length === 0 ? 'No puzzle reviews saved yet' : 'No matching puzzle reviews'}
@@ -702,13 +869,13 @@ export function LibraryPage({ library = [], games = [], puzzleReviews = [], load
                 ? 'Completed puzzles are saved here.'
                 : 'Clear the search to see all puzzle reviews.'}
               action={puzzleReviews.length > 0 && hasActiveFilter ? (
-                <button type="button" className="secondary compact" onClick={() => { setFilterTab('all'); setQuery(''); }}>
+                <button type="button" className="secondary compact" onClick={clearFilters}>
                   Clear filters
                 </button>
               ) : null}
             />
           ) : (
-            filteredPuzzles.map((item) => (
+            filteredPuzzleEntries.map(({ item }) => (
               <div className="library-row puzzle-review-row" key={item.id} data-testid="puzzle-review-row">
                 <div>
                   <strong>{item.title}</strong>

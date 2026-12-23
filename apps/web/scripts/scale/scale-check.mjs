@@ -196,6 +196,97 @@ async function runBrowserScale(browserName, games) {
       results.push({ route: `${route} (${elapsed}ms)`, ...snap });
     }
 
+    // 3. /library pagination at realistic scale: default page size, tab switches,
+    // search typing and page navigation must stay inside the rAF budget. A full
+    // reload reboots the whole app (the SPA mount for /library is measured in
+    // the route loop above), so reset the rAF probe once the page has settled.
+    await page.goto(`${BASE_URL}/library`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForSelector('[data-testid="library-page"]', { timeout: 20000 });
+    await page.waitForSelector('[data-testid="library-range"]', { timeout: 20000 });
+    await page.waitForTimeout(300);
+    await resetStall();
+    await page.waitForTimeout(150);
+
+    const libraryRowCount = () => page.locator('[data-testid="library-games-section"] .library-row:not([data-testid="library-load-older-row"])').count();
+    const libraryStep = async (label) => {
+      const snap = await checkVisibleTextAndStall(page, label, failures);
+      results.push({ route: label, ...snap });
+    };
+
+    assert.equal(await page.locator('[data-testid="library-page-size"]').inputValue(), '25', `[${browserName}] /library defaults to 25 per page`);
+    assert.equal(await libraryRowCount(), 25, `[${browserName}] /library renders 25 rows on page 1`);
+    assert.equal((await page.locator('[data-testid="library-range"]').innerText()).trim(), 'Showing 1\u201325 of 105', `[${browserName}] /library range label`);
+    assert.equal((await page.locator('[data-testid="library-page-status"]').innerText()).trim(), 'Page 1 of 5', `[${browserName}] /library page status`);
+    await libraryStep('/library pagination (default)');
+
+    for (const [tabName, testId, expectedRows] of [
+      ['Reviewed', 'library-filter-reviewed', 25],
+      ['Unreviewed', 'library-filter-unreviewed', 0],
+      ['All', 'library-filter-all', 25]
+    ]) {
+      await resetStall();
+      await page.click(`[data-testid="${testId}"]`);
+      await page.waitForTimeout(250);
+      const rows = await libraryRowCount();
+      assert.equal(rows, expectedRows, `[${browserName}] /library ${tabName} tab shows ${expectedRows} rows`);
+      assert.ok(rows <= 25, `[${browserName}] /library ${tabName} tab renders at most 25 rows`);
+      await libraryStep(`/library tab ${tabName}`);
+    }
+
+    await resetStall();
+    const searchInput = page.locator('[data-testid="library-search"]');
+    await searchInput.click();
+    await searchInput.pressSequentially('sicilian', { delay: 25 });
+    await page.waitForFunction(() => {
+      const range = (document.querySelector('[data-testid="library-range"]')?.textContent || '').trim();
+      return /^Showing 1\u2013\d+ of \d+$/.test(range) && !range.endsWith('of 105');
+    }, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const searchRows = await libraryRowCount();
+    assert.ok(searchRows > 0 && searchRows <= 25, `[${browserName}] /library search renders 1-25 rows (got ${searchRows})`);
+    assert.equal((await page.locator('[data-testid="library-page-status"]').innerText()).trim(), 'Page 1 of 1', `[${browserName}] /library search stays on page 1 of 1`);
+    assert.match((await page.locator('[data-testid="library-range"]').innerText()).trim(), /^Showing 1\u2013\d+ of \d+$/, `[${browserName}] /library search range label`);
+    await libraryStep('/library search (sicilian)');
+
+    await page.fill('[data-testid="library-search"]', '');
+    await page.waitForFunction(() => {
+      const range = (document.querySelector('[data-testid="library-range"]')?.textContent || '').trim();
+      return range === 'Showing 1\u201325 of 105';
+    }, null, { timeout: 5000 });
+    await page.waitForTimeout(200);
+
+    for (const [name, testId, status, range, expectedRows] of [
+      ['Next', 'library-page-next', 'Page 2 of 5', 'Showing 26\u201350 of 105', 25],
+      ['Last', 'library-page-last', 'Page 5 of 5', 'Showing 101\u2013105 of 105', 5],
+      ['Prev', 'library-page-prev', 'Page 4 of 5', 'Showing 76\u2013100 of 105', 25],
+      ['First', 'library-page-first', 'Page 1 of 5', 'Showing 1\u201325 of 105', 25]
+    ]) {
+      await resetStall();
+      await page.click(`[data-testid="${testId}"]`);
+      await page.waitForFunction((expected) => {
+        const el = document.querySelector('[data-testid="library-page-status"]');
+        return (el?.textContent || '').trim() === expected;
+      }, status, { timeout: 5000 });
+      await page.waitForTimeout(200);
+      assert.equal(await libraryRowCount(), expectedRows, `[${browserName}] /library ${name} renders ${expectedRows} rows`);
+      assert.equal((await page.locator('[data-testid="library-range"]').innerText()).trim(), range, `[${browserName}] /library ${name} range label`);
+      assert.equal((await page.locator('[data-testid="library-page-status"]').innerText()).trim(), status, `[${browserName}] /library ${name} page status`);
+      await libraryStep(`/library page ${name}`);
+    }
+
+    await resetStall();
+    await page.selectOption('[data-testid="library-page-size"]', '50');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-games-section"] .library-row:not([data-testid="library-load-older-row"])').length === 50, null, { timeout: 5000 });
+    assert.equal((await page.locator('[data-testid="library-page-status"]').innerText()).trim(), 'Page 1 of 3', `[${browserName}] /library page size 50 status`);
+    assert.equal((await page.locator('[data-testid="library-range"]').innerText()).trim(), 'Showing 1\u201350 of 105', `[${browserName}] /library page size 50 range`);
+    await libraryStep('/library page size 50');
+
+    await resetStall();
+    await page.selectOption('[data-testid="library-page-size"]', '25');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-games-section"] .library-row:not([data-testid="library-load-older-row"])').length === 25, null, { timeout: 5000 });
+    assert.equal(await libraryRowCount(), 25, `[${browserName}] /library page size back to 25 renders 25 rows`);
+    await libraryStep('/library page size 25');
+
     console.table(results.map((r) => ({
       route: r.route,
       maxRafGapMs: r.maxRafGap,
