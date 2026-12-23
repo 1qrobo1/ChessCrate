@@ -253,11 +253,11 @@
 
   .occ .library-page .occ-layout-actions .occ-metric-grid {
     width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .occ .library-page .occ-layout-actions .occ-metric-grid > :nth-child(3) {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 
   .occ .library-page .occ-filter-segments {
@@ -337,7 +337,15 @@
 }
 
 .occ .library-controls {
+  flex-direction: column;
+  align-items: stretch;
   justify-content: flex-start;
+  width: 100%;
+}
+
+.occ .library-controls .occ-rail-section-body {
+  width: 100%;
+  align-items: stretch;
 }
 
 /* Keep short-height desktop sidebars scrollable so every accordion item is reachable */

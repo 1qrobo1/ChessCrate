@@ -5163,13 +5163,9 @@
 }
 
 .occ .library-controls {
-  align-items: center;
-  min-height: 66px;
-}
-@media (max-width: 760px) {
-  .occ .library-controls {
-    min-height: 144px;
-  }
+  align-items: stretch;
+  width: 100%;
+  min-height: 0;
 }
 .occ .library-limit-control {
   display: flex;

@@ -36,4 +36,10 @@ Missing, stub, or placeholder fields (unreviewed games, missing clocks, `"?"` / 
 - Reproduce and record baseline metrics (`ms`, peak heap/RSS, `maxRafGap`, DOM nodes) **before** editing code for performance/crash tasks.
 - Verify heavy/crash fixes in **both Playwright Firefox (Gecko) and Chromium**.
 - Treat **any** red test in `npm test --workspaces --if-present` as a blocker — never shrug off "known failures".
-- Run `npm run test:scale`, `node --test apps/web/src/state/ui-styles.test.mjs`, `node --test apps/web/src/state/agent-guardrails.test.mjs`, and `node --test apps/web/src/state/placeholder-integrity.test.mjs` before finishing.
+- Run `npm run test:scale`, `npm run test:visual`, `node --test apps/web/src/state/ui-styles.test.mjs`, `node --test apps/web/src/state/agent-guardrails.test.mjs`, and `node --test apps/web/src/state/placeholder-integrity.test.mjs` before finishing.
+
+## 6. Screenshot & Independent Visual Review
+
+- UI, layout, and CSS changes are **not** verified by DOM assertions or exit codes alone. Run `npm run test:visual` to capture desktop (`1440×900`) and mobile (`390×844`) screenshots across both `forest-club` and `frutiger-aero` themes into `.visual-review/` (gitignored).
+- Actually inspect the rendered PNGs — and for non-trivial UI/CSS fixes, use an independent clean-context visual reviewer to grade before/after screenshots for clipping, double-nested input borders, bloated banners, misaligned widths, low contrast, mobile overlap, and placeholder text leaks.
+- Fix any real visual defect surfaced by the review before committing.

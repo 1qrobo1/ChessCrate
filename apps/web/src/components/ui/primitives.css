@@ -442,13 +442,19 @@
 
 .occ-filter-search:focus-within {
   border-color: var(--occ-mint);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--occ-mint) 20%, transparent);
 }
 
-.occ-filter-search input {
+.occ-filter-search input,
+.occ .occ-filter-search input,
+.occ .occ-filter-search input:focus,
+.occ .occ-filter-search input:focus-visible {
   width: 100%;
   min-width: 0;
-  border: 0;
-  background: transparent;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--occ-text);
   font-size: 13px;
   outline: none;
@@ -1017,6 +1023,8 @@
 .occ .occ-layout-focused > .occ-layout-head {
   flex-wrap: wrap;
   row-gap: 8px;
+  padding-top: 6px;
+  padding-bottom: 4px;
 }
 .occ .occ-layout-hub > .occ-layout-head > .occ-layout-head-titles,
 .occ .occ-layout-focused > .occ-layout-head > .occ-layout-head-titles {

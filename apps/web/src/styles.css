@@ -2016,13 +2016,18 @@ textarea:focus { border-color: var(--occ-mint); } .primary { display: inline-fle
 /* -------------------------------------------------------- library + resources */
 
 .library-list { gap: 0; padding: 0; overflow: hidden; }
-.library-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; margin-bottom: 12px; padding: 14px 16px; }
-.library-limit-control { display: grid; gap: 4px; color: var(--text-muted); font-size: 12px; }
+.library-controls { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; margin-bottom: 12px; padding: 14px 16px; }
+.library-limit-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--text-muted); font-size: 12px; }
 .library-limit-control input { width: 96px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--stroke-strong); border-radius: var(--radius-md); color: var(--text); background: var(--bg-inset); }
 .library-limit-control small { color: var(--text-muted); font-size: 12px; }
-.library-limit-warning { display: grid; flex: 1 1 460px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid rgba(228, 173, 83, .35); border-radius: var(--radius-md); color: var(--text-soft); font-size: 12px; }
+.library-limit-warning { display: grid; flex: 0 0 auto; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 14px; border: 1px solid rgba(228, 173, 83, .38); border-radius: var(--radius-md); background: rgba(228, 173, 83, .06); color: var(--text-soft); font-size: 12px; }
 .library-limit-warning strong, .library-limit-warning span { grid-column: 1; }
-.library-limit-warning button { grid-column: 2; grid-row: 1 / span 2; }
+.library-limit-warning strong { color: var(--text); font-size: 13px; }
+.library-limit-warning button, .library-limit-warning .button-row { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@media (max-width: 560px) {
+  .library-limit-warning { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .library-limit-warning button, .library-limit-warning .button-row { grid-column: 1; grid-row: auto; justify-self: start; }
+}
 .library-row {
   padding: 22px 24px;
   border: 0;

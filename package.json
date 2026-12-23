@@ -12,6 +12,7 @@
     "lint": "node scripts/lint.mjs",
     "test": "npm run test --workspaces --if-present",
     "test:scale": "node apps/web/scripts/scale/scale-check.mjs",
+    "test:visual": "node apps/web/scripts/visual/visual-audit.mjs",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "check:network": "node scripts/check-network-hosts.mjs",
     "check:docs": "node scripts/check-doc-numbers.mjs",
