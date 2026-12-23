@@ -22,7 +22,9 @@ function executableCandidates(entry) {
     ];
   }
   return [
+    path.join(dir, 'chrome-win64', 'chrome.exe'),
     path.join(dir, 'chrome-win', 'chrome.exe'),
+    path.join(dir, 'chrome-linux64', 'chrome'),
     path.join(dir, 'chrome-linux', 'chrome'),
     path.join(dir, 'chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'),
     path.join(dir, 'chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
@@ -30,15 +32,43 @@ function executableCandidates(entry) {
   ];
 }
 
-export function resolveChromiumExecutable() {
-  try {
-    const bundled = chromium.executablePath();
-    if (bundled && existsSync(bundled)) return bundled;
-  } catch (_error) { /* fall through to local Playwright browser cache */ }
+function findFullChromiumInCache() {
   for (const cacheRoot of CACHE_ROOTS) {
     if (!existsSync(cacheRoot)) continue;
     const candidates = readdirSync(cacheRoot)
-      .filter((entry) => /^chromium(_headless_shell)?-\d+$/.test(entry))
+      .filter((entry) => /^chromium-\d+$/.test(entry))
+      .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+    for (const entry of candidates) {
+      for (const relative of executableCandidates(entry)) {
+        const exe = path.join(cacheRoot, relative);
+        if (existsSync(exe)) return exe;
+      }
+    }
+  }
+  return null;
+}
+
+export function resolveChromiumExecutable() {
+  // On Windows, chromium_headless_shell can fail with "Invalid file descriptor to ICU data received."
+  // Prefer a full Chromium binary from the local Playwright cache when present.
+  if (process.platform === 'win32') {
+    const fullWin = findFullChromiumInCache();
+    if (fullWin) return fullWin;
+  }
+  try {
+    const bundled = chromium.executablePath();
+    if (bundled && existsSync(bundled)) {
+      if (process.platform !== 'win32' || !/chromium_headless_shell/i.test(bundled)) {
+        return bundled;
+      }
+    }
+  } catch (_error) { /* fall through to local Playwright browser cache */ }
+  const full = findFullChromiumInCache();
+  if (full) return full;
+  for (const cacheRoot of CACHE_ROOTS) {
+    if (!existsSync(cacheRoot)) continue;
+    const candidates = readdirSync(cacheRoot)
+      .filter((entry) => /^chromium_headless_shell-\d+$/.test(entry))
       .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
     for (const entry of candidates) {
       for (const relative of executableCandidates(entry)) {

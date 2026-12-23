@@ -168,7 +168,7 @@ function openingFromRecords(records) {
     const match = identifyOpening(records);
     if (match?.name) return match.name;
   }
-  const played = records.map((record) => String(record.san || '').replace(/[+#?!]+/g, '').trim());
+  const played = records.map((record) => String(record?.san || '').replace(/[+#?!]+/g, '').trim());
   let best = null;
   for (const entry of Array.isArray(OPENING_BOOK) ? OPENING_BOOK : []) {
     const line = String(entry?.[1] || '').split(/\s+/).filter(Boolean);

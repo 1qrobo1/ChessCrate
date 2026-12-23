@@ -189,7 +189,7 @@ function fallbackDimensionScore(dimensionId, reviewedItems) {
 
   for (const item of reviewedItems) {
     const color = resolvePlayerColor(item);
-    const records = Array.isArray(item?.review?.records) ? item.review.records : [];
+    const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
     const own = records.filter((rec) => rec.color === color);
     if (!own.length) continue;
 
@@ -519,7 +519,7 @@ export function buildTacticsCollection(library = []) {
       && buckets.hanging.length >= 8
       && buckets.mates.length >= 8
     ) break;
-    const records = Array.isArray(item?.review?.records) ? item.review.records : [];
+    const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
     const playerColor = resolvePlayerColor(item);
     for (let index = 0; index < records.length; index += 1) {
       const needBrilliant = buckets.brilliant.length < 8;

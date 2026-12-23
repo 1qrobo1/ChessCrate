@@ -181,7 +181,7 @@ function isChesscomProfileGame(item) {
   const review = item?.review || {};
   if (review.analysisSettings?.classifierProfile === 'chesscom') return true;
   if (review.classifierProfile === 'chesscom') return true;
-  return (review.records || []).some((record) => record.classification?.profile === 'chesscom');
+  return (review.records || []).some((record) => record?.classification?.profile === 'chesscom');
 }
 
 function winDropFor(record) {
@@ -258,7 +258,7 @@ function sortEvidence(items) {
 }
 
 function analyzeGame(item, playerColor, useProfile) {
-  const allRecords = Array.isArray(item?.review?.records) ? item.review.records : [];
+  const allRecords = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
   const playerRecords = allRecords
     .filter((record) => record.color === playerColor)
     .slice()

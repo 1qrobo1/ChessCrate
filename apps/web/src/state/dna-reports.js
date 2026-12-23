@@ -155,7 +155,7 @@ function phaseForRecord(rec, plyIndex) {
 
 function detectOpening(item) {
   const headers = item?.review?.headers || item?.headers || {};
-  const records = Array.isArray(item?.review?.records) ? item.review.records : [];
+  const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
   const playedSans = records.slice(0, 10).map((rec) => normalizeSan(rec.san));
   const lineParts = [];
   for (let i = 0; i < Math.min(6, records.length); i += 1) {
@@ -328,7 +328,7 @@ export function buildOpeningsReport(library = [], profile = null) {
   sorted.forEach((item, gameIdx) => {
     const color = resolvePlayerColor(item);
     const sign = color === 'w' ? 1 : -1;
-    const records = item.review.records;
+    const records = item.review.records.filter(Boolean);
     const ownOpening = records.filter((rec, idx) => rec.color === color && idx < 20);
     if (!ownOpening.length) return;
 
@@ -438,7 +438,7 @@ export function buildOpeningsReport(library = [], profile = null) {
   } : null;
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
-    const own = item.review.records.filter((r, i) => r.color === color && i < 20);
+    const own = item.review.records.filter((r, i) => r && r.color === color && i < 20);
     if (!own.length) return null;
     const errs = own.filter((r) => ERROR_TYPES.has(r.classification?.type)).length;
     return clamp(95 - (errs / own.length) * 100 * 3.2, 20, 96);
@@ -505,7 +505,7 @@ export function buildOpeningsReport(library = [], profile = null) {
 // ---------------------------------------------------------------------------
 // 2. BLUNDERS ELO REPORT
 // ---------------------------------------------------------------------------
-export function buildBlundersReport(library = [], profile = null) {
+function createBlundersReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'blunders') || null;
@@ -513,113 +513,130 @@ export function buildBlundersReport(library = [], profile = null) {
     .filter((item) => Array.isArray(item?.review?.records) && item.review.records.length > 0)
     .sort((a, b) => itemTimestamp(a) - itemTimestamp(b));
 
-  let totalBlunders = 0;
-  let totalBigMistakes = 0;
-  let totalHungPieces = 0;
-  const causes = {
-    hungPiece: 0,
-    oneMoveTactic: 0,
-    missedMate: 0,
-    endgame: 0,
-    other: 0
+  return {
+    baselineElo,
+    peer,
+    pillar,
+    sorted,
+    midIdx: Math.floor(sorted.length / 2),
+    totalBlunders: 0,
+    totalBigMistakes: 0,
+    totalHungPieces: 0,
+    causes: {
+      hungPiece: 0,
+      oneMoveTactic: 0,
+      missedMate: 0,
+      endgame: 0,
+      other: 0
+    },
+    phases: { opening: 0, middlegame: 0, endgame: 0 },
+    earlyPhases: { opening: 0, middlegame: 0, endgame: 0 },
+    recentPhases: { opening: 0, middlegame: 0, endgame: 0 },
+    gameTiles: [],
+    worstMoves: []
   };
-  const phases = { opening: 0, middlegame: 0, endgame: 0 };
-  const earlyPhases = { opening: 0, middlegame: 0, endgame: 0 };
-  const recentPhases = { opening: 0, middlegame: 0, endgame: 0 };
-  const gameTiles = [];
-  const worstMoves = [];
-  const midIdx = Math.floor(sorted.length / 2);
+}
 
-  sorted.forEach((item, gameIdx) => {
-    const color = resolvePlayerColor(item);
-    const sign = color === 'w' ? 1 : -1;
-    const records = item.review.records;
-    const outcome = outcomeForColor(item.review.headers?.Result, color);
-    let gameBlunders = 0;
-    let gameMistakes = 0;
-    let gameThrown = false;
+function processBlundersGame(state, item, gameIdx) {
+  const { sorted, midIdx, causes, phases, earlyPhases, recentPhases, gameTiles, worstMoves } = state;
+  const color = resolvePlayerColor(item);
+  const sign = color === 'w' ? 1 : -1;
+  const records = item.review.records.filter(Boolean);
+  const outcome = outcomeForColor(item.review.headers?.Result, color);
+  let gameBlunders = 0;
+  let gameMistakes = 0;
+  let gameThrown = false;
 
-    for (let i = 0; i < records.length; i += 1) {
-      const rec = records[i];
-      if (rec.color !== color) continue;
-      const type = rec.classification?.type || '';
-      const isBlunder = type === 'blunder';
-      const isBigMistake = type === 'blunder' || type === 'miss' || type === 'mistake';
-      if (isMistakeOrWorse(type)) {
-        if (type === 'mistake') gameMistakes += 1;
-        if (isBlunder || type === 'miss') {
-          gameBlunders += 1;
-          totalBlunders += 1;
+  for (let i = 0; i < records.length; i += 1) {
+    const rec = records[i];
+    if (rec.color !== color) continue;
+    const type = rec.classification?.type || '';
+    const isBlunder = type === 'blunder';
+    const isBigMistake = type === 'blunder' || type === 'miss' || type === 'mistake';
+    if (isMistakeOrWorse(type)) {
+      if (type === 'mistake') gameMistakes += 1;
+      if (isBlunder || type === 'miss') {
+        gameBlunders += 1;
+        state.totalBlunders += 1;
+      }
+      if (isBigMistake) state.totalBigMistakes += 1;
+
+      const rawBeforeCp = Number(rec.classification?.beforeCp ?? 0);
+      const rawAfterCp = Number(rec.classification?.afterCp ?? 0);
+      const beforeCp = Number.isFinite(rawBeforeCp) ? rawBeforeCp * sign : 0;
+      const afterCp = Number.isFinite(rawAfterCp) ? rawAfterCp * sign : 0;
+      const rawWinDrop = Number(rec.classification?.winDrop);
+      const rawLoss = Number(rec.classification?.loss);
+      const winDrop = Number.isFinite(rawWinDrop)
+        ? Math.round(rawWinDrop)
+        : (Number.isFinite(rawLoss) ? Math.round(rawLoss * 100) : 0);
+      if (isBlunder && beforeCp >= 180 && afterCp <= -120) gameThrown = true;
+
+      const phase = phaseForRecord(rec, i);
+
+      if (isBlunder || type === 'miss' || winDrop >= 18) {
+        const motifs = cachedDetectMoveMotifs(rec, { records, index: i, lite: true }) || {};
+        phases[phase] += 1;
+        if (sorted.length >= 4) {
+          (gameIdx < midIdx ? earlyPhases : recentPhases)[phase] += 1;
         }
-        if (isBigMistake) totalBigMistakes += 1;
 
-        const beforeCp = Number(rec.classification?.beforeCp ?? 0) * sign;
-        const afterCp = Number(rec.classification?.afterCp ?? 0) * sign;
-        const winDrop = Math.round(Number(rec.classification?.winDrop ?? (Number(rec.classification?.loss || 0) * 100)));
-        if (isBlunder && beforeCp >= 180 && afterCp <= -120) gameThrown = true;
+        const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
+        const allowedMate = Boolean(motifs.mateAfter && motifs.mateAfter < 0 && (!motifs.mateBefore || motifs.mateBefore >= 0));
+        if (motifs.hungMovedPiece || motifs.hungOtherPiece || motifs.missedFreePiece) {
+          causes.hungPiece += 1;
+          state.totalHungPieces += 1;
+        } else if (allowedMate || missedMate) {
+          causes.missedMate += 1;
+        } else if (
+          motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
+          || motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
+          || motifs.missedRemovingDefender
+        ) {
+          causes.oneMoveTactic += 1;
+        } else if (phase === 'endgame') {
+          causes.endgame += 1;
+        } else {
+          causes.other += 1;
+        }
 
-        const phase = phaseForRecord(rec, i);
-
-        if (isBlunder || type === 'miss' || winDrop >= 18) {
-          const motifs = cachedDetectMoveMotifs(rec, { records, index: i, lite: true }) || {};
-          phases[phase] += 1;
-          if (sorted.length >= 4) {
-            (gameIdx < midIdx ? earlyPhases : recentPhases)[phase] += 1;
-          }
-
-          const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
-          const allowedMate = Boolean(motifs.mateAfter && motifs.mateAfter < 0 && (!motifs.mateBefore || motifs.mateBefore >= 0));
-          if (motifs.hungMovedPiece || motifs.hungOtherPiece || motifs.missedFreePiece) {
-            causes.hungPiece += 1;
-            totalHungPieces += 1;
-          } else if (allowedMate || missedMate) {
-            causes.missedMate += 1;
-          } else if (
-            motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
-            || motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
-            || motifs.missedRemovingDefender
-          ) {
-            causes.oneMoveTactic += 1;
-          } else if (phase === 'endgame') {
-            causes.endgame += 1;
-          } else {
-            causes.other += 1;
-          }
-
-          if (rec.prevFen && rec.uci) {
-            worstMoves.push({
-              id: `${item.id || gameIdx}-${i}`,
-              prevFen: rec.prevFen,
-              playedUci: rec.uci,
-              bestMoveUci: rec.classification?.bestMoveUci || '',
-              san: rec.san || '',
-              moveNumber: rec.moveNumber || Math.floor(i / 2) + 1,
-              color,
-              winDrop: Math.max(1, winDrop),
-              outcome: outcome || 'draw',
-              opponent: opponentName(item, color),
-              date: shortDate(item),
-              review: item.review
-            });
-          }
+        if (rec.prevFen && rec.uci) {
+          worstMoves.push({
+            id: `${item.id || gameIdx}-${i}`,
+            prevFen: rec.prevFen,
+            playedUci: rec.uci,
+            bestMoveUci: rec.classification?.bestMoveUci || '',
+            san: rec.san || '',
+            moveNumber: rec.moveNumber || Math.floor(i / 2) + 1,
+            color,
+            winDrop: Math.max(1, winDrop),
+            outcome: outcome || 'draw',
+            opponent: opponentName(item, color),
+            date: shortDate(item),
+            review: item.review
+          });
         }
       }
     }
+  }
 
-    const status = gameThrown
-      ? 'thrown'
-      : gameBlunders > 0
-        ? 'blunder'
-        : gameMistakes > 0
-          ? 'clean'
-          : 'spotless';
-    gameTiles.push({
-      id: item.id || `g-${gameIdx}`,
-      status,
-      title: item.title || `vs ${opponentName(item, color)}`,
-      blunders: gameBlunders
-    });
+  const status = gameThrown
+    ? 'thrown'
+    : gameBlunders > 0
+      ? 'blunder'
+      : gameMistakes > 0
+        ? 'clean'
+        : 'spotless';
+  gameTiles.push({
+    id: item.id || `g-${gameIdx}`,
+    status,
+    title: item.title || `vs ${opponentName(item, color)}`,
+    blunders: gameBlunders
   });
+}
+
+function finalizeBlundersReport(state) {
+  const { baselineElo, peer, pillar, sorted, totalBlunders, totalBigMistakes, totalHungPieces, causes, phases, earlyPhases, recentPhases, gameTiles, worstMoves } = state;
 
   const gamesCount = Math.max(1, sorted.length);
   const blundersPerGame = round2(totalBlunders / gamesCount);
@@ -643,7 +660,7 @@ export function buildBlundersReport(library = [], profile = null) {
   const recentTotal = Math.max(1, recentPhases.opening + recentPhases.middlegame + recentPhases.endgame);
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
-    const own = item.review.records.filter((r) => r.color === color);
+    const own = item.review.records.filter((r) => r && r.color === color);
     if (!own.length) return null;
     const bl = own.filter((r) => r.classification?.type === 'blunder').length;
     return clamp(94 - (bl / own.length) * 100 * 5.2, 18, 96);
@@ -708,6 +725,39 @@ export function buildBlundersReport(library = [], profile = null) {
     ],
     worstMoves: worstMoves.slice(0, 8)
   };
+}
+
+export function buildBlundersReport(library = [], profile = null) {
+  const state = createBlundersReportState(library, profile);
+  for (let gameIdx = 0; gameIdx < state.sorted.length; gameIdx += 1) {
+    processBlundersGame(state, state.sorted[gameIdx], gameIdx);
+  }
+  return finalizeBlundersReport(state);
+}
+
+export async function buildBlundersReportAsync(library = [], profile = null, {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  const state = createBlundersReportState(library, profile);
+  const total = state.sorted.length;
+  if (total === 0) return finalizeBlundersReport(state);
+
+  let sliceStart = performance.now();
+  for (let gameIdx = 0; gameIdx < total; gameIdx += 1) {
+    if (signal?.aborted) return null;
+    processBlundersGame(state, state.sorted[gameIdx], gameIdx);
+    const done = gameIdx + 1;
+    if (done < total && performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ done, total });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  onProgress?.({ done: total, total });
+  return finalizeBlundersReport(state);
 }
 
 function isMistakeOrWorse(type) {
@@ -1082,7 +1132,7 @@ export function buildConversionReport(library = [], profile = null) {
   sorted.forEach((item, gameIdx) => {
     const color = resolvePlayerColor(item);
     const sign = color === 'w' ? 1 : -1;
-    const records = item.review.records;
+    const records = item.review.records.filter(Boolean);
     const outcome = outcomeForColor(item.review.headers?.Result, color);
     const opp = opponentName(item, color);
     const dt = shortDate(item);
@@ -1214,9 +1264,16 @@ export function buildConversionReport(library = [], profile = null) {
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
     const sign = color === 'w' ? 1 : -1;
     const outcome = outcomeForColor(item.review.headers?.Result, color);
-    const maxAdv = Math.max(...item.review.records.map((r) => Number(r.classification?.beforeCp ?? 0) * sign), 0);
+    const safeRecs = item.review.records.filter(Boolean);
+    const maxAdv = Math.max(
+      ...safeRecs.map((r) => {
+        const raw = Number(r.classification?.beforeCp ?? 0);
+        return Number.isFinite(raw) ? raw * sign : 0;
+      }),
+      0
+    );
     if (maxAdv >= 250 && outcome) return outcome === 'win' ? 88 : outcome === 'draw' ? 56 : 26;
-    const ownEg = item.review.records
+    const ownEg = safeRecs
       .filter((r, idx) => r.color === color && phaseForRecord(r, idx) === 'endgame')
       .map((r) => deriveRecordAccuracy(r))
       .filter(Number.isFinite);
@@ -1321,7 +1378,7 @@ export function buildClockReport(library = [], profile = null) {
 
   for (const item of sorted) {
     const color = resolvePlayerColor(item);
-    const records = item.review.records;
+    const records = item.review.records.filter(Boolean);
     const headers = item.review.headers || {};
     const clocks = parseClockSecondsList(item.review.pgn);
     const { base, inc } = parseTimeControlSeconds(headers.TimeControl, clocks);
@@ -1446,7 +1503,7 @@ export function buildClockReport(library = [], profile = null) {
     const clocks = parseClockSecondsList(item.review.pgn);
     const { base } = parseTimeControlSeconds(headers.TimeControl, clocks);
     if (!base || clocks.length < 4 || !clocks.some(Number.isFinite)) return null;
-    const own = item.review.records.filter((r) => r.color === color);
+    const own = item.review.records.filter((r) => r && r.color === color);
     if (!own.length) return null;
     const lowErrs = own.filter((r, idx) => {
       const ply = Number.isFinite(Number(r.ply)) ? Number(r.ply) : (color === 'w' ? idx * 2 : idx * 2 + 1);

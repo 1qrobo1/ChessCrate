@@ -1300,19 +1300,20 @@ export function normalizeReviewedLibraryItem(item, { accountUsernames = [] } = {
     }
   }
 
-  const finalFen = item.review.finalFen || records[records.length - 1]?.fen || '';
-  const opening = openingNameFor(headers, records);
+  const validRecords = records.filter((r) => r && typeof r === 'object');
+  const finalFen = item.review.finalFen || validRecords[validRecords.length - 1]?.fen || '';
+  const opening = openingNameFor(headers, validRecords);
   const wAcc = Number(item.review.summaries?.w?.accuracy);
   const bAcc = Number(item.review.summaries?.b?.accuracy);
   const summaries = {
     ...(item.review.summaries || {}),
     w: {
       ...(item.review.summaries?.w || {}),
-      accuracy: Number.isFinite(wAcc) ? wAcc : lichessGameAccuracy(records, 'w')
+      accuracy: Number.isFinite(wAcc) ? wAcc : lichessGameAccuracy(validRecords, 'w')
     },
     b: {
       ...(item.review.summaries?.b || {}),
-      accuracy: Number.isFinite(bAcc) ? bAcc : lichessGameAccuracy(records, 'b')
+      accuracy: Number.isFinite(bAcc) ? bAcc : lichessGameAccuracy(validRecords, 'b')
     }
   };
 
@@ -1323,6 +1324,7 @@ export function normalizeReviewedLibraryItem(item, { accountUsernames = [] } = {
     analysisSource: item.analysisSource || 'stockfish',
     review: {
       ...item.review,
+      records: validRecords,
       finalFen,
       headers: {
         ...headers,

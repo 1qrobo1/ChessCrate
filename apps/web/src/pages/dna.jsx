@@ -15,7 +15,7 @@ import {
 import { buildDnaEloProfile } from '../state/dna-elo.js';
 import { buildAnalyzedGameDataset } from '../state/dna-game-analyzer.js';
 import {
-  buildBlundersReport,
+  buildBlundersReportAsync,
   buildClockReport,
   buildConversionReport,
   buildOpeningsReport,
@@ -273,6 +273,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
   }), [library, games, progress, accountSync, timeControl, rangeDays, analyzedDataset]);
 
   const [tacticsState, setTacticsState] = useState({ key: null, report: null, done: 0, total: 0 });
+  const [blundersState, setBlundersState] = useState({ key: null, report: null, done: 0, total: 0 });
 
   useEffect(() => {
     if (activeReport !== 'tactics') return undefined;
@@ -300,10 +301,35 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     return () => controller.abort();
   }, [activeReport, profile, timeControl, rangeDays]);
 
+  useEffect(() => {
+    if (activeReport !== 'blunders') return undefined;
+    const items = profile.analyzedItems || [];
+    const controller = new AbortController();
+    const runKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
+    setBlundersState({ key: runKey, report: null, done: 0, total: items.length });
+
+    buildBlundersReportAsync(items, profile, {
+      signal: controller.signal,
+      chunkBudgetMs: 10,
+      onProgress: ({ done, total }) => {
+        if (!controller.signal.aborted) {
+          setBlundersState((prev) => (prev.key === runKey ? { ...prev, done, total } : prev));
+        }
+      }
+    }).then((report) => {
+      if (report && !controller.signal.aborted) {
+        setBlundersState({ key: runKey, report, done: report.gamesCount, total: report.gamesCount });
+      }
+    }).catch((err) => {
+      console.error('[dna] blunders report error:', err);
+    });
+
+    return () => controller.abort();
+  }, [activeReport, profile, timeControl, rangeDays]);
+
   const activeDeepReport = useMemo(() => {
     const items = profile.analyzedItems || [];
     if (activeReport === 'opening') return buildOpeningsReport(items, profile);
-    if (activeReport === 'blunders') return buildBlundersReport(items, profile);
     if (activeReport === 'conversion') return buildConversionReport(items, profile);
     if (activeReport === 'clock') return buildClockReport(items, profile);
     return null;
@@ -400,7 +426,16 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       {activeReport === 'opening' ? (
         <OpeningsReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} />
       ) : activeReport === 'blunders' ? (
-        <BlundersReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        blundersState.report ? (
+          <BlundersReportView report={blundersState.report} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        ) : (
+          <section className="panel" data-testid="dna-blunders-loading" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px' }}>
+            <Loader2 size={18} className="gr-spin" aria-hidden="true" />
+            <span>
+              Analyzing blunder patterns…{blundersState.total > 0 ? ` ${blundersState.done}/${blundersState.total} games` : ''}
+            </span>
+          </section>
+        )
       ) : activeReport === 'tactics' ? (
         tacticsState.report ? (
           <TacticsReportView report={tacticsState.report} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
