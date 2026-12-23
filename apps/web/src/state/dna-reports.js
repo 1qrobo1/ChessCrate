@@ -558,10 +558,10 @@ export function buildBlundersReport(library = [], profile = null) {
         const winDrop = Math.round(Number(rec.classification?.winDrop ?? (Number(rec.classification?.loss || 0) * 100)));
         if (isBlunder && beforeCp >= 180 && afterCp <= -120) gameThrown = true;
 
-        const motifs = cachedDetectMoveMotifs(rec, { records, index: i });
         const phase = phaseForRecord(rec, i);
 
         if (isBlunder || type === 'miss' || winDrop >= 18) {
+          const motifs = cachedDetectMoveMotifs(rec, { records, index: i, lite: true }) || {};
           phases[phase] += 1;
           if (sorted.length >= 4) {
             (gameIdx < midIdx ? earlyPhases : recentPhases)[phase] += 1;
@@ -717,7 +717,13 @@ function isMistakeOrWorse(type) {
 // ---------------------------------------------------------------------------
 // 3. TACTICS ELO REPORT
 // ---------------------------------------------------------------------------
-export function buildTacticsReport(library = [], profile = null) {
+function yieldToEventLoop() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+function createTacticsReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'tactics') || null;
@@ -744,160 +750,172 @@ export function buildTacticsReport(library = [], profile = null) {
     m3: { label: 'Mate in 3+', found: 0, total: 0 }
   };
 
-  let tacticsTotal = 0;
-  let tacticsFound = 0;
-  let costlyMisses = 0;
-  const collection = [];
-  const categoryCounts = { brilliant: 0, tactics: 0, hanging: 0, mates: 0 };
+  return {
+    baselineElo,
+    peer,
+    pillar,
+    sorted,
+    tacticsGames: sorted.length > MAX_TACTICS_GAMES ? sorted.slice(-MAX_TACTICS_GAMES) : sorted,
+    motifStats,
+    hangingStats,
+    mateStats,
+    tacticsTotal: 0,
+    tacticsFound: 0,
+    costlyMisses: 0,
+    allowedMoments: 0,
+    collection: [],
+    categoryCounts: { brilliant: 0, tactics: 0, hanging: 0, mates: 0 }
+  };
+}
 
-  let allowedMoments = 0;
-  const tacticsGames = sorted.length > MAX_TACTICS_GAMES ? sorted.slice(-MAX_TACTICS_GAMES) : sorted;
+function processTacticsGame(state, item, gameIdx) {
+  const { motifStats, hangingStats, mateStats, collection, categoryCounts } = state;
+  const color = resolvePlayerColor(item);
+  const records = item.review.records;
+  const opp = opponentName(item, color);
+  const dt = shortDate(item);
 
-  tacticsGames.forEach((item, gameIdx) => {
-    const color = resolvePlayerColor(item);
-    const records = item.review.records;
-    const opp = opponentName(item, color);
-    const dt = shortDate(item);
+  for (let i = 0; i < records.length; i += 1) {
+    const rec = records[i];
+    if (!rec || !isLikelyValidFen(rec.prevFen) || !isLikelyValidFen(rec.fen)) continue;
+    const type = rec.classification?.type || '';
+    if (type === 'book') continue;
+    const isPlayerMove = rec.color === color;
+    const sanStr = String(rec.san || '');
+    const isForcing = sanStr.includes('x') || sanStr.includes('+') || sanStr.includes('#') || sanStr.includes('=');
+    const isErrorOrSharp = ERROR_TYPES.has(type) || type === 'brilliant' || type === 'great';
 
-    for (let i = 0; i < records.length; i += 1) {
-      const rec = records[i];
-      if (!rec || !isLikelyValidFen(rec.prevFen) || !isLikelyValidFen(rec.fen)) continue;
-      const type = rec.classification?.type || '';
-      if (type === 'book') continue;
-      const isPlayerMove = rec.color === color;
-      const sanStr = String(rec.san || '');
-      const isForcing = sanStr.includes('x') || sanStr.includes('+') || sanStr.includes('#') || sanStr.includes('=');
-      const isErrorOrSharp = ERROR_TYPES.has(type) || type === 'brilliant' || type === 'great';
-
-      // Opponent moves only feed the "Allowed" filter tab (capped) and only matter on forcing/sharp replies
-      if (!isPlayerMove) {
-        if (allowedMoments >= 20) continue;
-        if (!isForcing && !isErrorOrSharp) continue;
-      } else if (!isForcing && !isErrorOrSharp) {
-        // Quiet non-error king moves or castling cannot create forks/pins/skewers
-        if (sanStr.startsWith('O-') || sanStr.startsWith('K')) continue;
-      }
-
-      const isGood = GOOD_TYPES.has(type) || rec.uci === rec.classification?.bestMoveUci;
-      const motifs = cachedDetectMoveMotifs(rec, { records, index: i }) || {};
-      const pieceType = movedPieceType(rec.prevFen, rec.classification?.bestMoveUci || rec.uci);
-      const pieceLabel = PIECE_NAMES[pieceType] || 'Piece';
-
-      const pushMoment = (category, motifType, found, side = isPlayerMove ? (found ? 'found' : 'missed') : 'allowed') => {
-        if (collection.length >= MAX_TACTICS_COLLECTION) return;
-        if ((categoryCounts[category] || 0) >= MAX_TACTICS_PER_CATEGORY) return;
-        if (side === 'allowed') allowedMoments += 1;
-        categoryCounts[category] = (categoryCounts[category] || 0) + 1;
-        collection.push({
-          id: `${item.id || gameIdx}-${i}-${category}`,
-          category,
-          side,
-          result: found ? 'found' : 'missed',
-          motifType,
-          piece: pieceLabel,
-          prevFen: rec.prevFen,
-          playedUci: rec.uci || '',
-          bestMoveUci: rec.classification?.bestMoveUci || rec.uci || '',
-          san: rec.san || '',
-          moveNumber: rec.moveNumber || Math.floor(i / 2) + 1,
-          color: rec.color || color,
-          gameTitle: item.title || `vs ${opp}`,
-          opponent: opp,
-          date: dt,
-          review: item.review
-        });
-      };
-
-      if (type === 'brilliant' || type === 'great') {
-        pushMoment('brilliant', type === 'brilliant' ? 'Brilliant' : 'Great', true, isPlayerMove ? 'found' : 'allowed');
-      }
-
-      // Motif classification using real top-level detectMoveMotifs properties
-      let motifKey = null;
-      let motifName = null;
-      if (motifs.pinOrSkewer || motifs.missedPinOrSkewer || motifs.allowedPinOrSkewer) {
-        motifKey = 'pins';
-        motifName = motifs.pinOrSkewer?.kind === 'skewer' || motifs.missedPinOrSkewer?.kind === 'skewer' ? 'Skewer' : 'Pin';
-      } else if (motifs.fork || motifs.missedFork || motifs.allowedFork) {
-        motifKey = 'forks';
-        motifName = 'Fork';
-      } else if (motifs.discovered || motifs.missedDiscovered || motifs.allowedDiscovered) {
-        motifKey = 'discoveries';
-        motifName = 'Discovery';
-      } else if (motifs.trappedPiece) {
-        motifKey = 'trapped';
-        motifName = 'Trapped piece';
-      } else if (
-        motifs.deflection || motifs.capturingDefender || motifs.intermezzo
-        || motifs.overloading || motifs.attraction || motifs.xrayAttack
-        || motifs.missedRemovingDefender
-      ) {
-        motifKey = 'other';
-        motifName = motifs.deflection ? 'Deflection'
-          : (motifs.capturingDefender || motifs.missedRemovingDefender) ? 'Removing defender'
-            : motifs.intermezzo ? 'Intermezzo'
-              : motifs.overloading ? 'Overloading'
-                : motifs.xrayAttack ? 'X-ray attack'
-                  : 'Tactic';
-      }
-
-      if (motifKey && isPlayerMove) {
-        const missedAny = Boolean(
-          motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
-          || motifs.missedRemovingDefender || motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
-        );
-        const found = isGood && !missedAny;
-        motifStats[motifKey].total += 1;
-        tacticsTotal += 1;
-        if (found) {
-          motifStats[motifKey].found += 1;
-          tacticsFound += 1;
-        } else if (Number(rec.classification?.winDrop || 0) >= 12) {
-          costlyMisses += 1;
-        }
-        pushMoment('tactics', motifName, found, found ? 'found' : 'missed');
-      } else if (motifKey && !isPlayerMove && isGood) {
-        pushMoment('tactics', motifName, false, 'allowed');
-      }
-
-      // Hanging pieces (real wonFreePiece / missedFreePiece / hungMovedPiece / hungOtherPiece)
-      const capPiece = capturedPieceType(rec.prevFen, rec.classification?.bestMoveUci || rec.uci);
-      if (isPlayerMove && (motifs.missedFreePiece || motifs.wonFreePiece || (rec.san?.includes('x') && capPiece && hangingStats[capPiece]))) {
-        const target = capPiece && hangingStats[capPiece] ? capPiece : 'n';
-        const found = !motifs.missedFreePiece && isGood;
-        hangingStats[target].total += 1;
-        if (found) {
-          hangingStats[target].found += 1;
-          if (motifs.wonFreePiece) {
-            pushMoment('hanging', `Won ${PIECE_NAMES[target]}`, true, 'found');
-          }
-        } else if (motifs.missedFreePiece) {
-          costlyMisses += 1;
-          pushMoment('hanging', `Missed ${PIECE_NAMES[target]}`, false, 'missed');
-        }
-      } else if (isPlayerMove && (motifs.hungMovedPiece || motifs.hungOtherPiece)) {
-        pushMoment('hanging', 'Hung piece', false, 'allowed');
-      }
-
-      // Mates (real mateBefore / mateAfter / isCheckmate / forced mate cp)
-      const rawBeforeCp = Number(rec.classification?.beforeCp ?? 0);
-      const beforeCp = Number.isFinite(rawBeforeCp) ? rawBeforeCp * (color === 'w' ? 1 : -1) : 0;
-      const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
-      const isMateOpp = isPlayerMove && (motifs.isCheckmate || missedMate || beforeCp >= 9000);
-      if (isMateOpp) {
-        const mateDistance = motifs.isCheckmate || beforeCp >= 9900 || motifs.mateBefore === 1
-          ? 1
-          : (beforeCp >= 9800 || motifs.mateBefore === 2 ? 2 : 3);
-        const bucket = mateDistance === 1 ? 'm1' : mateDistance === 2 ? 'm2' : 'm3';
-        const found = !missedMate && (motifs.isCheckmate || isGood);
-        mateStats[bucket].total += 1;
-        if (found) mateStats[bucket].found += 1;
-        else costlyMisses += 1;
-        pushMoment('mates', `Mate in ${mateDistance === 3 ? '3+' : mateDistance}`, found, found ? 'found' : 'missed');
-      }
+    // Opponent moves only feed the "Allowed" filter tab (capped) and only matter on forcing/sharp replies
+    if (!isPlayerMove) {
+      if (state.allowedMoments >= 20) continue;
+      if (!isForcing && !isErrorOrSharp) continue;
+    } else if (!isForcing && !isErrorOrSharp) {
+      // Quiet non-error king moves or castling cannot create forks/pins/skewers
+      if (sanStr.startsWith('O-') || sanStr.startsWith('K')) continue;
     }
-  });
 
+    const isGood = GOOD_TYPES.has(type) || rec.uci === rec.classification?.bestMoveUci;
+    const motifs = cachedDetectMoveMotifs(rec, { records, index: i, lite: true }) || {};
+    const pieceType = movedPieceType(rec.prevFen, rec.classification?.bestMoveUci || rec.uci);
+    const pieceLabel = PIECE_NAMES[pieceType] || 'Piece';
+
+    const pushMoment = (category, motifType, found, side = isPlayerMove ? (found ? 'found' : 'missed') : 'allowed') => {
+      if (collection.length >= MAX_TACTICS_COLLECTION) return;
+      if ((categoryCounts[category] || 0) >= MAX_TACTICS_PER_CATEGORY) return;
+      if (side === 'allowed') state.allowedMoments += 1;
+      categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+      collection.push({
+        id: `${item.id || gameIdx}-${i}-${category}`,
+        category,
+        side,
+        result: found ? 'found' : 'missed',
+        motifType,
+        piece: pieceLabel,
+        prevFen: rec.prevFen,
+        playedUci: rec.uci || '',
+        bestMoveUci: rec.classification?.bestMoveUci || rec.uci || '',
+        san: rec.san || '',
+        moveNumber: rec.moveNumber || Math.floor(i / 2) + 1,
+        color: rec.color || color,
+        gameTitle: item.title || `vs ${opp}`,
+        opponent: opp,
+        date: dt,
+        review: item.review
+      });
+    };
+
+    if (type === 'brilliant' || type === 'great') {
+      pushMoment('brilliant', type === 'brilliant' ? 'Brilliant' : 'Great', true, isPlayerMove ? 'found' : 'allowed');
+    }
+
+    // Motif classification using real top-level detectMoveMotifs properties
+    let motifKey = null;
+    let motifName = null;
+    if (motifs.pinOrSkewer || motifs.missedPinOrSkewer || motifs.allowedPinOrSkewer) {
+      motifKey = 'pins';
+      motifName = motifs.pinOrSkewer?.kind === 'skewer' || motifs.missedPinOrSkewer?.kind === 'skewer' ? 'Skewer' : 'Pin';
+    } else if (motifs.fork || motifs.missedFork || motifs.allowedFork) {
+      motifKey = 'forks';
+      motifName = 'Fork';
+    } else if (motifs.discovered || motifs.missedDiscovered || motifs.allowedDiscovered) {
+      motifKey = 'discoveries';
+      motifName = 'Discovery';
+    } else if (motifs.trappedPiece) {
+      motifKey = 'trapped';
+      motifName = 'Trapped piece';
+    } else if (
+      motifs.deflection || motifs.capturingDefender || motifs.intermezzo
+      || motifs.overloading || motifs.attraction || motifs.xrayAttack
+      || motifs.missedRemovingDefender
+    ) {
+      motifKey = 'other';
+      motifName = motifs.deflection ? 'Deflection'
+        : (motifs.capturingDefender || motifs.missedRemovingDefender) ? 'Removing defender'
+          : motifs.intermezzo ? 'Intermezzo'
+            : motifs.overloading ? 'Overloading'
+              : motifs.xrayAttack ? 'X-ray attack'
+                : 'Tactic';
+    }
+
+    if (motifKey && isPlayerMove) {
+      const missedAny = Boolean(
+        motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
+        || motifs.missedRemovingDefender || motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
+      );
+      const found = isGood && !missedAny;
+      motifStats[motifKey].total += 1;
+      state.tacticsTotal += 1;
+      if (found) {
+        motifStats[motifKey].found += 1;
+        state.tacticsFound += 1;
+      } else if (Number(rec.classification?.winDrop || 0) >= 12) {
+        state.costlyMisses += 1;
+      }
+      pushMoment('tactics', motifName, found, found ? 'found' : 'missed');
+    } else if (motifKey && !isPlayerMove && isGood) {
+      pushMoment('tactics', motifName, false, 'allowed');
+    }
+
+    // Hanging pieces (real wonFreePiece / missedFreePiece / hungMovedPiece / hungOtherPiece)
+    const capPiece = capturedPieceType(rec.prevFen, rec.classification?.bestMoveUci || rec.uci);
+    if (isPlayerMove && (motifs.missedFreePiece || motifs.wonFreePiece || (rec.san?.includes('x') && capPiece && hangingStats[capPiece]))) {
+      const target = capPiece && hangingStats[capPiece] ? capPiece : 'n';
+      const found = !motifs.missedFreePiece && isGood;
+      hangingStats[target].total += 1;
+      if (found) {
+        hangingStats[target].found += 1;
+        if (motifs.wonFreePiece) {
+          pushMoment('hanging', `Won ${PIECE_NAMES[target]}`, true, 'found');
+        }
+      } else if (motifs.missedFreePiece) {
+        state.costlyMisses += 1;
+        pushMoment('hanging', `Missed ${PIECE_NAMES[target]}`, false, 'missed');
+      }
+    } else if (isPlayerMove && (motifs.hungMovedPiece || motifs.hungOtherPiece)) {
+      pushMoment('hanging', 'Hung piece', false, 'allowed');
+    }
+
+    // Mates (real mateBefore / mateAfter / isCheckmate / forced mate cp)
+    const rawBeforeCp = Number(rec.classification?.beforeCp ?? 0);
+    const beforeCp = Number.isFinite(rawBeforeCp) ? rawBeforeCp * (color === 'w' ? 1 : -1) : 0;
+    const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
+    const isMateOpp = isPlayerMove && (motifs.isCheckmate || missedMate || beforeCp >= 9000);
+    if (isMateOpp) {
+      const mateDistance = motifs.isCheckmate || beforeCp >= 9900 || motifs.mateBefore === 1
+        ? 1
+        : (beforeCp >= 9800 || motifs.mateBefore === 2 ? 2 : 3);
+      const bucket = mateDistance === 1 ? 'm1' : mateDistance === 2 ? 'm2' : 'm3';
+      const found = !missedMate && (motifs.isCheckmate || isGood);
+      mateStats[bucket].total += 1;
+      if (found) mateStats[bucket].found += 1;
+      else state.costlyMisses += 1;
+      pushMoment('mates', `Mate in ${mateDistance === 3 ? '3+' : mateDistance}`, found, found ? 'found' : 'missed');
+    }
+  }
+}
+
+function finalizeTacticsReport(state) {
+  const { baselineElo, peer, pillar, sorted, motifStats, hangingStats, mateStats, tacticsTotal, tacticsFound, costlyMisses, collection } = state;
   const peerFoundPct = Math.round(52 + peer.tier * 28);
   const peerCostlyMisses = round2(1.8 - peer.tier * 1.1);
   const tacticsFoundPct = tacticsTotal ? Math.round((tacticsFound / tacticsTotal) * 100) : 0;
@@ -990,6 +1008,39 @@ export function buildTacticsReport(library = [], profile = null) {
     collection,
     peerFoundPct
   };
+}
+
+export function buildTacticsReport(library = [], profile = null) {
+  const state = createTacticsReportState(library, profile);
+  for (let gameIdx = 0; gameIdx < state.tacticsGames.length; gameIdx += 1) {
+    processTacticsGame(state, state.tacticsGames[gameIdx], gameIdx);
+  }
+  return finalizeTacticsReport(state);
+}
+
+export async function buildTacticsReportAsync(library = [], profile = null, {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  const state = createTacticsReportState(library, profile);
+  const total = state.tacticsGames.length;
+  if (total === 0) return finalizeTacticsReport(state);
+
+  let sliceStart = performance.now();
+  for (let gameIdx = 0; gameIdx < total; gameIdx += 1) {
+    if (signal?.aborted) return null;
+    processTacticsGame(state, state.tacticsGames[gameIdx], gameIdx);
+    const done = gameIdx + 1;
+    if (done < total && performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ done, total });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  onProgress?.({ done: total, total });
+  return finalizeTacticsReport(state);
 }
 
 // ---------------------------------------------------------------------------

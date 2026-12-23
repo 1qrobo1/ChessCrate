@@ -4,6 +4,7 @@ import {
   buildOpeningsReport,
   buildBlundersReport,
   buildTacticsReport,
+  buildTacticsReportAsync,
   buildConversionReport,
   buildClockReport,
   buildAllDnaReports,
@@ -227,4 +228,32 @@ test('buildTacticsReport guards malformed FENs, non-finite evals, and bounds col
   }
   assert.ok(Number.isFinite(report.elo));
   assert.ok(elapsedMs < 5000, `buildTacticsReport took too long: ${elapsedMs}ms`);
+});
+
+test('buildTacticsReportAsync matches sync report, reports progress, and respects AbortSignal', async () => {
+  const games = [
+    makeSampleReviewedGame({ id: 'async-1', result: '1-0', blunderAt: 12 }),
+    makeSampleReviewedGame({ id: 'async-2', result: '0-1', blunderAt: 12 }),
+    makeSampleReviewedGame({ id: 'async-3', result: '1-0', blunderAt: -1 })
+  ];
+  const profile = { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] };
+  const syncReport = buildTacticsReport(games, profile);
+
+  const progressEvents = [];
+  const asyncReport = await buildTacticsReportAsync(games, profile, {
+    chunkBudgetMs: 0,
+    onProgress: (p) => progressEvents.push(p)
+  });
+
+  assert.equal(asyncReport.collection.length, syncReport.collection.length);
+  assert.deepEqual(asyncReport.motifs, syncReport.motifs);
+  assert.deepEqual(asyncReport.hanging, syncReport.hanging);
+  assert.deepEqual(asyncReport.mateDepth, syncReport.mateDepth);
+  assert.ok(progressEvents.length >= 1);
+  assert.equal(progressEvents[progressEvents.length - 1].done, 3);
+
+  const controller = new AbortController();
+  controller.abort();
+  const aborted = await buildTacticsReportAsync(games, profile, { signal: controller.signal });
+  assert.equal(aborted, null);
 });

@@ -928,7 +928,8 @@ export function detectExtendedTactics({
   prevRec = null,
   nextOwnRec = null,
   replyPlay = null,
-  afterCp = null
+  afterCp = null,
+  lite = false
 }) {
   if (!move || !chessAfter) {
     return {
@@ -944,6 +945,29 @@ export function detectExtendedTactics({
       xrayAttack: null,
       trappedPiece: null,
       intermezzo: null,
+      desperado: null,
+      clearance: null,
+      greekGift: null,
+      exchangeSacrifice: null,
+      underpromotion: null,
+      enPassant: null
+    };
+  }
+
+  if (lite) {
+    return {
+      smotheredMate: null,
+      arabianMate: null,
+      hookMate: null,
+      queenSupportMate: null,
+      capturingDefender: detectCapturingDefender(chessBefore, chessAfter, move),
+      deflection: detectDeflection(chessAfter, move, replyPlay?.move || null),
+      attraction: detectAttraction(chessAfter, move, replyPlay, afterCp),
+      overloading: detectOverloading(chessBefore, chessAfter, move),
+      interference: null,
+      xrayAttack: detectXRayAttack(chessAfter, move),
+      trappedPiece: null,
+      intermezzo: detectIntermezzo(chessBefore, chessAfter, move, prevRec, afterCp),
       desperado: null,
       clearance: null,
       greekGift: null,

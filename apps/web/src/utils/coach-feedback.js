@@ -2202,6 +2202,7 @@ function formatPvHint(record, records, index) {
 // to detect concrete forks, fork setups/conversions, and multi-move patterns.
 export function detectMoveMotifs(record, context = {}) {
   if (!record) return null;
+  const lite = Boolean(context.lite);
   const color = record.color === 'b' ? 'b' : 'w';
   const type = record.classification?.type || '';
   const records = Array.isArray(context.records) ? context.records : [];
@@ -2241,13 +2242,13 @@ export function detectMoveMotifs(record, context = {}) {
   const afterCp = moverCp(record.engineAfter, record.classification?.afterCp, color);
 
   const fork = played ? detectForkOnMove(chessAfter, move) : null;
-  const forkSetup = played && !fork ? detectForkSetup(chessAfter, move) : null;
+  const forkSetup = !lite && played && !fork ? detectForkSetup(chessAfter, move) : null;
   const pinOrSkewer = played ? detectPinOrSkewerOnMove(chessAfter, move) : null;
   const discovered = played && chessBefore ? detectDiscoveredOnMove(chessBefore, chessAfter, move) : null;
-  const backRank = played ? detectBackRankPattern(chessAfter, move, isCheckmate) : null;
-  const doubledRooks = played ? detectDoubledRooks(chessAfter, move) : null;
-  const oppositeSideCastling = played ? detectOppositeSideCastling(chessAfter, move) : false;
-  const openingPattern = detectOpeningSequence(records, index, move);
+  const backRank = !lite && played ? detectBackRankPattern(chessAfter, move, isCheckmate) : null;
+  const doubledRooks = !lite && played ? detectDoubledRooks(chessAfter, move) : null;
+  const oppositeSideCastling = !lite && played ? detectOppositeSideCastling(chessAfter, move) : false;
+  const openingPattern = !lite ? detectOpeningSequence(records, index, move) : null;
 
   // Pre-compute opponent's best reply once so both extended tactics (deflection,
   // attraction) and allowed-tactic checks share it without re-parsing.
@@ -2262,12 +2263,13 @@ export function detectMoveMotifs(record, context = {}) {
       prevRec,
       nextOwnRec,
       replyPlay,
-      afterCp
+      afterCp,
+      lite
     })
     : detectExtendedTactics({});
 
   // Grounded before/after positional evaluation report
-  const positional = comparePositions({
+  const positional = lite ? null : comparePositions({
     chessBefore,
     chessAfter,
     move,
@@ -2285,7 +2287,7 @@ export function detectMoveMotifs(record, context = {}) {
   // Fork conversion sequence: mover's prior move (`prev2Rec`) landed a fork and
   // the current move captures one of those forked targets!
   let forkConversion = null;
-  if (prev2Rec && prev2Rec.color === color && move?.captured) {
+  if (!lite && prev2Rec && prev2Rec.color === color && move?.captured) {
     const prev2Play = tryPlayRecord(prev2Rec);
     const prev2Fork = prev2Play ? detectForkOnMove(prev2Play.chess, prev2Play.move) : null;
     if (prev2Fork) {

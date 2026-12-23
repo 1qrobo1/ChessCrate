@@ -155,10 +155,16 @@ export function cachedDetectMoveMotifs(record, context = {}) {
   const prevUci = records && index > 0 ? (records[index - 1]?.uci || '') : '';
   const nextUci = records && index >= 0 && index + 1 < records.length ? (records[index + 1]?.uci || '') : '';
   const bestUci = record.classification?.bestMoveUci || record.engineBefore?.bestMoveUci || '';
-  const key = `${record.prevFen}|${record.uci || ''}|${bestUci}|${type}|${prevUci}|${nextUci}`;
+  const lite = Boolean(context.lite);
+  const key = `${lite ? 'L|' : ''}${record.prevFen}|${record.uci || ''}|${bestUci}|${type}|${prevUci}|${nextUci}`;
 
   const hit = MOTIF_CACHE.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // True LRU: refresh entry recency on hit so hot positions stay cached.
+    MOTIF_CACHE.delete(key);
+    MOTIF_CACHE.set(key, hit);
+    return hit;
+  }
 
   const result = detectMoveMotifs(record, context) || EMPTY_MOTIFS;
   if (MOTIF_CACHE.size >= MAX_MOTIF_CACHE_ENTRIES) {

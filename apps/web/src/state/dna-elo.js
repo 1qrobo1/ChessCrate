@@ -541,7 +541,7 @@ export function buildTacticsCollection(library = []) {
       if (!needTactics && !needHanging && !isBrilliantOrGreat && !possibleMate) continue;
 
       const motifs = (needTactics || needHanging || possibleMate)
-        ? cachedDetectMoveMotifs(rec, { records, index })
+        ? cachedDetectMoveMotifs(rec, { records, index, lite: true })
         : { themes: [] };
 
       const entry = {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, BookOpen, Bomb, Crown, Flame, Hourglass, Loader2, Minus, Puzzle,
   Sparkles, Swords, Target, TrendingDown, TrendingUp, Trophy
@@ -19,7 +19,7 @@ import {
   buildClockReport,
   buildConversionReport,
   buildOpeningsReport,
-  buildTacticsReport
+  buildTacticsReportAsync
 } from '../state/dna-reports.js';
 import { BAND_LABELS } from '../state/dna.js';
 import { readAISettings } from '../state/library.js';
@@ -272,11 +272,38 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     preAnalyzedDataset: analyzedDataset
   }), [library, games, progress, accountSync, timeControl, rangeDays, analyzedDataset]);
 
+  const [tacticsState, setTacticsState] = useState({ key: null, report: null, done: 0, total: 0 });
+
+  useEffect(() => {
+    if (activeReport !== 'tactics') return undefined;
+    const items = profile.analyzedItems || [];
+    const controller = new AbortController();
+    const runKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
+    setTacticsState({ key: runKey, report: null, done: 0, total: items.length });
+
+    buildTacticsReportAsync(items, profile, {
+      signal: controller.signal,
+      chunkBudgetMs: 10,
+      onProgress: ({ done, total }) => {
+        if (!controller.signal.aborted) {
+          setTacticsState((prev) => (prev.key === runKey ? { ...prev, done, total } : prev));
+        }
+      }
+    }).then((report) => {
+      if (report && !controller.signal.aborted) {
+        setTacticsState({ key: runKey, report, done: report.gamesCount, total: report.gamesCount });
+      }
+    }).catch((err) => {
+      console.error('[dna] tactics report error:', err);
+    });
+
+    return () => controller.abort();
+  }, [activeReport, profile, timeControl, rangeDays]);
+
   const activeDeepReport = useMemo(() => {
     const items = profile.analyzedItems || [];
     if (activeReport === 'opening') return buildOpeningsReport(items, profile);
     if (activeReport === 'blunders') return buildBlundersReport(items, profile);
-    if (activeReport === 'tactics') return buildTacticsReport(items, profile);
     if (activeReport === 'conversion') return buildConversionReport(items, profile);
     if (activeReport === 'clock') return buildClockReport(items, profile);
     return null;
@@ -375,7 +402,16 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       ) : activeReport === 'blunders' ? (
         <BlundersReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
       ) : activeReport === 'tactics' ? (
-        <TacticsReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        tacticsState.report ? (
+          <TacticsReportView report={tacticsState.report} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        ) : (
+          <section className="panel" data-testid="dna-tactics-loading" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px' }}>
+            <Loader2 size={18} className="gr-spin" aria-hidden="true" />
+            <span>
+              Analyzing tactical motifs…{tacticsState.total > 0 ? ` ${tacticsState.done}/${tacticsState.total} games` : ''}
+            </span>
+          </section>
+        )
       ) : activeReport === 'conversion' ? (
         <ConversionReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
       ) : activeReport === 'clock' ? (
