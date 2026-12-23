@@ -242,14 +242,16 @@ function MiniBoardCard({ item, onOpenGame, frameTone = 'default', showBestArrow 
       onClick={() => item.review && onOpenGame?.(item.review)}
     >
       <div className="dna-mini-board">
-        <Board
-          fen={item.prevFen}
-          orientation={item.color === 'b' ? 'b' : 'w'}
-          bestMove={showBestArrow ? (item.bestMoveUci || undefined) : (showPlayedArrow ? (item.playedUci || undefined) : undefined)}
-          secondaryArrow={showBestArrow && showPlayedArrow && item.playedUci && item.playedUci !== item.bestMoveUci ? item.playedUci : null}
-          showCoordinates={false}
-          showFooter={false}
-        />
+        {typeof item.prevFen === 'string' && item.prevFen.split(/\s+/)[0]?.split('/').length === 8 ? (
+          <Board
+            fen={item.prevFen}
+            orientation={item.color === 'b' ? 'b' : 'w'}
+            bestMove={showBestArrow ? (item.bestMoveUci || undefined) : (showPlayedArrow ? (item.playedUci || undefined) : undefined)}
+            secondaryArrow={showBestArrow && showPlayedArrow && item.playedUci && item.playedUci !== item.bestMoveUci ? item.playedUci : null}
+            showCoordinates={false}
+            showFooter={false}
+          />
+        ) : null}
       </div>
       <div className="dna-mini-meta">
         <div className="dna-mini-move-row">
@@ -516,11 +518,29 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
     { id: 'mates', label: 'Mates', icon: Crown }
   ];
 
+  const safeCollection = Array.isArray(report?.collection) ? report.collection : [];
+
   const matchesSide = (entry) => (sideFilter === 'allowed' ? entry.side === 'allowed' : entry.side !== 'allowed');
 
   const categoryItems = useMemo(() => {
-    return report.collection.filter((entry) => entry.category === catTab && matchesSide(entry));
-  }, [report.collection, catTab, sideFilter]);
+    return safeCollection.filter((entry) => entry.category === catTab && matchesSide(entry));
+  }, [safeCollection, catTab, sideFilter]);
+
+  const tabStats = useMemo(() => {
+    const stats = {};
+    for (const tab of TABS) {
+      let count = 0;
+      let found = 0;
+      for (const e of safeCollection) {
+        if (e.category === tab.id && matchesSide(e)) {
+          count += 1;
+          if (e.result === 'found') found += 1;
+        }
+      }
+      stats[tab.id] = { count, foundPct: count ? Math.round((found / count) * 100) : 0 };
+    }
+    return stats;
+  }, [safeCollection, sideFilter]);
 
   const uniqueTypes = useMemo(() => [...new Set(categoryItems.map((e) => e.motifType).filter(Boolean))], [categoryItems]);
   const uniquePieces = useMemo(() => [...new Set(categoryItems.map((e) => e.piece).filter(Boolean))], [categoryItems]);
@@ -610,8 +630,8 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
           <div className="dna-tactics-filters">
             <FilterBar
               segments={[
-                { value: 'player', label: 'Your chances' },
-                { value: 'allowed', label: 'Allowed' }
+                { id: 'player', label: 'Your chances' },
+                { id: 'allowed', label: 'Allowed' }
               ]}
               activeSegment={sideFilter}
               onSegmentChange={(val) => { setSideFilter(val); setPage(0); }}
@@ -647,8 +667,7 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
           <div className="dna-tactics-tabs" role="tablist">
             {TABS.map((tab) => {
               const Icon = tab.icon;
-              const items = report.collection.filter((e) => e.category === tab.id && matchesSide(e));
-              const fPct = items.length ? Math.round((items.filter((e) => e.result === 'found').length / items.length) * 100) : 0;
+              const stat = tabStats[tab.id] || { count: 0, foundPct: 0 };
               return (
                 <button
                   key={tab.id}
@@ -661,9 +680,9 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
                   <Icon size={16} aria-hidden="true" />
                   <div className="dna-tactics-tab-copy">
                     <span>{tab.label}</span>
-                    <div className="dna-tactics-tab-mini"><i style={{ width: `${fPct}%` }} /></div>
+                    <div className="dna-tactics-tab-mini"><i style={{ width: `${stat.foundPct}%` }} /></div>
                   </div>
-                  <small>{items.length}</small>
+                  <small>{stat.count}</small>
                 </button>
               );
             })}
@@ -802,8 +821,8 @@ export function ConversionReportView({ report, onBack, onOpenGame }) {
           </div>
           <FilterBar
             segments={[
-              { value: 'skippedTrades', label: `Winning trades skipped (${report.boards.skippedTrades.length})` },
-              { value: 'thrownPositions', label: `Won positions thrown (${report.boards.thrownPositions.length})` }
+              { id: 'skippedTrades', label: `Winning trades skipped (${report.boards.skippedTrades.length})` },
+              { id: 'thrownPositions', label: `Won positions thrown (${report.boards.thrownPositions.length})` }
             ]}
             activeSegment={boardTab}
             onSegmentChange={setBoardTab}

@@ -179,3 +179,52 @@ test('all five report builders handle empty library safely', () => {
   assert.equal(all.conversion.aheadBuckets.length, 3);
   assert.equal(all.clock.moveTimeCurve.length, 45);
 });
+
+test('buildTacticsReport guards malformed FENs, non-finite evals, and bounds collection size across many games', () => {
+  const badGame = makeSampleReviewedGame({ id: 'bad-1', blunderAt: 12 });
+  badGame.review.records.push(
+    {
+      ply: 99,
+      moveNumber: 50,
+      color: 'w',
+      san: 'INVALID',
+      uci: 'z9z9',
+      prevFen: 'not-a-valid-fen',
+      fen: 'also-invalid',
+      classification: { type: 'blunder', beforeCp: Number.NaN, afterCp: Number.POSITIVE_INFINITY, winDrop: 50, bestMoveUci: 'a1z9' }
+    },
+    {
+      ply: 100,
+      moveNumber: 50,
+      color: 'b',
+      san: 'Qxh7#',
+      uci: 'd8h4',
+      prevFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      classification: { type: 'blunder', beforeCp: Infinity, afterCp: -Infinity, winDrop: 40, bestMoveUci: 'e2e4' }
+    },
+    null
+  );
+
+  const games = [badGame];
+  for (let i = 0; i < 69; i += 1) {
+    games.push(makeSampleReviewedGame({ id: `many-${i}`, blunderAt: 12 }));
+  }
+
+  const start = Date.now();
+  const report = buildTacticsReport(games, { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] });
+  const elapsedMs = Date.now() - start;
+
+  assert.ok(Array.isArray(report.collection));
+  assert.ok(report.collection.length <= 240, `Expected <= 240 tactics items, got ${report.collection.length}`);
+  const counts = {};
+  for (const entry of report.collection) {
+    counts[entry.category] = (counts[entry.category] || 0) + 1;
+    assert.ok(typeof entry.prevFen === 'string' && entry.prevFen.split(/\s+/)[0].split('/').length === 8);
+  }
+  for (const [cat, count] of Object.entries(counts)) {
+    assert.ok(count <= 60, `Expected <= 60 items in ${cat}, got ${count}`);
+  }
+  assert.ok(Number.isFinite(report.elo));
+  assert.ok(elapsedMs < 5000, `buildTacticsReport took too long: ${elapsedMs}ms`);
+});

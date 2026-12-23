@@ -14,6 +14,18 @@ const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
 const GOOD_TYPES = new Set(['brilliant', 'great', 'best', 'excellent', 'good', 'only-move', 'book']);
 const PIECE_NAMES = Object.freeze({ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn', k: 'King' });
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 });
+const MAX_TACTICS_GAMES = 60;
+const MAX_TACTICS_PER_CATEGORY = 60;
+const MAX_TACTICS_COLLECTION = 240;
+
+function isLikelyValidFen(fen) {
+  if (typeof fen !== 'string' || fen.length < 15) return false;
+  const parts = fen.trim().split(/\s+/);
+  if (parts.length < 2) return false;
+  if (parts[1] !== 'w' && parts[1] !== 'b') return false;
+  const ranks = parts[0].split('/');
+  return ranks.length === 8;
+}
 
 const KNOWN_OPENING_PREFIXES = [
   ['Sicilian Defense', ['e4', 'c5']],
@@ -736,10 +748,12 @@ export function buildTacticsReport(library = [], profile = null) {
   let tacticsFound = 0;
   let costlyMisses = 0;
   const collection = [];
+  const categoryCounts = { brilliant: 0, tactics: 0, hanging: 0, mates: 0 };
 
   let allowedMoments = 0;
+  const tacticsGames = sorted.length > MAX_TACTICS_GAMES ? sorted.slice(-MAX_TACTICS_GAMES) : sorted;
 
-  sorted.forEach((item, gameIdx) => {
+  tacticsGames.forEach((item, gameIdx) => {
     const color = resolvePlayerColor(item);
     const records = item.review.records;
     const opp = opponentName(item, color);
@@ -747,7 +761,7 @@ export function buildTacticsReport(library = [], profile = null) {
 
     for (let i = 0; i < records.length; i += 1) {
       const rec = records[i];
-      if (!rec.prevFen || !rec.fen) continue;
+      if (!rec || !isLikelyValidFen(rec.prevFen) || !isLikelyValidFen(rec.fen)) continue;
       const type = rec.classification?.type || '';
       if (type === 'book') continue;
       const isPlayerMove = rec.color === color;
@@ -765,12 +779,15 @@ export function buildTacticsReport(library = [], profile = null) {
       }
 
       const isGood = GOOD_TYPES.has(type) || rec.uci === rec.classification?.bestMoveUci;
-      const motifs = cachedDetectMoveMotifs(rec, { records, index: i });
+      const motifs = cachedDetectMoveMotifs(rec, { records, index: i }) || {};
       const pieceType = movedPieceType(rec.prevFen, rec.classification?.bestMoveUci || rec.uci);
       const pieceLabel = PIECE_NAMES[pieceType] || 'Piece';
 
       const pushMoment = (category, motifType, found, side = isPlayerMove ? (found ? 'found' : 'missed') : 'allowed') => {
+        if (collection.length >= MAX_TACTICS_COLLECTION) return;
+        if ((categoryCounts[category] || 0) >= MAX_TACTICS_PER_CATEGORY) return;
         if (side === 'allowed') allowedMoments += 1;
+        categoryCounts[category] = (categoryCounts[category] || 0) + 1;
         collection.push({
           id: `${item.id || gameIdx}-${i}-${category}`,
           category,
@@ -863,7 +880,8 @@ export function buildTacticsReport(library = [], profile = null) {
       }
 
       // Mates (real mateBefore / mateAfter / isCheckmate / forced mate cp)
-      const beforeCp = Number(rec.classification?.beforeCp ?? 0) * (color === 'w' ? 1 : -1);
+      const rawBeforeCp = Number(rec.classification?.beforeCp ?? 0);
+      const beforeCp = Number.isFinite(rawBeforeCp) ? rawBeforeCp * (color === 'w' ? 1 : -1) : 0;
       const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
       const isMateOpp = isPlayerMove && (motifs.isCheckmate || missedMate || beforeCp >= 9000);
       if (isMateOpp) {
@@ -895,7 +913,7 @@ export function buildTacticsReport(library = [], profile = null) {
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
     const own = item.review.records.filter((r) => {
-      if (r.color !== color) return false;
+      if (!r || r.color !== color) return false;
       const beforeCp = Number(r.classification?.beforeCp);
       const type = r.classification?.type || '';
       return /[x+#]/.test(String(r.san || ''))
