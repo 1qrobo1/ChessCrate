@@ -338,7 +338,75 @@ async function main() {
             await capture('dashboard', '/dashboard');
 
             await navigateSpa(page, '/review');
-            await capture('review', '/review');
+            if (vp.name === 'mobile') {
+              // On phones /review opens the games list. Tap a reviewed game so
+              // the capture shows the mobile summary screen with calibrated
+              // Game Rating + Game Quality for both colours, then verify both
+              // are actually rendered and that the tap explanation stays in
+              // the 390px viewport before screenshotting.
+              const reviewedRow = page.locator('.gr-game-row[aria-label*="Reviewed"]').first();
+              await reviewedRow.waitFor({ state: 'visible', timeout: 15000 });
+              await reviewedRow.click();
+              await page.waitForSelector('.review-summary-screen [data-testid="review-game-metrics"]', { timeout: 15000 });
+              // Global button page-enter motion fades buttons in from opacity 0;
+              // wait for the settled values before asserting visibility.
+              await page.waitForFunction(() => {
+                const ids = ['summary-game-rating-w', 'summary-game-rating-b', 'summary-game-quality-w', 'summary-game-quality-b'];
+                return ids.every((id) => {
+                  const el = document.querySelector(`.review-summary-screen [data-testid="${id}"]`);
+                  if (!el) return false;
+                  const rect = el.getBoundingClientRect();
+                  return rect.width > 0 && rect.height > 0 && Number(getComputedStyle(el).opacity) > 0;
+                });
+              }, { timeout: 5000 });
+              const metricsState = await page.evaluate(() => {
+                const block = document.querySelector('.review-summary-screen [data-testid="review-game-metrics"]');
+                if (!block) return { ok: false, rows: [], reason: 'missing review-game-metrics' };
+                const ids = ['summary-game-rating-w', 'summary-game-rating-b', 'summary-game-quality-w', 'summary-game-quality-b'];
+                const rows = ids.map((id) => {
+                  const el = block.querySelector(`[data-testid="${id}"]`);
+                  if (!el) return { id, visible: false };
+                  const style = getComputedStyle(el);
+                  const rect = el.getBoundingClientRect();
+                  return {
+                    id,
+                    visible: rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+                    inViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
+                    text: (el.textContent || '').trim()
+                  };
+                });
+                const blockRect = block.getBoundingClientRect();
+                return {
+                  ok: rows.every((row) => row.visible && row.inViewport && row.text && row.text !== '—' && row.text !== '?')
+                    && blockRect.left >= -1 && blockRect.right <= window.innerWidth + 1,
+                  rows,
+                  block: { left: Math.round(blockRect.left), right: Math.round(blockRect.right) },
+                  vw: window.innerWidth
+                };
+              });
+              if (!metricsState.ok) throw new Error(`Mobile /review metrics not visibly rendered: ${JSON.stringify(metricsState)}`);
+              const ratingTrigger = page.locator('.review-summary-screen [data-testid="summary-game-rating-b"]');
+              await ratingTrigger.click();
+              await page.waitForSelector('.review-summary-screen [data-testid="review-game-metric-explainer"]', { timeout: 5000 });
+              const explainerState = await page.evaluate(() => {
+                const el = document.querySelector('.review-summary-screen [data-testid="review-game-metric-explainer"]');
+                if (!el) return { ok: false, reason: 'missing explainer' };
+                const style = getComputedStyle(el);
+                const rect = el.getBoundingClientRect();
+                return {
+                  ok: rect.width > 10 && rect.height > 10 && style.visibility !== 'hidden' && Number(style.opacity) > 0
+                    && rect.left >= -1 && rect.right <= window.innerWidth + 1 && (el.textContent || '').trim().length > 20,
+                  left: Math.round(rect.left),
+                  right: Math.round(rect.right),
+                  text: (el.textContent || '').trim().slice(0, 80)
+                };
+              });
+              if (!explainerState.ok) throw new Error(`Mobile /review tap explanation not visible/in bounds: ${JSON.stringify(explainerState)}`);
+              await ratingTrigger.click();
+              await page.waitForSelector('.review-summary-screen [data-testid="review-game-metric-explainer"]', { state: 'detached', timeout: 5000 });
+              await page.waitForTimeout(250);
+            }
+            await capture('review', vp.name === 'mobile' ? '/review (mobile summary)' : '/review');
 
             await navigateSpa(page, '/dna');
             await capture('dna-overview', '/dna (Overview)');

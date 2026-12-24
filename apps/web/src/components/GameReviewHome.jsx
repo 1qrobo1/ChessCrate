@@ -1124,14 +1124,14 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
   </div>;
 }
 
-function ratingTooltipText(summary) {
+export function ratingTooltipText(summary) {
   const method = summary.knownRating !== null
     ? `Estimated performance Elo for this game: the calibrated benchmark curve (accuracy, ACPL, blunders, mistakes) blended with the PGN rating (${summary.knownRating}) as an anchor, which carries more weight in short games.`
     : 'Estimated performance Elo for this game: inverted from the calibrated benchmark curve (accuracy, ACPL, blunders, mistakes). No PGN rating was available, so this is pure move performance.';
   return `${method} Single-game variance is wide, so treat it as a snapshot of this game, not a rating change.`;
 }
 
-function qualityTooltipText(summary) {
+export function qualityTooltipText(summary) {
   const quality = summary.quality;
   if (!quality) return '';
   return `Game Quality: ${quality.label} — ${quality.reason}. Graded from non-book move classifications across ${summary.nonBookMoves} rated move${summary.nonBookMoves === 1 ? '' : 's'}.`;

@@ -30,7 +30,8 @@ import { useHorizontalSwipe } from '../utils/apple-gestures.js';
 import { AnalysisWorkspace } from './analysis.jsx';
 import { MoveQualityIcon, moveQualityIcon } from './MoveQualityIcon.jsx';
 import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
-import { GameReviewHome } from './GameReviewHome.jsx';
+import { GameReviewHome, qualityTooltipText, ratingTooltipText } from './GameReviewHome.jsx';
+import { buildSideGameSummary } from '../state/game-rating.js';
 import { ReviewInsightsPanel } from './ReviewInsightsPanel.jsx';
 import { ReviewPracticeSession } from './ReviewPractice.jsx';
 import { AiExplainButton } from './AiExplainButton.jsx';
@@ -341,14 +342,141 @@ const SUMMARY_PHASE_ROWS = [
   { key: 'tactics', label: 'Tactics', graded: true }
 ];
 
+const REVIEW_RATING_FALLBACK = 'Not enough rated moves to estimate a Game Rating for this side.';
+const REVIEW_QUALITY_FALLBACK = 'Not enough rated moves to grade Game Quality for this side.';
+
+// Calibrated Game Rating + Game Quality for both sides. Values are buttons so
+// touch and keyboard users can tap/focus for the full explanation; the
+// explanation renders inline below the rows, so it never overflows 390px.
+function ReviewGameMetrics({ players }) {
+  const metricsId = useId();
+  const [openTip, setOpenTip] = useState(null);
+  const focusOpenedRef = useRef(null);
+  const sideLabel = { w: 'White', b: 'Black' };
+  const entries = players.map((player) => {
+    const summary = player.summary || null;
+    const rating = Number.isFinite(summary?.rating) ? summary.rating : null;
+    const known = Number.isFinite(summary?.knownRating) ? summary.knownRating : null;
+    const quality = summary?.quality || null;
+    return {
+      ...player,
+      rating,
+      known,
+      quality,
+      ratingTip: summary ? ratingTooltipText(summary) : REVIEW_RATING_FALLBACK,
+      qualityTip: summary && quality ? qualityTooltipText(summary) : REVIEW_QUALITY_FALLBACK
+    };
+  });
+  const tipText = (key) => {
+    for (const entry of entries) {
+      if (key === `rating-${entry.color}`) return entry.ratingTip;
+      if (key === `quality-${entry.color}`) return entry.qualityTip;
+    }
+    return '';
+  };
+  const handleFocus = (key) => {
+    if (focusOpenedRef.current === key) return;
+    focusOpenedRef.current = key;
+    setOpenTip(key);
+  };
+  const handleClick = (key) => {
+    // A mouse/touch click focuses first on most browsers; keep the panel open
+    // for that first activation, then let the next click toggle it closed.
+    if (focusOpenedRef.current === key) {
+      focusOpenedRef.current = null;
+      return;
+    }
+    setOpenTip((current) => (current === key ? null : key));
+  };
+  const handleBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      focusOpenedRef.current = null;
+      setOpenTip(null);
+    }
+  };
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      focusOpenedRef.current = null;
+      setOpenTip(null);
+    }
+  };
+  return <div
+    className="review-game-metrics"
+    data-testid="review-game-metrics"
+    aria-label="Game Rating and Game Quality"
+    onBlur={handleBlur}
+    onKeyDown={handleKeyDown}
+  >
+    <div className="review-game-metrics-row" data-testid="review-game-rating-row">
+      <span className="review-game-metrics-label">Game Rating</span>
+      {entries.map((entry) => {
+        const key = `rating-${entry.color}`;
+        const open = openTip === key;
+        return <div className="review-game-metric-cell" key={entry.color}>
+          {entry.rating !== null
+            ? <button
+              type="button"
+              className={`review-game-metric-trigger review-game-rating-trigger${open ? ' is-open' : ''}`}
+              data-testid={`summary-game-rating-${entry.color}`}
+              aria-expanded={open}
+              aria-controls={open ? `${metricsId}-tip` : undefined}
+              aria-label={`${sideLabel[entry.color]} Game Rating ${entry.rating}${entry.known !== null ? `, versus PGN rating ${entry.known}` : ''}. Show explanation`}
+              onClick={() => handleClick(key)}
+              onFocus={() => handleFocus(key)}
+            >
+              <strong className="review-game-rating-value">{entry.rating}</strong>
+              {entry.known !== null && <small className="review-game-rating-anchor">vs {entry.known}</small>}
+            </button>
+            : <span className="review-game-metric-empty" data-testid={`summary-game-rating-${entry.color}`}>—</span>}
+        </div>;
+      })}
+    </div>
+    <div className="review-game-metrics-row" data-testid="review-game-quality-row">
+      <span className="review-game-metrics-label">Game Quality</span>
+      {entries.map((entry) => {
+        const key = `quality-${entry.color}`;
+        const open = openTip === key;
+        return <div className="review-game-metric-cell" key={entry.color}>
+          {entry.quality
+            ? <button
+              type="button"
+              className={`review-game-metric-trigger review-game-quality-pill${open ? ' is-open' : ''}`}
+              data-testid={`summary-game-quality-${entry.color}`}
+              data-tone={entry.quality.tone}
+              aria-expanded={open}
+              aria-controls={open ? `${metricsId}-tip` : undefined}
+              aria-label={`${sideLabel[entry.color]} Game Quality ${entry.quality.label}: ${entry.quality.reason}. Show explanation`}
+              onClick={() => handleClick(key)}
+              onFocus={() => handleFocus(key)}
+            >
+              {entry.quality.label}
+            </button>
+            : <span className="review-game-metric-empty" data-testid={`summary-game-quality-${entry.color}`}>—</span>}
+        </div>;
+      })}
+    </div>
+    {openTip && <p
+      className="review-game-metrics-explainer"
+      id={`${metricsId}-tip`}
+      data-testid="review-game-metric-explainer"
+      role="region"
+      aria-live="polite"
+    >{tipText(openTip)}</p>}
+  </div>;
+}
+
 // One report card shared by the pre-review summary and the Game report tab:
 // evaluation graph, both players with their accuracy + overall move icon, the
-// full classification table, experimental game rating, and algorithmic phase &
-// tactics move-icon classifications.
+// full classification table, calibrated Game Rating + Game Quality, and
+// algorithmic phase & tactics move-icon classifications.
 function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showPhases = true }) {
   const headers = review.headers || {};
   const pgnSource = pgnRatingSource(headers);
   const classifications = useMemo(() => buildGameClassificationSummary(review, records), [review, records]);
+  const gameSummaries = useMemo(() => ({
+    w: buildSideGameSummary(review, 'w'),
+    b: buildSideGameSummary(review, 'b')
+  }), [review]);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const sideCounts = records.reduce((out, record) => {
     const type = record.classification?.type || 'unclassified';
@@ -357,11 +485,10 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
   }, { w: {}, b: {} });
   const zeroRowCount = SUMMARY_CLASSIFICATIONS.filter((type) => !(sideCounts.w[type] || 0) && !(sideCounts.b[type] || 0)).length;
   const players = [
-    { color: 'w', name: headers.White || 'White', rating: headers.WhiteElo, accuracy: summaryAccuracy(review, 'w'), gameRating: Number(review?.summaries?.w?.gameRating), overallGrade: classifications.overall.grades.w },
-    { color: 'b', name: headers.Black || 'Black', rating: headers.BlackElo, accuracy: summaryAccuracy(review, 'b'), gameRating: Number(review?.summaries?.b?.gameRating), overallGrade: classifications.overall.grades.b }
+    { color: 'w', name: headers.White || 'White', rating: headers.WhiteElo, accuracy: summaryAccuracy(review, 'w'), summary: gameSummaries.w, overallGrade: classifications.overall.grades.w },
+    { color: 'b', name: headers.Black || 'Black', rating: headers.BlackElo, accuracy: summaryAccuracy(review, 'b'), summary: gameSummaries.b, overallGrade: classifications.overall.grades.b }
   ];
   const formatAccuracy = (value) => Number.isFinite(value) ? `${value.toFixed(1)}%` : '—';
-  const formatRating = (value) => Number.isFinite(value) ? String(Math.round(value)) : '—';
   const syzygy = review?.analysisSettings?.syzygy || null;
   const syzygyStatus = syzygy?.status || (syzygy?.probing ? 'probing' : (syzygy?.eligible > 0 && !syzygy?.offlineFallback ? 'verified' : 'idle'));
   const showSyzygyStatus = syzygyStatus === 'probing' || (syzygyStatus === 'verified' && Number(syzygy?.eligible) > 0);
@@ -425,14 +552,9 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
         </button>
       )}
     </div>
-    <div className="review-summary-level" role="table" aria-label="Ratings and phase classifications">
-      <div className="summary-level-row summary-game-rating" role="row" data-testid="summary-game-rating">
-        <span className="summary-game-rating-label" role="rowheader" aria-label="Estimated game rating, experimental" title="Estimated from this game's accuracy. Experimental, not an account rating.">Estimated rating <small className="experimental-note">experimental</small></span>
-        <span className="summary-count summary-game-rating-value" role="cell" data-testid="summary-game-rating-w">{formatRating(players[0].gameRating)}</span>
-        <span className="summary-grid-spacer" aria-hidden="true" />
-        <span className="summary-count summary-game-rating-value" role="cell" data-testid="summary-game-rating-b">{formatRating(players[1].gameRating)}</span>
-      </div>
-      {showPhases && SUMMARY_PHASE_ROWS.map((row) => {
+    <ReviewGameMetrics players={players} />
+    {showPhases && <div className="review-summary-level" role="table" aria-label="Phase classifications">
+      {SUMMARY_PHASE_ROWS.map((row) => {
         const entry = classifications[row.key];
         const hasRange = typeof entry?.start === 'number' && typeof entry?.end === 'number' && entry.end > entry.start;
         return <div className={`summary-level-row summary-phase-row${row.key === 'overall' ? ' is-overall' : ''}`} role="row" key={row.key} data-testid={`summary-phase-${row.key}`} data-ply-start={hasRange ? String(entry.start + 1) : undefined} data-ply-end={hasRange ? String(entry.end) : undefined}>
@@ -460,7 +582,7 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
           })}
         </div>;
       })}
-    </div>
+    </div>}
     {showSyzygyStatus && (
       <div className={`review-syzygy-status is-${syzygyStatus}`} data-testid="review-syzygy-status" role="status" aria-live="polite">
         {syzygyStatus === 'probing'

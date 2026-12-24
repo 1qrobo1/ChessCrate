@@ -6,6 +6,8 @@ import core from '@openchesscoach/core';
 import { parseSanLine } from './openings-guide.js';
 import { annotateOpeningMoves } from '../utils/opening-move-annotator.js';
 
+export { findEcoSlugForCourse } from './opening-eco-slugs.js';
+
 const { ECO_CATALOG = [] } = core;
 
 const FAMILY_MATCHERS = Object.freeze({
@@ -193,28 +195,6 @@ export function hydrateEcoVariation(entry) {
   };
   PARSED_CACHE.set(entry.id, result);
   return result;
-}
-
-/**
- * Match any curated opening course (from CURATED_OPENING_COURSES) to its
- * full parent ECO family slug so Guided Courses expose the whole variation tree.
- */
-export function findEcoSlugForCourse(course) {
-  if (!course) return '';
-  const hay = `${course.id || ''} ${course.name || ''} ${course.variation || ''}`.toLowerCase();
-  if (hay.includes('sicilian')) return 'sicilian';
-  if (hay.includes('french')) return 'french';
-  if (hay.includes('caro-kann') || hay.includes('caro kann')) return 'caro-kann';
-  if (hay.includes('ruy lopez') || hay.includes('spanish')) return 'ruy-lopez';
-  if (hay.includes('italian') || hay.includes('giuoco') || hay.includes('evans') || hay.includes('two knights')) return 'italian';
-  if (hay.includes("queen's gambit") || hay.includes('queens gambit') || hay.includes('qgd') || hay.includes('qga')) return 'queens-gambit';
-  if (hay.includes('slav')) return 'slav';
-  if (hay.includes("king's indian") || hay.includes('kings indian')) return 'kings-indian';
-  if (hay.includes('london')) return 'london';
-  if (hay.includes('scandinavian')) return 'scandinavian';
-  if (hay.includes('alekhine')) return 'alekhine';
-  if (hay.includes('pirc') || hay.includes('modern')) return 'pirc-modern';
-  return '';
 }
 
 export const SUPPORTED_ECO_SLUGS = Object.freeze(Object.keys(FAMILY_MATCHERS));

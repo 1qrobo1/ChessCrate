@@ -412,6 +412,60 @@ export function listDeckCards(deck) {
   return cards;
 }
 
+const SIMPLE_SAN_RE = /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|O-O(?:-O)?[+#]?)$/;
+
+// Fast SAN token extraction for plain PGN chapters (no variations or NAGs).
+// Returns null when the text is too unusual to count safely so callers fall
+// back to the full chess.js parser.
+function simplePgnSanTokens(pgn) {
+  const text = String(pgn || '');
+  if (!text.trim()) return [];
+  if (/[()]/.test(text)) return null;
+  const stripped = text
+    .replace(/^\s*\[[^\]]*\]\s*$/gm, ' ')
+    .replace(/\{[^}]*\}/g, ' ')
+    .replace(/\$\d+/g, ' ')
+    .replace(/(^|\s)(?:1-0|0-1|1\/2-1\/2|\*)(?=\s|$)/g, ' ')
+    .replace(/\d+\.(?:\.\.)?/g, ' ')
+    .trim();
+  if (!stripped) return [];
+  const tokens = stripped.split(/\s+/);
+  return tokens.every((token) => SIMPLE_SAN_RE.test(token)) ? tokens : null;
+}
+
+// Card ids derivable without replaying chess.js. Deck summaries only need ids
+// (to look up SRS progress); parsing every starter deck on mount otherwise
+// blocks the main thread for ~250-300ms. Returns null to force the full path.
+export function listDeckCardIdsFast(deck) {
+  const chapters = Array.isArray(deck?.chapters) ? deck.chapters : [];
+  const ids = [];
+  for (const chapter of chapters) {
+    if (Array.isArray(chapter?.moves) && chapter.moves.length) {
+      for (let index = 0; index < chapter.moves.length; index += 1) {
+        const move = chapter.moves[index];
+        if (!move || typeof move.color !== 'string') return null;
+        if (move.color !== deck.side) continue;
+        ids.push(`${deck.id}:${chapter.id}:${Number.isInteger(move.ply) ? move.ply : index}`);
+      }
+      continue;
+    }
+    const tokens = simplePgnSanTokens(chapter?.pgn);
+    if (tokens === null) return null;
+    if (!tokens.length) continue;
+    let sideToMove = 'w';
+    const fenHeader = /^\s*\[FEN\s+"([^"]+)"\]/mi.exec(String(chapter?.pgn || ''));
+    if (fenHeader) {
+      const fenFields = String(fenHeader[1]).trim().split(/\s+/);
+      sideToMove = fenFields[1] === 'b' ? 'b' : 'w';
+    }
+    for (let ply = 0; ply < tokens.length; ply += 1) {
+      const color = ((ply % 2 === 0) === (sideToMove === 'w')) ? 'w' : 'b';
+      if (color === deck.side) ids.push(`${deck.id}:${chapter.id}:${ply}`);
+    }
+  }
+  return ids;
+}
+
 export function reviewSrsCard(previous, { correctFirstTry, usedHint = false, now = Date.now() }) {
   const prev = previous || {
     box: 0,
@@ -459,7 +513,8 @@ export function reviewSrsCard(previous, { correctFirstTry, usedHint = false, now
 }
 
 export function summarizeDeckSrs(deck, progressMap = {}, now = Date.now()) {
-  const cards = listDeckCards(deck);
+  const fastIds = listDeckCardIdsFast(deck);
+  const cards = fastIds ? fastIds.map((cardId) => ({ cardId })) : listDeckCards(deck);
   let due = 0;
   let fresh = 0;
   let learning = 0;

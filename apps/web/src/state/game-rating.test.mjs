@@ -186,6 +186,46 @@ test('game-rating: PGN rating anchor blends while unrated games use pure perform
   assert.equal(parseKnownRating(null), null);
 });
 
+test('game-rating: blunder dampening enforces a strict ladder and caps Rough/Collapsed games', () => {
+  const anchored = (blunders) => computeGameRating(stats(85, 45, blunders, 2), {
+    knownRating: 1500,
+    moves: 40,
+    result: '1/2-1/2'
+  });
+  const ratings = [0, 1, 2, 3, 4].map(anchored);
+  assert.ok(ratings[0] > ratings[1], `0 blunders must beat 1: ${ratings[0]} vs ${ratings[1]}`);
+  assert.ok(ratings[1] > ratings[2], `1 blunder must beat 2 (Rough): ${ratings[1]} vs ${ratings[2]}`);
+  assert.ok(ratings[2] > ratings[3], `2 (Rough) must beat 3+ (Collapsed): ${ratings[2]} vs ${ratings[3]}`);
+  assert.ok(ratings[3] >= ratings[4], `Collapsed must never improve with more blunders: ${ratings[3]} vs ${ratings[4]}`);
+
+  // 0 blunders stays unpenalized (strong upside); Rough cannot surge +200 over its anchor.
+  assert.ok(ratings[0] >= 1800, `0-blunder 85% game should keep its strong upside: ${ratings[0]}`);
+  assert.ok(ratings[2] <= 1600, `2-blunder Rough game must be capped near its 1500 anchor: ${ratings[2]}`);
+  assert.equal(computeGameQuality({ blunder: 2, mistake: 2 }, { nonBookMoves: 40 }).tier, 'rough');
+  assert.equal(computeGameQuality({ blunder: 3, mistake: 2 }, { nonBookMoves: 40 }).tier, 'collapsed');
+
+  // Game #51 Black-like collapse: 3 blunders, 4 mistakes, 1 miss on a 1620 anchor must land at/below it.
+  const collapsed = computeGameRating(
+    { accuracy: 86.6, acpl: 45.1, blundersPerGame: 3, mistakesPerGame: 4 },
+    { knownRating: 1620, moves: 39, result: '0-1', misses: 1 }
+  );
+  assert.ok(collapsed <= 1620, `Collapsed game must not exceed the 1620 anchor: ${collapsed}`);
+  assert.ok(collapsed >= GAME_RATING_MIN && collapsed % GAME_RATING_STEP === 0);
+
+  // A high blunder rate (same blunder count in fewer moves) is penalized at least as much.
+  const longRough = computeGameRating(stats(82, 55, 2, 1), { knownRating: 1500, moves: 40, result: '1/2-1/2' });
+  const shortRough = computeGameRating(stats(82, 55, 2, 1), { knownRating: 1500, moves: 12, result: '1/2-1/2' });
+  assert.ok(shortRough <= longRough, `short high-rate Rough game should not outrate the long one: ${shortRough} vs ${longRough}`);
+
+  // Raw count fields and options survive malformed values without NaN.
+  const fromCounts = computeGameRating(
+    { accuracy: 85, acpl: 45, blunders: 2, mistakes: 2, misses: 1 },
+    { knownRating: 1500, moves: 40, result: '1/2-1/2' }
+  );
+  assert.equal(fromCounts, ratings[2]);
+  assert.doesNotThrow(() => computeGameRating(stats(85, 45, 3, 2), { misses: 'nope', blunders: undefined, knownRating: '?' }));
+});
+
 test('game-rating: short games stay anchored closer to the PGN rating', () => {
   assert.ok(anchorWeightForGame(8) > anchorWeightForGame(24));
   assert.ok(anchorWeightForGame(24) > anchorWeightForGame(45));

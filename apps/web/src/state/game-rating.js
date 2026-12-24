@@ -34,7 +34,22 @@
 //    estimate); decisive games from 24 rated moves multiply the anchor by
 //    0.88 so a long win/loss swings more than a draw. Without a PGN rating
 //    the result is the pure empirical performance Elo.
-// 5. Clamp to [100, 3200] and round to the nearest 50.
+// 5. Asymmetric blunder dampening. The benchmark curves treat blunders per
+//    game smoothly (0 blunders maps to the curve ceiling, 1-2 blunders sit on
+//    the floor), which lets one or two blunders hide behind a high accuracy
+//    (e.g. an opponent blunder that was never punished) and lets collapsed
+//    games drift well above the player's published rating. After anchoring:
+//      - 0 blunders: no penalty (strong upside preserved);
+//      - 1 blunder: -100 (extra -50 for a high blunder rate, >= 8% of moves);
+//      - 2 blunders (Rough): -200, plus load/rate additions, and the final
+//        estimate is capped at knownRating + 100 (never +200..300);
+//      - 3+ blunders (Collapsed): -250 (plus per-extra-blunder, severe-error
+//        load and rate additions, capped) and the final estimate is capped
+//        at the published rating (`knownRating`).
+//    `blunderRate = blunders / nonBookMoves` (falling back to the default
+//    rated length when moves are unknown); `severeLoad = blunders + misses +
+//    mistakes`. Penalties are monotone in blunder count and error load.
+// 6. Clamp to [100, 3200] and round to the nearest 50.
 //
 // `computeGameRating` returns a number, or `null` for empty / unreviewed /
 // malformed inputs (never NaN or Infinity).
@@ -345,6 +360,57 @@ function resolveRatedMoves(sideStats, options) {
   );
 }
 
+function nonNegativeCount(value) {
+  const number = finiteNumber(value);
+  return number === null ? null : Math.max(0, Math.round(number));
+}
+
+// Classification counts used for the asymmetric blunder dampening. Callers
+// can pass raw counts through `options` (preferred: buildSideGameSummary does
+// this) or alongside the metric fields; otherwise the per-game blunder and
+// mistake values double as single-game counts.
+function resolveDampeningCounts(sideStats, metrics, options) {
+  const read = (keys) => {
+    const fromOptions = nonNegativeCount(firstFinite(options, keys));
+    if (fromOptions !== null) return fromOptions;
+    return nonNegativeCount(firstFinite(sideStats, keys));
+  };
+  return {
+    blunders: read(['blunders', 'blunderCount', 'blunder']) ?? nonNegativeCount(metrics?.blundersPerGame) ?? 0,
+    mistakes: read(['mistakes', 'mistakeCount', 'mistake']) ?? nonNegativeCount(metrics?.mistakesPerGame) ?? 0,
+    misses: read(['misses', 'missCount', 'miss']) ?? 0
+  };
+}
+
+// Downward adjustment for blunder-heavy games. Returns the subtraction from
+// the anchored estimate and an optional ceiling relative to the PGN anchor.
+function blunderDampening(counts, ratedMoves) {
+  const blunders = counts.blunders;
+  if (!(blunders > 0)) return { penalty: 0, capAboveAnchor: null };
+  const moveBase = ratedMoves !== null && ratedMoves > 0 ? ratedMoves : GAME_LENGTH_DEFAULT;
+  const blunderRate = blunders / moveBase;
+  const severeLoad = blunders + counts.mistakes + counts.misses;
+  if (blunders === 1) {
+    const highRate = blunderRate >= 0.08 ? 50 : 0;
+    return { penalty: 100 + highRate, capAboveAnchor: null };
+  }
+  if (blunders === 2) {
+    const loadAdd = severeLoad >= 4 ? 25 : 0;
+    const rateAdd = blunderRate > 0.05 ? Math.min(50, (blunderRate - 0.05) * 500) : 0;
+    return { penalty: 200 + loadAdd + rateAdd, capAboveAnchor: 100 };
+  }
+  const extraBlunderAdd = Math.min(150, (blunders - 3) * 25);
+  const loadAdd = Math.min(150, Math.max(0, severeLoad - 3) * 25);
+  const rateAdd = blunderRate > 0.05 ? Math.min(75, (blunderRate - 0.05) * 500) : 0;
+  return { penalty: 250 + extraBlunderAdd + loadAdd + rateAdd, capAboveAnchor: 0 };
+}
+
+function applyAnchorCap(estimate, knownRating, capAboveAnchor) {
+  if (knownRating === null || capAboveAnchor === null) return estimate;
+  const ceiling = Math.floor((knownRating + capAboveAnchor) / GAME_RATING_STEP) * GAME_RATING_STEP;
+  return Math.min(estimate, ceiling);
+}
+
 /**
  * Estimate a single game's performance Elo for one side.
  *
@@ -359,13 +425,19 @@ export function computeGameRating(sideStats, options = {}) {
   if (empirical === null || !Number.isFinite(empirical)) return null;
   const safeOptions = options && typeof options === 'object' ? options : {};
   const knownRating = resolveKnownRating(sideStats, safeOptions);
+  const moves = resolveRatedMoves(sideStats, safeOptions);
   let estimate = empirical;
   if (knownRating !== null) {
-    const moves = resolveRatedMoves(sideStats, safeOptions);
     const result = safeOptions.result ?? sideStats?.result;
     const weight = anchorWeightForGame(moves, isDecisiveResult(result));
     estimate = weight * knownRating + (1 - weight) * empirical;
   }
+  const dampening = blunderDampening(
+    resolveDampeningCounts(sideStats, metrics, safeOptions),
+    moves
+  );
+  estimate -= dampening.penalty;
+  estimate = applyAnchorCap(estimate, knownRating, dampening.capAboveAnchor);
   if (!Number.isFinite(estimate)) return null;
   const clamped = Math.max(GAME_RATING_MIN, Math.min(GAME_RATING_MAX, estimate));
   return Math.round(clamped / GAME_RATING_STEP) * GAME_RATING_STEP;
@@ -555,7 +627,14 @@ export function buildSideGameSummary(review, color, options = {}) {
     mistakesPerGame: nonBookMoves ? mistakes : null,
     moves: nonBookMoves
   };
-  const rating = computeGameRating(sideStats, { knownRating, result, moves: nonBookMoves });
+  const rating = computeGameRating(sideStats, {
+    knownRating,
+    result,
+    moves: nonBookMoves,
+    blunders,
+    mistakes,
+    misses: classificationCounts.miss || 0
+  });
   const quality = computeGameQuality(classificationCounts, { nonBookMoves, accuracy });
   return {
     color,

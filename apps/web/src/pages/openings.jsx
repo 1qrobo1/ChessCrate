@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { BookOpen, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { START_FEN } from '../state/library.js';
 import { Board } from '../components/Board.jsx';
 import { OpeningDrillsPanel } from '../components/openingDrills.jsx';
 import { ListudyTrainer } from '../components/ListudyTrainer.jsx';
-import { EliteOpeningPlay } from '../components/EliteOpeningPlay.jsx';
-import { OpeningWeaknessFinder } from '../components/OpeningWeaknessFinder.jsx';
-import { OpeningModelsExplorer } from '../components/OpeningModelsExplorer.jsx';
-import { OpeningGuide } from '../components/openings/OpeningGuide.jsx';
-import { OpeningEcoExplorer } from '../components/openings/OpeningEcoExplorer.jsx';
-import { findEcoSlugForCourse } from '../data/opening-eco-tree.js';
+// Heavy non-default tabs (guide dossiers, ECO tree, model games, weakness
+// scan, Play vs Book) are split into chunks and only fetched when opened, so
+// the first /openings visit stays light. The trainer tab stays eager because
+// it is the default tab.
+const LazyOpeningGuide = lazy(() => import('../components/openings/OpeningGuide.jsx').then((module) => ({ default: module.OpeningGuide })));
+const LazyOpeningEcoExplorer = lazy(() => import('../components/openings/OpeningEcoExplorer.jsx').then((module) => ({ default: module.OpeningEcoExplorer })));
+const LazyOpeningWeaknessFinder = lazy(() => import('../components/OpeningWeaknessFinder.jsx').then((module) => ({ default: module.OpeningWeaknessFinder })));
+const LazyOpeningModelsExplorer = lazy(() => import('../components/OpeningModelsExplorer.jsx').then((module) => ({ default: module.OpeningModelsExplorer })));
+const LazyEliteOpeningPlay = lazy(() => import('../components/EliteOpeningPlay.jsx').then((module) => ({ default: module.EliteOpeningPlay })));
+import { findEcoSlugForCourse } from '../data/opening-eco-slugs.js';
 import { annotateOpeningMoves } from '../utils/opening-move-annotator.js';
 import { useUrlSearch, useUrlTab } from '../components/hubs/useUrlTab.js';
 import {
@@ -86,7 +90,33 @@ function hydrateCuratedCourse(course) {
   return { ...course, builtIn: true, startFen: course.startFen || START_FEN, moves };
 }
 
-const GUIDED_COURSES = CURATED_OPENING_COURSES.map(hydrateCuratedCourse);
+// Hydrating all curated courses replays ~480 moves with chess.js and runs the
+// annotation engine. That work is only needed for the course the learner
+// actually opens, so hydrate on demand and cache a small bounded set. The
+// module-eval path only reads the raw course metadata.
+const HYDRATED_COURSE_CACHE = new Map();
+const HYDRATED_COURSE_CACHE_LIMIT = 24;
+
+function getHydratedGuidedCourse(course) {
+  if (!course) return null;
+  const key = course.id || `${course.name}|${course.variation}`;
+  if (HYDRATED_COURSE_CACHE.has(key)) {
+    const cached = HYDRATED_COURSE_CACHE.get(key);
+    HYDRATED_COURSE_CACHE.delete(key);
+    HYDRATED_COURSE_CACHE.set(key, cached);
+    return cached;
+  }
+  const hydrated = course.moves?.[0]?.fenAfter ? course : hydrateCuratedCourse(course);
+  HYDRATED_COURSE_CACHE.set(key, hydrated);
+  if (HYDRATED_COURSE_CACHE.size > HYDRATED_COURSE_CACHE_LIMIT) {
+    HYDRATED_COURSE_CACHE.delete(HYDRATED_COURSE_CACHE.keys().next().value);
+  }
+  return hydrated;
+}
+
+function findCuratedCourse(openingId) {
+  return CURATED_OPENING_COURSES.find((course) => course.id === openingId || course.slug === openingId) || null;
+}
 
 // Restore the open course/chapter from ?opening=<id> after a full reload. The
 // opening detail only owns this parameter on the trainer tab; OpeningGuide has
@@ -99,8 +129,9 @@ function resolveOpeningFromUrl(search, importedOpenings = []) {
     if (tab && tab !== 'trainer') return null;
     const openingId = String(params.get('opening') || '').trim();
     if (!openingId) return null;
-    return GUIDED_COURSES.find((course) => course.id === openingId || course.slug === openingId)
-      || (Array.isArray(importedOpenings) ? importedOpenings.find((line) => line?.id === openingId) : null)
+    const curated = findCuratedCourse(openingId);
+    if (curated) return getHydratedGuidedCourse(curated);
+    return (Array.isArray(importedOpenings) ? importedOpenings.find((line) => line?.id === openingId) : null)
       || null;
   } catch (_error) {
     return null;
@@ -393,7 +424,9 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
 
   const openOpeningCourse = (opening) => {
     trainerRequest.current?.abort();
-    setSelected(opening);
+    const curated = findCuratedCourse(opening?.id);
+    const next = curated ? getHydratedGuidedCourse(curated) : opening;
+    setSelected(next);
     writeOpeningUrl(opening);
     setStudentColor(opening.preferredColor || 'w');
     setOpeningError('');
@@ -522,7 +555,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   const currentFen = practiceStarted ? lessonFen : learnFen;
   const learnArrowUci = explorerMove?.fen === currentFen ? explorerMove.uci : (currentMove?.uci || null);
   const currentOpeningLine = selected ? selected.moves.slice(0, trainerMode === 'practice' ? (practiceStarted ? step : 0) : clampedStep + 1).map((move) => move.move).join(' ') : '';
-  const filteredCourses = GUIDED_COURSES
+  const filteredCourses = CURATED_OPENING_COURSES
     .filter((course) => `${course.name} ${course.variation} ${course.tagline}`.toLowerCase().includes(query.toLowerCase()))
     .filter((course) => matchesEcoFilter(course, ecoFilter));
   const filteredImportedOpenings = importedOpenings
@@ -605,42 +638,44 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
             </div>
             <span className="occ-hub-scroll-hint">Swipe for more tabs →</span>
           </div>
-          {openingsTab === 'weakness' && (
-            <OpeningWeaknessFinder
-              key={`weakness-${urlEco}-${urlFen}`}
-              embedded
-              initialEco={urlEco}
-              initialFen={urlFen}
-              library={library}
-              games={games}
-              connectedProfile={connectedProfile}
-              onNavigate={onNavigate}
-            />
-          )}
-          {openingsTab === 'models' && (
-            <OpeningModelsExplorer
-              key={`models-${urlEco}-${urlFen}`}
-              embedded
-              initialEco={urlEco}
-              initialFen={urlFen}
-              games={games}
-              onNavigate={onNavigate}
-            />
-          )}
-          {openingsTab === 'play' && (
-            <div className="occ-hub-section">
-              <EliteOpeningPlay />
-            </div>
-          )}
-          {openingsTab === 'guide' && (
-            <OpeningGuide
-              library={library}
-              games={games}
-              connectedProfile={connectedProfile}
-              onNavigate={onNavigate}
-              onOpenReview={onOpenReview}
-            />
-          )}
+          <Suspense fallback={<div className="opening-tab-loading" role="status">Loading tab</div>}>
+            {openingsTab === 'weakness' && (
+              <LazyOpeningWeaknessFinder
+                key={`weakness-${urlEco}-${urlFen}`}
+                embedded
+                initialEco={urlEco}
+                initialFen={urlFen}
+                library={library}
+                games={games}
+                connectedProfile={connectedProfile}
+                onNavigate={onNavigate}
+              />
+            )}
+            {openingsTab === 'models' && (
+              <LazyOpeningModelsExplorer
+                key={`models-${urlEco}-${urlFen}`}
+                embedded
+                initialEco={urlEco}
+                initialFen={urlFen}
+                games={games}
+                onNavigate={onNavigate}
+              />
+            )}
+            {openingsTab === 'play' && (
+              <div className="occ-hub-section">
+                <LazyEliteOpeningPlay />
+              </div>
+            )}
+            {openingsTab === 'guide' && (
+              <LazyOpeningGuide
+                library={library}
+                games={games}
+                connectedProfile={connectedProfile}
+                onNavigate={onNavigate}
+                onOpenReview={onOpenReview}
+              />
+            )}
+          </Suspense>
         </>
       )}
 
@@ -772,7 +807,8 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                 const familySlug = findEcoSlugForCourse(selected);
                 if (!familySlug) return null;
                 return (
-                  <OpeningEcoExplorer
+                  <Suspense fallback={<div className="opening-tab-loading" role="status">Loading tab</div>}>
+                  <LazyOpeningEcoExplorer
                     openingSlug={familySlug}
                     activeVariationId={selected.id}
                     testId="course-eco-explorer"
@@ -814,6 +850,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   />
+                  </Suspense>
                 );
               })()}
             </>
@@ -967,7 +1004,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                         type="button"
                         className="secondary compact"
                         onClick={() => {
-                          setSelected(course);
+                          setSelected(getHydratedGuidedCourse(course));
                           writeOpeningUrl(course);
                           setStudentColor(course.preferredColor || 'w');
                           setTrainerMode('practice');

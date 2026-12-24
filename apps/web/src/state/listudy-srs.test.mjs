@@ -23,6 +23,21 @@ test('starter Listudy decks parse into valid trainable opening cards', () => {
   }
 });
 
+test('deck summaries match parsed card counts without replaying chess.js', () => {
+  for (const deck of STARTER_LISTUDY_DECKS) {
+    const cards = listDeckCards(deck);
+    const summary = summarizeDeckSrs(deck, {}, 1_700_000_000_000);
+    assert.equal(summary.total, cards.length, `Deck ${deck.id} summary total`);
+    assert.equal(summary.due, cards.length, `Deck ${deck.id} summary due`);
+    const reviewedIds = new Set(cards.slice(0, 2).map((card) => card.cardId));
+    const progress = {};
+    for (const id of reviewedIds) progress[id] = { box: 5, dueAt: 1_800_000_000_000 };
+    const progressed = summarizeDeckSrs(deck, progress, 1_700_000_000_000);
+    assert.equal(progressed.mastered, reviewedIds.size, `Deck ${deck.id} mastered count`);
+    assert.equal(progressed.due, cards.length - reviewedIds.size, `Deck ${deck.id} remaining due`);
+  }
+});
+
 test('SM-2 / Leitner scheduler promotes on clean recall and resets on lapse', () => {
   const now = 1_700_000_000_000;
   const first = reviewSrsCard(null, { correctFirstTry: true, now });

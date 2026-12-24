@@ -1068,6 +1068,34 @@ html[data-viewport-mode="mobile"] {
     overflow: visible !important;
     max-height: none !important;
   }
+  .occ .review-game-metrics {
+    gap: 8px;
+    padding: 10px 0 8px;
+  }
+  .occ .review-game-metrics-row {
+    grid-template-columns: minmax(58px, 0.72fr) minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .occ .review-game-metrics-label {
+    font-size: 10px;
+    letter-spacing: .05em;
+  }
+  .occ .review-game-metric-trigger {
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+  .occ .review-game-rating-value {
+    font-size: 15px;
+  }
+  .occ .review-game-rating-anchor {
+    font-size: 10.5px;
+  }
+  .occ .review-game-quality-pill {
+    font-size: 11.5px;
+  }
+  .occ .review-game-metrics-explainer {
+    font-size: 12px;
+  }
   .occ .review-summary-screen .review-summary-tab-body .summary-count-row {
     min-height: 0 !important;
     height: 32px !important;
