@@ -51,6 +51,13 @@ import {
 } from './drill-handoffs.js';
 import { clearMistakeDrillHandoff, readMistakeDrillHandoff } from '../state/analysis-board.js';
 import { useUrlSearch, useUrlTab } from './hubs/useUrlTab.js';
+import {
+  clampQueueLimit,
+  nextQueueStep,
+  queueHiddenCount,
+  QUEUE_PAGE_SIZE,
+  visibleQueueItems
+} from '../utils/queue-pagination.js';
 import './hubs/hubs.css';
 import './blunder-heatmap.css';
 
@@ -187,6 +194,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   const [squareType, setSquareType] = useState('destination');
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [heatLimit, setHeatLimit] = useState(HEAT_PAGE_SIZE);
+  const [queueLimit, setQueueLimit] = useState(QUEUE_PAGE_SIZE);
   const [flipped, setFlipped] = useState(false);
   const solverRef = useRef(null);
   const urlSearch = useUrlSearch();
@@ -310,6 +318,16 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   useEffect(() => {
     setHeatLimit(HEAT_PAGE_SIZE);
   }, [selectedSquare, sideFilter, squareType, themeFilter]);
+
+  useEffect(() => {
+    setQueueLimit(QUEUE_PAGE_SIZE);
+  }, [tab, themeFilter]);
+
+  useEffect(() => {
+    // Queue pages shrink when blunders are removed; never leave a stale limit
+    // or a collapsed list that hides the "Show more" control.
+    setQueueLimit((limit) => clampQueueLimit(limit, queueItems.length));
+  }, [queueItems.length]);
 
   const toggleSquare = (square) => {
     if (!heatmap.squares[square]?.count) return;
@@ -710,26 +728,38 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
             New: not tried yet. Due now: ready to review. Scheduled: next review later. Mastered: answered correctly several times.
           </p>
           {queueItems.length > 0 ? (
-            <div className="occ-blunder-queue-list">
-              {queueItems.map((item) => {
-                const status = queueStatusFor(item, repeatMap, now);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`occ-blunder-queue-item${activeItem?.id === item.id ? ' is-active' : ''}`}
-                    data-testid={`blunder-queue-${item.id}`}
-                    onClick={() => openDrill(item)}
-                  >
-                    <span className="occ-blunder-queue-copy">
-                      <strong>{displayBlunderTitle(item)}</strong>
-                      <small>Move {item.moveNumber} · played {item.playedSan} · {item.type}</small>
-                    </span>
-                    <span className={`occ-blunder-queue-status ${status.className}`}>{status.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="occ-blunder-queue-list">
+                {visibleQueueItems(queueItems, queueLimit).map((item) => {
+                  const status = queueStatusFor(item, repeatMap, now);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`occ-blunder-queue-item${activeItem?.id === item.id ? ' is-active' : ''}`}
+                      data-testid={`blunder-queue-${item.id}`}
+                      onClick={() => openDrill(item)}
+                    >
+                      <span className="occ-blunder-queue-copy">
+                        <strong>{displayBlunderTitle(item)}</strong>
+                        <small>Move {item.moveNumber} · played {item.playedSan} · {item.type}</small>
+                      </span>
+                      <span className={`occ-blunder-queue-status ${status.className}`}>{status.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {queueHiddenCount(queueItems.length, queueLimit) > 0 && (
+                <button
+                  type="button"
+                  className="secondary compact occ-heat-show-more"
+                  data-testid="blunder-queue-show-more"
+                  onClick={() => setQueueLimit((limit) => limit + QUEUE_PAGE_SIZE)}
+                >
+                  Show {nextQueueStep(queueItems.length, queueLimit)} more of {queueHiddenCount(queueItems.length, queueLimit)} hidden positions
+                </button>
+              )}
+            </>
           ) : (
             <EmptyState
               icon={<Wrench size={20} aria-hidden="true" />}

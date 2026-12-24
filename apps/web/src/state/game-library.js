@@ -433,7 +433,20 @@ export function mergeGames(...lists) {
   });
 }
 
-function hasUsableStoredReview(review) {
+// Stored reviews from older imports often omit `review.finalFen` while every
+// move record already carries its resulting `fen`. Recovering it from the last
+// record avoids replaying the whole PGN through chess.js on boot.
+export function usableFinalFen(review) {
+  if (typeof review?.finalFen === 'string' && review.finalFen.trim()) return review.finalFen.trim();
+  const records = Array.isArray(review?.records) ? review.records : [];
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const fen = records[index]?.fen;
+    if (typeof fen === 'string' && fen.trim()) return fen.trim();
+  }
+  return '';
+}
+
+export function hasUsableStoredReview(review) {
   const headers = review?.headers;
   const records = review?.records;
   return Boolean(
@@ -443,8 +456,7 @@ function hasUsableStoredReview(review) {
     && Array.isArray(records)
     && records.length > 0
     && records.every((record) => typeof record?.san === 'string' && record.san && typeof record?.uci === 'string' && record.uci)
-    && typeof review?.finalFen === 'string'
-    && review.finalFen
+    && usableFinalFen(review)
   );
 }
 
@@ -468,7 +480,7 @@ export function gameFromReview(item) {
         text: pgn,
         headers: review.headers,
         records: review.records,
-        finalFen: review.finalFen,
+        finalFen: usableFinalFen(review),
         metadata
       });
     } catch (_error) { /* Fall back to replaying the PGN below. */ }

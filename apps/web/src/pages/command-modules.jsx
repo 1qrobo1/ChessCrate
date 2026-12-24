@@ -32,8 +32,8 @@ export function VisualizationGridPage() {
   return <BlindfoldDrill />;
 }
 
-export function PositionMatrixPage({ games = [], connectedProfile = null, onNavigate }) {
-  return <OpeningModelsExplorer games={games} connectedProfile={connectedProfile} onNavigate={onNavigate} />;
+export function PositionMatrixPage({ games = [], library = [], connectedProfile = null, onNavigate }) {
+  return <OpeningModelsExplorer games={games} library={library} connectedProfile={connectedProfile} onNavigate={onNavigate} />;
 }
 
 export function EvalDrillPage({ onNavigate }) {

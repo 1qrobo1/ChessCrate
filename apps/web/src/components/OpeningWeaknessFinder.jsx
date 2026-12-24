@@ -8,6 +8,7 @@ import { analyzeOpeningWeaknesses } from '../utils/drill-engines.js';
 import { fetchRecentProviderGames } from '../state/background-review-queue.js';
 import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { START_FEN } from '../state/library.js';
+import { dedupeLocalGames } from '../utils/local-games-dedupe.js';
 import { BentoCard, EmptyState, FilterBar, MetricTile } from './ui/Primitives.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
@@ -91,19 +92,25 @@ export function OpeningWeaknessFinder({
     }
   }, [connectedProfile?.username, connectedProfile?.provider, userEdited]);
 
-  const localGames = useMemo(() => ([
-    ...games,
-    ...library.map((item) => ({
-      pgn: item?.review?.pgn,
-      white: item?.review?.headers?.White,
-      black: item?.review?.headers?.Black,
-      result: item?.review?.headers?.Result,
-      eco: item?.review?.headers?.ECO,
-      opening: item?.review?.headers?.Opening,
-      userColor: item?.userColor,
-      featuredSide: item?.featuredSide
-    }))
-  ].filter((game) => game?.pgn)), [games, library]);
+  const localGames = useMemo(() => {
+    // One canonical identity per game so saved game rows and reviewed library
+    // entries are never counted twice.
+    return dedupeLocalGames({
+      games,
+      library,
+      include: (game) => Boolean(game?.pgn),
+      mapLibraryItem: (item) => ({
+        pgn: item?.review?.pgn,
+        white: item?.review?.headers?.White,
+        black: item?.review?.headers?.Black,
+        result: item?.review?.headers?.Result,
+        eco: item?.review?.headers?.ECO,
+        opening: item?.review?.headers?.Opening,
+        userColor: item?.userColor,
+        featuredSide: item?.featuredSide
+      })
+    });
+  }, [games, library]);
 
   const activeGames = useMemo(() => {
     if (fetchedGames.length) return fetchedGames;

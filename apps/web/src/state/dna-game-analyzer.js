@@ -2,8 +2,9 @@ import { Chess } from 'chess.js';
 import core from '@openchesscoach/core';
 import { detectMoveMotifs } from '../utils/coach-feedback.js';
 import { openingNameFor } from './game-library.js';
-import { pgnKeyFromParsed } from './library.js';
+import { normalizeGameKey, pgnKeyFromParsed } from './library.js';
 import { trainingLibraryFor } from './training-accounts.js';
+import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 
 const {
   isBookMove,
@@ -1370,11 +1371,12 @@ export function buildAnalyzedGameDataset({
   let stockfishCount = 0;
   let algorithmicCount = 0;
 
-  // 1. Add Stockfish-reviewed games first (highest fidelity)
+  // 1. Add Stockfish-reviewed games first (highest fidelity). Keys use the
+  // canonical identity so library entries and game rows always collide.
   for (const rawItem of Array.isArray(library) ? library : []) {
     const normalized = normalizeReviewedLibraryItem(rawItem, { accountUsernames });
     if (!normalized) continue;
-    const key = normalized.sourceKey || normalized.review?.pgn?.slice(0, 180) || String(normalized.id);
+    const key = normalizeGameKey(normalized) || String(normalized.id);
     if (byKey.has(key)) continue;
     byKey.set(key, normalized);
     merged.push(normalized);
@@ -1388,15 +1390,113 @@ export function buildAnalyzedGameDataset({
 
   for (const game of unreviewedSorted) {
     if (algorithmicCount >= maxAlgorithmicGames) break;
-    const key = game.sourceKey || game.key;
+    const key = normalizeGameKey(game);
     if (key && byKey.has(key)) continue;
     const analyzed = analyzePgnGame(game, { accountUsernames });
     if (!analyzed) continue;
-    const resolvedKey = analyzed.sourceKey || key || String(analyzed.id);
+    const resolvedKey = normalizeGameKey(analyzed) || key || String(analyzed.id);
     if (byKey.has(resolvedKey)) continue;
     byKey.set(resolvedKey, analyzed);
     merged.push(analyzed);
     algorithmicCount += 1;
+  }
+
+  return {
+    items: merged,
+    stockfishCount,
+    algorithmicCount,
+    totalAnalyzed: merged.length
+  };
+}
+
+/**
+ * Chunked async variant of buildAnalyzedGameDataset used by the /dna UI so the
+ * main thread yields roughly every chunkBudgetMs and first paint never stalls.
+ * Returns null when the supplied AbortSignal fires.
+ */
+export async function buildAnalyzedGameDatasetAsync({
+  library = [],
+  games = [],
+  accountSync = null,
+  maxAlgorithmicGames = MAX_ALGORITHMIC_GAMES,
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  const accounts = Array.isArray(accountSync?.accounts)
+    ? accountSync.accounts
+    : Array.isArray(accountSync?.settings?.accounts)
+      ? accountSync.settings.accounts
+      : [];
+  if (signal?.aborted) return null;
+  const accountUsernames = accounts.map((acc) => acc?.username).filter(Boolean);
+
+  const scopedGames = accountSync?.settings
+    ? trainingLibraryFor(
+        (Array.isArray(games) ? games : []).map((g) => ({
+          ...g,
+          importSource: g.importSource || g.provider
+        })),
+        accountSync.settings
+      )
+    : (Array.isArray(games) ? games : []);
+
+  const libraryItems = Array.isArray(library) ? library : [];
+  const byKey = new Map();
+  const merged = [];
+  let stockfishCount = 0;
+  let algorithmicCount = 0;
+  let sliceStart = performance.now();
+
+  const yieldSlice = async () => {
+    if (signal?.aborted) return false;
+    onProgress?.({ stage: 'analyzed-games', done: merged.length });
+    await yieldToEventLoop();
+    sliceStart = performance.now();
+    return !signal?.aborted;
+  };
+
+  // 1. Add Stockfish-reviewed games first (highest fidelity).
+  for (let index = 0; index < libraryItems.length; index += 1) {
+    if (signal?.aborted) return null;
+    const normalized = normalizeReviewedLibraryItem(libraryItems[index], { accountUsernames });
+    if (normalized) {
+      const key = normalizeGameKey(normalized) || String(normalized.id);
+      if (!byKey.has(key)) {
+        byKey.set(key, normalized);
+        merged.push(normalized);
+        stockfishCount += 1;
+      }
+    }
+    if (performance.now() - sliceStart >= chunkBudgetMs) {
+      if (!(await yieldSlice())) return null;
+    }
+  }
+
+  // 2. Analyze unreviewed imported/local PGN games (newest first, up to cap)
+  const unreviewedSorted = [...scopedGames]
+    .filter((g) => g && g.pgn)
+    .sort((a, b) => Number(b.playedAt || b.importedAt || 0) - Number(a.playedAt || a.importedAt || 0));
+
+  for (let index = 0; index < unreviewedSorted.length; index += 1) {
+    if (signal?.aborted) return null;
+    if (algorithmicCount >= maxAlgorithmicGames) break;
+    const game = unreviewedSorted[index];
+    const key = normalizeGameKey(game);
+    if (!(key && byKey.has(key))) {
+      const analyzed = analyzePgnGame(game, { accountUsernames });
+      if (analyzed) {
+        const resolvedKey = normalizeGameKey(analyzed) || key || String(analyzed.id);
+        if (!byKey.has(resolvedKey)) {
+          byKey.set(resolvedKey, analyzed);
+          merged.push(analyzed);
+          algorithmicCount += 1;
+        }
+      }
+    }
+    if (performance.now() - sliceStart >= chunkBudgetMs) {
+      if (!(await yieldSlice())) return null;
+    }
   }
 
   return {

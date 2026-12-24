@@ -85,7 +85,9 @@ async function runBrowserScale(browserName, games) {
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
-        if (!/favicon|net::ERR_FAILED|Failed to load resource.*404|chrome:\/\/juggler\/content\/content\/WorkerMain\.js/i.test(text)) {
+        // Ignore Firefox worker-shutdown noise from full-page navigations that
+        // tear down a still-initializing Stockfish prewarm worker mid-boot.
+        if (!/favicon|net::ERR_FAILED|Failed to load resource.*404|chrome:\/\/juggler\/content\/content\/WorkerMain\.js|worker is shutting down.*stockfish-19-lite|stockfish-19-lite.*worker is shutting down/i.test(text)) {
           consoleErrors.push(text);
         }
       }
@@ -153,7 +155,7 @@ async function runBrowserScale(browserName, games) {
         await page.waitForSelector('[data-testid="dna-tactics-loading"], h3:has-text("Do you spot the motif?")', { timeout: 10000 });
         await page.waitForSelector('h3:has-text("Do you spot the motif?")', { timeout: 25000 });
       } else if (tabName === 'Blunders') {
-        await page.waitForSelector('[data-testid="dna-blunders-loading"], [data-testid="dna-deep-report-blunders"], h2:has-text("Blunders")', { timeout: 10000 });
+        await page.waitForSelector('[data-testid="dna-blunders-loading"], [data-testid="dna-report-blunders"]', { timeout: 10000 });
         await page.waitForSelector('[data-testid="dna-blunders-loading"]', { state: 'detached', timeout: 25000 });
       } else {
         await page.waitForTimeout(300);
@@ -194,6 +196,32 @@ async function runBrowserScale(browserName, games) {
       const elapsed = Math.round(performance.now() - t0);
       const snap = await checkVisibleTextAndStall(page, route, failures);
       results.push({ route: `${route} (${elapsed}ms)`, ...snap });
+    }
+
+    // 2b. /audit?tab=queue: the spaced-repetition blunder queue must paginate
+    // instead of rendering every blunder entry at once (DOM budget < 2,000).
+    await page.goto(`${BASE_URL}/audit?tab=queue`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForSelector('[data-testid="blunder-queue-list"]', { timeout: 20000 });
+    await page.waitForSelector('.occ-blunder-queue-item', { timeout: 20000 });
+    await page.waitForTimeout(500);
+    const queueSnap = await checkVisibleTextAndStall(page, '/audit?tab=queue', failures);
+    results.push({ route: '/audit?tab=queue', ...queueSnap });
+    assert.ok(
+      queueSnap.domNodes < 2000,
+      `[${browserName}] /audit?tab=queue rendered ${queueSnap.domNodes} DOM nodes (budget < 2000)`
+    );
+    const queueRows = () => page.locator('.occ-blunder-queue-item').count();
+    const firstPageRows = await queueRows();
+    assert.ok(firstPageRows > 0 && firstPageRows <= 25, `[${browserName}] /audit?tab=queue page 1 renders 1-25 rows (got ${firstPageRows})`);
+    const showMore = page.locator('[data-testid="blunder-queue-show-more"]');
+    if (await showMore.isVisible().catch(() => false)) {
+      await resetStall();
+      await showMore.click();
+      await page.waitForTimeout(250);
+      const expandedRows = await queueRows();
+      assert.ok(expandedRows > firstPageRows && expandedRows <= firstPageRows + 25, `[${browserName}] /audit?tab=queue Show more reveals up to one more page (${firstPageRows} -> ${expandedRows})`);
+      const expandedSnap = await checkVisibleTextAndStall(page, '/audit?tab=queue (show more)', failures);
+      results.push({ route: '/audit?tab=queue (show more)', ...expandedSnap });
     }
 
     // 3. /library pagination at realistic scale: default page size, tab switches,

@@ -658,6 +658,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                 initialEco={urlEco}
                 initialFen={urlFen}
                 games={games}
+                library={library}
                 onNavigate={onNavigate}
               />
             )}

@@ -5,6 +5,7 @@ import { analyzeTimeManagement } from '../utils/drill-engines.js';
 import { fetchRecentProviderGames } from '../state/background-review-queue.js';
 import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { gameFromPgn } from '../state/game-library.js';
+import { dedupeLocalGames } from '../utils/local-games-dedupe.js';
 import {
   BentoCard,
   EmptyState,
@@ -48,21 +49,27 @@ export function TimeManagementReport({ library = [], games = [], connectedProfil
     }
   }, [connectedProfile?.username, connectedProfile?.provider, userEdited]);
 
-  const localTimed = useMemo(() => ([
-    ...games,
-    ...library.map((item) => ({
-      pgn: item?.review?.pgn,
-      white: item?.review?.headers?.White,
-      black: item?.review?.headers?.Black,
-      result: item?.review?.headers?.Result,
-      timeControl: item?.review?.headers?.TimeControl,
-      sourceKey: item?.sourceKey || item?.key || (item?.id !== undefined && item?.id !== null ? String(item.id) : ''),
-      key: item?.key,
-      id: item?.id,
-      userColor: item?.userColor,
-      featuredSide: item?.featuredSide
-    }))
-  ].filter((g) => g?.pgn && g.pgn.includes('[%clk'))), [games, library]);
+  const localTimed = useMemo(() => {
+    // Dedupe with the same canonical identity as the rest of the app so each
+    // reviewed game with clock data is counted once.
+    return dedupeLocalGames({
+      games,
+      library,
+      include: (game) => Boolean(game?.pgn && game.pgn.includes('[%clk')),
+      mapLibraryItem: (item) => ({
+        pgn: item?.review?.pgn,
+        white: item?.review?.headers?.White,
+        black: item?.review?.headers?.Black,
+        result: item?.review?.headers?.Result,
+        timeControl: item?.review?.headers?.TimeControl,
+        sourceKey: item?.sourceKey || item?.key || (item?.id !== undefined && item?.id !== null ? String(item.id) : ''),
+        key: item?.key,
+        id: item?.id,
+        userColor: item?.userColor,
+        featuredSide: item?.featuredSide
+      })
+    });
+  }, [games, library]);
 
   const sourceGames = useMemo(() => {
     if (fetchedGames.length) return fetchedGames;

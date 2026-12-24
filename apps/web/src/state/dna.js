@@ -15,6 +15,7 @@
 // moves are available; otherwise it uses games reviewed without that profile.
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 
 export const DNA_CONFIG = Object.freeze({
   minimums: Object.freeze({ games: 5, moves: 40 }),
@@ -279,7 +280,8 @@ function analyzeGame(item, playerColor, useProfile) {
     const afterCp = numberOrNull(record?.classification?.afterCp);
     const playerBefore = beforeCp === null ? null : beforeCp * sign;
     const playerAfter = afterCp === null ? null : afterCp * sign;
-    const clock = clocksAligned ? clocks[Number(record.ply)] : null;
+    const rawClock = clocksAligned ? clocks[Number(record.ply)] : null;
+    const clock = rawClock !== null && Number.isFinite(rawClock) ? rawClock : null;
     const pressure = clock !== null && clock <= base * DNA_CONFIG.clock.pressureShare;
     const bestMoveUci = record?.classification?.bestMoveUci || record?.bestMoveUci || null;
     const critical = isCritical(record);
@@ -679,6 +681,82 @@ export function buildDnaReport(library = [], { minGames = DNA_CONFIG.minimums.ga
     dimension.trend = trendFor(definition, analyzed, labelSource);
     return dimension;
   }).sort((left, right) => {
+    if (left.score === null && right.score === null) return 0;
+    if (left.score === null) return 1;
+    if (right.score === null) return -1;
+    return left.score - right.score;
+  });
+
+  const sources = [...new Set(library.map((item) => item.importSource).filter(Boolean))]
+    .map((source) => source === 'chesscom' ? 'Chess.com' : source === 'demo' ? 'Demo' : 'Lichess');
+
+  return {
+    games: library.length,
+    identifiedGames: identified.length,
+    scoredGames: analyzed.length,
+    labelSource,
+    sources,
+    commonControl: commonControlFor(library),
+    dimensions
+  };
+}
+
+/**
+ * Chunked async variant of buildDnaReport for the /dna page. Yields roughly
+ * every chunkBudgetMs and returns null if the AbortSignal fires.
+ */
+export async function buildDnaReportAsync(library = [], {
+  minGames = DNA_CONFIG.minimums.games,
+  minMoves = DNA_CONFIG.minimums.moves,
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const identified = library.flatMap((item) => {
+    const playerColor = identityFor(item);
+    return playerColor ? [{ item, playerColor }] : [];
+  });
+  const profileGames = identified.filter((game) => isChesscomProfileGame(game.item));
+  const storedGames = identified.filter((game) => !isChesscomProfileGame(game.item));
+  const profileMoves = profileGames.reduce((sum, game) => sum + (game.item.review?.records || []).filter((record) => record.color === game.playerColor).length, 0);
+  const profileReady = profileGames.length >= minGames && profileMoves >= minMoves;
+  const selectedGames = profileReady
+    ? profileGames
+    : (storedGames.length ? storedGames : profileGames);
+  const labelSource = profileReady || (!storedGames.length && profileGames.length)
+    ? 'chesscom-profile'
+    : 'stored-classification';
+  const useProfileLabels = labelSource === 'chesscom-profile';
+
+  let sliceStart = performance.now();
+  const analyzed = [];
+  for (let index = 0; index < selectedGames.length; index += 1) {
+    if (signal?.aborted) return null;
+    const { item, playerColor } = selectedGames[index];
+    analyzed.push(analyzeGame(item, playerColor, useProfileLabels));
+    if (performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ stage: 'dna-dimensions', done: index + 1, total: selectedGames.length });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+
+  const dimensions = [];
+  for (const definition of DIMENSION_DEFS) {
+    if (signal?.aborted) return null;
+    const metric = definition.metric(analyzed);
+    const dimension = makeDimension(definition, metric, { labelSource, minGames, minMoves });
+    dimension.trend = trendFor(definition, analyzed, labelSource);
+    dimensions.push(dimension);
+    if (performance.now() - sliceStart >= chunkBudgetMs) {
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  dimensions.sort((left, right) => {
     if (left.score === null && right.score === null) return 0;
     if (left.score === null) return 1;
     if (right.score === null) return -1;

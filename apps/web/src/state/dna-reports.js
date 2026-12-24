@@ -7,6 +7,7 @@ import { Chess } from 'chess.js';
 import { identifyOpening } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import { scoreToElo } from './dna-elo.js';
 import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyzer.js';
 
@@ -308,7 +309,7 @@ function splitHalfDelta(values, formatter = Math.round) {
 // ---------------------------------------------------------------------------
 // 1. OPENINGS ELO REPORT
 // ---------------------------------------------------------------------------
-export function buildOpeningsReport(library = [], profile = null) {
+function createOpeningsReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'opening') || null;
@@ -316,16 +317,24 @@ export function buildOpeningsReport(library = [], profile = null) {
     .filter((item) => Array.isArray(item?.review?.records) && item.review.records.length > 0)
     .sort((a, b) => itemTimestamp(a) - itemTimestamp(b));
 
-  const openingAccs = [];
-  const firstMistakeMoves = [];
-  const bookDepths = [];
-  const exitBuckets = { better: 0, equal: 0, worse: 0 };
-  const exitHistory = [];
-  const bySide = { w: new Map(), b: new Map() };
+  return {
+    baselineElo,
+    peer,
+    pillar,
+    sorted,
+    openingAccs: [],
+    firstMistakeMoves: [],
+    bookDepths: [],
+    exitBuckets: { better: 0, equal: 0, worse: 0 },
+    exitHistory: [],
+    bySide: { w: new Map(), b: new Map() },
+    midSortedIdx: Math.floor(sorted.length / 2)
+  };
+}
 
-  const midSortedIdx = Math.floor(sorted.length / 2);
-
-  sorted.forEach((item, gameIdx) => {
+function processOpeningsGame(state, item, gameIdx) {
+  const { sorted, openingAccs, firstMistakeMoves, bookDepths, exitBuckets, exitHistory, bySide, midSortedIdx } = state;
+  {
     const color = resolvePlayerColor(item);
     const sign = color === 'w' ? 1 : -1;
     const records = item.review.records.filter(Boolean);
@@ -392,8 +401,11 @@ export function buildOpeningsReport(library = [], profile = null) {
     row.bookSum += bookDepth;
     row.bookHistory.push(bookDepth);
     sideMap.set(info.name, row);
-  });
+  }
+}
 
+function finalizeOpeningsReport(state) {
+  const { baselineElo, peer, pillar, sorted, openingAccs, firstMistakeMoves, bookDepths, exitBuckets, exitHistory, bySide } = state;
   const totalExit = exitBuckets.better + exitBuckets.equal + exitBuckets.worse;
   const peerOpeningAcc = Math.round(74 + peer.tier * 16);
   const peerFirstMistake = round1(6.5 + peer.tier * 6.5);
@@ -500,6 +512,39 @@ export function buildOpeningsReport(library = [], profile = null) {
     blackOpenings: blackOpenings.slice(0, 6),
     weapon
   };
+}
+
+export function buildOpeningsReport(library = [], profile = null) {
+  const state = createOpeningsReportState(library, profile);
+  for (let gameIdx = 0; gameIdx < state.sorted.length; gameIdx += 1) {
+    processOpeningsGame(state, state.sorted[gameIdx], gameIdx);
+  }
+  return finalizeOpeningsReport(state);
+}
+
+export async function buildOpeningsReportAsync(library = [], profile = null, {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const state = createOpeningsReportState(library, profile);
+  const total = state.sorted.length;
+  if (total === 0) return finalizeOpeningsReport(state);
+
+  let sliceStart = performance.now();
+  for (let gameIdx = 0; gameIdx < total; gameIdx += 1) {
+    if (signal?.aborted) return null;
+    processOpeningsGame(state, state.sorted[gameIdx], gameIdx);
+    const done = gameIdx + 1;
+    if (done < total && performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ done, total });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  return finalizeOpeningsReport(state);
 }
 
 // ---------------------------------------------------------------------------
@@ -767,12 +812,6 @@ function isMistakeOrWorse(type) {
 // ---------------------------------------------------------------------------
 // 3. TACTICS ELO REPORT
 // ---------------------------------------------------------------------------
-function yieldToEventLoop() {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
-
 function createTacticsReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
@@ -1096,7 +1135,7 @@ export async function buildTacticsReportAsync(library = [], profile = null, {
 // ---------------------------------------------------------------------------
 // 4. CONVERSION ELO REPORT
 // ---------------------------------------------------------------------------
-export function buildConversionReport(library = [], profile = null) {
+function createConversionReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'conversion') || null;
@@ -1104,32 +1143,39 @@ export function buildConversionReport(library = [], profile = null) {
     .filter((item) => Array.isArray(item?.review?.records) && item.review.records.length > 0)
     .sort((a, b) => itemTimestamp(a) - itemTimestamp(b));
 
-  let wonReached = 0;
-  let wonConverted = 0;
-  let throwsCount = 0;
-  let lostReached = 0;
-  let lostSaved = 0;
-  let oppMistakes = 0;
-  let oppMistakesPunished = 0;
-  let skippedTrades = 0;
-  const endgameAccs = [];
-  const entryCounts = { better: 0, equal: 0, worse: 0 };
-
-  const ahead = {
-    300: { threshold: '+3', total: 0, won: 0, drawn: 0, lost: 0 },
-    500: { threshold: '+5', total: 0, won: 0, drawn: 0, lost: 0 },
-    800: { threshold: '+8', total: 0, won: 0, drawn: 0, lost: 0 }
+  return {
+    baselineElo,
+    peer,
+    pillar,
+    sorted,
+    wonReached: 0,
+    wonConverted: 0,
+    throwsCount: 0,
+    lostReached: 0,
+    lostSaved: 0,
+    oppMistakes: 0,
+    oppMistakesPunished: 0,
+    skippedTrades: 0,
+    endgameAccs: [],
+    entryCounts: { better: 0, equal: 0, worse: 0 },
+    ahead: {
+      300: { threshold: '+3', total: 0, won: 0, drawn: 0, lost: 0 },
+      500: { threshold: '+5', total: 0, won: 0, drawn: 0, lost: 0 },
+      800: { threshold: '+8', total: 0, won: 0, drawn: 0, lost: 0 }
+    },
+    behind: {
+      300: { threshold: '-3', total: 0, won: 0, drawn: 0, lost: 0 },
+      500: { threshold: '-5', total: 0, won: 0, drawn: 0, lost: 0 },
+      800: { threshold: '-8', total: 0, won: 0, drawn: 0, lost: 0 }
+    },
+    skippedBoards: [],
+    thrownBoards: []
   };
-  const behind = {
-    300: { threshold: '-3', total: 0, won: 0, drawn: 0, lost: 0 },
-    500: { threshold: '-5', total: 0, won: 0, drawn: 0, lost: 0 },
-    800: { threshold: '-8', total: 0, won: 0, drawn: 0, lost: 0 }
-  };
+}
 
-  const skippedBoards = [];
-  const thrownBoards = [];
-
-  sorted.forEach((item, gameIdx) => {
+function processConversionGame(state, item, gameIdx) {
+  const { sorted, endgameAccs, entryCounts, ahead, behind, skippedBoards, thrownBoards } = state;
+  {
     const color = resolvePlayerColor(item);
     const sign = color === 'w' ? 1 : -1;
     const records = item.review.records.filter(Boolean);
@@ -1171,14 +1217,14 @@ export function buildConversionReport(library = [], profile = null) {
         // Did we punish an opponent mistake?
         const prev = records[i - 1];
         if (prev && prev.color !== color && ['mistake', 'blunder'].includes(prev.classification?.type)) {
-          oppMistakes += 1;
-          if (GOOD_TYPES.has(rec.classification?.type)) oppMistakesPunished += 1;
+          state.oppMistakes += 1;
+          if (GOOD_TYPES.has(rec.classification?.type)) state.oppMistakesPunished += 1;
         }
 
         // Thrown winning position
         const winDrop = Math.round(Number(rec.classification?.winDrop ?? (Number(rec.classification?.loss || 0) * 100)));
         if (beforeCp >= 250 && afterCp <= 80 && winDrop >= 22) {
-          throwsCount += 1;
+          state.throwsCount += 1;
           if (rec.prevFen && rec.uci) {
             thrownBoards.push({
               id: `${item.id || gameIdx}-${i}-thrown`,
@@ -1202,7 +1248,7 @@ export function buildConversionReport(library = [], profile = null) {
         const bestUci = rec.classification?.bestMoveUci || '';
         const bestCap = capturedPieceType(rec.prevFen, bestUci);
         if (beforeCp >= 220 && bestCap && (PIECE_VALUES[bestCap] || 0) >= 3 && !String(rec.san || '').includes('x') && winDrop >= 8) {
-          skippedTrades += 1;
+          state.skippedTrades += 1;
           if (rec.prevFen && rec.uci) {
             skippedBoards.push({
               id: `${item.id || gameIdx}-${i}-trade`,
@@ -1225,12 +1271,12 @@ export function buildConversionReport(library = [], profile = null) {
     }
 
     if (maxCp >= 250 && outcome) {
-      wonReached += 1;
-      if (outcome === 'win') wonConverted += 1;
+      state.wonReached += 1;
+      if (outcome === 'win') state.wonConverted += 1;
     }
     if (minCp <= -250 && outcome) {
-      lostReached += 1;
-      if (outcome === 'win' || outcome === 'draw') lostSaved += 1;
+      state.lostReached += 1;
+      if (outcome === 'win' || outcome === 'draw') state.lostSaved += 1;
     }
 
     for (const key of [300, 500, 800]) {
@@ -1247,8 +1293,16 @@ export function buildConversionReport(library = [], profile = null) {
         else behind[key].lost += 1;
       }
     }
-  });
+  }
+}
 
+function finalizeConversionReport(state) {
+  const {
+    baselineElo, peer, pillar, sorted,
+    wonReached, wonConverted, throwsCount, lostReached, lostSaved,
+    oppMistakes, oppMistakesPunished, skippedTrades,
+    endgameAccs, entryCounts, ahead, behind, skippedBoards, thrownBoards
+  } = state;
   const gamesCount = Math.max(1, sorted.length);
   const wonConvertedPct = wonReached ? Math.round((wonConverted / wonReached) * 100) : 0;
   const throwsPerGame = round2(throwsCount / gamesCount);
@@ -1342,10 +1396,43 @@ export function buildConversionReport(library = [], profile = null) {
   };
 }
 
+export function buildConversionReport(library = [], profile = null) {
+  const state = createConversionReportState(library, profile);
+  for (let gameIdx = 0; gameIdx < state.sorted.length; gameIdx += 1) {
+    processConversionGame(state, state.sorted[gameIdx], gameIdx);
+  }
+  return finalizeConversionReport(state);
+}
+
+export async function buildConversionReportAsync(library = [], profile = null, {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const state = createConversionReportState(library, profile);
+  const total = state.sorted.length;
+  if (total === 0) return finalizeConversionReport(state);
+
+  let sliceStart = performance.now();
+  for (let gameIdx = 0; gameIdx < total; gameIdx += 1) {
+    if (signal?.aborted) return null;
+    processConversionGame(state, state.sorted[gameIdx], gameIdx);
+    const done = gameIdx + 1;
+    if (done < total && performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ done, total });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  return finalizeConversionReport(state);
+}
+
 // ---------------------------------------------------------------------------
 // 5. CLOCK ELO REPORT
 // ---------------------------------------------------------------------------
-export function buildClockReport(library = [], profile = null) {
+function createClockReportState(library = [], profile = null) {
   const baselineElo = profile?.baselineElo || 1200;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'clock') || null;
@@ -1353,30 +1440,36 @@ export function buildClockReport(library = [], profile = null) {
     .filter((item) => Array.isArray(item?.review?.records) && item.review.records.length > 0)
     .sort((a, b) => itemTimestamp(a) - itemTimestamp(b));
 
-  let gamesWithClocks = 0;
-  let timeTroubleGames = 0;
-  let timeTroubleBlunders = 0;
-  let gamesLostOnTime = 0;
+  return {
+    baselineElo,
+    peer,
+    pillar,
+    sorted,
+    gamesWithClocks: 0,
+    timeTroubleGames: 0,
+    timeTroubleBlunders: 0,
+    gamesLostOnTime: 0,
+    openingTimeTotal: 0,
+    middlegameTimeTotal: 0,
+    endgameTimeTotal: 0,
+    openingMovesCount: 0,
+    // Move-by-move accumulators for Moves 1..45
+    moveBuckets: Array.from({ length: 45 }, (_, idx) => ({
+      move: idx + 1,
+      timeSum: 0,
+      timeCount: 0,
+      accSum: 0,
+      accCount: 0,
+      blunders: 0,
+      lowClockCount: 0
+    })),
+    baseTimeSum: 0
+  };
+}
 
-  let openingTimeTotal = 0;
-  let middlegameTimeTotal = 0;
-  let endgameTimeTotal = 0;
-  let openingMovesCount = 0;
-
-  // Move-by-move accumulators for Moves 1..45
-  const moveBuckets = Array.from({ length: 45 }, (_, idx) => ({
-    move: idx + 1,
-    timeSum: 0,
-    timeCount: 0,
-    accSum: 0,
-    accCount: 0,
-    blunders: 0,
-    lowClockCount: 0
-  }));
-
-  let baseTimeSum = 0;
-
-  for (const item of sorted) {
+function processClockGame(state, item) {
+  const { moveBuckets } = state;
+  {
     const color = resolvePlayerColor(item);
     const records = item.review.records.filter(Boolean);
     const headers = item.review.headers || {};
@@ -1389,8 +1482,8 @@ export function buildClockReport(library = [], profile = null) {
     let lastOwnClock = null;
     let enteredTimeTrouble = false;
     if (hasClocks) {
-      gamesWithClocks += 1;
-      baseTimeSum += base;
+      state.gamesWithClocks += 1;
+      state.baseTimeSum += base;
     }
 
     const totalPlies = Math.max(records.length, hasClocks ? clocks.length : 0);
@@ -1418,12 +1511,12 @@ export function buildClockReport(library = [], profile = null) {
 
       const phase = rec ? phaseForRecord(rec, i) : (i < 16 ? 'opening' : i < 54 ? 'middlegame' : 'endgame');
       if (phase === 'opening') {
-        openingTimeTotal += spent;
-        openingMovesCount += 1;
+        state.openingTimeTotal += spent;
+        state.openingMovesCount += 1;
       } else if (phase === 'middlegame') {
-        middlegameTimeTotal += spent;
+        state.middlegameTimeTotal += spent;
       } else {
-        endgameTimeTotal += spent;
+        state.endgameTimeTotal += spent;
       }
 
       if (bucket) {
@@ -1435,7 +1528,7 @@ export function buildClockReport(library = [], profile = null) {
       if (isLow) {
         enteredTimeTrouble = true;
         if (bucket) bucket.lowClockCount += 1;
-        if (rec?.classification?.type === 'blunder') timeTroubleBlunders += 1;
+        if (rec?.classification?.type === 'blunder') state.timeTroubleBlunders += 1;
       }
     }
 
@@ -1445,12 +1538,20 @@ export function buildClockReport(library = [], profile = null) {
         || (hasClocks && lastOwnClock !== null && lastOwnClock <= 1.5)
       )
     ) {
-      gamesLostOnTime += 1;
+      state.gamesLostOnTime += 1;
     }
 
-    if (enteredTimeTrouble) timeTroubleGames += 1;
+    if (enteredTimeTrouble) state.timeTroubleGames += 1;
   }
+}
 
+function finalizeClockReport(state) {
+  const {
+    baselineElo, peer, pillar, sorted,
+    gamesWithClocks, timeTroubleGames, timeTroubleBlunders, gamesLostOnTime,
+    openingTimeTotal, middlegameTimeTotal, endgameTimeTotal, openingMovesCount,
+    moveBuckets, baseTimeSum
+  } = state;
   const totalTime = Math.max(1, openingTimeTotal + middlegameTimeTotal + endgameTimeTotal);
   const openingPct = gamesWithClocks ? Math.round((openingTimeTotal / totalTime) * 100) : 0;
   const middlegamePct = gamesWithClocks ? Math.round((middlegameTimeTotal / totalTime) * 100) : 0;
@@ -1543,6 +1644,39 @@ export function buildClockReport(library = [], profile = null) {
       { id: 'endgame', label: 'Endgame', pct: endgamePct, peerPct: 25 }
     ]
   };
+}
+
+export function buildClockReport(library = [], profile = null) {
+  const state = createClockReportState(library, profile);
+  for (let gameIdx = 0; gameIdx < state.sorted.length; gameIdx += 1) {
+    processClockGame(state, state.sorted[gameIdx]);
+  }
+  return finalizeClockReport(state);
+}
+
+export async function buildClockReportAsync(library = [], profile = null, {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const state = createClockReportState(library, profile);
+  const total = state.sorted.length;
+  if (total === 0) return finalizeClockReport(state);
+
+  let sliceStart = performance.now();
+  for (let gameIdx = 0; gameIdx < total; gameIdx += 1) {
+    if (signal?.aborted) return null;
+    processClockGame(state, state.sorted[gameIdx]);
+    const done = gameIdx + 1;
+    if (done < total && performance.now() - sliceStart >= chunkBudgetMs) {
+      onProgress?.({ done, total });
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
+  }
+  return finalizeClockReport(state);
 }
 
 export function buildAllDnaReports(library = [], profile = null) {

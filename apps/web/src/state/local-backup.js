@@ -1,6 +1,7 @@
 import {
   LIBRARY_STORAGE_KEY,
   mergeReviewLibraries,
+  normalizeGameKey,
   readReviewDatabase,
   readStoredLibrary,
   writeReviewDatabase
@@ -222,8 +223,14 @@ export async function collectLocalStorageTelemetry({ library = [], games = [], o
   }, 0);
 
   const uniqueGameKeys = new Set();
-  for (const g of safeGames) uniqueGameKeys.add(g?.sourceKey || g?.key || g?.id || Math.random());
-  for (const item of safeLibrary) uniqueGameKeys.add(item?.sourceKey || item?.id || Math.random());
+  for (const g of safeGames) {
+    const key = normalizeGameKey(g);
+    if (key) uniqueGameKeys.add(key);
+  }
+  for (const item of safeLibrary) {
+    const key = normalizeGameKey(item);
+    if (key) uniqueGameKeys.add(key);
+  }
 
   return {
     ...storageStatus,

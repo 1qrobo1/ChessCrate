@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Database, RotateCcw, Search, Trophy } from 'lucide-react';
 import core from '@openchesscoach/core';
@@ -14,13 +14,43 @@ import {
 import { CURATED_OPENING_MODELS } from '../data/advanced-drills-bank.js';
 import { rankOpeningModels } from '../utils/drill-engines.js';
 import { START_FEN } from '../state/library.js';
+import { fenPositionKey, findLocalOpeningMatchesAsync } from '../utils/opening-model-matches.js';
 import { analysisPositionPath, navigateToPath, readSearchParam } from './drill-handoffs.js';
 import './hubs/hubs.css';
 
 const { ECO_CATALOG = [] } = core;
 
-function fenPositionKey(fen) {
-  return String(fen || '').trim().split(/\s+/).slice(0, 4).join(' ');
+// Bounded LRU of matched local model rows keyed by position + data revision so
+// revisiting a position doesn't rescan the library.
+const LOCAL_MATCH_CACHE_MAX = 16;
+const localMatchCache = new Map();
+const objectRevisionIds = new WeakMap();
+let nextObjectRevisionId = 1;
+function revisionId(value) {
+  if (!value || typeof value !== 'object') return 0;
+  let id = objectRevisionIds.get(value);
+  if (!id) {
+    id = nextObjectRevisionId;
+    nextObjectRevisionId += 1;
+    objectRevisionIds.set(value, id);
+  }
+  return id;
+}
+function localMatchCacheKey(fen, games, library) {
+  return `${fenPositionKey(fen)}|${revisionId(games)}|${revisionId(library)}`;
+}
+function readLocalMatchCache(key) {
+  if (!localMatchCache.has(key)) return null;
+  const value = localMatchCache.get(key);
+  localMatchCache.delete(key);
+  localMatchCache.set(key, value);
+  return value;
+}
+function writeLocalMatchCache(key, rows) {
+  localMatchCache.set(key, rows);
+  while (localMatchCache.size > LOCAL_MATCH_CACHE_MAX) {
+    localMatchCache.delete(localMatchCache.keys().next().value);
+  }
 }
 
 function normalizeFen(value) {
@@ -44,6 +74,7 @@ function ecoCatalogFen(eco) {
 
 export function OpeningModelsExplorer({
   games = [],
+  library = [],
   onNavigate,
   embedded = false,
   initialEco = '',
@@ -86,34 +117,43 @@ export function OpeningModelsExplorer({
     try { return String(localStorage.getItem('openchesscoach.lichessToken') || '').trim(); } catch (_error) { return ''; }
   }, []);
 
-  const localMatches = useMemo(() => {
-    const targetKey = fenPositionKey(fen);
-    const out = [];
-    for (const game of Array.isArray(games) ? games : []) {
-      if (!game?.pgn) continue;
-      try {
-        const chess = new Chess();
-        chess.loadPgn(game.pgn);
-        const history = chess.history();
-        const replay = new Chess();
-        let hit = fenPositionKey(replay.fen()) === targetKey;
-        for (let i = 0; i < Math.min(24, history.length) && !hit; i += 1) {
-          replay.move(history[i]);
-          if (fenPositionKey(replay.fen()) === targetKey) hit = true;
-        }
-        if (hit) {
-          out.push({
-            white: game.white || 'White',
-            black: game.black || 'Black',
-            result: game.result || '*',
-            year: game.date || '',
-            sampleTitle: `${game.white || 'White'} vs ${game.black || 'Black'}`
-          });
-        }
-      } catch (_error) { /* ignore malformed PGN */ }
+  const matchKey = localMatchCacheKey(fen, games, library);
+  const [localMatchState, setLocalMatchState] = useState(() => {
+    const cached = readLocalMatchCache(matchKey);
+    return { key: matchKey, rows: cached || [], scanning: !cached };
+  });
+
+  // Scan saved games for this position off the render path (chunked async).
+  // Stored review records supply FENs directly; chess.js replay is only a
+  // fallback for games without records, so no O(games × plies) sync scan runs.
+  useEffect(() => {
+    const cached = readLocalMatchCache(matchKey);
+    if (cached) {
+      setLocalMatchState({ key: matchKey, rows: cached, scanning: false });
+      return undefined;
     }
-    return out;
-  }, [fen, games]);
+    const controller = new AbortController();
+    setLocalMatchState({ key: matchKey, rows: [], scanning: true });
+    void findLocalOpeningMatchesAsync({
+      games,
+      library,
+      targetFen: fen,
+      signal: controller.signal,
+      chunkBudgetMs: 10
+    })
+      .then((rows) => {
+        if (controller.signal.aborted || rows === null) return;
+        writeLocalMatchCache(matchKey, rows);
+        setLocalMatchState({ key: matchKey, rows, scanning: false });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLocalMatchState({ key: matchKey, rows: [], scanning: false });
+      });
+    return () => controller.abort();
+  }, [matchKey, fen, games, library]);
+
+  const localMatches = localMatchState.key === matchKey ? localMatchState.rows : [];
+  const localScanning = localMatchState.key === matchKey ? localMatchState.scanning : true;
 
   const rankedModels = useMemo(() => {
     if (source === 'lichess') {
@@ -372,6 +412,11 @@ export function OpeningModelsExplorer({
             </FilterBar>
 
             {liveNote && <p className="occ-drill-sub" role="status">{liveNote}</p>}
+            {localScanning && (
+              <p className="occ-drill-sub" role="status" data-testid="opening-models-scanning">
+                Scanning your saved games for this position…
+              </p>
+            )}
 
             {rankedModels.length > 0 ? (
               <div className="occ-models-list" data-testid="opening-models-list">
@@ -397,7 +442,7 @@ export function OpeningModelsExplorer({
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : localScanning ? null : (
               <EmptyState
                 icon={<Database size={20} aria-hidden="true" />}
                 title={source === 'lichess' ? 'No live Lichess models loaded' : 'No opening models found'}

@@ -4,10 +4,11 @@
 // rating baseline, plus builds the Last-30 streak strip, 12-week Activity
 // heatmap, Rating curve, and Tactics collection from saved games/reviews.
 
-import { buildDnaReport } from './dna.js';
+import { buildDnaReport, buildDnaReportAsync } from './dna.js';
 import { fallbackDimensionScore } from './dna-dimension-fallback.js';
-import { buildAnalyzedGameDataset, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
+import { buildAnalyzedGameDataset, buildAnalyzedGameDatasetAsync, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
 
 export { fallbackDimensionScore };
@@ -889,6 +890,152 @@ export function buildTacticsCollection(library = []) {
 }
 
 /**
+ * Chunked async variant of buildTacticsCollection: yields roughly every
+ * chunkBudgetMs and returns null if the AbortSignal fires.
+ */
+export async function buildTacticsCollectionAsync(library = [], {
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const buckets = {
+    brilliant: [],
+    tactics: [],
+    hanging: [],
+    mates: []
+  };
+  const items = Array.isArray(library) ? library : [];
+  let sliceStart = performance.now();
+
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx += 1) {
+    if (signal?.aborted) return null;
+    if (
+      buckets.brilliant.length >= 8
+      && buckets.tactics.length >= 8
+      && buckets.hanging.length >= 8
+      && buckets.mates.length >= 8
+    ) break;
+    const item = items[itemIdx];
+    const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
+    const playerColor = resolvePlayerColor(item);
+    for (let index = 0; index < records.length; index += 1) {
+      if (signal?.aborted) return null;
+      if (performance.now() - sliceStart >= chunkBudgetMs) {
+        onProgress?.({ stage: 'tactics-collection', done: itemIdx + 1, total: items.length });
+        await yieldToEventLoop();
+        if (signal?.aborted) return null;
+        sliceStart = performance.now();
+      }
+      const needBrilliant = buckets.brilliant.length < 8;
+      const needMates = buckets.mates.length < 8;
+      const needHanging = buckets.hanging.length < 8;
+      const needTactics = buckets.tactics.length < 8;
+      if (!needBrilliant && !needMates && !needHanging && !needTactics) break;
+
+      const rec = records[index];
+      if (!rec?.prevFen || !rec?.fen) continue;
+      const type = rec?.classification?.type || '';
+      const sanStr = String(rec.san || '');
+      const beforeCpAbs = Math.abs(Number(rec.classification?.beforeCp || 0));
+      const afterCpAbs = Math.abs(Number(rec.classification?.afterCp || 0));
+      const possibleMate = sanStr.includes('#') || beforeCpAbs >= 9000 || afterCpAbs >= 9000;
+      const isBrilliantOrGreat = type === 'brilliant' || type === 'great';
+
+      if (!needTactics && !needHanging && !isBrilliantOrGreat && !possibleMate) continue;
+
+      const motifs = (needTactics || needHanging || possibleMate)
+        ? cachedDetectMoveMotifs(rec, { records, index, lite: true })
+        : { themes: [] };
+
+      const entry = {
+        id: `${item.id || item.sourceKey || 'game'}-${index}`,
+        gameId: item.id,
+        gameTitle: item.title || 'Analyzed game',
+        review: item.review,
+        ply: index,
+        moveNumber: rec.moveNumber || Math.floor(index / 2) + 1,
+        color: rec.color || playerColor,
+        san: sanStr,
+        prevFen: rec.prevFen,
+        fen: rec.fen,
+        bestMoveUci: rec?.classification?.bestMoveUci || rec?.uci || '',
+        classification: type,
+        themes: motifs.themes || []
+      };
+
+      if (isBrilliantOrGreat && needBrilliant) {
+        buckets.brilliant.push({
+          ...entry,
+          motifLabel: type === 'brilliant' ? 'Brilliant move' : 'Great move'
+        });
+      }
+
+      if (needMates && possibleMate) {
+        const namedMate = matePatternLabel(motifs);
+        const missedMate = Boolean(motifs.mateBefore && motifs.mateBefore > 0 && !motifs.isCheckmate && (!motifs.mateAfter || motifs.mateAfter <= 0));
+        const allowedMate = Boolean(motifs.mateAfter && motifs.mateAfter < 0 && (!motifs.mateBefore || motifs.mateBefore >= 0));
+        const isMate = Boolean(motifs.isCheckmate || namedMate || /#/.test(sanStr) || missedMate || allowedMate);
+        if (isMate) {
+          buckets.mates.push({
+            ...entry,
+            motifLabel: namedMate || (missedMate ? 'Missed mate' : allowedMate ? 'Allowed mate' : 'Checkmate')
+          });
+        }
+      }
+
+      if (needHanging) {
+        const isHanging = Boolean(
+          motifs.hungMovedPiece || motifs.hungOtherPiece || motifs.missedFreePiece || motifs.wonFreePiece || motifs.trappedPiece
+        );
+        if (isHanging) {
+          buckets.hanging.push({
+            ...entry,
+            motifLabel: motifs.trappedPiece
+              ? 'Trapped piece'
+              : motifs.hungMovedPiece || motifs.hungOtherPiece
+                ? 'Hung piece'
+                : motifs.missedFreePiece
+                  ? `Missed ${motifs.missedFreePiece}`
+                  : `Won ${motifs.wonFreePiece}`
+          });
+        }
+      }
+
+      if (needTactics) {
+        const isTactic = Boolean(
+          motifs.fork || motifs.pinOrSkewer || motifs.discovered || motifs.missedFork
+          || motifs.missedPinOrSkewer || motifs.missedDiscovered || motifs.allowedFork
+          || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
+          || motifs.capturingDefender || motifs.deflection || motifs.attraction
+          || motifs.overloading || motifs.interference || motifs.xrayAttack
+          || motifs.intermezzo || motifs.greekGift || motifs.missedRemovingDefender
+        );
+        if (isTactic) {
+          const label = motifs.fork ? 'Fork'
+            : motifs.pinOrSkewer ? (motifs.pinOrSkewer.kind === 'skewer' ? 'Skewer' : 'Pin')
+              : motifs.discovered ? 'Discovered attack'
+                : motifs.deflection ? 'Deflection'
+                  : motifs.capturingDefender ? 'Removing defender'
+                    : motifs.intermezzo ? 'Intermezzo'
+                      : motifs.overloading ? 'Overloading'
+                        : motifs.xrayAttack ? 'X-ray attack'
+                          : motifs.missedFork ? 'Missed fork'
+                            : motifs.missedPinOrSkewer ? 'Missed pin'
+                              : motifs.missedDiscovered ? 'Missed discovery'
+                                : motifs.missedRemovingDefender ? 'Missed tactic'
+                                  : motifs.allowedFork ? 'Allowed fork'
+                                    : 'Tactic';
+          buckets.tactics.push({ ...entry, motifLabel: label });
+        }
+      }
+    }
+  }
+
+  return buckets;
+}
+
+/**
  * Builds the complete Elo-based Chess DNA & player performance profile.
  * Automatically analyzes unreviewed PGN games alongside Stockfish reviews so
  * every stat is derived algorithmically from the player's actual games.
@@ -902,7 +1049,10 @@ export function buildDnaEloProfile({
   rangeDays = 90,
   now = new Date(),
   preAnalyzedDataset = null,
-  includeTacticsCollection = true
+  includeTacticsCollection = true,
+  precomputedDnaReport = null,
+  precomputedActivity = null,
+  precomputedTacticsCollection = null
 } = {}) {
   const dataset = preAnalyzedDataset || buildAnalyzedGameDataset({ library, games, accountSync });
 
@@ -992,7 +1142,7 @@ export function buildDnaEloProfile({
     : null;
 
   // Base DNA report (strict evidence + date-ordered trends)
-  const rawDna = buildDnaReport(filteredAnalyzed);
+  const rawDna = precomputedDnaReport || buildDnaReport(filteredAnalyzed);
   const metricSummary = summarizeProfileMetrics(filteredAnalyzed);
   if (averageAccuracy !== null) metricSummary.accuracy = averageAccuracy;
 
@@ -1109,10 +1259,11 @@ export function buildDnaEloProfile({
   const ratingLowest = ratingPoints.length ? Math.min(...ratingPoints.map((p) => p.rating)) : (hasAccountRating ? baselineElo : null);
   const ratingDelta = ratingPoints.length >= 2 ? ratingNow - ratingStart : 0;
 
-  const activity = buildActivityHeatmap(filteredGames, filteredAnalyzed, now, 84);
-  const tacticsCollection = includeTacticsCollection
-    ? buildTacticsCollection(filteredAnalyzed)
-    : { brilliant: [], tactics: [], hanging: [], mates: [] };
+  const activity = precomputedActivity || buildActivityHeatmap(filteredGames, filteredAnalyzed, now, 84);
+  const tacticsCollection = precomputedTacticsCollection
+    || (includeTacticsCollection
+      ? buildTacticsCollection(filteredAnalyzed)
+      : { brilliant: [], tactics: [], hanging: [], mates: [] });
 
   const playerName = primaryAccount?.username
     || filteredAnalyzed[0]?.username
@@ -1158,4 +1309,77 @@ export function buildDnaEloProfile({
     commonControl: rawDna.commonControl,
     analyzedItems: filteredAnalyzed
   };
+}
+
+const nextChunk = () => yieldToEventLoop();
+
+/**
+ * Chunked async variant of buildDnaEloProfile for the /dna page. Stages yield
+ * between chunks so first paint and tab switches stay responsive; returns null
+ * when the AbortSignal fires. Result is identical to the synchronous builder.
+ */
+export async function buildDnaEloProfileAsync({
+  library = [],
+  games = [],
+  progress = {},
+  accountSync = null,
+  timeControl = 'all',
+  rangeDays = 90,
+  now = new Date(),
+  preAnalyzedDataset = null,
+  includeTacticsCollection = true,
+  signal = null,
+  onProgress = null,
+  chunkBudgetMs = 10
+} = {}) {
+  if (signal?.aborted) return null;
+  const dataset = preAnalyzedDataset || await buildAnalyzedGameDatasetAsync({
+    library,
+    games,
+    accountSync,
+    signal,
+    onProgress,
+    chunkBudgetMs
+  });
+  if (!dataset || signal?.aborted) return null;
+
+  await nextChunk();
+  if (signal?.aborted) return null;
+
+  const filteredAnalyzed = filterDnaEntries(dataset.items, { timeControl, rangeDays, now });
+  const filteredGames = filterDnaEntries(games, { timeControl, rangeDays, now });
+
+  const rawDna = await buildDnaReportAsync(filteredAnalyzed, { signal, onProgress, chunkBudgetMs });
+  if (!rawDna || signal?.aborted) return null;
+
+  await nextChunk();
+  if (signal?.aborted) return null;
+
+  const activity = buildActivityHeatmap(filteredGames, filteredAnalyzed, now, 84);
+
+  await nextChunk();
+  if (signal?.aborted) return null;
+
+  const tacticsCollection = includeTacticsCollection
+    ? await buildTacticsCollectionAsync(filteredAnalyzed, { signal, onProgress, chunkBudgetMs })
+    : { brilliant: [], tactics: [], hanging: [], mates: [] };
+  if (!tacticsCollection || signal?.aborted) return null;
+
+  await nextChunk();
+  if (signal?.aborted) return null;
+
+  return buildDnaEloProfile({
+    library,
+    games,
+    progress,
+    accountSync,
+    timeControl,
+    rangeDays,
+    now,
+    preAnalyzedDataset: dataset,
+    includeTacticsCollection,
+    precomputedDnaReport: rawDna,
+    precomputedActivity: activity,
+    precomputedTacticsCollection: tacticsCollection
+  });
 }

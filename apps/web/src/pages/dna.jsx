@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity, BookOpen, Bomb, Crown, Flame, Hourglass, Loader2, Minus, Puzzle,
   Sparkles, Swords, Target, TrendingDown, TrendingUp, Trophy
@@ -12,13 +12,12 @@ import {
   ClockReportView,
   balancedGridColumns
 } from '../components/DnaDeepReports.jsx';
-import { buildDnaEloProfile } from '../state/dna-elo.js';
-import { buildAnalyzedGameDataset } from '../state/dna-game-analyzer.js';
+import { buildDnaEloProfileAsync } from '../state/dna-elo.js';
 import {
   buildBlundersReportAsync,
-  buildClockReport,
-  buildConversionReport,
-  buildOpeningsReport,
+  buildClockReportAsync,
+  buildConversionReportAsync,
+  buildOpeningsReportAsync,
   buildTacticsReportAsync
 } from '../state/dna-reports.js';
 import { BAND_LABELS } from '../state/dna.js';
@@ -83,6 +82,85 @@ const RANGE_OPTIONS = [
   { days: 90, label: 'Last 90 days' },
   { days: 365, label: 'Last year' }
 ];
+
+const DEEP_REPORT_TABS = new Set(['opening', 'conversion', 'clock']);
+const EMPTY_LIBRARY = [];
+const EMPTY_GAMES = [];
+const EMPTY_PROGRESS = {};
+
+// Bounded revision-keyed cache of finished DNA profiles. Revisiting a route
+// with the same library/games/filters revision resolves synchronously without
+// any loading flicker; the oldest entry is evicted past PROFILE_CACHE_LIMIT.
+const PROFILE_CACHE_LIMIT = 4;
+const profileCache = new Map();
+const revisionIds = new WeakMap();
+let nextRevisionId = 1;
+
+function revisionId(value) {
+  if (!value || typeof value !== 'object') return `v:${String(value ?? '')}`;
+  let id = revisionIds.get(value);
+  if (!id) {
+    id = nextRevisionId;
+    nextRevisionId += 1;
+    revisionIds.set(value, id);
+  }
+  return `r:${id}`;
+}
+
+function accountSyncRevision(accountSync) {
+  if (!accountSync) return 'none';
+  return [
+    revisionId(accountSync.settings),
+    revisionId(accountSync.cache),
+    revisionId(accountSync.view),
+    revisionId(accountSync.rows),
+    accountSync.online === false ? 'offline' : 'online',
+    accountSync.primaryId ?? ''
+  ].join(',');
+}
+
+function profileRunKey({ library, games, progress, accountSync, timeControl, rangeDays }) {
+  return [
+    revisionId(library),
+    revisionId(games),
+    revisionId(progress),
+    accountSyncRevision(accountSync),
+    timeControl,
+    rangeDays
+  ].join('|');
+}
+
+function readProfileCache(key) {
+  if (!key || !profileCache.has(key)) return null;
+  const value = profileCache.get(key);
+  profileCache.delete(key);
+  profileCache.set(key, value);
+  return value;
+}
+
+function writeProfileCache(key, value) {
+  if (!key || !value) return;
+  if (profileCache.has(key)) profileCache.delete(key);
+  profileCache.set(key, value);
+  while (profileCache.size > PROFILE_CACHE_LIMIT) {
+    const oldest = profileCache.keys().next().value;
+    profileCache.delete(oldest);
+  }
+}
+
+function LoadingPanel({ testId, label }) {
+  return (
+    <section
+      className="panel"
+      data-testid={testId}
+      aria-live="polite"
+      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px' }}
+    >
+      <Loader2 size={18} className="gr-spin" aria-hidden="true" />
+      <span>{label}</span>
+    </section>
+  );
+}
 
 function EloGauge({ elo = null, max = 3000 }) {
   const safeElo = Number.isFinite(Number(elo)) && elo !== null ? Math.max(0, Math.min(max, Number(elo))) : 0;
@@ -281,7 +359,7 @@ function formatPeerOutcome(key, tier) {
   return tier;
 }
 
-export function DnaPage({ library = [], games = [], progress = {}, accountSync = null, connectedProfile = null, aiSettings = null, onOpenGame, onNavigate, onLoadDemoGames = null }) {
+export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress = EMPTY_PROGRESS, accountSync = null, connectedProfile = null, aiSettings = null, hydrating = false, onOpenGame, onNavigate, onLoadDemoGames = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
   const [demoBusy, setDemoBusy] = useState(false);
   const [activeReport, setActiveReport] = useState('overview');
@@ -290,43 +368,87 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
   const [rangeDays, setRangeDays] = useState(0);
   const [tacticTab, setTacticTab] = useState('tactics');
   const [hoveredCell, setHoveredCell] = useState(null);
-
-  const analyzedDataset = useMemo(
-    () => buildAnalyzedGameDataset({ library, games, accountSync }),
-    [library, games, accountSync]
-  );
-
-  const profile = useMemo(() => buildDnaEloProfile({
-    library,
-    games,
-    progress,
-    accountSync,
-    timeControl,
-    rangeDays,
-    preAnalyzedDataset: analyzedDataset
-  }), [library, games, progress, accountSync, timeControl, rangeDays, analyzedDataset]);
-
+  const [profile, setProfile] = useState(null);
+  const [profileProgress, setProfileProgress] = useState(null);
+  const [deepReport, setDeepReport] = useState({ key: null, report: null });
   const [tacticsState, setTacticsState] = useState({ key: null, report: null, done: 0, total: 0 });
   const [blundersState, setBlundersState] = useState({ key: null, report: null, done: 0, total: 0 });
 
+  const runKey = profileRunKey({ library, games, progress, accountSync, timeControl, rangeDays });
+
   useEffect(() => {
-    if (activeReport !== 'tactics') return undefined;
+    if (hydrating) {
+      setProfile(null);
+      setProfileProgress(null);
+      return undefined;
+    }
+    const cached = readProfileCache(runKey);
+    if (cached) {
+      setProfile(cached);
+      setProfileProgress(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setProfile(null);
+    setProfileProgress(null);
+    // Progress only drives the loading label; throttle state updates so the
+    // chunk loop paints a handful of times instead of on every chunk (slow in
+    // Firefox where each render/paint can cost tens of milliseconds).
+    let lastProgressAt = 0;
+    let lastProgressStage = '';
+    buildDnaEloProfileAsync({
+      library,
+      games,
+      progress,
+      accountSync,
+      timeControl,
+      rangeDays,
+      signal: controller.signal,
+      chunkBudgetMs: 10,
+      onProgress: (next) => {
+        if (controller.signal.aborted) return;
+        const stage = next?.stage || '';
+        const now = performance.now();
+        if (stage === lastProgressStage && now - lastProgressAt < 200) return;
+        lastProgressAt = now;
+        lastProgressStage = stage;
+        setProfileProgress(next);
+      }
+    }).then((nextProfile) => {
+      if (nextProfile && !controller.signal.aborted) {
+        writeProfileCache(runKey, nextProfile);
+        setProfile(nextProfile);
+        setProfileProgress(null);
+      }
+    }).catch((err) => {
+      console.error('[dna] profile error:', err);
+    });
+    return () => controller.abort();
+    // runKey is a stable revision key covering library/games/progress/accountSync/filters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runKey, hydrating]);
+
+  useEffect(() => {
+    if (activeReport !== 'tactics' || !profile) return undefined;
     const items = profile.analyzedItems || [];
     const controller = new AbortController();
-    const runKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
-    setTacticsState({ key: runKey, report: null, done: 0, total: items.length });
+    const tacticsKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
+    setTacticsState({ key: tacticsKey, report: null, done: 0, total: items.length });
+    let lastProgressAt = 0;
 
     buildTacticsReportAsync(items, profile, {
       signal: controller.signal,
       chunkBudgetMs: 10,
       onProgress: ({ done, total }) => {
-        if (!controller.signal.aborted) {
-          setTacticsState((prev) => (prev.key === runKey ? { ...prev, done, total } : prev));
-        }
+        if (controller.signal.aborted) return;
+        const now = performance.now();
+        if (done < total && now - lastProgressAt < 200) return;
+        lastProgressAt = now;
+        setTacticsState((prev) => (prev.key === tacticsKey ? { ...prev, done, total } : prev));
       }
     }).then((report) => {
       if (report && !controller.signal.aborted) {
-        setTacticsState({ key: runKey, report, done: report.gamesCount, total: report.gamesCount });
+        setTacticsState({ key: tacticsKey, report, done: report.gamesCount, total: report.gamesCount });
       }
     }).catch((err) => {
       console.error('[dna] tactics report error:', err);
@@ -336,23 +458,26 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
   }, [activeReport, profile, timeControl, rangeDays]);
 
   useEffect(() => {
-    if (activeReport !== 'blunders') return undefined;
+    if (activeReport !== 'blunders' || !profile) return undefined;
     const items = profile.analyzedItems || [];
     const controller = new AbortController();
-    const runKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
-    setBlundersState({ key: runKey, report: null, done: 0, total: items.length });
+    const blundersKey = `${timeControl}|${rangeDays}|${items.length}|${profile.baselineElo}`;
+    setBlundersState({ key: blundersKey, report: null, done: 0, total: items.length });
+    let lastProgressAt = 0;
 
     buildBlundersReportAsync(items, profile, {
       signal: controller.signal,
       chunkBudgetMs: 10,
       onProgress: ({ done, total }) => {
-        if (!controller.signal.aborted) {
-          setBlundersState((prev) => (prev.key === runKey ? { ...prev, done, total } : prev));
-        }
+        if (controller.signal.aborted) return;
+        const now = performance.now();
+        if (done < total && now - lastProgressAt < 200) return;
+        lastProgressAt = now;
+        setBlundersState((prev) => (prev.key === blundersKey ? { ...prev, done, total } : prev));
       }
     }).then((report) => {
       if (report && !controller.signal.aborted) {
-        setBlundersState({ key: runKey, report, done: report.gamesCount, total: report.gamesCount });
+        setBlundersState({ key: blundersKey, report, done: report.gamesCount, total: report.gamesCount });
       }
     }).catch((err) => {
       console.error('[dna] blunders report error:', err);
@@ -361,25 +486,48 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     return () => controller.abort();
   }, [activeReport, profile, timeControl, rangeDays]);
 
-  const activeDeepReport = useMemo(() => {
-    const items = profile.analyzedItems || [];
-    if (activeReport === 'opening') return buildOpeningsReport(items, profile);
-    if (activeReport === 'conversion') return buildConversionReport(items, profile);
-    if (activeReport === 'clock') return buildClockReport(items, profile);
-    return null;
-  }, [activeReport, profile]);
+  const deepRunKey = DEEP_REPORT_TABS.has(activeReport) && profile
+    ? `${activeReport}|${timeControl}|${rangeDays}|${(profile.analyzedItems || []).length}|${profile.baselineElo}`
+    : '';
 
-  const hasBaseline = profile.hasAnyGames || profile.rating.now !== null;
-  const activeTactics = profile.tacticsCollection[tacticTab] || [];
+  useEffect(() => {
+    if (!deepRunKey || !profile) return undefined;
+    const items = profile.analyzedItems || [];
+    const controller = new AbortController();
+    setDeepReport({ key: deepRunKey, report: null });
+    const builder = activeReport === 'opening'
+      ? buildOpeningsReportAsync
+      : activeReport === 'conversion'
+        ? buildConversionReportAsync
+        : buildClockReportAsync;
+    builder(items, profile, {
+      signal: controller.signal,
+      chunkBudgetMs: 10
+    }).then((report) => {
+      if (report && !controller.signal.aborted) {
+        setDeepReport({ key: deepRunKey, report });
+      }
+    }).catch((err) => {
+      console.error('[dna] deep report error:', err);
+    });
+    return () => controller.abort();
+    // deepRunKey covers activeReport/profile revision/timeControl/rangeDays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepRunKey]);
+
+  const activeDeepReport = deepRunKey && deepReport.key === deepRunKey ? deepReport.report : null;
+  const baselineElo = profile?.baselineElo ?? 0;
+  const hasBaseline = Boolean(profile) && (profile.hasAnyGames || profile.rating.now !== null);
+  const activeTactics = profile?.tacticsCollection?.[tacticTab] || [];
   const overviewTactics = activeTactics.slice(0, 4);
-  const baselineMin = Math.max(400, profile.baselineElo - 350);
-  const baselineMax = Math.min(2900, profile.baselineElo + 350);
+  const baselineMin = Math.max(400, baselineElo - 350);
+  const baselineMax = Math.min(2900, baselineElo + 350);
   const pillarPercent = (elo) => {
     if (!Number.isFinite(elo)) return 0;
     return Math.max(10, Math.min(96, ((elo - baselineMin) / Math.max(1, baselineMax - baselineMin)) * 100));
   };
-  const baselineLinePct = Math.max(12, Math.min(88, ((profile.baselineElo - baselineMin) / Math.max(1, baselineMax - baselineMin)) * 100));
-  const displayName = connectedProfile?.isDemo ? connectedProfile.username : profile.playerName;
+  const baselineLinePct = Math.max(12, Math.min(88, ((baselineElo - baselineMin) / Math.max(1, baselineMax - baselineMin)) * 100));
+  const displayName = connectedProfile?.isDemo ? connectedProfile.username : profile?.playerName;
 
   const eloBarPercent = (elo) => {
     if (!Number.isFinite(elo)) return 0;
@@ -397,18 +545,22 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
     <HubPageLayout
       className="dna-v2"
       testId="dna-elo-page"
-      eyebrow={`Chess DNA · ${profile.providerLabel} · ${profile.totalGames} game${profile.totalGames === 1 ? '' : 's'} · ${profile.reviewedGames} analyzed`}
+      eyebrow={profile
+        ? `Chess DNA · ${profile.providerLabel} · ${profile.totalGames} game${profile.totalGames === 1 ? '' : 's'} · ${profile.reviewedGames} analyzed`
+        : 'Chess DNA · Analyzing saved games'}
       title="Chess DNA"
       actions={
         <div className="button-row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <AiExplainButton
-            aiSettings={resolvedAi}
-            prompt={`Analyze my Chess DNA profile for ${displayName} (baseline ${profile.baselineElo} Elo across ${profile.totalGames} games): ${(profile.weakestFirst || []).map((d) => `${d.displayLabel} ${d.elo ?? 'unrated'}`).join(', ')}. Give me a concise improvement plan.`}
-            review={library?.[0]?.review || null}
-            label="Explain more with AI"
-            testId="ai-explain-more-dna-page"
-            compact
-          />
+          {profile && (
+            <AiExplainButton
+              aiSettings={resolvedAi}
+              prompt={`Analyze my Chess DNA profile for ${displayName} (baseline ${profile.baselineElo} Elo across ${profile.totalGames} games): ${(profile.weakestFirst || []).map((d) => `${d.displayLabel} ${d.elo ?? 'unrated'}`).join(', ')}. Give me a concise improvement plan.`}
+              review={library?.[0]?.review || null}
+              label="Explain more with AI"
+              testId="ai-explain-more-dna-page"
+              compact
+            />
+          )}
           <FilterBar
             segments={TIME_CONTROL_OPTIONS}
             activeSegment={timeControl}
@@ -425,7 +577,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       }
     >
 
-      {library.length === 0 && games.length === 0 && onLoadDemoGames && (
+      {!hydrating && library.length === 0 && games.length === 0 && onLoadDemoGames && (
         <div className="occ-empty-demo-strip" data-testid="dna-empty-demo">
           <span>No games yet. Load five demo games to explore Chess DNA.</span>
           <button type="button" className="secondary compact" data-testid="dna-load-demo" onClick={loadDemoGames} disabled={demoBusy}>
@@ -439,7 +591,7 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       <nav className="dna-subnav" aria-label="Chess DNA reports" data-testid="dna-report-tabs">
         {REPORT_TABS.map((tab) => {
           const Icon = tab.icon;
-          const pillar = tab.id !== 'overview' ? profile.pillars.find((p) => p.id === tab.id) : null;
+          const pillar = tab.id !== 'overview' ? (profile?.pillars?.find((p) => p.id === tab.id) || null) : null;
           return (
             <button
               key={tab.id}
@@ -458,33 +610,46 @@ export function DnaPage({ library = [], games = [], progress = {}, accountSync =
       </nav>
 
       {activeReport === 'opening' ? (
-        <OpeningsReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} />
+        activeDeepReport ? (
+          <OpeningsReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} />
+        ) : (
+          <LoadingPanel testId="dna-opening-loading" label="Analyzing opening patterns…" />
+        )
       ) : activeReport === 'blunders' ? (
         blundersState.report ? (
           <BlundersReportView report={blundersState.report} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
         ) : (
-          <section className="panel" data-testid="dna-blunders-loading" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px' }}>
-            <Loader2 size={18} className="gr-spin" aria-hidden="true" />
-            <span>
-              Analyzing blunder patterns…{blundersState.total > 0 ? ` ${blundersState.done}/${blundersState.total} games` : ''}
-            </span>
-          </section>
+          <LoadingPanel
+            testId="dna-blunders-loading"
+            label={`Analyzing blunder patterns…${blundersState.total > 0 ? ` ${blundersState.done}/${blundersState.total} games` : ''}`}
+          />
         )
       ) : activeReport === 'tactics' ? (
         tacticsState.report ? (
           <TacticsReportView report={tacticsState.report} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
         ) : (
-          <section className="panel" data-testid="dna-tactics-loading" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px' }}>
-            <Loader2 size={18} className="gr-spin" aria-hidden="true" />
-            <span>
-              Analyzing tactical motifs…{tacticsState.total > 0 ? ` ${tacticsState.done}/${tacticsState.total} games` : ''}
-            </span>
-          </section>
+          <LoadingPanel
+            testId="dna-tactics-loading"
+            label={`Analyzing tactical motifs…${tacticsState.total > 0 ? ` ${tacticsState.done}/${tacticsState.total} games` : ''}`}
+          />
         )
       ) : activeReport === 'conversion' ? (
-        <ConversionReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        activeDeepReport ? (
+          <ConversionReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} onOpenGame={onOpenGame} />
+        ) : (
+          <LoadingPanel testId="dna-conversion-loading" label="Analyzing conversion patterns…" />
+        )
       ) : activeReport === 'clock' ? (
-        <ClockReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} />
+        activeDeepReport ? (
+          <ClockReportView report={activeDeepReport} onBack={() => setActiveReport('overview')} />
+        ) : (
+          <LoadingPanel testId="dna-clock-loading" label="Analyzing clock usage…" />
+        )
+      ) : !profile ? (
+        <LoadingPanel
+          testId="dna-profile-loading"
+          label={`Analyzing your saved games…${profileProgress?.done ? ` ${profileProgress.done} analyzed` : ''}`}
+        />
       ) : <>
 
       {/* Panel 1: How you are playing (Gauge + Win rate / Accuracy / Rating + Sparkline) */}

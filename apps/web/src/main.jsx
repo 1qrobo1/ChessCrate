@@ -78,6 +78,7 @@ import { itemLabel } from './components/bar-editor.jsx';
 import { todayKey } from './utils/dates.js';
 import { buildAnalysisPath } from './state/analysis-board.js';
 import { toBoardColor } from './utils/featured-side.js';
+import { yieldToEventLoop } from './utils/event-loop-yield.js';
 import {
   LOCAL_BACKUP_RESTORED_EVENT,
   LOCAL_DATA_WIPED_EVENT
@@ -176,27 +177,38 @@ class AppErrorBoundary extends React.Component {
 }
 
 // Only convert library items that are not already present in the game list.
-// Saved reviews already carry their parsed records, so warm boots with an
-// existing games list must not replay every PGN through chess.js again.
-function mergeMissingLibraryGames(currentGames, library) {
+// Saved reviews already carry their parsed records, so warm boots and cold
+// restores never replay every PGN through chess.js. The work is chunked off
+// the render path so the shell paints immediately even with hundreds of saved
+// reviews; `signal.aborted` returns null so stale runs never touch state.
+async function collectMissingLibraryGamesAsync(currentGames, library, { signal = null, chunkBudgetMs = 10 } = {}) {
   const current = Array.isArray(currentGames) ? currentGames : [];
   const existing = new Set();
   for (const game of current) {
     if (game?.sourceKey) existing.add(game.sourceKey);
     if (game?.key) existing.add(game.key);
   }
+  const items = Array.isArray(library) ? library : [];
   const missing = [];
-  for (const item of Array.isArray(library) ? library : []) {
-    if (!item) continue;
-    if (item.sourceKey && existing.has(item.sourceKey)) continue;
-    const converted = gameFromReview(item);
-    if (!converted) continue;
-    if (existing.has(converted.key) || (converted.sourceKey && existing.has(converted.sourceKey))) continue;
-    missing.push(converted);
-    if (converted.sourceKey) existing.add(converted.sourceKey);
-    if (converted.key) existing.add(converted.key);
+  let sliceStart = performance.now();
+  for (let index = 0; index < items.length; index += 1) {
+    if (signal?.aborted) return null;
+    const item = items[index];
+    if (item && !(item.sourceKey && existing.has(item.sourceKey))) {
+      const converted = gameFromReview(item);
+      if (converted && !existing.has(converted.key) && !(converted.sourceKey && existing.has(converted.sourceKey))) {
+        missing.push(converted);
+        if (converted.sourceKey) existing.add(converted.sourceKey);
+        if (converted.key) existing.add(converted.key);
+      }
+    }
+    if (index < items.length - 1 && performance.now() - sliceStart >= chunkBudgetMs) {
+      await yieldToEventLoop();
+      if (signal?.aborted) return null;
+      sliceStart = performance.now();
+    }
   }
-  return missing.length ? mergeGames(current, missing) : current;
+  return missing;
 }
 
 function RedirectWithSearch({ to }) {
@@ -253,7 +265,8 @@ function App() {
     const storedLibrary = readStoredLibrary();
     initialDataRef.current = {
       library: storedLibrary,
-      games: mergeMissingLibraryGames(readStoredGames(), storedLibrary)
+      // Missing library→game rows are rebuilt asynchronously after first paint.
+      games: readStoredGames()
     };
   }
   const [library, setLibrary] = useState(initialDataRef.current.library);
@@ -261,6 +274,8 @@ function App() {
   const [libraryLimit, setLibraryLimit] = useState(readLibraryLimit);
   const libraryRef = useRef(library);
   libraryRef.current = library;
+  const gamesRef = useRef(games);
+  gamesRef.current = games;
 
   // Resolve a saved review to a short, stable URL ID shared by /review and
   // /immersive-review deep links (never serialize the full PGN into the query).
@@ -288,6 +303,10 @@ function App() {
     return '';
   };
   const [libraryReady, setLibraryReady] = useState(false);
+  // True once the one-time boot rebuild of missing game rows has settled, so
+  // derived heavy pages (e.g. /dna) don't start work that a games-identity
+  // change immediately aborts and repeats.
+  const [gamesHydrated, setGamesHydrated] = useState(false);
   const [libraryLoadError, setLibraryLoadError] = useState('');
   const [storageWarning, setStorageWarning] = useState('');
   const [batchBusy, setBatchBusy] = useState(false);
@@ -563,7 +582,6 @@ function App() {
         libraryRef.current = merged;
         setLibrary(merged);
       }
-      setGames((current) => mergeMissingLibraryGames(current, merged));
       setLibraryReady(true);
     });
     return () => { active = false; };
@@ -604,15 +622,28 @@ function App() {
     persistLibrary(library).then(setStorageWarning);
   }, [library, libraryReady]);
   useEffect(() => {
-    if (!libraryReady) return;
-    setGames((current) => mergeMissingLibraryGames(current, library));
+    if (!libraryReady) return undefined;
+    const controller = new AbortController();
+    const baseGames = gamesRef.current;
+    collectMissingLibraryGamesAsync(baseGames, library, { signal: controller.signal })
+      .then((missing) => {
+        if (controller.signal.aborted) return;
+        if (missing && missing.length) setGames((current) => mergeGames(current, missing));
+        setGamesHydrated(true);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setGamesHydrated(true);
+        console.warn('[games] could not rebuild game list from saved reviews:', error);
+      });
+    return () => controller.abort();
   }, [library, libraryReady]);
   const gamesSaveRef = useRef(games);
   gamesSaveRef.current = games;
   useEffect(() => {
+    if (!libraryReady) return undefined;
     const timer = window.setTimeout(() => { persistGames(gamesSaveRef.current); }, 350);
     return () => window.clearTimeout(timer);
-  }, [games]);
+  }, [games, libraryReady]);
   useEffect(() => {
     const flush = () => { persistGames(gamesSaveRef.current); };
     window.addEventListener('pagehide', flush);
@@ -1719,7 +1750,7 @@ function App() {
           <Route path="/coach" element={<LazyCoachPage review={review} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
           <Route path="/sparring" element={<LazySparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
           <Route path="/leaderboard" element={<Navigate to="/dna" replace />} />
-          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
+          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} hydrating={!libraryReady || !gamesHydrated} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
           <Route path="/account" element={<Navigate to="/settings/accounts" replace />} />
           <Route path="/courses" element={<Navigate to="/dashboard" replace />} />
           <Route path="/styles" element={<Navigate to="/settings/appearance" replace />} />

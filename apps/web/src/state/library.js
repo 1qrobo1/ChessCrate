@@ -56,7 +56,7 @@ export function pgnKeyFromParsed(headers = {}, records = [], fallbackPgn = '') {
     const emptyKey = normalized ? 'empty:' + normalized : '';
     return normalized ? cachePgnKey(normalized, emptyKey) : emptyKey;
   }
-  const key = `${headers?.FEN || START_FEN}\n${list.map((record) => record.san).join(' ')}`;
+  const key = `${headers?.FEN || START_FEN}\n${list.map((record) => record?.san || '').join(' ')}`;
   return normalized ? cachePgnKey(normalized, key) : key;
 }
 
@@ -75,6 +75,42 @@ export function pgnKey(pgn) {
   } catch (_error) {
     return cachePgnKey(normalized, 'unparsed:' + normalized);
   }
+}
+
+// Canonical identity shared by saved games, reviewed library entries, telemetry
+// and report counters so a game appears once everywhere. Never replays stored
+// reviews through chess.js: when move records are present the key is derived
+// directly from headers + SAN, matching the sourceKey stored on game rows.
+export function normalizeGameKey(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value !== 'object') return '';
+  const sourceKey = value.sourceKey;
+  if (sourceKey !== undefined && sourceKey !== null && String(sourceKey).trim()) {
+    return String(sourceKey).trim();
+  }
+  const review = value.review && typeof value.review === 'object' ? value.review : null;
+  const records = Array.isArray(review?.records) ? review.records : null;
+  if (records && records.length && records.some((record) => record?.san)) {
+    const usableRecords = records.filter((record) => record?.san);
+    const derived = pgnKeyFromParsed(review.headers || {}, usableRecords, review.pgn || '');
+    if (derived) return derived;
+  }
+  const rawKey = value.key !== undefined && value.key !== null ? String(value.key).trim() : '';
+  if (rawKey.startsWith('pgn:') && rawKey.length > 4) return rawKey.slice(4);
+  if (review?.pgn) {
+    const key = pgnKey(review.pgn);
+    if (key) return key;
+  }
+  if (value.pgn) {
+    const key = pgnKey(value.pgn);
+    if (key) return key;
+  }
+  if (rawKey) return rawKey;
+  if (value.id !== undefined && value.id !== null && String(value.id).trim()) {
+    return `id:${String(value.id).trim()}`;
+  }
+  return '';
 }
 
 export function findSavedReview(library, sourceKey) {
@@ -187,7 +223,9 @@ export function mergeReviewLibraries(...libraries) {
   libraries.flat().forEach((raw) => {
     const item = normalizeLibraryEntry(raw);
     if (!item) return;
-    const key = item.sourceKey || (item.review?.pgn ? pgnKey(item.review.pgn) : '') || String(item.id);
+    // Derive the key from stored records instead of replaying review.pgn via
+    // chess.js on boot (600 reviews used to stall startup for seconds).
+    const key = normalizeGameKey(item);
     if (key && !unique.has(key)) unique.set(key, item);
   });
   // Never evict here. Loading a library with more reviews than the current
