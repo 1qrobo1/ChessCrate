@@ -88,7 +88,7 @@ export function OpeningDrillsPanel({ library, onDailyComplete, onOpenReview }) {
     <div className="puzzle-session-head">
       <div>
         <span className="eyebrow">From your saved reviews · stays in this browser</span>
-        <h3>Opening drills</h3>
+        <h2>Opening drills</h2>
       </div>
       <BookOpen size={22} />
     </div>

@@ -50,6 +50,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
   const [sideFilter, setSideFilter] = useState('all'); // all | w | b
   const [deckQuery, setDeckQuery] = useState('');
   const [deckEco, setDeckEco] = useState('');
+  const [deckLimit, setDeckLimit] = useState(8);
   const [ecoBrowserOpen, setEcoBrowserOpen] = useState(false);
   const [ecoQuery, setEcoQuery] = useState('');
   const [ecoVolume, setEcoVolume] = useState('');
@@ -73,6 +74,9 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
   }, [allDecks, sideFilter, deckEco, deckQuery]);
   const whiteDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'w').length, [allDecks]);
   const blackDeckCount = useMemo(() => allDecks.filter((d) => d.side === 'b').length, [allDecks]);
+  useEffect(() => {
+    setDeckLimit(8);
+  }, [sideFilter, deckEco, deckQuery]);
 
   const ecoCatalog = useMemo(() => {
     const catalog = Array.isArray(core?.ECO_CATALOG) ? core.ECO_CATALOG : [];
@@ -318,7 +322,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
               <p className="listudy-line-pgn">{movesPlayedBefore}</p>
             )}
 
-            <h3 className={`listudy-status-heading is-${status}`}>
+            <h2 className={`listudy-status-heading is-${status}`}>
               {status === 'correct'
                 ? `Correct — ${currentCard.expectedSan}!`
                 : status === 'revealed'
@@ -328,7 +332,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
                     : status === 'hint'
                       ? `Hint: move the piece from ${currentCard.from.toUpperCase()}`
                       : `Play your ${currentCard.side === 'w' ? 'White' : 'Black'} repertoire move`}
-            </h3>
+            </h2>
 
             {(status === 'correct' || status === 'revealed') && currentCard.comment && (
               <p className="listudy-move-comment">{currentCard.comment}</p>
@@ -379,7 +383,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
     return (
       <section className="listudy-complete panel" data-testid="listudy-session-complete">
         <span className="eyebrow">Spaced Repetition Complete</span>
-        <h3>{activeDeck.title}</h3>
+        <h2>{activeDeck.title}</h2>
         <p>You drilled {queue.length} repertoire positions with <strong>{accuracy}%</strong> recall accuracy. Easy cards now wait longer; missed moves return soon.</p>
         <div className="button-row">
           <button type="button" className="primary compact" onClick={() => startDeckDrill(activeDeck, false)}>
@@ -419,7 +423,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
 
       <div className="listudy-hub-header is-compact-bar">
         <div className="listudy-hub-title">
-          <strong>Spaced repetition decks</strong>
+          <h2>Spaced repetition decks</h2>
           <span>{allDecks.length} built-in &amp; saved decks · Leitner + SM-2 recall up to 21 days</span>
         </div>
         <div className="listudy-hub-stats">
@@ -458,7 +462,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
         <section className="panel eco-db-browser" data-testid="eco-db-browser" aria-label="Online ECO Opening Database">
           <div className="eco-db-head">
             <div>
-              <h4>Online ECO Opening Catalog</h4>
+              <h3>Online ECO Opening Catalog</h3>
               <span className="eyebrow">
                 {ecoMeta.total > 0
                   ? `${ecoMeta.matched.toLocaleString()} matches · ${ecoMeta.total.toLocaleString()} named lines (ECO A00–E99)`
@@ -549,7 +553,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
       {importOpen && (
         <form className="listudy-import panel" onSubmit={handleImportStudy} data-testid="listudy-import-form">
           <div className="listudy-import-head">
-            <h4>Import Multi-Chapter PGN Study</h4>
+            <h3>Import Multi-Chapter PGN Study</h3>
             <label className="secondary compact listudy-upload-btn">
               <Upload size={14} aria-hidden="true" /> Load .pgn file
               <input type="file" accept=".pgn,text/plain" onChange={handleFileUpload} hidden />
@@ -658,7 +662,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
       ) : null}
 
       <div className="listudy-deck-grid">
-        {visibleDecks.map((deck) => {
+        {visibleDecks.slice(0, deckLimit).map((deck) => {
           const summary = deckSummaries.get(deck.id) || { total: 0, due: 0, mastered: 0, masteryPct: 0, boxes: [0, 0, 0, 0, 0, 0] };
           return (
             <article className="panel listudy-deck-card" key={deck.id} data-testid={`listudy-deck-${deck.id}`}>
@@ -671,7 +675,7 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
                 </span>
               </div>
 
-              <h4>{deck.title}</h4>
+              <h3>{deck.title}</h3>
               <p>{deck.description}</p>
 
               <div className="listudy-boxes-strip" aria-label={`Leitner box distribution for ${deck.title}`}>
@@ -713,6 +717,18 @@ export function ListudyTrainer({ onDailyComplete, onProgressChange = null, start
           );
         })}
       </div>
+      {visibleDecks.length > deckLimit ? (
+        <div className="listudy-deck-more button-row">
+          <button
+            type="button"
+            className="secondary compact"
+            data-testid="listudy-show-more-decks"
+            onClick={() => setDeckLimit((limit) => limit + 8)}
+          >
+            Show more decks ({Math.min(visibleDecks.length, deckLimit + 8)} of {visibleDecks.length})
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

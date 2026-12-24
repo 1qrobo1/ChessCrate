@@ -1,4 +1,5 @@
 import {
+  COACH_CONFIG_KEY,
   LIBRARY_STORAGE_KEY,
   mergeReviewLibraries,
   normalizeGameKey,
@@ -6,6 +7,12 @@ import {
   readStoredLibrary,
   writeReviewDatabase
 } from './library.js';
+import {
+  NAV_SHELLS,
+  UI_DENSITIES,
+  UI_GLASS_MODES,
+  UI_STYLES
+} from './ui-styles.js';
 import {
   BG_REVIEW_BLUNDERS_STORE,
   BG_REVIEW_DB_NAME,
@@ -32,6 +39,80 @@ export const LOCAL_BACKUP_RESTORED_EVENT = 'occ:local-backup-restored';
 export const LOCAL_DATA_WIPED_EVENT = 'occ:local-data-wiped';
 
 const LOCAL_STORAGE_PREFIXES = ['openchesscoach.', 'occ_', 'occ.'];
+const MAX_STORAGE_KEY_CHARS = 256;
+const MAX_STORAGE_VALUE_CHARS = 2_000_000;
+const MAX_COACH_FIELD_CHARS = 512;
+
+// Mirrors LEGACY_STYLE_ALIASES in ui-styles.js so older backups restore to a
+// valid theme instead of being dropped.
+const LEGACY_UI_STYLE_IDS = Object.freeze([
+  'spatial-glass', 'nordic-frost', 'sigma-noir', 'swiss-paper', 'linear-slate',
+  'quant-terminal', 'neo-brutalist', 'warm-clay', 'tournament-felt'
+]);
+const VALID_UI_STYLE_IDS = new Set([...UI_STYLES.map((style) => style.id), ...LEGACY_UI_STYLE_IDS]);
+const VALID_NAV_SHELL_IDS = new Set(NAV_SHELLS.map((shell) => shell.id));
+const VALID_DENSITY_IDS = new Set(UI_DENSITIES.map((density) => density.id));
+const VALID_GLASS_IDS = new Set(UI_GLASS_MODES.map((glass) => glass.id));
+const VALID_COACH_PROVIDERS = new Set(['local', 'cloud', 'ollama']);
+const FORBIDDEN_STORAGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeCoachConfigValue(raw) {
+  if (typeof raw !== 'string' || raw.length > 16_384) return null;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (_err) { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if (!VALID_COACH_PROVIDERS.has(parsed.provider)) return null;
+  const clean = { provider: parsed.provider };
+  if (typeof parsed.model === 'string' && parsed.model.trim()) {
+    clean.model = parsed.model.trim().slice(0, MAX_COACH_FIELD_CHARS);
+  }
+  if (typeof parsed.baseUrl === 'string') {
+    const candidate = parsed.baseUrl.trim();
+    if (candidate && candidate.length <= MAX_COACH_FIELD_CHARS * 4) {
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === 'http:' || url.protocol === 'https:') clean.baseUrl = candidate;
+      } catch (_err) { /* drop invalid URL */ }
+    }
+  }
+  if (typeof parsed.apiKey === 'string') {
+    clean.apiKey = parsed.apiKey.trim().slice(0, MAX_COACH_FIELD_CHARS);
+  }
+  return JSON.stringify(clean);
+}
+
+export function redactCoachConfigForExport(raw) {
+  if (typeof raw !== 'string') return null;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (_err) { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const clean = { ...parsed, apiKey: '' };
+  return JSON.stringify(clean);
+}
+
+export function sanitizeManagedStorageEntry(key, value) {
+  if (typeof key !== 'string' || typeof value !== 'string') return null;
+  if (!key || key.length > MAX_STORAGE_KEY_CHARS || value.length > MAX_STORAGE_VALUE_CHARS) return null;
+  if (FORBIDDEN_STORAGE_KEYS.has(key) || !isManagedStorageKey(key)) return null;
+  if (key === 'openchesscoach.uiStyle') {
+    const trimmed = value.trim();
+    return VALID_UI_STYLE_IDS.has(trimmed) ? trimmed : null;
+  }
+  if (key === 'openchesscoach.navShell') {
+    const trimmed = value.trim();
+    return VALID_NAV_SHELL_IDS.has(trimmed) ? trimmed : null;
+  }
+  if (key === 'openchesscoach.uiDensity') {
+    const trimmed = value.trim();
+    return VALID_DENSITY_IDS.has(trimmed) ? trimmed : null;
+  }
+  if (key === 'openchesscoach.uiGlass') {
+    const trimmed = value.trim();
+    return VALID_GLASS_IDS.has(trimmed) ? trimmed : null;
+  }
+  if (key === COACH_CONFIG_KEY) return sanitizeCoachConfigValue(value);
+  return value;
+}
 
 let autoPersistAttempted = false;
 
@@ -246,6 +327,11 @@ export async function collectLocalStorageTelemetry({ library = [], games = [], o
 export async function buildFullLocalBackupPayload({ library = null, appVersion = '0.9.0-beta.1' } = {}) {
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
   const managedLocalStorage = readAllManagedLocalStorage(storage);
+  if (Object.prototype.hasOwnProperty.call(managedLocalStorage, COACH_CONFIG_KEY)) {
+    const redacted = redactCoachConfigForExport(managedLocalStorage[COACH_CONFIG_KEY]);
+    if (redacted === null) delete managedLocalStorage[COACH_CONFIG_KEY];
+    else managedLocalStorage[COACH_CONFIG_KEY] = redacted;
+  }
 
   let reviews = Array.isArray(library) ? library : [];
   if (!Array.isArray(library)) {
@@ -340,8 +426,10 @@ export async function importFullLocalBackupText(rawText, { merge = false } = {})
       }
     }
     for (const [key, value] of Object.entries(data.localStorage)) {
-      if (!isManagedStorageKey(key) || typeof value !== 'string') continue;
-      try { storage.setItem(key, value); } catch (_e) { /* quota fallback */ }
+      if (FORBIDDEN_STORAGE_KEYS.has(key)) continue;
+      const sanitized = sanitizeManagedStorageEntry(key, value);
+      if (sanitized === null) continue;
+      try { storage.setItem(key, sanitized); } catch (_e) { /* quota fallback */ }
     }
   }
 

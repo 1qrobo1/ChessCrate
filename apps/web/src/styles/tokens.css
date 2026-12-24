@@ -77,7 +77,7 @@
   --occ-page-pad-y: clamp(16px, 2vw, 24px);
   --occ-section-gap: 20px;
   --occ-rail-width: clamp(320px, 34vw, 420px);
-  --occ-mobile-nav-clearance: 88px;
+  --occ-mobile-nav-clearance: 64px;
   --occ-bar-height: 80px;
 
   /* ── Canonical Unified Chessboard Geometry ──────────────────────────────── */

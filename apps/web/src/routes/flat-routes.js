@@ -183,8 +183,7 @@ const SECTION_TO_MANIFEST_ID = Object.freeze({
   courses: 'dashboard',
   leaderboard: 'dna',
   account: 'settings-accounts',
-  styles: 'settings-appearance',
-  more: 'dashboard'
+  styles: 'settings-appearance'
 });
 
 const SETTINGS_PATH_TO_MANIFEST_ID = Object.freeze({

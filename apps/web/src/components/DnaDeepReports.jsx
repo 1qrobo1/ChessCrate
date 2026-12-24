@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useHorizontalTabFades } from './useHorizontalTabFades.js';
 import {
   ArrowLeft, BookOpen, Bomb, ChevronLeft, ChevronRight, Clock, Crown,
   Flame, Hourglass, Puzzle, Sparkles, Swords, Zap
@@ -411,6 +412,9 @@ export function OpeningsReportView({ report, onBack }) {
 // 2. BLUNDERS REPORT VIEW
 // ---------------------------------------------------------------------------
 export function BlundersReportView({ report, onBack, onOpenGame }) {
+  const [visibleWorst, setVisibleWorst] = useState(6);
+  const worstMoves = Array.isArray(report.worstMoves) ? report.worstMoves : [];
+  const shownWorst = worstMoves.slice(0, visibleWorst);
   return (
     <div className="dna-deep-stack">
       <ReportHeroCard
@@ -480,18 +484,27 @@ export function BlundersReportView({ report, onBack, onOpenGame }) {
           <h3>Your worst moves</h3>
           <span className="dna-panel-sub"><i className="dot is-amber" /> Your move · click any board to open review</span>
         </div>
-        {report.worstMoves.length > 0 ? (
+        {worstMoves.length > 0 ? (
+          <>
           <div
-            className={`dna-mini-grid${report.worstMoves.length === 1 ? ' is-single' : ''}`}
+            className={`dna-mini-grid${shownWorst.length === 1 ? ' is-single' : ''}`}
             style={{
-              '--dna-cols': balancedGridColumns(report.worstMoves.length, 3),
-              '--dna-cols-sm': balancedGridColumns(report.worstMoves.length, 2)
+              '--dna-cols': balancedGridColumns(shownWorst.length, 3),
+              '--dna-cols-sm': balancedGridColumns(shownWorst.length, 2)
             }}
           >
-            {report.worstMoves.map((mv) => (
+            {shownWorst.map((mv) => (
               <MiniBoardCard key={mv.id} item={mv} onOpenGame={onOpenGame} showBestArrow={false} showPlayedArrow />
             ))}
           </div>
+          {worstMoves.length > visibleWorst ? (
+            <div className="button-row dna-show-more">
+              <button type="button" className="secondary compact" data-testid="dna-show-more-blunders" onClick={() => setVisibleWorst((limit) => limit + 6)}>
+                Show more blunders ({Math.min(worstMoves.length, visibleWorst + 6)} of {worstMoves.length})
+              </button>
+            </div>
+          ) : null}
+          </>
         ) : (
           <p className="dna-empty-line">No major blunders recorded in this range. Keep it spotless!</p>
         )}
@@ -506,6 +519,7 @@ export function BlundersReportView({ report, onBack, onOpenGame }) {
 export function TacticsReportView({ report, onBack, onOpenGame }) {
   const [sideFilter, setSideFilter] = useState('player');
   const [catTab, setCatTab] = useState('tactics');
+  const [tacticsTabsRef] = useHorizontalTabFades(catTab);
   const [typeFilter, setTypeFilter] = useState('all');
   const [pieceFilter, setPieceFilter] = useState('all');
   const [resultFilter, setResultFilter] = useState('all');
@@ -664,7 +678,7 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
         )}
 
         <div className="dna-tactics-layout">
-          <div className="dna-tactics-tabs" role="tablist">
+          <div ref={tacticsTabsRef} className="dna-tactics-tabs" role="tablist">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const stat = tabStats[tab.id] || { count: 0, foundPct: 0 };

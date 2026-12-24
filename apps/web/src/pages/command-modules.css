@@ -470,7 +470,8 @@
   gap: 8px;
 }
 
-.eco-db-head h4 {
+.eco-db-head h4,
+.eco-db-head h3 {
   margin: 0;
   font-size: 15px;
 }

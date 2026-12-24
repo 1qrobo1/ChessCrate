@@ -14,6 +14,16 @@
     "directory": "./apps/web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/google4da885b129eac811.html"]
+    "run_worker_first": [
+      "/api/*",
+      "/google4da885b129eac811.html",
+      "/assets/*",
+      "/stockfish/*",
+      "/sw.js",
+      "/*.js",
+      "/*.css",
+      "/*.wasm",
+      "/*.map"
+    ]
   }
 }

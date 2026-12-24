@@ -604,8 +604,9 @@ test('analysis export PGN, send to game review, library listing, and removal sur
   await clickSquare(page, 'e7');
   await clickSquare(page, 'e5');
   await page.waitForFunction(() => {
-    const list = document.querySelector('[data-testid="ab-move-list"]');
-    return list && /\be4\b/.test(list.textContent || '') && /\be5\b/.test(list.textContent || '');
+    const items = [...document.querySelectorAll('[data-testid="ab-move-item"]')];
+    return items.some((item) => /\be4\b/.test(item.textContent || ''))
+      && items.some((item) => /\be5\b/.test(item.textContent || ''));
   });
   assert.equal(await page.locator('[data-testid="ab-send-to-review"]').isDisabled(), false);
 

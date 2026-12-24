@@ -703,7 +703,9 @@
 }
 .occ .gr-quality-pill {
   align-items: center;
-  padding: 2px 8px;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: var(--occ-radius-pill, 999px);
   color: #ffffff;

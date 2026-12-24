@@ -940,10 +940,14 @@ function OpeningDirectory({ invalidSlug, statsBySlug, onOpenOpening }) {
   const [query, setQuery] = useState('');
   const [color, setColor] = useState('all');
   const [style, setStyle] = useState('all');
+  const [visibleLimit, setVisibleLimit] = useState(12);
   const filtered = useMemo(
     () => filterFeaturedOpenings({ color, style, query }),
     [color, style, query]
   );
+  useEffect(() => {
+    setVisibleLimit(12);
+  }, [query, color, style]);
   const clearFilters = () => {
     setQuery('');
     setColor('all');
@@ -1017,8 +1021,9 @@ function OpeningDirectory({ invalidSlug, statsBySlug, onOpenOpening }) {
         {filtered.length} opening{filtered.length === 1 ? '' : 's'}
       </p>
       {filtered.length > 0 ? (
+        <>
         <div className="og-directory-grid">
-          {filtered.map((opening) => {
+          {filtered.slice(0, visibleLimit).map((opening) => {
             const stats = statsBySlug[opening.slug];
             const statsText = stats?.count
               ? (stats.hasUser
@@ -1053,6 +1058,14 @@ function OpeningDirectory({ invalidSlug, statsBySlug, onOpenOpening }) {
             );
           })}
         </div>
+        {filtered.length > visibleLimit ? (
+          <div className="og-directory-more button-row">
+            <button type="button" className="secondary compact" data-testid="opening-guide-show-more" onClick={() => setVisibleLimit((limit) => limit + 12)}>
+              Show more openings ({Math.min(filtered.length, visibleLimit + 12)} of {filtered.length})
+            </button>
+          </div>
+        ) : null}
+        </>
       ) : (
         <EmptyState
           title="No openings match these filters"

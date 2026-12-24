@@ -29,6 +29,7 @@ import { ROUTE_MANIFEST } from '../routes/route-manifest.js';
 
 const NAV_GROUP_BY_ROUTE = Object.freeze({
   dashboard: 'Review',
+  more: 'Review',
   review: 'Review',
   library: 'Review',
   analysis: 'Review',

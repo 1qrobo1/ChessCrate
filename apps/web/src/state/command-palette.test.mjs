@@ -150,6 +150,9 @@ test('path helpers resolve manifest entries and legacy aliases', () => {
     }
     assert.ok(titleForSection(route.id).endsWith('ChessCrate'));
   }
+  assert.equal(pathToSection('/more'), 'more');
+  assert.equal(sectionToPath('more'), '/more');
+  assert.equal(titleForSection('more'), 'More \u2014 ChessCrate');
   assert.equal(pathToSection('/telemetry'), 'gm-games');
   assert.equal(pathToSection('/unknown-path'), 'dashboard');
   assert.equal(sectionToPath('settings', 'accounts'), '/settings/accounts');

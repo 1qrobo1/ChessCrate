@@ -137,4 +137,14 @@ The settings backup helper writes `chesscrate-settings.json` and its import acce
 ## License and credits
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
-ChessCrate is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE). Third-party credits live in [ATTRIBUTIONS.md](ATTRIBUTIONS.md), and tracked work lives in [OPEN_ISSUES.md](OPEN_ISSUES.md).
+ChessCrate is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE). Third-party credits live in [ATTRIBUTIONS.md](ATTRIBUTIONS.md) and [NOTICE](NOTICE), and tracked work lives in [OPEN_ISSUES.md](OPEN_ISSUES.md).
+
+## Using the Move Classifier & Attribution
+
+You are free to use ChessCrate's move classifier and supporting code under the terms of AGPL-3.0-only. If you reuse the classifier or host a modified version over a network, you must provide the corresponding source under AGPL-3.0-only and preserve the notices in [NOTICE](NOTICE) and [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
+
+If you build a chess review product with ChessCrate's classifier, linking back is optional but recommended. Copy this badge snippet:
+
+```html
+<a href="https://chesscrate.1qrobo1.workers.dev" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#0b1220;color:#f1f5f9;font:600 13px/1.2 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.14)"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#76e2a3;box-shadow:0 0 0 2px rgba(118,226,163,0.25)"></span>Review Powered by ChessCrate</a>
+```

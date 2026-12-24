@@ -3399,7 +3399,8 @@
   color: var(--occ-muted);
 }
 
-.occ .opening-course-card h4 {
+.occ .opening-course-card h4,
+.occ .opening-course-card h3 {
   margin: 2px 0 0;
   font-size: 17px;
 }
@@ -3471,7 +3472,8 @@
   color: var(--occ-text);
 }
 
-.occ .opening-coach-card h3 {
+.occ .opening-coach-card h3,
+.occ .opening-coach-card h2 {
   margin: 0 0 8px;
   font-size: 18px;
   font-weight: 700;
@@ -3645,6 +3647,8 @@
 .occ .dna-row-label-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  min-height: 24px;
   gap: 8px;
   border: 0;
   padding: 0;
@@ -5037,7 +5041,7 @@
 
 .occ .listudy-import { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; }
 .occ .listudy-import-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.occ .listudy-import-head h4 { margin: 0; font-size: 16px; }
+.occ .listudy-import-head h4, .occ .listudy-import-head h3 { margin: 0; font-size: 16px; }
 .occ .listudy-upload-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .occ .listudy-import-row { display: grid; grid-template-columns: 1fr 160px; gap: 12px; }
 
@@ -5048,7 +5052,7 @@
 .occ .listudy-deck-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
 .occ .listudy-deck-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .occ .listudy-due-count { font-size: 12px; font-weight: 700; color: var(--occ-mint); font-variant-numeric: tabular-nums; }
-.occ .listudy-deck-card h4 { margin: 0; font-size: 16px; }
+.occ .listudy-deck-card h4, .occ .listudy-deck-card h3 { margin: 0; font-size: 16px; }
 .occ .listudy-deck-card p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--occ-muted); }
 
 .occ .listudy-boxes-strip {
@@ -5538,7 +5542,7 @@ html[data-viewport-mode="mobile"] {
 }
 
 html[data-viewport-mode="mobile"] .occ-pwa-tip {
-  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
 }
 
 /* Keep the install tip clear of the floating background-review pill on both desktop and mobile. */
@@ -5547,7 +5551,7 @@ body[data-bg-pill-active="true"] .occ-pwa-tip {
 }
 
 html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip {
-  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px) + 70px);
+  bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px) + 70px);
 }
 
 .occ-pwa-tip-icon {

@@ -16,10 +16,18 @@
 }
 
 html[data-viewport-mode="mobile"] {
+  /* Keep keyboard-focused controls and scroll targets clear of the fixed bottom
+     tab bar (WCAG 2.4.11) using the shared mobile clearance token. */
+  scroll-padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+
   &,
   body,
   .app-shell.occ {
     overflow-x: clip;
+  }
+
+  .occ :where(a[href], button, input, select, textarea, summary, [tabindex]):not(.occ-skip-link) {
+    scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   }
 
   /* Keep inputs >= 16px on mobile so iOS Safari never auto-zooms. */
@@ -51,7 +59,7 @@ html[data-viewport-mode="mobile"] {
 
   .occ .main {
     padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
   }
   .occ .page {
     padding-bottom: 16px !important;
@@ -70,12 +78,18 @@ html[data-viewport-mode="mobile"] {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
-    min-height: 58px;
-    padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(9, 10, 11, 0.72);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-sizing: border-box;
+    height: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+    min-height: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--occ-line, #272A2F);
+    border-radius: 0;
+    background: var(--occ-tile, #111214);
+    background-image: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.32);
   }
 
   .occ-mobile-tab {
@@ -1865,7 +1879,8 @@ html[data-viewport-mode="mobile"] {
   .occ .puzzle-session-head .eyebrow {
     display: none !important;
   }
-  .occ .puzzle-session-head h3 {
+  .occ .puzzle-session-head h3,
+  .occ .puzzle-session-head h2 {
     font-size: 12.5px !important;
     font-family: var(--font-sans) !important;
     font-weight: 600 !important;
@@ -2743,7 +2758,8 @@ html[data-viewport-mode="mobile"] {
     border-radius: var(--occ-radius-tile, 14px) !important;
     gap: 8px !important;
   }
-  .occ .listudy-deck-card h4 {
+  .occ .listudy-deck-card h4,
+  .occ .listudy-deck-card h3 {
     font-size: 15.5px !important;
     line-height: 1.25 !important;
     margin: 0 !important;
@@ -2877,8 +2893,23 @@ html[data-viewport-mode="mobile"] {
     gap: 6px !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .occ .dna-subnav[data-fade-right="true"],
+  .occ .dna-tactics-tabs[data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44px), transparent 100%);
+  }
+  .occ .dna-subnav[data-fade-left="true"],
+  .occ .dna-tactics-tabs[data-fade-left="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 100%);
+  }
+  .occ .dna-subnav[data-fade-left="true"][data-fade-right="true"],
+  .occ .dna-tactics-tabs[data-fade-left="true"][data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
   }
   .occ .dna-tabs::-webkit-scrollbar,
   .occ .dna-report-tabs::-webkit-scrollbar,
@@ -3156,7 +3187,7 @@ html[data-viewport-mode="mobile"] .occ .puzzle-page {
 }
 
 html[data-viewport-mode="mobile"] .occ .main:has(.puzzle-page) {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 html[data-viewport-mode="mobile"] .occ .puzzle-page .training-board,

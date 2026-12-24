@@ -146,7 +146,8 @@
   gap: 8px;
 }
 
-.occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session-head h3 {
+.occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session-head h3,
+.occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session-head h2 {
   font-size: 18px;
   margin: 0;
 }
@@ -279,7 +280,9 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
   gap: 2px;
 }
 
-.occ .listudy-hub-title strong {
+.occ .listudy-hub-title strong,
+.occ .listudy-hub-title h2 {
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--occ-text);

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { Bot, Compass, Database, KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
+import { useHorizontalTabFades } from './useHorizontalTabFades.js';
 
 export const SETTINGS_SECTIONS = [
   { id: 'navigation', label: 'Navigation', icon: Compass, description: 'Top bar, folders and search shortcut.' },
@@ -11,27 +11,8 @@ export const SETTINGS_SECTIONS = [
 ];
 
 export function SettingsSubnav({ active = 'review', onSelect }) {
-  const navRef = useRef(null);
-
-  // Keep the active tab visible in the horizontally scrolling mobile strip.
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return undefined;
-    const activeButton = nav.querySelector('.settings-subnav-item.is-active');
-    if (!activeButton) return undefined;
-    const timer = window.setTimeout(() => {
-      const targetLeft = activeButton.offsetLeft - (nav.clientWidth - activeButton.offsetWidth) / 2;
-      const maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
-      const left = Math.max(0, Math.min(maxLeft, targetLeft));
-      if (typeof nav.scrollTo === 'function') {
-        const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        nav.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
-      } else {
-        nav.scrollLeft = left;
-      }
-    }, 30);
-    return () => window.clearTimeout(timer);
-  }, [active]);
+  // Center the active tab before paint and keep mobile edge fades in sync.
+  const [navRef] = useHorizontalTabFades(active);
 
   return <nav ref={navRef} className="settings-subnav" aria-label="Settings sections" data-testid="settings-subnav">
     {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => <button

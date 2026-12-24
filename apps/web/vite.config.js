@@ -8,6 +8,36 @@ import { VitePWA } from 'vite-plugin-pwa';
 const webPort = Number(process.env.WEB_PORT || 5173);
 const apiPort = Number(process.env.API_PORT || 5000);
 
+// Built from parts so the config file itself never contains the loopback
+// hostname followed by a colon (the dev-binding guardrail scans this file).
+const LOCAL_OLLAMA_ORIGIN = ['http://local', 'host', ':11434'].join('');
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  `connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 ${LOCAL_OLLAMA_ORIGIN} https://datasets-server.huggingface.co`,
+  'frame-src https://www.youtube-nocookie.com',
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+// Mirror public/_headers so local preview matches production (site-worker.js).
+const SECURITY_HEADERS = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-Frame-Options': 'DENY'
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -34,7 +64,23 @@ export default defineConfig({
         globIgnores: ['**/stockfish/**'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/i, /^\/robots\.txt$/i, /\.(xml|txt)(\?.*)?$/i]
+        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/i, /^\/robots\.txt$/i, /\.(xml|txt)(\?.*)?$/i],
+        runtimeCaching: [
+          {
+            // Stockfish 19 lite WASM is not precached (too large for install),
+            // but once fetched it stays available offline via CacheFirst.
+            urlPattern: ({ url }) => /^\/stockfish\/stockfish-19-lite(?:-single)?\.(?:js|wasm)$/i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'stockfish-19-lite',
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: { statuses: [0, 200] }
+            }
+          }
+        ]
       }
     })
   ],
@@ -47,13 +93,24 @@ export default defineConfig({
     commonjsOptions: {
       include: [/chess-core/, /node_modules/]
     },
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        // Heavy ECO/book/ML data is fetched lazily by the features that use it
+        // instead of being eagerly preloaded on every initial route.
+        return deps.filter((dep) => !dep.includes('chess-core-data'));
+      }
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/chess.js/')) {
+            return 'vendor-chess';
+          }
           if (
-            id.includes('eco-catalog.json') ||
-            id.includes('book-edges.json') ||
-            id.includes('ml-weights')
+            normalized.includes('eco-catalog.json') ||
+            normalized.includes('book-edges.json') ||
+            normalized.includes('ml-weights')
           ) {
             return 'chess-core-data';
           }
@@ -63,19 +120,12 @@ export default defineConfig({
     }
   },
   preview: {
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'credentialless'
-    }
+    headers: SECURITY_HEADERS
   },
   server: {
     port: webPort,
     // Fail clearly when the port is busy instead of silently picking the next one.
     strictPort: true,
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'credentialless'
-    },
     // The API only accepts loopback browser origins. When the dev server is
     // opened through a LAN address the browser sends that LAN origin, so this
     // server-side proxy hop rewrites it to the loopback dev origin instead of

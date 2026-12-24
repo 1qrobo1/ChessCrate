@@ -35,6 +35,7 @@ import {
   openingWeaknessPath,
   trainingDrillPath
 } from '../components/drill-handoffs.js';
+import { useHorizontalTabFades } from '../components/useHorizontalTabFades.js';
 import '../components/hubs/hubs.css';
 import './dna-fixes.css';
 
@@ -364,9 +365,11 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
   const [demoBusy, setDemoBusy] = useState(false);
   const [activeReport, setActiveReport] = useState('overview');
   const [timeControl, setTimeControl] = useState('all');
+  const [dnaSubnavRef] = useHorizontalTabFades(activeReport);
   // All time is the default so older saved games are never hidden on first load.
   const [rangeDays, setRangeDays] = useState(0);
   const [tacticTab, setTacticTab] = useState('tactics');
+  const [dnaTacticsTabsRef] = useHorizontalTabFades(tacticTab);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [profile, setProfile] = useState(null);
   const [profileProgress, setProfileProgress] = useState(null);
@@ -588,7 +591,7 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
       )}
 
       {/* Deep-Dive Report Sub-Navigation */}
-      <nav className="dna-subnav" aria-label="Chess DNA reports" data-testid="dna-report-tabs">
+      <nav ref={dnaSubnavRef} className="dna-subnav" aria-label="Chess DNA reports" data-testid="dna-report-tabs">
         {REPORT_TABS.map((tab) => {
           const Icon = tab.icon;
           const pillar = tab.id !== 'overview' ? (profile?.pillars?.find((p) => p.id === tab.id) || null) : null;
@@ -999,7 +1002,7 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
         meta="From analyzed games"
       >
         <div className="dna-tactics-layout">
-          <div className="dna-tactics-tabs" role="tablist" aria-label="Tactics categories">
+          <div ref={dnaTacticsTabsRef} className="dna-tactics-tabs" role="tablist" aria-label="Tactics categories">
             {TACTICS_TABS.map((tab) => {
               const Icon = tab.icon;
               const count = (profile.tacticsCollection[tab.id] || []).length;

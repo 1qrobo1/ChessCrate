@@ -359,32 +359,67 @@ function isStaticFilePath(pathname) {
   return /\.[a-z0-9]{1,8}$/i.test(lastSegment);
 }
 
+const SECURITY_HEADERS = Object.freeze({
+  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 http://localhost:11434 https://datasets-server.huggingface.co; frame-src https://www.youtube-nocookie.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'x-frame-options': 'DENY',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-embedder-policy': 'credentialless'
+});
+
+function notFoundResponse() {
+  return new Response('Not found', {
+    status: 404,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+  });
+}
+
+function withSecurityHeaders(response, pathname) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  const contentType = String(headers.get('content-type') || '').toLowerCase();
+  const currentCache = String(headers.get('cache-control') || '');
+  const isHtmlDocument = response.status === 200 && contentType.includes('text/html');
+  if (pathname.startsWith('/assets/') && response.status < 400) {
+    headers.set('cache-control', 'public, max-age=31536000, immutable');
+  } else if (pathname === '/sw.js') {
+    headers.set('cache-control', 'no-cache');
+  } else if (pathname === '/' || pathname === '/index.html' || pathname.startsWith('/stockfish/') || isHtmlDocument) {
+    if (!currentCache.includes('immutable') && !currentCache.includes('no-store')) {
+      headers.set('cache-control', 'public, max-age=0, must-revalidate');
+    }
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 async function assetResponse(request, env, url) {
   if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
-    return new Response('Not found', {
-      status: 404,
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
-    });
+    return notFoundResponse();
   }
   const response = await env.ASSETS.fetch(request);
   const requiredMetaType = STATIC_META_FILES[url.pathname];
   if (requiredMetaType) {
     const metaType = String(response.headers.get('content-type') || '').toLowerCase();
     if (response.status !== 200 || !metaType.includes(requiredMetaType)) {
-      return new Response('Not found', {
-        status: 404,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
-      });
+      return notFoundResponse();
     }
     return response;
   }
   if (!isStaticFilePath(url.pathname)) return response;
   const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+  // A binding 404 is already a real 404 (keep its body as-is); only the SPA's
+  // 200 text/html fallback needs to be replaced with a plain 404.
   if (response.status === 200 && contentType.includes('text/html')) {
-    return new Response('Not found', {
-      status: 404,
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
-    });
+    return notFoundResponse();
   }
   return response;
 }
@@ -393,24 +428,25 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const verificationBody = SEARCH_CONSOLE_VERIFICATION[url.pathname];
+    let response;
     if (verificationBody !== undefined && (request.method === 'GET' || request.method === 'HEAD')) {
-      return new Response(request.method === 'HEAD' ? null : verificationBody, {
+      response = new Response(request.method === 'HEAD' ? null : verificationBody, {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' }
       });
-    }
-    if (url.pathname === '/api/feedback') {
+    } else if (url.pathname === '/api/feedback') {
       if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: { allow: 'POST, OPTIONS' } });
+        response = new Response(null, { status: 204, headers: { allow: 'POST, OPTIONS' } });
+      } else if (request.method !== 'POST') {
+        response = json(405, { error: 'Method not allowed.' }, { allow: 'POST' });
+      } else {
+        response = await handleFeedback(request, env);
       }
-      if (request.method !== 'POST') {
-        return json(405, { error: 'Method not allowed.' }, { allow: 'POST' });
-      }
-      return handleFeedback(request, env);
+    } else if (url.pathname.startsWith('/api/')) {
+      response = json(404, { error: 'This tool is not available on the hosted site.' });
+    } else {
+      response = await assetResponse(request, env, url);
     }
-    if (url.pathname.startsWith('/api/')) {
-      return json(404, { error: 'This tool is not available on the hosted site.' });
-    }
-    return assetResponse(request, env, url);
+    return withSecurityHeaders(response, url.pathname);
   }
 };

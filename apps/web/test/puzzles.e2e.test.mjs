@@ -219,7 +219,7 @@ test('supports keyboard shortcuts for hint, retry, next puzzle, and analysis', a
   await waitForResult(page);
 
   await page.keyboard.press('n');
-  await page.waitForFunction(() => document.querySelector('.puzzle-session-head h3')?.textContent.includes('Position 2 of 2'));
+  await page.waitForFunction(() => document.querySelector('.puzzle-session-head h2')?.textContent.includes('Position 2 of 2'));
   await page.waitForTimeout(250);
   await move(page, 'e2', 'e4');
   await waitForFen(page, '4p3');

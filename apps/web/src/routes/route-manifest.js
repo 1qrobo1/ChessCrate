@@ -24,6 +24,18 @@ export const ROUTE_MANIFEST = Object.freeze([
     keywords: ['dashboard', 'today', 'home', 'overview', 'summary', 'daily plan', 'plan']
   },
   {
+    id: 'more',
+    description: 'More ChessCrate tools, drills, and settings organized by workflow.',
+    path: '/more',
+    title: 'More',
+    label: 'More',
+    subtitle: 'All tools, drills and settings',
+    group: 'WORKSPACE',
+    icon: 'compass',
+    hint: 'w',
+    keywords: ['more', 'all tools', 'menu', 'hub', 'workflow', 'settings', 'drills', 'features']
+  },
+  {
     id: 'review',
     description: 'Review chess games with Stockfish 19, move-by-move grades, accuracy and key moments.',
     path: '/review',

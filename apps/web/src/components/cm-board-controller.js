@@ -24,6 +24,21 @@ import { buildMarkerOverlayKey, countFenPieces, positionPart, shouldResizeBoard 
 
 export { buildMarkerOverlayKey, COLOR, INPUT_EVENT_TYPE, MARKER_TYPE, PROMOTION_DIALOG_RESULT_TYPE };
 
+// cm-chessboard's Accessibility extension injects <h3> headings ("Chessboard as
+// table", "Pieces lists"). Boards sit under a page <h1> with no <h2> in between,
+// so promote those screen-reader headings to h2 to keep heading order valid.
+function normalizeBoardAccessibilityHeadings(host) {
+  if (!host?.querySelectorAll) return;
+  const nodes = host.querySelectorAll('.cm-chessboard-accessibility h1, .cm-chessboard-accessibility h2, .cm-chessboard-accessibility h3, .cm-chessboard-accessibility h4, .cm-chessboard-accessibility h5, .cm-chessboard-accessibility h6');
+  for (const node of nodes) {
+    if (node.tagName === 'H2') continue;
+    const replacement = document.createElement('h2');
+    for (const attr of node.attributes) replacement.setAttribute(attr.name, attr.value);
+    replacement.innerHTML = node.innerHTML;
+    node.replaceWith(replacement);
+  }
+}
+
 export const BOARD_MARKER_TYPES = Object.freeze({
   lastMove: Object.freeze({ class: 'marker-last-move', slice: 'markerSquare' }),
   selected: Object.freeze({ class: 'marker-selected-square', slice: 'markerFrame' }),
@@ -148,6 +163,8 @@ export function createCmBoardController({
       }
     ]
   });
+
+  normalizeBoardAccessibilityHeadings(host);
 
   const svg = host.querySelector('svg.cm-chessboard');
   const stopPageShortcuts = (event) => {

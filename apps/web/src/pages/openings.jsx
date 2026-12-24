@@ -747,7 +747,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                     </div>
 
                     <div className="opening-coach-card" data-testid="opening-coach-card">
-                      <h3>{currentMove?.headline || `Why ${currentMove?.move || 'this move'}?`}</h3>
+                      <h2>{currentMove?.headline || `Why ${currentMove?.move || 'this move'}?`}</h2>
                       <p>{currentMove?.explanation || 'Follow the core development and central control plan before launching flank attacks.'}</p>
                     </div>
 
@@ -861,7 +861,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                 <>
                   <div className="opening-practice-intro">
                     <span className="eyebrow">Active recall</span>
-                    <h3>Choose the side you want to train</h3>
+                    <h2>Choose the side you want to train</h2>
                     <p>Your opponent’s moves play automatically. Make the repertoire move on the board before seeing the answer.</p>
                   </div>
                   <div className="opening-color-picker" role="group" aria-label="Choose repertoire color">
@@ -891,7 +891,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                   </div>
                   <div className="opening-study-copy">
                     <span className="eyebrow">{dueMode ? `Spaced review · stage ${dueForCurrent?.stage || 0}` : 'Recall before you reveal'}</span>
-                    <h3>
+                    <h2>
                       {practiceFeedback === 'correct'
                         ? 'Correct on the first try'
                         : practiceFeedback === 'retry-correct'
@@ -901,7 +901,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                             : practiceFeedback === 'wrong'
                               ? 'Not the repertoire move—try once more'
                               : 'Your move'}
-                    </h3>
+                    </h2>
                     <p>
                       {practiceFeedback === 'correct' || practiceFeedback === 'retry-correct' || practiceFeedback === 'revealed'
                         ? currentMove.explanation || 'The move follows the opening plan.'
@@ -938,7 +938,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
               {sessionComplete && (
                 <div className="opening-session-complete">
                   <span className="eyebrow">Session complete</span>
-                  <h3>Good work. Your next reviews are scheduled.</h3>
+                  <h2>Good work. Your next reviews are scheduled.</h2>
                   <p>Come back when a move is due. Difficult decisions return sooner than moves you recalled easily.</p>
                   <button className="primary compact" onClick={() => { setTrainerMode('learn'); setPracticeStarted(false); setSessionComplete(false); setStep(0); }}>Review the lesson</button>
                 </div>
@@ -980,7 +980,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
             <div className="opening-section-heading">
               <div>
                 <span className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Built-in guided courses</span>
-                <h3>Interactive move-by-move plans</h3>
+                <h2>Interactive move-by-move plans</h2>
               </div>
               <span>{filteredCourses.length} courses ready</span>
             </div>
@@ -994,7 +994,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
                       </span>
                       <span className="opening-course-moves">{course.moves.length} moves</span>
                     </div>
-                    <h4>{course.name}</h4>
+                    <h3>{course.name}</h3>
                     <small className="opening-course-var">{course.variation}</small>
                     <p>{course.tagline}</p>
                     <div className="button-row">
@@ -1064,7 +1064,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
 
           {importedOpenings.length > 0 && (
             <section className="opening-library-section">
-              <div className="opening-section-heading"><div><span className="eyebrow">Your Lichess repertoire · saved locally</span><h3>Imported study chapters</h3></div><span>{filteredImportedOpenings.length} / {importedOpenings.length} chapters</span></div>
+              <div className="opening-section-heading"><div><span className="eyebrow">Your Lichess repertoire · saved locally</span><h2>Imported study chapters</h2></div><span>{filteredImportedOpenings.length} / {importedOpenings.length} chapters</span></div>
               <div className="opening-grid">
                 {filteredImportedOpenings.map((line) => (
                   <article className="panel opening-card imported-opening-card" key={line.id}>

@@ -1,17 +1,42 @@
-OpenChessCoach - Third-Party Notices
-====================================
+ChessCrate - Third-Party Notices
+================================
 
-OpenChessCoach is licensed under the GNU General Public License v3.0; see
-the LICENSE file. This NOTICE collects the attribution and notice statements
-for third-party components used by this repository. Extended credits are
-maintained in ATTRIBUTIONS.md.
+ChessCrate is licensed under the GNU Affero General Public License,
+version 3 only (AGPL-3.0-only); see the LICENSE file. This NOTICE
+collects the attribution and notice statements for third-party
+components used by this repository. Extended credits are maintained in
+ATTRIBUTIONS.md.
+
+In accordance with AGPL-3.0 section 7(b), the third-party notices and
+attribution statements in this NOTICE and ATTRIBUTIONS.md are preserved
+and must be retained in redistributions and derivative works of
+ChessCrate.
 
 1. Stockfish
-   OpenChessCoach drives the Stockfish chess engine
-   (https://stockfishchess.org/) over the UCI protocol. Stockfish is
-   licensed under the GNU General Public License v3.0. Stockfish is NOT
-   bundled with this repository; every user installs their own Stockfish
-   binary (see README.md).
+   ChessCrate uses Stockfish (https://stockfishchess.org/), licensed
+   under the GNU General Public License v3.0 (GPL-3.0).
+
+   (a) Bundled in-browser engine: ChessCrate tracks and redistributes
+       Stockfish 19 lite WASM/JavaScript builds under
+       apps/web/public/stockfish/ (stockfish-19-lite.js,
+       stockfish-19-lite.wasm, stockfish-19-lite-single.js,
+       stockfish-19-lite-single.wasm). These files come from the
+       `stockfish` npm package (https://www.npmjs.com/package/stockfish,
+       upstream build packaging from https://github.com/nmrugg/stockfish.js),
+       version 19.0.2 (package.json declares ^19.0.1; see
+       package-lock.json and ATTRIBUTIONS.md), and are built from
+       upstream Stockfish (https://github.com/official-stockfish/Stockfish).
+       The complete corresponding source for these binaries is available
+       from the upstream Stockfish repository and the `stockfish` npm
+       package release. Anyone redistributing these binaries with
+       ChessCrate must keep this notice and offer the corresponding
+       GPL-3.0 source.
+
+   (b) Optional local API engine: in local API mode, ChessCrate can also
+       drive a separate native Stockfish UCI process selected through
+       STOCKFISH_PATH (see apps/api/src/engine.js and README.md). That
+       executable is not bundled by ChessCrate; every user supplies their
+       own Stockfish binary.
 
 2. Lichess accuracy formulas
    The win-percent, move-accuracy, and game-accuracy computations in
@@ -28,12 +53,13 @@ maintained in ATTRIBUTIONS.md.
    distributed under CC BY-SA 3.0
    (https://creativecommons.org/licenses/by-sa/3.0/). The embedded
    artwork in that file is governed by CC BY-SA 3.0, not by the
-   repository's GPL-3.0 license, which governs the rest of the project.
+   repository's AGPL-3.0-only license, which governs the rest of the
+   project.
 
 4. chess.js
    Chess move generation, validation, and PGN handling use chess.js
    (https://github.com/jhlywa/chess.js), licensed under the BSD 2-Clause
-   license.
+   license. The locked version is 1.4.0 (see package-lock.json).
 
 5. RatingNet
    The experimental game-level rating estimator follows the RatingNet
@@ -44,12 +70,12 @@ maintained in ATTRIBUTIONS.md.
 
 6. Other third-party libraries and assets
    All remaining runtime and build dependencies carry permissive licenses
-   compatible with GPL-3.0 (MIT, ISC, BSD-2-Clause, BSD-3-Clause,
+   compatible with AGPL-3.0-only (MIT, ISC, BSD-2-Clause, BSD-3-Clause,
    Apache-2.0, 0BSD, CC0-1.0, CC-BY-4.0, and one dual MIT/CC0-1.0 entry),
-   as recorded in the package manifests and ATTRIBUTIONS.md. Notable
-   components: React (MIT), Express (MIT), onnxruntime-node (MIT),
-   Vite (MIT), Playwright (Apache-2.0), and lucide-react (ISC,
-   https://lucide.dev) for UI icons.
+   as recorded in the package manifests, package-lock.json, and
+   ATTRIBUTIONS.md. Notable components: React (MIT, locked 18.3.1),
+   Express (MIT), onnxruntime-node (MIT), Vite (MIT), Playwright
+   (Apache-2.0), and lucide-react (ISC, https://lucide.dev) for UI icons.
 
    Move and puzzle feedback sounds are synthesized in the browser with the
    Web Audio API; this project ships no third-party audio assets.

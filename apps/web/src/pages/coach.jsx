@@ -6,6 +6,7 @@ import {
   getOpenAIToolSchemas,
   parseStructuredToolCalls
 } from '../ai/app-tools.js';
+import { buildGeminiEndpoint, buildGeminiHeaders } from '../ai/gemini-request.js';
 import { useGameImport } from '../state/game-import.js';
 import { mergeGames, persistGames, readStoredGames } from '../state/game-library.js';
 import {
@@ -1030,13 +1031,9 @@ async function callOllamaCoachWithTools({ config, prompt, history, toolContext, 
 }
 
 async function callGeminiCoachWithTools({ config, prompt, history, toolContext, onStatus, signal }) {
-  const baseUrl = String(config?.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
-  const model = String(config?.model || 'gemini-2.0-flash');
   const apiKey = String(config?.apiKey || '').trim();
   if (!apiKey) throw new Error('Add an API key in Settings to use the cloud coach.');
-  const url = baseUrl.includes(':generateContent')
-    ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}key=${encodeURIComponent(apiKey)}`
-    : `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = buildGeminiEndpoint(config);
   const contents = [
     ...(Array.isArray(history) ? history : []).map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(item.content || '') }] })),
     { role: 'user', parts: [{ text: prompt }] }
@@ -1046,7 +1043,7 @@ async function callGeminiCoachWithTools({ config, prompt, history, toolContext, 
   for (let step = 0; step < 4; step += 1) {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildGeminiHeaders(apiKey),
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: COACH_SYSTEM_PROMPT }] }, ...contents], tools: getGeminiToolSchemas(), generationConfig: { temperature: 0.2 } }),
       signal
     });

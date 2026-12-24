@@ -478,7 +478,7 @@ export function PuzzleSolver({
     <div className="puzzle-session-head">
       <div>
         <span className="eyebrow">{mode === 'woodpecker' ? `Woodpecker · Cycle ${cycle}/5` : mode === 'training' ? 'Your game · Critical position' : 'Lichess · Puzzle training'}</span>
-        <h3>{mode === 'training' ? `${puzzle.moveNumber}${puzzle.color === 'w' ? '.' : '...'} ${puzzle.san}` : `Position ${index + 1} of ${total}`}</h3>
+        <h2>{mode === 'training' ? `${puzzle.moveNumber}${puzzle.color === 'w' ? '.' : '...'} ${puzzle.san}` : `Position ${index + 1} of ${total}`}</h2>
       </div>
       <span className={`label ${status === 'wrong' || status === 'failed' ? 'blunder' : 'tactic'}`}>{status === 'solved' ? 'solved' : status === 'failed' ? 'failed' : openingCue.badge || 'tactic'}</span>
     </div>

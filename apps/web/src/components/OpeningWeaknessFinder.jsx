@@ -81,6 +81,12 @@ export function OpeningWeaknessFinder({
   const [fetchedIsDemo, setFetchedIsDemo] = useState(false);
   const [customScopeLabel, setCustomScopeLabel] = useState('');
   const [ecoFilter, setEcoFilter] = useState(() => initialEco || readSearchParam('eco') || readSearchParam('opening'));
+  const [weakLimit, setWeakLimit] = useState(6);
+  const [strengthLimit, setStrengthLimit] = useState(6);
+  useEffect(() => {
+    setWeakLimit(6);
+    setStrengthLimit(6);
+  }, [ecoFilter]);
   const focusFen = String(initialFen || readSearchParam('fen') || '').trim();
 
   useEffect(() => {
@@ -297,8 +303,9 @@ export function OpeningWeaknessFinder({
           testId="owf-weaknesses-list"
         >
           {visibleWeaknesses.length ? (
+            <>
             <div className="occ-weakness-cards">
-              {visibleWeaknesses.map((row) => {
+              {visibleWeaknesses.slice(0, weakLimit).map((row) => {
                 const rowFen = openingFenForRow(row);
                 return (
                   <article className={`occ-weakness-row is-${row.severity}`} key={row.key} data-eco={row.eco}>
@@ -355,6 +362,14 @@ export function OpeningWeaknessFinder({
                 );
               })}
             </div>
+            {visibleWeaknesses.length > weakLimit ? (
+              <div className="button-row owf-show-more">
+                <button type="button" className="secondary compact" data-testid="owf-show-more-weaknesses" onClick={() => setWeakLimit((limit) => limit + 6)}>
+                  Show more weaknesses ({Math.min(visibleWeaknesses.length, weakLimit + 6)} of {visibleWeaknesses.length})
+                </button>
+              </div>
+            ) : null}
+            </>
           ) : (
             <EmptyState
               compact
@@ -372,8 +387,9 @@ export function OpeningWeaknessFinder({
           testId="owf-strengths-list"
         >
           {visibleStrengths.length ? (
+            <>
             <div className="occ-weakness-cards">
-              {visibleStrengths.map((row) => (
+              {visibleStrengths.slice(0, strengthLimit).map((row) => (
                 <article className="occ-weakness-row is-solid" key={row.key}>
                   <div className="occ-weakness-top">
                     <strong><span className="gm-eco-tag">{row.eco}</span> {row.opening}</strong>
@@ -383,6 +399,14 @@ export function OpeningWeaknessFinder({
                 </article>
               ))}
             </div>
+            {visibleStrengths.length > strengthLimit ? (
+              <div className="button-row owf-show-more">
+                <button type="button" className="secondary compact" data-testid="owf-show-more-strengths" onClick={() => setStrengthLimit((limit) => limit + 6)}>
+                  Show more weapons ({Math.min(visibleStrengths.length, strengthLimit + 6)} of {visibleStrengths.length})
+                </button>
+              </div>
+            ) : null}
+            </>
           ) : (
             <EmptyState
               compact

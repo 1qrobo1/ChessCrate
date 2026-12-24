@@ -628,7 +628,8 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head .eyebrow {
     font-size: 10px;
   }
-  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head h3 {
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head h3,
+  .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head h2 {
     font-size: 16px;
     line-height: 1.2;
     margin: 0;
@@ -1023,7 +1024,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   html[data-viewport-mode="mobile"] .occ .main:has(.occ-drill-page),
   html[data-viewport-mode="mobile"] .occ .main:has(.ab-screen),
   html[data-viewport-mode="mobile"] .occ .main:has(.review-screen) {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   /* Drill / Endgames / Prophylaxis headers: keep the shared 48px board header
@@ -1200,4 +1201,17 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     width: 100%;
     justify-content: center;
   }
+}
+
+/* Crisp chrome separation for the fixed mobile bottom tab bar (MED-08): solid
+   flush-docked surface with a 1px top hairline and subtle upward elevation. */
+html[data-viewport-mode="mobile"] .occ-mobile-tabbar {
+  border: 0 !important;
+  border-top: 1px solid var(--occ-line, #272A2F) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.32) !important;
+}
+html[data-viewport-mode="mobile"][data-ui-tone="light"] .occ-mobile-tabbar {
+  border-top-color: var(--occ-line, #a7d4f2) !important;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12) !important;
 }

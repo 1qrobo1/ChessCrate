@@ -1109,8 +1109,20 @@
     scroll-padding-inline: 18px;
     scroll-snap-type: x proximity;
     overscroll-behavior-x: contain;
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .occ .settings-subnav[data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 44px), transparent 100%);
+  }
+  .occ .settings-subnav[data-fade-left="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 100%);
+  }
+  .occ .settings-subnav[data-fade-left="true"][data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
   }
 
   .occ .settings-subnav::-webkit-scrollbar {
