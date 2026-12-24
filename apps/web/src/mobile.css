@@ -18,7 +18,7 @@
 html[data-viewport-mode="mobile"] {
   /* Keep keyboard-focused controls and scroll targets clear of the fixed bottom
      tab bar (WCAG 2.4.11) using the shared mobile clearance token. */
-  scroll-padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
 
   &,
   body,
@@ -59,7 +59,7 @@ html[data-viewport-mode="mobile"] {
 
   .occ .main {
     padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
   .occ .page {
     padding-bottom: 16px !important;
@@ -78,18 +78,12 @@ html[data-viewport-mode="mobile"] {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
-    box-sizing: border-box;
-    height: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
-    min-height: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
-    padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
-    border: 0;
-    border-top: 1px solid var(--occ-line, #272A2F);
-    border-radius: 0;
-    background: var(--occ-tile, #111214);
-    background-image: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.32);
+    min-height: 58px;
+    padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(9, 10, 11, 0.72);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
   }
 
   .occ-mobile-tab {
@@ -3202,7 +3196,7 @@ html[data-viewport-mode="mobile"] .occ .puzzle-page {
 }
 
 html[data-viewport-mode="mobile"] .occ .main:has(.puzzle-page) {
-  padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 html[data-viewport-mode="mobile"] .occ .puzzle-page .training-board,

@@ -454,7 +454,7 @@
    Keyed to the JS viewport mode so it tracks the exact visibility of the bar. */
 html[data-viewport-mode="mobile"] .occ-bg-review-dock {
   right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
   left: auto;
   width: fit-content;
   justify-content: flex-end;

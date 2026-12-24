@@ -453,12 +453,12 @@
   }
 
   .occ-sheet-root {
-    padding-bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--occ-mobile-nav-clearance, 84px) + env(safe-area-inset-bottom, 0px));
   }
 
   .occ-sheet-root .occ-sheet {
     height: 100%;
-    max-height: calc(100dvh - var(--occ-mobile-nav-clearance, 64px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--occ-mobile-nav-clearance, 84px) - env(safe-area-inset-bottom, 0px));
     border-radius: var(--radius-xl) 0 0 var(--radius-xl);
   }
 

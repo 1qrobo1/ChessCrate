@@ -5542,7 +5542,7 @@ html[data-viewport-mode="mobile"] {
 }
 
 html[data-viewport-mode="mobile"] .occ-pwa-tip {
-  bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px));
 }
 
 /* Keep the install tip clear of the floating background-review pill on both desktop and mobile. */
@@ -5551,7 +5551,7 @@ body[data-bg-pill-active="true"] .occ-pwa-tip {
 }
 
 html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip {
-  bottom: calc(var(--occ-mobile-nav-clearance, 64px) + env(safe-area-inset-bottom, 0px) + 70px);
+  bottom: calc(var(--occ-mobile-nav-clearance, 88px) + env(safe-area-inset-bottom, 0px) + 70px);
 }
 
 .occ-pwa-tip-icon {
