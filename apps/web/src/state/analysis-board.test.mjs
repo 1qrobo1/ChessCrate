@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   START_FEN,
   CLASSIFIER_OPTIONS,
@@ -145,4 +148,84 @@ test('applyMoveToHistory, parseAnalysisInput, groupMovesIntoRows, and summarizeC
   assert.equal(summary.classified, 3);
   assert.equal(summary.counts.good, 2);
   assert.equal(summary.counts.best, 1);
+});
+
+const ANALYSIS_WEB_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readAnalysisSource = (relativePath) => readFileSync(path.join(ANALYSIS_WEB_SRC, relativePath), 'utf8');
+function cssRule(css, selector, bodyPattern = null) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matches = [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((match) => match[1]);
+  assert.ok(matches.length > 0, `expected CSS rule for ${selector}`);
+  if (!bodyPattern) return matches[0];
+  const selected = matches.find((body) => bodyPattern.test(body));
+  assert.ok(selected, `expected CSS rule for ${selector} matching ${bodyPattern}`);
+  return selected;
+}
+
+test('analysis mobile workspace exposes Analysis / Classifier / Moves tabs with proper ARIA and default Analysis', () => {
+  const jsx = readAnalysisSource('pages/analysis-board.jsx');
+  assert.match(jsx, /MOBILE_ANALYSIS_TABS\s*=\s*\['analysis', 'classifier', 'moves'\]/);
+  assert.match(jsx, /useState\('analysis'\)/, 'mobile defaults to the Analysis tab');
+  assert.match(jsx, /role="tablist"/);
+  assert.equal((jsx.match(/role="tab"/g) || []).length, 3, 'exactly three mobile tabs');
+  assert.match(jsx, /id="ab-mobile-tab-analysis"/);
+  assert.match(jsx, /id="ab-mobile-tab-classifier"/);
+  assert.match(jsx, /id="ab-mobile-tab-moves"/);
+  assert.match(jsx, /aria-controls="ab-mobile-panel-analysis"/);
+  assert.match(jsx, /aria-controls="ab-mobile-panel-classifier"/);
+  assert.match(jsx, /aria-controls="ab-mobile-panel-moves"/);
+  assert.match(jsx, /aria-selected=\{mobileTab === 'analysis'\}/);
+  assert.match(jsx, /aria-selected=\{mobileTab === 'classifier'\}/);
+  assert.match(jsx, /aria-selected=\{mobileTab === 'moves'\}/);
+  assert.match(jsx, /data-testid="ab-mobile-tab-analysis"[\s\S]*?<span className="ab-mobile-tab-label">Analysis<\/span>/);
+  assert.match(jsx, /data-testid="ab-mobile-tab-classifier"[\s\S]*?<span className="ab-mobile-tab-label">Classifier<\/span>/);
+  assert.match(jsx, /data-testid="ab-mobile-tab-moves"[\s\S]*?<span className="ab-mobile-tab-label">Moves<\/span>/);
+
+  for (const panel of ['analysis', 'classifier', 'moves']) {
+    assert.match(jsx, new RegExp(`id="ab-mobile-panel-${panel}" role="tabpanel" aria-labelledby="ab-mobile-tab-${panel}"`));
+  }
+  const order = [
+    'id="ab-mobile-panel-analysis"',
+    'data-testid="analysis-top-lines"',
+    'id="ab-mobile-panel-classifier"',
+    'data-testid="analysis-move-classifier"',
+    'id="ab-mobile-panel-moves"',
+    'data-testid="ab-move-list"'
+  ].map((needle) => {
+    const at = jsx.indexOf(needle);
+    assert.ok(at >= 0, `missing ${needle}`);
+    return at;
+  });
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'each tab panel owns its expected content in order');
+  assert.match(jsx, /title=\{pvTitle\}/, 'PV line exposes the full continuation via title');
+  assert.match(jsx, /line\.steps\.map\(\(step\) =>/, 'PV title is built from every step');
+});
+
+test('analysis CSS keeps PV lines single-line ellipsized and switches mobile panels', () => {
+  const css = readAnalysisSource('pages/analysis-board.css');
+  const lineMoves = cssRule(css, '.ab-line-moves');
+  assert.match(lineMoves, /white-space:\s*nowrap/);
+  assert.match(lineMoves, /overflow:\s*hidden/);
+  assert.match(lineMoves, /text-overflow:\s*ellipsis/);
+  assert.match(lineMoves, /min-width:\s*0/);
+  assert.match(lineMoves, /line-height:\s*28px/);
+  assert.doesNotMatch(lineMoves, /flex-wrap:\s*wrap/);
+  assert.match(cssRule(css, '.ab-line-moves', /line-height:\s*36px/), /line-height:\s*36px/, 'mobile PV line-height matches the 36px step controls');
+  assert.match(cssRule(css, '.ab-line-row'), /min-width:\s*0/);
+  assert.match(cssRule(css, '.ab-line-top'), /min-width:\s*0/);
+  assert.match(cssRule(css, '.ab-pv-step'), /white-space:\s*nowrap/);
+  assert.match(cssRule(css, '.ab-pv-step'), /text-overflow:\s*ellipsis/);
+  assert.match(cssRule(css, '.ab-pv-step'), /min-width:\s*0/);
+  assert.match(cssRule(css, '.ab-pv-step'), /vertical-align:\s*top/);
+  assert.doesNotMatch(css, /\.ab-line-moves\s*\{[^}]*overflow-x:\s*auto/, 'mobile PV strip is not horizontally scrollable');
+
+  assert.match(
+    cssRule(css, '.ab-mobile-tabs', /grid-template-columns:/),
+    /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/
+  );
+  assert.match(cssRule(css, '.ab-mobile-tab-btn'), /min-height:\s*44px/);
+  assert.match(css, /\.ab-panel\.ab-mobile-tab-analysis \.ab-panel-head\s*\{\s*display:\s*flex;/);
+  assert.match(css, /\.ab-panel\.ab-mobile-tab-analysis \.ab-tabpanel-analysis[\s\S]*?display:\s*flex;/);
+  assert.match(css, /\.ab-panel\.ab-mobile-tab-classifier \.ab-tabpanel-classifier[\s\S]*?display:\s*flex;/);
+  assert.match(css, /\.ab-panel\.ab-mobile-tab-moves \.ab-tabpanel-moves[\s\S]*?display:\s*flex;/);
 });

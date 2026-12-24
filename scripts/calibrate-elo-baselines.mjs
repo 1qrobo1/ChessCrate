@@ -13,10 +13,12 @@
  *   C. Aggregate per-bracket distributions and write the compact benchmark
  *      JSON consumed by `apps/web/src/state/dna-elo.js`.
  *
- * Raw PGNs and checkpoints live only in `os.tmpdir()/chesscrate-calibration/`.
+ * Raw PGNs, resumable checkpoints and raw depth-14 Stockfish traces live only
+ * in the cache directory (`%LOCALAPPDATA%/Temp/chesscrate-peer-bench/` on
+ * Windows, otherwise `os.tmpdir()/chesscrate-peer-bench/`), never in git.
  *
- * Flags: --per-bracket <N> --concurrency <C> --time-classes rapid,blitz
- *        --resume --aggregate-only
+ * Flags: --band-width 100 --per-bracket 100 --workers C --time-classes rapid
+ *        --cache-dir DIR --out FILE --resume --aggregate-only [--rescore]
  */
 
 import fs from 'node:fs';
@@ -32,31 +34,47 @@ const require = createRequire(import.meta.url);
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 const WEB_SRC = path.join(REPO_ROOT, 'apps', 'web', 'src');
-const DATA_DIR = path.join(process.env.CHESSCRATE_CALIBRATION_DIR || path.join(os.tmpdir(), 'chesscrate-calibration'));
+export function defaultCacheDir() {
+  const base = process.env.LOCALAPPDATA || os.tmpdir();
+  const dir = process.env.CHESSCRATE_PEER_BENCH_DIR
+    || path.join(base, 'Temp', 'chesscrate-peer-bench');
+  return path.resolve(dir);
+}
+const DATA_DIR = defaultCacheDir();
 const OUT_PATH = path.join(WEB_SRC, 'data', 'elo-benchmarks.json');
 
-const USER_AGENT = 'ChessCrate-Calibration/1.0 (https://github.com/1qrobo1/ChessCrate)';
+const USER_AGENT = 'ChessCrate-PeerBenchmark/2.0 (https://github.com/1qrobo1/ChessCrate)';
 const PUBAPI = 'https://api.chess.com/pub';
 const DEPTH = 14;
+const DEFAULT_BAND_WIDTH = 100;
+const LADDER_MIN = 400;
+const LADDER_MAX = 3600;
+const LADDER_TOP_BAND = 2400;
 const SF_BIN = path.join(REPO_ROOT, 'node_modules', 'stockfish', 'bin', 'stockfish-19-lite-single.js');
 const SF_VERSION = (() => {
   try { return require('stockfish/package.json').version; } catch { return '19'; }
 })();
 
-const BRACKETS = Object.freeze([
-  { key: '400', min: 400, max: 599, label: '400-599' },
-  { key: '600', min: 600, max: 799, label: '600-799' },
-  { key: '800', min: 800, max: 999, label: '800-999' },
-  { key: '1000', min: 1000, max: 1199, label: '1000-1199' },
-  { key: '1200', min: 1200, max: 1399, label: '1200-1399' },
-  { key: '1400', min: 1400, max: 1599, label: '1400-1599' },
-  { key: '1600', min: 1600, max: 1799, label: '1600-1799' },
-  { key: '1800', min: 1800, max: 1999, label: '1800-1999' },
-  { key: '2000', min: 2000, max: 2199, label: '2000-2199' },
-  { key: '2200', min: 2200, max: 2399, label: '2200-2399' },
-  { key: '2400', min: 2400, max: 3600, label: '2400+' }
-]);
-const BRACKET_BY_KEY = new Map(BRACKETS.map((b) => [b.key, b]));
+/**
+ * Build Elo bands from 400 up to the open-ended 2400+ top band.
+ * A 100-point width yields 21 bands: 400-499 ... 2300-2399, 2400+.
+ * A 200-point width reproduces the legacy 11 bands.
+ */
+export function buildBands(bandWidth = DEFAULT_BAND_WIDTH) {
+  const width = Number(bandWidth);
+  if (!Number.isInteger(width) || width < 50 || width > 500) {
+    throw new RangeError(`Invalid band width: ${bandWidth}`);
+  }
+  const bands = [];
+  for (let min = LADDER_MIN; min < LADDER_TOP_BAND; min += width) {
+    const max = Math.min(LADDER_TOP_BAND - 1, min + width - 1);
+    bands.push({ key: String(min), min, max, label: `${min}-${max}`, width });
+  }
+  bands.push({ key: String(LADDER_TOP_BAND), min: LADDER_TOP_BAND, max: LADDER_MAX, label: `${LADDER_TOP_BAND}+`, width: null });
+  return bands;
+}
+
+export const DEFAULT_BANDS = Object.freeze(buildBands(DEFAULT_BAND_WIDTH));
 
 export const METRICS = Object.freeze([
   { key: 'accuracy', label: 'Accuracy', unit: '%', direction: 'higher', digits: 2 },
@@ -79,13 +97,29 @@ export const METRICS = Object.freeze([
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-export function bracketForRating(rating) {
+export function bracketForRating(rating, bands = DEFAULT_BANDS) {
   const value = Number(rating);
-  if (!Number.isFinite(value) || value < 400) return null;
-  for (const bracket of BRACKETS) {
+  if (!Number.isFinite(value) || value < LADDER_MIN) return null;
+  for (const bracket of bands) {
     if (value >= bracket.min && value <= bracket.max) return bracket;
   }
   return null;
+}
+
+function resolveBands(opts = {}) {
+  if (Array.isArray(opts.bands)) return opts.bands;
+  return buildBands(opts.bandWidth || DEFAULT_BAND_WIDTH);
+}
+
+function canonicalGameId(game) {
+  if (!game || typeof game !== 'object') return '';
+  const url = String(game.url || '').trim();
+  const match = url.match(/\/(?:game|live|daily)\/(\d+)(?:[/?#]|$)/i);
+  if (match) return `chesscom:${match[1]}`;
+  const uuid = String(game.uuid || '').trim().toLowerCase();
+  if (uuid) return `uuid:${uuid}`;
+  const id = String(game.id || '').trim();
+  return id || '';
 }
 
 function finiteOrNull(value) {
@@ -105,35 +139,48 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = {
-    perBracket: 60,
+    bandWidth: DEFAULT_BAND_WIDTH,
+    perBracket: 100,
     concurrency: Math.max(1, Math.min(15, (os.cpus()?.length || 2) - 1)),
-    timeClasses: ['rapid', 'blitz'],
+    timeClasses: ['rapid'],
+    cacheDir: DATA_DIR,
+    outPath: OUT_PATH,
     resume: false,
     aggregateOnly: false,
+    rescore: false,
     collectOnly: false,
     analyzeOnly: false,
-    maxRequests: 2500
+    maxRequests: 20000
   };
   for (let i = 2; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
-    if (arg === '--per-bracket') { opts.perBracket = Math.max(2, Number(next) || 60); i += 1; }
-    else if (arg === '--concurrency') { opts.concurrency = Math.max(1, Math.min(32, Number(next) || 1)); i += 1; }
-    else if (arg === '--time-classes') {
-      opts.timeClasses = String(next || 'rapid,blitz').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (arg === '--band-width') { opts.bandWidth = Math.max(50, Math.min(500, Number(next) || DEFAULT_BAND_WIDTH)); i += 1; }
+    else if (arg === '--per-bracket') { opts.perBracket = Math.max(1, Math.floor(Number(next) || 100)); i += 1; }
+    else if (arg === '--workers' || arg === '--concurrency' || arg === '-w') {
+      opts.concurrency = Math.max(1, Math.min(32, Math.floor(Number(next) || 1)));
       i += 1;
+    } else if (arg === '--time-classes') {
+      opts.timeClasses = String(next || 'rapid').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+      i += 1;
+    } else if (arg === '--cache-dir') {
+      if (next) { opts.cacheDir = path.resolve(next); i += 1; }
+    } else if (arg === '--out') {
+      if (next) { opts.outPath = path.resolve(next); i += 1; }
     } else if (arg === '--resume') { opts.resume = true; }
     else if (arg === '--aggregate-only') { opts.aggregateOnly = true; }
+    else if (arg === '--rescore') { opts.rescore = true; }
     else if (arg === '--collect-only') { opts.collectOnly = true; }
     else if (arg === '--analyze-only') { opts.analyzeOnly = true; opts.resume = true; }
-    else if (arg === '--max-requests') { opts.maxRequests = Math.max(1, Number(next) || 1500); i += 1; }
+    else if (arg === '--max-requests') { opts.maxRequests = Math.max(1, Math.floor(Number(next) || 20000)); i += 1; }
     else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node scripts/calibrate-elo-baselines.mjs [--per-bracket N] [--concurrency C] [--time-classes rapid,blitz] [--resume] [--aggregate-only]');
+      console.log('Usage: node scripts/calibrate-elo-baselines.mjs [--band-width 100] [--per-bracket 100] [--workers C] [--time-classes rapid] [--cache-dir DIR] [--out FILE] [--resume] [--aggregate-only [--rescore]]');
       process.exit(0);
     }
   }
+  buildBands(opts.bandWidth);
   return opts;
 }
 
@@ -240,8 +287,8 @@ function countSanPlies(pgn) {
   return count;
 }
 
-async function loadRosterCache() {
-  const cachePath = path.join(DATA_DIR, 'roster-cache.json');
+async function loadRosterCache(cacheDir = DATA_DIR) {
+  const cachePath = path.join(cacheDir, 'roster-cache.json');
   if (fs.existsSync(cachePath)) {
     try {
       const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
@@ -269,14 +316,15 @@ async function loadRosterCache() {
   return cache;
 }
 
-function emptyState(months) {
+function emptyState(months, bands, bandWidth) {
   return {
-    version: 1,
+    version: 2,
+    bandWidth,
     months,
-    brackets: Object.fromEntries(BRACKETS.map((b) => [b.key, { sides: 0 }])),
+    brackets: Object.fromEntries(bands.map((b) => [b.key, { games: 0, sides: 0 }])),
     playerBracketCounts: {},
     seenGames: {},
-    queues: Object.fromEntries([...BRACKETS.map((b) => b.key), 'unknown'].map((key) => [key, []])),
+    queues: Object.fromEntries([...bands.map((b) => b.key), 'unknown'].map((key) => [key, []])),
     queued: {},
     processed: {},
     rosterCursor: { titled: { GM: 0, IM: 0, FM: 0 }, countries: { GB: 0, CA: 0, AU: 0 }, titledTurn: 0, countryTurn: 0 },
@@ -316,20 +364,20 @@ function buildRosterStreams(cache) {
   return stream;
 }
 
-function remainingByBracket(state, perBracket) {
+function remainingByBracket(state, bands, perBracket) {
   const remaining = {};
-  for (const bracket of BRACKETS) {
-    remaining[bracket.key] = Math.max(0, perBracket - (state.brackets[bracket.key]?.sides || 0));
+  for (const bracket of bands) {
+    remaining[bracket.key] = Math.max(0, perBracket - (state.brackets[bracket.key]?.games || 0));
   }
   return remaining;
 }
 
-function enqueueCandidate(state, username, rating) {
+function enqueueCandidate(state, bands, username, rating) {
   const clean = String(username || '').trim();
   if (!clean) return;
   const key = clean.toLowerCase();
   if (state.processed[key] || state.queued[key]) return;
-  const bracket = bracketForRating(rating);
+  const bracket = bracketForRating(rating, bands);
   if (!bracket) return;
   const bucket = state.queues[bracket.key] || (state.queues[bracket.key] = []);
   if (bucket.length >= 600) return;
@@ -337,9 +385,9 @@ function enqueueCandidate(state, username, rating) {
   state.queued[key] = bracket.key;
 }
 
-function pickNextPlayer(state, rosterStream, perBracket) {
-  const remaining = remainingByBracket(state, perBracket);
-  const ordered = [...BRACKETS].sort((a, b) => remaining[b.key] - remaining[a.key]);
+function pickNextPlayer(state, rosterStream, bands, perBracket) {
+  const remaining = remainingByBracket(state, bands, perBracket);
+  const ordered = [...bands].sort((a, b) => remaining[b.key] - remaining[a.key]);
   for (const bracket of ordered) {
     const bucket = state.queues[bracket.key] || [];
     while (bucket.length) {
@@ -351,8 +399,8 @@ function pickNextPlayer(state, rosterStream, perBracket) {
     }
   }
   // No queued candidates: draw from the roster cache.
-  const highRemaining = remaining['2000'] + remaining['2200'] + remaining['2400'];
-  const lowRemaining = BRACKETS.reduce((sum, b) => sum + remaining[b.key], 0);
+  const highRemaining = bands.filter((b) => b.min >= 2000).reduce((sum, b) => sum + remaining[b.key], 0);
+  const lowRemaining = bands.reduce((sum, b) => sum + remaining[b.key], 0);
   const tryTitled = () => {
     const cursor = state.rosterCursor.titled;
     const titles = ['GM', 'IM', 'FM'];
@@ -403,39 +451,105 @@ async function fetchPlayerGames(username, months, state) {
   return games;
 }
 
+function readRawTraces(filePath) {
+  return readJsonLines(filePath).filter((entry) => (
+    entry
+    && entry.type === 'game'
+    && entry.gameId
+    && Array.isArray(entry.sides)
+    && entry.sides.length >= 2
+    && Array.isArray(entry.trace?.analyses)
+  ));
+}
+
+function rebuildAcceptedCounts(state, games, bands) {
+  state.brackets = Object.fromEntries(bands.map((b) => [b.key, { games: 0, sides: 0 }]));
+  state.playerBracketCounts = {};
+  const validKeys = new Set(bands.map((b) => b.key));
+  for (const game of games) {
+    const sideBrackets = [game.white?.rating, game.black?.rating]
+      .map((rating) => bracketForRating(rating, bands))
+      .filter(Boolean);
+    const primaryKey = validKeys.has(game.bandKey) ? game.bandKey : sideBrackets[0]?.key;
+    if (!primaryKey) continue;
+    state.brackets[primaryKey].games += 1;
+    for (const bracket of sideBrackets) {
+      state.brackets[bracket.key].sides += 1;
+    }
+    for (const [username, rating] of [[game.white?.username, game.white?.rating], [game.black?.username, game.black?.rating]]) {
+      const bracket = bracketForRating(rating, bands);
+      const key = String(username || '').trim().toLowerCase();
+      if (!bracket || !key) continue;
+      if (!state.playerBracketCounts[key]) state.playerBracketCounts[key] = {};
+      state.playerBracketCounts[key][bracket.key] = (state.playerBracketCounts[key][bracket.key] || 0) + 1;
+    }
+  }
+}
+
 async function collectGames(opts) {
-  const gamesPath = path.join(DATA_DIR, 'games.jsonl');
-  const statePath = path.join(DATA_DIR, 'state.json');
+  const cacheDir = opts.cacheDir;
+  const bands = resolveBands(opts);
+  const gamesPath = path.join(cacheDir, 'games.jsonl');
+  const statePath = path.join(cacheDir, 'state.json');
+  const tracesPath = path.join(cacheDir, 'raw-traces.jsonl');
   const months = currentMonths();
+  fs.mkdirSync(cacheDir, { recursive: true });
   let state;
   if (opts.resume && fs.existsSync(statePath)) {
     state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    if (state.bandWidth && Number(state.bandWidth) !== Number(opts.bandWidth)) {
+      throw new Error(`Cache at ${cacheDir} uses bandWidth=${state.bandWidth}; use a new --cache-dir or omit --resume`);
+    }
     // Never keep yesteryear's checkpoint stranding; current months may roll over.
     state.months = months;
-    console.log(`[collect] resuming: ${state.requests} requests, ${Object.keys(state.seenGames).length} games stored`);
+    state.bandWidth = opts.bandWidth;
+    state.version = 2;
+    console.log(`[collect] resuming: ${state.requests} requests, ${Object.keys(state.seenGames || {}).length} games stored`);
   } else {
-    state = emptyState(months);
-    for (const file of [gamesPath, path.join(DATA_DIR, 'sides.jsonl')]) {
+    state = emptyState(months, bands, opts.bandWidth);
+    for (const file of [gamesPath, tracesPath, path.join(cacheDir, 'sides.jsonl')]) {
       if (fs.existsSync(file)) fs.rmSync(file, { force: true });
     }
     fs.writeFileSync(gamesPath, '');
+  }
+  state.seenGames = state.seenGames || {};
+  state.processed = state.processed || {};
+  state.queued = state.queued || {};
+  state.queues = state.queues || {};
+  for (const key of [...bands.map((b) => b.key), 'unknown']) {
+    if (!Array.isArray(state.queues[key])) state.queues[key] = [];
+  }
+
+  const acceptedById = new Map();
+  for (const game of readJsonLines(gamesPath)) {
+    if (game?.id && game?.pgn) acceptedById.set(game.id, game);
+  }
+  const acceptedGames = [...acceptedById.values()];
+  const rawTraces = fs.existsSync(tracesPath) ? readRawTraces(tracesPath) : [];
+  for (const game of acceptedGames) state.seenGames[game.id] = 1;
+  for (const trace of rawTraces) state.seenGames[trace.gameId] = 1;
+  rebuildAcceptedCounts(state, acceptedGames, bands);
+  if (opts.resume) {
+    console.log(`[collect] cache: ${acceptedGames.length} accepted games, ${rawTraces.length} analyzed traces, ${bands.length} bands x ${opts.perBracket}`);
   }
   if (state.requests >= opts.maxRequests) {
     console.log(`[collect] request budget already reached (${state.requests}/${opts.maxRequests})`);
     return state;
   }
-  const rosterCache = await loadRosterCache();
+  const rosterCache = await loadRosterCache(cacheDir);
   const rosterStream = buildRosterStreams(rosterCache);
-  const maxOverflow = Math.ceil(opts.perBracket * 1.15);
+  const maxOverflowSides = Math.ceil(opts.perBracket * 1.15);
   const accepted = { games: 0, thisRun: 0 };
   let emptyStreak = 0;
-  const bracketSummary = () => BRACKETS.map((b) => `${b.key}:${state.brackets[b.key].sides}`).join(' ');
+  const bracketSummary = () => bands
+    .map((b) => `${b.key}:${state.brackets[b.key]?.games || 0}/${opts.perBracket}`)
+    .join(' ');
 
   while (state.requests < opts.maxRequests) {
-    const remaining = remainingByBracket(state, opts.perBracket);
-    const stillNeeded = BRACKETS.some((b) => remaining[b.key] > 0);
+    const remaining = remainingByBracket(state, bands, opts.perBracket);
+    const stillNeeded = bands.some((b) => remaining[b.key] > 0);
     if (!stillNeeded) break;
-    const next = pickNextPlayer(state, rosterStream, opts.perBracket);
+    const next = pickNextPlayer(state, rosterStream, bands, opts.perBracket);
     if (!next) { console.log('[collect] roster exhausted'); break; }
     const username = next.username;
     const userKey = username.toLowerCase();
@@ -462,35 +576,37 @@ async function collectGames(opts) {
       const whiteRating = Number(white.rating);
       const blackRating = Number(black.rating);
       if (!Number.isFinite(whiteRating) || !Number.isFinite(blackRating)) continue;
-      if (whiteRating < 100 || blackRating < 100 || whiteRating > 3600 || blackRating > 3600) continue;
-      if (Math.abs(whiteRating - blackRating) > 125) continue;
-      const whiteBracket = bracketForRating(whiteRating);
-      const blackBracket = bracketForRating(blackRating);
+      if (whiteRating < 100 || blackRating < 100 || whiteRating > LADDER_MAX || blackRating > LADDER_MAX) continue;
+      if (Math.abs(whiteRating - blackRating) > 100) continue;
+      const whiteBracket = bracketForRating(whiteRating, bands);
+      const blackBracket = bracketForRating(blackRating, bands);
       if (!whiteBracket || !blackBracket) continue;
-      const id = String(game.uuid || game.url || '');
+      const id = canonicalGameId(game);
       if (!id || state.seenGames[id]) continue;
       const pgn = String(game.pgn || '');
-      if (!pgn || countSanPlies(pgn) < 24) continue;
+      if (!pgn || countSanPlies(pgn) < 16) continue;
       const sides = [
         { side: 'w', username: String(white.username || ''), rating: Math.round(whiteRating), bracketKey: whiteBracket.key, otherBracketKey: blackBracket.key },
         { side: 'b', username: String(black.username || ''), rating: Math.round(blackRating), bracketKey: blackBracket.key, otherBracketKey: whiteBracket.key }
       ];
       let allowed = true;
-      let hasDeficit = false;
       for (const item of sides) {
         const userKeySide = item.username.toLowerCase();
         const counts = state.playerBracketCounts[userKeySide] || {};
         if ((counts[item.bracketKey] || 0) >= 3) { allowed = false; break; }
         const bracketSides = state.brackets[item.bracketKey]?.sides || 0;
-        if (bracketSides >= maxOverflow) { allowed = false; break; }
-        if (bracketSides < opts.perBracket) hasDeficit = true;
-        else if (bracketSides >= maxOverflow) { allowed = false; break; }
+        if (bracketSides >= maxOverflowSides) { allowed = false; break; }
       }
       if (!allowed) continue;
-      // Accept if at least one side's bracket still needs sides, or if both are
-      // simply below the overflow cap while other work is pending.
-      const bothFull = sides.every((item) => (state.brackets[item.bracketKey]?.sides || 0) >= opts.perBracket);
-      if (!hasDeficit && bothFull) continue;
+
+      // Count each accepted game once, toward the straddling band with the
+      // largest remaining game deficit. Both sides still feed their own band.
+      const deficitBands = [...new Set(sides.map((item) => item.bracketKey))]
+        .map((key) => ({ key, remaining: Math.max(0, opts.perBracket - (state.brackets[key]?.games || 0)) }))
+        .filter((item) => item.remaining > 0)
+        .sort((a, b) => b.remaining - a.remaining || Number(a.key) - Number(b.key));
+      if (!deficitBands.length) continue;
+      const bandKey = deficitBands[0].key;
 
       const record = {
         id,
@@ -500,6 +616,7 @@ async function collectGames(opts) {
         timeClass,
         timeControl: game.time_control || null,
         endedAt: game.end_time || null,
+        bandKey,
         white: { username: sides[0].username, rating: sides[0].rating },
         black: { username: sides[1].username, rating: sides[1].rating }
       };
@@ -507,6 +624,7 @@ async function collectGames(opts) {
       state.seenGames[id] = 1;
       accepted.games += 1;
       accepted.thisRun += 1;
+      state.brackets[bandKey].games += 1;
       for (const item of sides) {
         const userKeySide = item.username.toLowerCase();
         if (!state.playerBracketCounts[userKeySide]) state.playerBracketCounts[userKeySide] = {};
@@ -522,7 +640,7 @@ async function collectGames(opts) {
       for (const side of [game.white, game.black]) {
         const rating = Number(side?.rating);
         if (!Number.isFinite(rating)) continue;
-        enqueueCandidate(state, side?.username, rating);
+        enqueueCandidate(state, bands, side?.username, rating);
       }
     }
 
@@ -755,7 +873,7 @@ function disposeEngine() {
   }
 }
 
-function buildSideRecord(game, review, color, deps) {
+function buildSideRecord(game, review, color, deps, bands = DEFAULT_BANDS) {
   const side = color === 'w' ? game.white : game.black;
   const summary = review.summaries?.[color] || {};
   const counts = summary.counts || {};
@@ -800,7 +918,7 @@ function buildSideRecord(game, review, color, deps) {
     side: color,
     username: side.username,
     rating: side.rating,
-    bracket: bracketForRating(side.rating)?.key || null,
+    bracket: bracketForRating(side.rating, bands)?.key || null,
     timeClass: game.timeClass,
     accuracy: accuracy === null ? null : roundTo(accuracy, 2),
     acpl: acpl === null ? null : roundTo(acpl, 2),
@@ -824,10 +942,15 @@ function buildSideRecord(game, review, color, deps) {
 async function analyzeGameInWorker(game) {
   const deps = await getWorkerDeps();
   const engine = await getEngine();
+  const analyses = [];
   const analyzeFn = async (fen, depth, _onUpdate, _signal, multiPv) => {
     const terminal = deps.terminalPositionEvaluation(fen, depth);
     if (terminal) return terminal;
-    return engine.analyze(fen, depth, multiPv);
+    const searchDepth = Number(depth) || DEPTH;
+    const clampedMultiPv = Math.max(1, Math.min(3, Number(multiPv) || 1));
+    const result = await engine.analyze(fen, searchDepth, clampedMultiPv);
+    analyses.push({ fen, depth: searchDepth, multiPv: clampedMultiPv, result });
+    return result;
   };
   const review = await deps.reviewGameInClient(game.pgn, DEPTH, analyzeFn, {
     concurrency: 1,
@@ -837,8 +960,9 @@ async function analyzeGameInWorker(game) {
     deferSyzygy: false,
     positionCache: null
   });
-  const sides = ['w', 'b'].map((color) => buildSideRecord(game, review, color, deps));
-  return sides;
+  const bands = buildBands(workerData?.bandWidth || DEFAULT_BAND_WIDTH);
+  const sides = ['w', 'b'].map((color) => buildSideRecord(game, review, color, deps, bands));
+  return { sides, analyses };
 }
 
 async function runWorkerMain() {
@@ -852,8 +976,15 @@ async function runWorkerMain() {
         if (message.type === 'game') {
           const startedAt = Date.now();
           try {
-            const sides = await analyzeGameInWorker(message.game);
-            parentPort.postMessage({ type: 'result', gameId: message.game.id, sides, ms: Date.now() - startedAt });
+            const { sides, analyses } = await analyzeGameInWorker(message.game);
+            parentPort.postMessage({
+              type: 'result',
+              gameId: message.game.id,
+              bandKey: message.game.bandKey || null,
+              sides,
+              analyses,
+              ms: Date.now() - startedAt
+            });
           } catch (error) {
             disposeEngine();
             parentPort.postMessage({ type: 'error', gameId: message.game.id, error: error?.message || String(error), ms: Date.now() - startedAt });
@@ -877,34 +1008,97 @@ function readJsonLines(filePath) {
   return out;
 }
 
+function appendJsonLine(filePath, value) {
+  let prefix = '';
+  if (fs.existsSync(filePath)) {
+    const size = fs.statSync(filePath).size;
+    if (size > 0) {
+      const fd = fs.openSync(filePath, 'r');
+      const last = Buffer.alloc(1);
+      try {
+        fs.readSync(fd, last, 0, 1, size - 1);
+        if (last[0] !== 0x0a) prefix = '\n';
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  }
+  fs.appendFileSync(filePath, `${prefix}${JSON.stringify(value)}\n`);
+}
+
+function reviewOptions() {
+  return {
+    concurrency: 1,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false,
+    deferSyzygy: false,
+    positionCache: null
+  };
+}
+
+function buildTraceEntry(game, message) {
+  return {
+    version: 1,
+    type: 'game',
+    gameId: game.id,
+    bandKey: game.bandKey || message.bandKey || null,
+    game: {
+      id: game.id,
+      pgn: game.pgn,
+      url: game.url || null,
+      uuid: game.uuid || null,
+      timeClass: game.timeClass || null,
+      timeControl: game.timeControl || null,
+      endedAt: game.endedAt || null,
+      bandKey: game.bandKey || null,
+      white: game.white || null,
+      black: game.black || null
+    },
+    sides: message.sides,
+    trace: {
+      depth: DEPTH,
+      classifierProfile: 'chesscom',
+      engineVersion: `Stockfish ${SF_VERSION} Lite WASM`,
+      analyses: message.analyses || []
+    },
+    analyzedAt: new Date().toISOString(),
+    ms: message.ms || 0
+  };
+}
+
 async function analyzeGames(opts) {
-  const gamesPath = path.join(DATA_DIR, 'games.jsonl');
-  const sidesPath = path.join(DATA_DIR, 'sides.jsonl');
-  const games = readJsonLines(gamesPath);
+  const cacheDir = opts.cacheDir;
+  const bands = resolveBands(opts);
+  const gamesPath = path.join(cacheDir, 'games.jsonl');
+  const tracesPath = path.join(cacheDir, 'raw-traces.jsonl');
+  const gamesById = new Map();
+  for (const game of readJsonLines(gamesPath)) {
+    if (game?.id && game?.pgn) gamesById.set(game.id, game);
+  }
+  const games = [...gamesById.values()];
   if (!games.length) {
     console.log('[analyze] no games collected yet; run collection first');
     return;
   }
-  const existingSides = opts.resume ? readJsonLines(sidesPath) : [];
-  if (!opts.resume && fs.existsSync(sidesPath)) fs.rmSync(sidesPath, { force: true });
-  const sidesByGame = new Map();
-  for (const side of existingSides) {
-    if (!side?.gameId) continue;
-    const entry = sidesByGame.get(side.gameId) || new Set();
-    entry.add(side.side);
-    sidesByGame.set(side.gameId, entry);
-  }
-  const doneGames = new Set([...sidesByGame.entries()].filter(([, set]) => set.has('w') && set.has('b')).map(([id]) => id));
+  if (!opts.resume && fs.existsSync(tracesPath)) fs.rmSync(tracesPath, { force: true });
+  const existingTraces = opts.resume ? readRawTraces(tracesPath) : [];
+  const doneGames = new Set(existingTraces.map((entry) => entry.gameId));
   const todo = games.filter((game) => !doneGames.has(game.id));
-  console.log(`[analyze] games=${games.length} done=${doneGames.size} todo=${todo.length} workers=${opts.concurrency} depth=${DEPTH}`);
+  const analyzedByBand = new Map(bands.map((b) => [b.key, 0]));
+  for (const entry of existingTraces) {
+    const key = entry.bandKey || entry.game?.bandKey;
+    if (analyzedByBand.has(key)) analyzedByBand.set(key, analyzedByBand.get(key) + 1);
+  }
+  console.log(`[analyze] bands=${bands.length} games=${games.length} done=${doneGames.size} todo=${todo.length} workers=${opts.concurrency} depth=${DEPTH} cache=${cacheDir}`);
   if (!todo.length) return;
 
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(cacheDir, { recursive: true });
   const workers = [];
   const queue = [...todo];
   const failed = new Set();
   let completed = 0;
-  let sideCount = existingSides.length;
+  let sideCount = existingTraces.reduce((sum, entry) => sum + (entry.sides?.length || 0), 0);
   let active = 0;
   let stopped = false;
   const startedAt = Date.now();
@@ -936,7 +1130,7 @@ async function analyzeGames(opts) {
   };
   for (let i = 0; i < Math.min(opts.concurrency, todo.length); i += 1) {
     const worker = new Worker(new URL(import.meta.url), {
-      workerData: { role: 'analyze', sfBin: SF_BIN, depth: DEPTH }
+      workerData: { role: 'analyze', sfBin: SF_BIN, depth: DEPTH, bandWidth: opts.bandWidth }
     });
     worker.current = null;
     worker.on('message', (message) => {
@@ -944,21 +1138,25 @@ async function analyzeGames(opts) {
       if (message?.type === 'result') {
         active = Math.max(0, active - 1);
         const gameId = message.gameId;
+        const current = worker.current || { id: gameId, bandKey: message.bandKey || null };
+        const traceEntry = buildTraceEntry(current, message);
         try {
-          fs.appendFileSync(sidesPath, message.sides.map((side) => `${JSON.stringify(side)}\n`).join(''));
+          appendJsonLine(tracesPath, traceEntry);
         } catch (error) {
-          console.error(`[analyze] failed to persist ${gameId}: ${error.message}`);
+          console.error(`[analyze] failed to persist trace for ${gameId}: ${error.message}`);
         }
         sideCount += message.sides.length;
         completed += 1;
         worker.current = null;
         doneGames.add(gameId);
-        if (completed % 5 === 0 || completed === total) {
-          const elapsed = (Date.now() - startedAt) / 1000;
-          const rate = completed / Math.max(0.1, elapsed);
-          const eta = (total - completed - failed.size) / Math.max(0.001, rate);
-          console.log(`[analyze] ${completed}/${total} games (${sideCount} sides) in ${elapsed.toFixed(0)}s | ${(elapsed / completed).toFixed(1)}s/game | eta ${eta.toFixed(0)}s | last ${message.ms}ms`);
-        }
+        const band = bands.find((b) => b.key === traceEntry.bandKey);
+        if (band) analyzedByBand.set(band.key, (analyzedByBand.get(band.key) || 0) + 1);
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const rate = completed / Math.max(0.1, elapsed);
+        const eta = Math.max(0, total - completed - failed.size) / Math.max(0.001, rate);
+        const bandText = band ? `band ${band.label}: ${analyzedByBand.get(band.key)}/${opts.perBracket}` : 'band ?';
+        const remainingBands = bands.filter((b) => (analyzedByBand.get(b.key) || 0) < opts.perBracket).length;
+        console.log(`[analyze] ${bandText} | ${completed}/${total} run (${sideCount} sides) | ${(elapsed / Math.max(1, completed)).toFixed(1)}s/game | eta ${eta.toFixed(0)}s | under-target bands ${remainingBands} | last ${message.ms}ms`);
         dispatch(worker);
         return;
       }
@@ -968,7 +1166,6 @@ async function analyzeGames(opts) {
         const current = worker.current;
         worker.current = null;
         console.warn(`[analyze] game ${message.gameId} failed after ${message.ms}ms: ${message.error}${current ? '' : ''}`);
-        completed += 0;
         if (completed + failed.size >= total) maybeFinish();
         else dispatch(worker);
         maybeFinish();
@@ -988,6 +1185,37 @@ async function analyzeGames(opts) {
   await donePromise;
   console.log(`[analyze] finished: ${completed} analyzed this run, ${failed.size} failed, ${sideCount} total sides`);
   if (failed.size) console.log(`[analyze] failed game ids: ${[...failed].slice(0, 10).join(', ')}${failed.size > 10 ? '…' : ''}`);
+}
+
+// Re-run the review classifier from a cached raw Stockfish trace without
+// starting Stockfish. Useful after classifier changes: reuses every stored
+// depth/multiPV search result keyed by FEN and returns the new side metrics.
+export async function rescoreTraceEntry(entry, deps, bands) {
+  const exact = new Map();
+  const byFenDepth = new Map();
+  const byFen = new Map();
+  for (const analysis of entry?.trace?.analyses || []) {
+    if (!analysis?.fen || !analysis?.result) continue;
+    const fenKey = String(analysis.fen);
+    const depth = Number(analysis.depth) || DEPTH;
+    const multiPv = Math.max(1, Math.min(3, Number(analysis.multiPv) || 1));
+    exact.set(`${fenKey}|${depth}|${multiPv}`, analysis.result);
+    const fenDepthKey = `${fenKey}|${depth}`;
+    if (!byFenDepth.has(fenDepthKey)) byFenDepth.set(fenDepthKey, analysis.result);
+    if (!byFen.has(fenKey)) byFen.set(fenKey, analysis.result);
+  }
+  const analyzeFn = async (fen, depth, _onUpdate, _signal, multiPv) => {
+    const fenKey = String(fen);
+    const searchDepth = Number(depth) || DEPTH;
+    const clampedMultiPv = Math.max(1, Math.min(3, Number(multiPv) || 1));
+    const stored = exact.get(`${fenKey}|${searchDepth}|${clampedMultiPv}`)
+      || byFenDepth.get(`${fenKey}|${searchDepth}`)
+      || byFen.get(fenKey);
+    if (!stored) throw new Error(`Cached trace is missing analysis for ${fenKey} at depth ${searchDepth} (multiPv ${clampedMultiPv})`);
+    return stored;
+  };
+  const review = await deps.reviewGameInClient(entry.game.pgn, DEPTH, analyzeFn, reviewOptions());
+  return ['w', 'b'].map((color) => buildSideRecord(entry.game, review, color, deps, bands));
 }
 
 // ---------------------------------------------------------------------------
@@ -1024,16 +1252,18 @@ function describe(values) {
 }
 
 export function aggregateBenchmarks(sides, opts = {}) {
-  const byBracket = new Map(BRACKETS.map((b) => [b.key, []]));
+  const bands = resolveBands(opts);
+  const validKeys = new Set(bands.map((b) => b.key));
+  const byBracket = new Map(bands.map((b) => [b.key, []]));
   for (const side of sides) {
-    const bracket = side?.bracket && BRACKET_BY_KEY.has(side.bracket)
+    const bracket = side?.bracket && validKeys.has(side.bracket)
       ? side.bracket
-      : bracketForRating(side?.rating)?.key;
+      : bracketForRating(side?.rating, bands)?.key;
     if (!bracket) continue;
     byBracket.get(bracket).push(side);
   }
   const brackets = {};
-  for (const bracket of BRACKETS) {
+  for (const bracket of bands) {
     const list = byBracket.get(bracket.key) || [];
     const players = new Set();
     const gameIds = new Set();
@@ -1076,11 +1306,12 @@ export function aggregateBenchmarks(sides, opts = {}) {
       reviewDepth: DEPTH,
       verificationDepth: Math.min(20, DEPTH + 4),
       classifierProfile: 'chesscom',
-      timeClasses: opts.timeClasses || ['rapid', 'blitz'],
+      bandWidth: Number(opts.bandWidth) || DEFAULT_BAND_WIDTH,
+      timeClasses: opts.timeClasses || ['rapid'],
       totalGames: allGames.size,
       totalPlayerSides: sides.length,
       totalUniquePlayers: allPlayers.size,
-      bracketKeys: BRACKETS.map((b) => b.key)
+      bracketKeys: bands.map((b) => b.key)
     },
     metrics: Object.fromEntries(METRICS.map((metric) => [metric.key, {
       label: metric.label,
@@ -1093,21 +1324,37 @@ export function aggregateBenchmarks(sides, opts = {}) {
 }
 
 function writeBenchmarks(sides, opts) {
+  const bands = resolveBands(opts);
   const result = aggregateBenchmarks(sides, opts);
   const pretty = `${JSON.stringify(result, null, 2)}\n`;
   const compact = `${JSON.stringify(result)}\n`;
   const out = pretty.length <= 60_000 ? pretty : compact;
-  fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
-  fs.writeFileSync(OUT_PATH, out);
-  console.log(`[aggregate] wrote ${OUT_PATH} (${(out.length / 1024).toFixed(1)} KB, ${result.meta.totalPlayerSides} sides, ${result.meta.totalGames} games, ${result.meta.totalUniquePlayers} players)`);
-  const header = 'bracket     n   players  acc%    acpl   blunders/g  mistakes/g  inacc/g';
+  const outPath = opts.outPath || OUT_PATH;
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, out);
+  console.log(`[aggregate] wrote ${outPath} (${(out.length / 1024).toFixed(1)} KB, ${bands.length} bands, ${result.meta.totalPlayerSides} sides, ${result.meta.totalGames} games, ${result.meta.totalUniquePlayers} players)`);
+  const header = 'bracket     n   players  games  acc%    acpl   blunders/g  mistakes/g  inacc/g';
   console.log(header);
-  for (const bracket of BRACKETS) {
+  for (const bracket of bands) {
     const b = result.brackets[bracket.key];
     const fmt = (value, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits) : '—');
-    console.log(`${bracket.key.padEnd(8)} ${String(b.n).padStart(4)}  ${String(b.uniquePlayers).padStart(5)}   ${fmt(b.accuracy?.mean, 2).padStart(6)} ${fmt(b.acpl?.mean, 1).padStart(6)} ${fmt(b.blundersPerGame?.mean, 2).padStart(9)} ${fmt(b.mistakesPerGame?.mean, 2).padStart(10)} ${fmt(b.inaccuraciesPerGame?.mean, 2).padStart(8)}`);
+    console.log(`${bracket.label.padEnd(10)} ${String(b.n).padStart(4)}  ${String(b.uniquePlayers).padStart(5)}  ${String(b.games).padStart(5)}  ${fmt(b.accuracy?.mean, 2).padStart(6)} ${fmt(b.acpl?.mean, 1).padStart(6)} ${fmt(b.blundersPerGame?.mean, 2).padStart(9)} ${fmt(b.mistakesPerGame?.mean, 2).padStart(10)} ${fmt(b.inaccuraciesPerGame?.mean, 2).padStart(8)}`);
   }
   return result;
+}
+
+export async function loadBenchmarkSides(opts) {
+  const tracesPath = path.join(opts.cacheDir, 'raw-traces.jsonl');
+  const traces = readRawTraces(tracesPath);
+  if (!opts.rescore) return traces.flatMap((entry) => entry.sides || []);
+  const deps = await getWorkerDeps();
+  const bands = resolveBands(opts);
+  const sides = [];
+  for (const entry of traces) {
+    const rescored = await rescoreTraceEntry(entry, deps, bands);
+    sides.push(...rescored);
+  }
+  return sides;
 }
 
 // ---------------------------------------------------------------------------
@@ -1116,37 +1363,38 @@ function writeBenchmarks(sides, opts) {
 
 async function runMain() {
   const opts = parseArgs(process.argv);
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  console.log(`[calibrate] tmp=${DATA_DIR} perBracket=${opts.perBracket} concurrency=${opts.concurrency} timeClasses=${opts.timeClasses.join(',')}${opts.resume ? ' resume' : ''}${opts.aggregateOnly ? ' aggregate-only' : ''}`);
+  const bands = resolveBands(opts);
+  fs.mkdirSync(opts.cacheDir, { recursive: true });
+  console.log(`[calibrate] cache=${opts.cacheDir} bands=${bands.length}x${opts.bandWidth} perBracket=${opts.perBracket} workers=${opts.concurrency} timeClasses=${opts.timeClasses.join(',')} out=${opts.outPath}${opts.resume ? ' resume' : ''}${opts.aggregateOnly ? ' aggregate-only' : ''}${opts.rescore ? ' rescore' : ''}`);
   if (!opts.aggregateOnly) {
     if (!opts.analyzeOnly) await collectGames(opts);
     if (opts.collectOnly) {
-      const games = readJsonLines(path.join(DATA_DIR, 'games.jsonl'));
-      console.log(`[collect-only] ${games.length} games stored at ${path.join(DATA_DIR, 'games.jsonl')}`);
+      const games = readJsonLines(path.join(opts.cacheDir, 'games.jsonl'));
+      console.log(`[collect-only] ${games.length} games stored at ${path.join(opts.cacheDir, 'games.jsonl')}`);
       return;
     }
     await analyzeGames(opts);
   }
-  const sidesPath = path.join(DATA_DIR, 'sides.jsonl');
-  const sides = readJsonLines(sidesPath);
+  const sides = await loadBenchmarkSides(opts);
   if (!sides.length) {
     console.error('[aggregate] no analyzed sides found; run without --aggregate-only first');
     process.exitCode = 1;
     return;
   }
   const result = writeBenchmarks(sides, opts);
-  const underTarget = BRACKETS.filter((b) => (result.brackets[b.key]?.n || 0) < opts.perBracket);
+  const underTarget = bands.filter((b) => (result.brackets[b.key]?.n || 0) < opts.perBracket);
   if (underTarget.length) {
-    console.warn(`[aggregate] brackets below --per-bracket ${opts.perBracket}: ${underTarget.map((b) => `${b.key}(${result.brackets[b.key]?.n || 0})`).join(', ')}`);
+    console.warn(`[aggregate] brackets below --per-bracket ${opts.perBracket}: ${underTarget.map((b) => `${b.label}(${result.brackets[b.key]?.n || 0})`).join(', ')}`);
   }
 }
 
-if (isMainThread) {
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
+if (isMainThread && invokedPath === path.resolve(fileURLToPath(import.meta.url))) {
   runMain().catch((error) => {
     console.error(error);
     process.exit(1);
   });
-} else if (workerData?.role === 'analyze') {
+} else if (!isMainThread && workerData?.role === 'analyze') {
   runWorkerMain().catch((error) => {
     console.error(error);
     process.exit(1);

@@ -142,13 +142,14 @@ export function parseKnownRating(value) {
 }
 
 // Same bracket-center rule as dna-elo.js: the wide 2400+ bracket is anchored
-// at min + 150, the regular 200-point brackets at min + 100.
+// at min + 150; regular inclusive bands use their midpoint (400-499 -> 450,
+// 400-599 -> 500). This keeps 100-point and legacy 200-point JSON aligned.
 export function benchmarkBracketCenter(bracket) {
   const min = finiteNumber(bracket?.min);
   const max = finiteNumber(bracket?.max);
   if (min === null || max === null || max < min) return null;
   if (max - min >= 1000) return min + 150;
-  return Math.min(min + 100, (min + max) / 2 + 0.5);
+  return (min + max) / 2 + 0.5;
 }
 
 const ALL_BENCHMARK_BRACKETS = (() => {

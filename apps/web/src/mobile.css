@@ -958,13 +958,22 @@ html[data-viewport-mode="mobile"] {
   .occ .gr-home.is-phone-view-games .gr-filter-row {
     margin-top: 0 !important;
   }
+  /* Document-scroll list: no inner fixed-height scroller on phones. */
   .occ .gr-home.is-phone-view-games .gr-games-list-region {
+    flex: none;
     margin-top: 2px !important;
-    min-height: 320px;
+    min-height: 0;
+    overflow: visible;
   }
   .occ .gr-home.is-phone-view-games .gr-game-list {
-    max-height: calc(100dvh - 245px);
-    min-height: 300px;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+    overscroll-behavior: auto;
+    scrollbar-width: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .occ .gr-home.is-phone-view-games .gr-empty {
     padding: 24px 16px !important;
@@ -1119,6 +1128,12 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .review-summary-counts.is-zero-collapsed .summary-count-row.is-zero-row {
     display: none !important;
+  }
+  /* The Expand/Collapse toggle owns the divider above it; drop the last
+     visible row's border-bottom so the boundary renders as one crisp line. */
+  .occ .review-summary-counts:has(.summary-zero-toggle) .summary-count-row:last-of-type,
+  .occ .review-summary-counts.is-zero-collapsed:has(.summary-zero-toggle) .summary-count-row:not(.is-zero-row):not(:has(~ .summary-count-row:not(.is-zero-row))) {
+    border-bottom: 0;
   }
   .occ .summary-zero-toggle {
     display: flex !important;

@@ -441,10 +441,28 @@
   scrollbar-gutter: stable;
 }
 
+/* Desktop shows all three tabpanels stacked; mobile (<= viewport-mode) shows
+   only the active one. */
+.ab-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ab-tabpanel + .ab-tabpanel {
+  padding-top: 16px;
+  border-top: 1px solid var(--stroke);
+}
+.ab-tabpanel-classifier + .ab-tabpanel-moves {
+  margin-top: -8px;
+  padding-top: 0;
+  border-top: 0;
+}
 .ab-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 .ab-section + .ab-section {
   padding-top: 16px;
@@ -498,8 +516,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 .ab-line-row {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -515,6 +537,7 @@
 }
 
 .ab-line-top {
+  min-width: 0;
   display: grid;
   grid-template-columns: 24px 62px minmax(0, 1fr) auto;
   align-items: center;
@@ -594,23 +617,35 @@
   }
 }
 
+/* Strictly one line per PV: clip the tail with an ellipsis instead of wrapping
+   or widening the card. The full PV stays available via title + step clicks. */
 .ab-line-moves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 4px;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ab-pv-step {
   min-height: 28px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 4px 0 0;
   padding: 3px 7px;
   display: inline-flex;
   align-items: center;
+  vertical-align: top;
   gap: 3px;
+  overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--occ-radius-sm, 5px);
   background: transparent;
   color: var(--text);
   font: 500 12px var(--font-mono);
   white-space: nowrap;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background-color 120ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), color 120ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), border-color 120ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 140ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
@@ -628,6 +663,12 @@
   border-color: var(--occ-mint);
   background: var(--accent-tint);
   color: var(--text-hi);
+}
+.ab-pv-step > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ab-pv-num {
   color: var(--text-dim);
@@ -1076,40 +1117,89 @@ html[data-viewport-mode="mobile"] {
     overflow: hidden;
   }
 
+  /* Engine controls live in the Analysis tab; hidden in Classifier/Moves. */
   .ab-panel-head {
     display: none;
+    flex: none;
+    padding: 8px 10px;
+    gap: 6px;
+    border-bottom: 1px solid var(--occ-line);
+    background: var(--occ-bg);
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-panel-head {
+    display: flex;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-panel-heading {
+    display: none;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-panel-title-row {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-engine-meta {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-live-status {
+    font-size: 11.5px;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-engine-toggle {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-controls-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-select-field {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-select-field span {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+  }
+  .ab-panel.ab-mobile-tab-analysis .ab-select-field select {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 38px;
+    width: 100%;
   }
 
   .ab-mobile-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     padding: 4px;
     border-bottom: 1px solid var(--occ-line);
     background: var(--occ-bg);
   }
 
-  .ab-panel > .ab-mobile-pgn-dial {
-    flex: 0 0 auto;
-    margin: 4px 10px 2px;
-    width: auto;
-  }
-
   .ab-mobile-tab-btn {
     height: 44px;
     min-height: 44px;
-    padding: 0 10px;
+    min-width: 0;
+    padding: 0 6px;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 1px;
     border: 0;
     border-radius: var(--occ-radius-control, 8px);
     background: transparent;
     color: var(--occ-muted);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
+    line-height: 1.15;
     white-space: nowrap;
+    overflow: hidden;
   }
 
   .ab-mobile-tab-btn.is-active {
@@ -1118,13 +1208,23 @@ html[data-viewport-mode="mobile"] {
     color: var(--occ-text);
   }
 
+  .ab-mobile-tab-label,
+  .ab-mobile-tab-meta,
+  .ab-mobile-tab-verdict {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
+
   .ab-mobile-tab-meta {
-    font: 600 11px var(--font-mono);
+    font: 600 10.5px var(--font-mono);
     color: var(--text-dim);
   }
 
   .ab-mobile-tab-verdict {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
   }
   .ab-mobile-tab-verdict.is-brilliant { color: var(--clr-brilliant); }
@@ -1137,11 +1237,17 @@ html[data-viewport-mode="mobile"] {
   .ab-mobile-tab-verdict.is-miss { color: var(--clr-miss); }
   .ab-mobile-tab-verdict.is-blunder { color: var(--clr-blunder); }
 
-  .ab-panel.ab-mobile-tab-lines .ab-section-classifier {
+  .ab-tabpanel {
     display: none;
+    gap: 8px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
-  .ab-panel.ab-mobile-tab-classifier .ab-section-lines {
-    display: none;
+  .ab-panel.ab-mobile-tab-analysis .ab-tabpanel-analysis,
+  .ab-panel.ab-mobile-tab-classifier .ab-tabpanel-classifier,
+  .ab-panel.ab-mobile-tab-moves .ab-tabpanel-moves {
+    display: flex;
   }
 
   .ab-panel-scroll {
@@ -1177,26 +1283,32 @@ html[data-viewport-mode="mobile"] {
     font-size: 12px;
   }
 
-  /* Horizontal single-row swipeable PV strip so all 3 lines fit cleanly on phone screens */
+  /* Single-line ellipsized PV (no horizontal scroll, no wrapping, no widening). */
   .ab-line-moves {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding-right: 18px;
-    padding-bottom: 2px;
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
-  }
-  .ab-line-moves::-webkit-scrollbar {
-    display: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    line-height: 36px;
+    white-space: nowrap;
+    overflow: hidden;
+    overflow-x: hidden;
+    text-overflow: ellipsis;
+    padding: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+    -webkit-overflow-scrolling: auto;
+    overscroll-behavior-x: auto;
+    scrollbar-width: auto;
   }
   .ab-pv-step {
-    flex: none;
+    flex: 0 0 auto;
     min-height: 36px;
+    max-width: 100%;
     padding: 4px 8px;
     font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ab-move-cell {

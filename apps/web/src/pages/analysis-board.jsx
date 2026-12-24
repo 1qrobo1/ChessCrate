@@ -43,6 +43,7 @@ import { BoardFrame, BoardPageLayout, EmptyState, RailSection } from '../compone
 import './analysis-board.css';
 
 const DEPTH_OPTIONS = [14, 18, 22];
+const MOBILE_ANALYSIS_TABS = ['analysis', 'classifier', 'moves'];
 
 function EvalBarVertical({ evaluation, orientation }) {
   const described = describeEvaluation(evaluation);
@@ -148,8 +149,22 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
 
   // Load FEN / PGN drawer + mobile workspace tab & settings sheet
   const [loaderOpen, setLoaderOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState('lines'); // 'lines' | 'classifier'
+  const [mobileTab, setMobileTab] = useState('analysis'); // 'analysis' | 'classifier' | 'moves'
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const handleMobileTabKeyDown = (event) => {
+    const index = MOBILE_ANALYSIS_TABS.indexOf(mobileTab);
+    if (index < 0) return;
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % MOBILE_ANALYSIS_TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + MOBILE_ANALYSIS_TABS.length) % MOBILE_ANALYSIS_TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = MOBILE_ANALYSIS_TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = MOBILE_ANALYSIS_TABS[nextIndex];
+    setMobileTab(nextTab);
+    window.requestAnimationFrame(() => document.getElementById(`ab-mobile-tab-${nextTab}`)?.focus());
+  };
   const mobileSheetRef = useRef(null);
   const mobileBackdropRef = useRef(null);
   const mobileSheetGestures = useSheetSwipeDismiss({
@@ -1093,17 +1108,21 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
 
         {/* RIGHT COLUMN: Engine Top 3 Lines + Line Previews + Move Classifier */}
         <aside className={`ab-panel ab-mobile-tab-${mobileTab}`} aria-label="Engine analysis and move classifier">
-          {/* Mobile segmented tab switcher + live compact verdict strip */}
+          {/* Mobile segmented tab switcher: Analysis / Classifier / Moves */}
           <div className="ab-mobile-tabs" role="tablist" aria-label="Analysis views" data-testid="ab-mobile-tabs">
             <button
               type="button"
               role="tab"
-              aria-selected={mobileTab === 'lines'}
-              className={`ab-mobile-tab-btn${mobileTab === 'lines' ? ' is-active' : ''}`}
-              data-testid="ab-mobile-tab-lines"
-              onClick={() => setMobileTab('lines')}
+              id="ab-mobile-tab-analysis"
+              aria-controls="ab-mobile-panel-analysis"
+              aria-selected={mobileTab === 'analysis'}
+              tabIndex={mobileTab === 'analysis' ? 0 : -1}
+              className={`ab-mobile-tab-btn${mobileTab === 'analysis' ? ' is-active' : ''}`}
+              data-testid="ab-mobile-tab-analysis"
+              onClick={() => setMobileTab('analysis')}
+              onKeyDown={handleMobileTabKeyDown}
             >
-              <span>Top 3 lines</span>
+              <span className="ab-mobile-tab-label">Analysis</span>
               <span className="ab-mobile-tab-meta">
                 {!engineEnabled ? 'Off' : searching ? `D${searchDepth}` : `D${searchDepth || currentEval?.depth || targetDepth}`}
               </span>
@@ -1111,12 +1130,16 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
             <button
               type="button"
               role="tab"
+              id="ab-mobile-tab-classifier"
+              aria-controls="ab-mobile-panel-classifier"
               aria-selected={mobileTab === 'classifier'}
+              tabIndex={mobileTab === 'classifier' ? 0 : -1}
               className={`ab-mobile-tab-btn${mobileTab === 'classifier' ? ' is-active' : ''}`}
               data-testid="ab-mobile-tab-classifier"
               onClick={() => setMobileTab('classifier')}
+              onKeyDown={handleMobileTabKeyDown}
             >
-              <span>Classifier</span>
+              <span className="ab-mobile-tab-label">Classifier</span>
               {activeClassifiedMove?.classification ? (
                 <span className={`ab-mobile-tab-verdict is-${activeClassifiedMove.classification.type}`}>
                   {activeClassifiedMove.classification.label}
@@ -1125,17 +1148,22 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                 <span className="ab-mobile-tab-meta">{classifiedMoves.length}</span>
               )}
             </button>
+            <button
+              type="button"
+              role="tab"
+              id="ab-mobile-tab-moves"
+              aria-controls="ab-mobile-panel-moves"
+              aria-selected={mobileTab === 'moves'}
+              tabIndex={mobileTab === 'moves' ? 0 : -1}
+              className={`ab-mobile-tab-btn${mobileTab === 'moves' ? ' is-active' : ''}`}
+              data-testid="ab-mobile-tab-moves"
+              onClick={() => setMobileTab('moves')}
+              onKeyDown={handleMobileTabKeyDown}
+            >
+              <span className="ab-mobile-tab-label">Moves</span>
+              <span className="ab-mobile-tab-meta">{classifiedMoves.length}</span>
+            </button>
           </div>
-          {classifiedMoves.length > 0 && (
-            <MobilePgnDial
-              moves={classifiedMoves}
-              currentPly={currentPly}
-              onSelectPly={jumpToPly}
-              className="ab-mobile-pgn-dial"
-              testId="analysis-board-pgn-dial"
-              ariaLabel="Analysis move timeline. Swipe left or right to scrub through moves."
-            />
-          )}
           {/* Header & Controls */}
           <header className="ab-panel-head">
             <div className="ab-panel-title-row">
@@ -1193,6 +1221,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
           </header>
 
           <div className="ab-panel-scroll">
+            <div className="ab-tabpanel ab-tabpanel-analysis" id="ab-mobile-panel-analysis" role="tabpanel" aria-labelledby="ab-mobile-tab-analysis">
             {/* TOP 3 ENGINE LINES */}
             <section className="ab-section ab-section-lines" data-testid="analysis-top-lines" aria-label="Top 3 engine lines">
               <div className="ab-section-head">
@@ -1247,6 +1276,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                   {topLines.map((line) => {
                     const isLineLocked = lockedPreview?.lineRank === line.rank;
                     const scoreClass = line.rawCp > 60 ? 'is-white' : line.rawCp < -60 ? 'is-black' : 'is-even';
+                    const pvTitle = line.steps.map((step) => `${step.prefix ? `${step.prefix} ` : ''}${step.san}`).join(' ');
                     return (
                       <div
                         key={`${line.rank}-${line.bestMoveUci}`}
@@ -1288,6 +1318,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                         <div
                           className="ab-line-moves"
                           aria-label={`Line ${line.rank} continuation`}
+                          title={pvTitle}
                           onMouseLeave={() => setHoverPreview(null)}
                         >
                           {line.steps.map((step) => {
@@ -1321,7 +1352,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                 </div>
               )}
             </section>
+            </div>
 
+            <div className="ab-tabpanel ab-tabpanel-classifier" id="ab-mobile-panel-classifier" role="tabpanel" aria-labelledby="ab-mobile-tab-classifier">
             {/* LIVE MOVE CLASSIFIER VERDICT */}
             <section className="ab-section ab-section-classifier" data-testid="analysis-move-classifier" aria-label="Move classifier">
               <div className="ab-section-head">
@@ -1381,7 +1414,10 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                   </div>
                 </div>
               )}
+            </section>
+            </div>
 
+            <div className="ab-tabpanel ab-tabpanel-moves" id="ab-mobile-panel-moves" role="tabpanel" aria-labelledby="ab-mobile-tab-moves">
               {/* CLASSIFIED MOVE LIST */}
               <div className="ab-moves-wrap">
                 <div className="ab-moves-head">
@@ -1392,6 +1428,17 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                       : `${classifiedMoves.length} pl${classifiedMoves.length === 1 ? 'y' : 'ies'} · ${summary.classified} classified`}
                   </span>
                 </div>
+
+                {classifiedMoves.length > 0 && (
+                  <MobilePgnDial
+                    moves={classifiedMoves}
+                    currentPly={currentPly}
+                    onSelectPly={jumpToPly}
+                    className="ab-mobile-pgn-dial"
+                    testId="analysis-board-pgn-dial"
+                    ariaLabel="Analysis move timeline. Swipe left or right to scrub through moves."
+                  />
+                )}
 
                 <div className="ab-move-list" ref={moveListRef} data-testid="ab-move-list" role="list">
                   {moveRows.length === 0 ? (
@@ -1454,7 +1501,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                   </div>
                 )}
               </div>
-            </section>
+            </div>
           </div>
         </aside>
       </div>

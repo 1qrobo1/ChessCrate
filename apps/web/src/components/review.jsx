@@ -425,7 +425,6 @@ function ReviewGameMetrics({ players }) {
               onFocus={() => handleFocus(key)}
             >
               <strong className="review-game-rating-value">{entry.rating}</strong>
-              {entry.known !== null && <small className="review-game-rating-anchor">vs {entry.known}</small>}
             </button>
             : <span className="review-game-metric-empty" data-testid={`summary-game-rating-${entry.color}`}>—</span>}
         </div>;

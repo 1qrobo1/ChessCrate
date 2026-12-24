@@ -83,12 +83,13 @@ const PEER_DELTA_FORMATS = Object.freeze({
   overallScore: { suffix: ' pts', digits: 0 }
 });
 
-function bracketCenter(bracket) {
+export function bracketCenter(bracket) {
   const min = Number(bracket.min);
   const max = Number(bracket.max);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) return null;
   if (max - min >= 1000) return min + 150;
-  // Brackets are inclusive 200-point bands (e.g. 1200-1399 -> centre 1300).
-  return Math.min(min + 100, (min + max) / 2 + 0.5);
+  // Inclusive bands use their true midpoint: 400-499 -> 450, 400-599 -> 500.
+  return (min + max) / 2 + 0.5;
 }
 
 function metricStdFloor(metricKey) {

@@ -860,6 +860,7 @@ export function GameReviewHome({
                 onSelect={(game) => setSelectedKey(game.key)}
                 onActivate={(game) => activate(game)}
                 activateOnClick={isPhone}
+                documentScroll={isPhone}
                 onRemoveGame={requestRemoveGame}
               />
               : <EmptyState
@@ -992,14 +993,17 @@ export function GameReviewHome({
   </div>;
 }
 
-function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivate, activateOnClick = false, onRemoveGame }) {
+function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivate, activateOnClick = false, documentScroll = false, onRemoveGame }) {
   const scrollerRef = useRef(null);
+  const spacerRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(420);
+  const [docRange, setDocRange] = useState({ start: 0, end: 0 });
   const selectedIndex = Math.max(0, games.findIndex((game) => game.key === selectedKey));
   const selectedGame = games[selectedIndex] || null;
 
   useEffect(() => {
+    if (documentScroll) return undefined;
     const node = scrollerRef.current;
     if (!node) return undefined;
     const sync = () => setViewportHeight(node.clientHeight || 420);
@@ -1007,20 +1011,68 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
     const observer = new ResizeObserver(sync);
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [documentScroll]);
 
   useEffect(() => {
+    if (documentScroll) return;
     const node = scrollerRef.current;
     if (!node || !games.length) return;
     const top = selectedIndex * ROW_HEIGHT;
     if (top < node.scrollTop) node.scrollTop = top;
     else if (top + ROW_HEIGHT > node.scrollTop + node.clientHeight) node.scrollTop = top + ROW_HEIGHT - node.clientHeight;
     setScrollTop(node.scrollTop);
-  }, [games.length, selectedIndex]);
+  }, [documentScroll, games.length, selectedIndex]);
+
+  /* Mobile: the page (document) is the only scroller, so window the rows
+     against the viewport instead of an inner overflow container. */
+  useEffect(() => {
+    if (!documentScroll || !games.length) return undefined;
+    const update = () => {
+      const spacer = spacerRef.current;
+      if (!spacer) return;
+      const rect = spacer.getBoundingClientRect();
+      if (!rect.height) return;
+      const visibleTop = Math.max(0, -rect.top);
+      const visibleBottom = Math.min(rect.height, window.innerHeight - rect.top);
+      const start = Math.max(0, Math.floor(visibleTop / ROW_HEIGHT) - OVERSCAN);
+      const end = Math.min(games.length, Math.ceil(Math.max(0, visibleBottom) / ROW_HEIGHT) + OVERSCAN);
+      setDocRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const resizeObserver = typeof ResizeObserver !== 'undefined' && spacerRef.current ? new ResizeObserver(update) : null;
+    resizeObserver?.observe(spacerRef.current);
+    const intersectionObserver = typeof IntersectionObserver !== 'undefined' && spacerRef.current
+      ? new IntersectionObserver(update, { rootMargin: '200px 0px' })
+      : null;
+    intersectionObserver?.observe(spacerRef.current);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+    };
+  }, [documentScroll, games.length]);
+
+  useEffect(() => {
+    if (!documentScroll || !games.length) return;
+    const spacer = spacerRef.current;
+    if (!spacer || !spacer.getBoundingClientRect().height) return;
+    const rowTop = spacer.getBoundingClientRect().top + window.scrollY + selectedIndex * ROW_HEIGHT;
+    const rowBottom = rowTop + ROW_HEIGHT;
+    const viewTop = window.scrollY;
+    const viewBottom = viewTop + window.innerHeight;
+    if (rowTop < viewTop) window.scrollTo({ top: Math.max(0, rowTop - 16) });
+    else if (rowBottom > viewBottom) window.scrollTo({ top: rowBottom - window.innerHeight + 16 });
+  }, [documentScroll, games.length, selectedIndex]);
 
   if (!games.length) return null;
-  const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const end = Math.min(games.length, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN);
+  const start = documentScroll ? docRange.start : Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+  const fallbackEnd = Math.ceil((typeof window !== 'undefined' ? window.innerHeight : 844) / ROW_HEIGHT) + OVERSCAN * 2;
+  const end = documentScroll
+    ? Math.min(games.length, docRange.end || Math.max(start + fallbackEnd, 1))
+    : Math.min(games.length, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN);
   const visible = games.slice(start, end);
 
   const onKeyDown = (event) => {
@@ -1053,7 +1105,7 @@ function GameList({ games, selectedKey, reviewFor, accounts, onSelect, onActivat
     onKeyDown={onKeyDown}
     onFocus={() => { if (selectedGame) onSelect(selectedGame); }}
   >
-    <div className="gr-game-list-spacer" style={{ height: games.length * ROW_HEIGHT }}>
+    <div className="gr-game-list-spacer" ref={spacerRef} style={{ height: games.length * ROW_HEIGHT }}>
       {visible.map((game, offset) => {
         const index = start + offset;
         const saved = reviewFor(game);
@@ -1155,7 +1207,6 @@ function SideGameMetrics({ summary, side }) {
         data-testid={`gr-game-rating-${side}`}
       >
         {summary.rating}
-        {hasAnchor && <small>vs {summary.knownRating}</small>}
         <span className="gr-rating-tooltip" role="tooltip" id={ratingTipId}>{ratingTip}</span>
       </span>
       : <span className="gr-rating-value is-empty" data-testid={`gr-game-rating-${side}`}>—</span>}

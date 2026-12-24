@@ -608,7 +608,7 @@
 .occ .review-summary-screen .review-summary-tab-body .summary-phase-row.is-overall {
   margin-top: 3px;
   padding-top: 5px;
-  border-top: 1px solid var(--occ-line);
+  border-top: 0;
   border-radius: 0 0 var(--occ-radius-sm, 6px) var(--occ-radius-sm, 6px);
 }
 

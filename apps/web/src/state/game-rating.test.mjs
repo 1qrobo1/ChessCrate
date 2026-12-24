@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
 import {
   BENCHMARK_CENTERS,
   GAME_RATING_MAX,
@@ -21,6 +25,15 @@ import {
   smoothedMetricAtElo
 } from './game-rating.js';
 
+const WEB_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readWebSource = (relativePath) => readFileSync(path.join(WEB_SRC, relativePath), 'utf8');
+function sliceBetween(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(start >= 0 && end > start, `expected ${startMarker} ... ${endMarker}`);
+  return source.slice(start, end);
+}
+
 const stats = (accuracy, acpl, blunders, mistakes) => ({
   accuracy,
   acpl,
@@ -40,8 +53,24 @@ function isNonIncreasing(values) {
   }
 }
 
+const BENCHMARK_KEYS = Array.isArray(eloBenchmarks.meta?.bracketKeys)
+  ? eloBenchmarks.meta.bracketKeys
+  : Object.keys(eloBenchmarks.brackets || {});
+const EXPECTED_BENCHMARK_CENTERS = BENCHMARK_KEYS.flatMap((key) => {
+  const bracket = eloBenchmarks.brackets?.[key];
+  const center = benchmarkBracketCenter(bracket);
+  return center === null ? [] : [center];
+});
+
 test('game-rating: benchmark brackets and smoothed curves are monotone', () => {
-  assert.deepEqual([...BENCHMARK_CENTERS], [500, 700, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2300, 2550]);
+  assert.ok([11, 21].includes(BENCHMARK_KEYS.length));
+  assert.deepEqual([...BENCHMARK_CENTERS], EXPECTED_BENCHMARK_CENTERS);
+  assert.equal(BENCHMARK_CENTERS.length, BENCHMARK_KEYS.length);
+  assert.ok(BENCHMARK_CENTERS[0] === 450 || BENCHMARK_CENTERS[0] === 500);
+  assert.equal(BENCHMARK_CENTERS[BENCHMARK_CENTERS.length - 1], 2550);
+  // Both 100-point and legacy 200-point inclusive bands resolve correctly.
+  assert.equal(benchmarkBracketCenter({ min: 400, max: 499 }), 450);
+  assert.equal(benchmarkBracketCenter({ min: 2300, max: 2399 }), 2350);
   assert.equal(benchmarkBracketCenter({ min: 400, max: 599 }), 500);
   assert.equal(benchmarkBracketCenter({ min: 2400, max: 3600 }), 2550);
   assert.equal(benchmarkBracketCenter({ min: 'nope', max: 599 }), null);
@@ -66,21 +95,23 @@ test('game-rating: benchmark brackets and smoothed curves are monotone', () => {
   assert.equal(smoothedMetricAtElo('unknown', 1500), null);
 });
 
-test('game-rating: PAV smoothing removes the raw sample inversions in the 1000-1500 band', () => {
-  // Raw benchmark means (elo-benchmarks.json) are non-monotone here:
-  // accuracy 1100 = 77.46 > accuracy 1300 = 76.23; ACPL 1100 = 84.74 < ACPL 1300 = 85.30.
+test('game-rating: PAV smoothing keeps accuracy and ACPL monotone across raw inversions', () => {
   const accuracy = BENCHMARK_CENTERS.map((elo) => smoothedMetricAtElo('accuracy', elo));
   const acpl = BENCHMARK_CENTERS.map((elo) => smoothedMetricAtElo('acpl', elo));
-  const band = [1000, 1100, 1200, 1300, 1400, 1500];
-  isNonDecreasing(band.map((elo) => smoothedMetricAtElo('accuracy', elo)));
-  isNonIncreasing(band.map((elo) => smoothedMetricAtElo('acpl', elo)));
-  isNonIncreasing(band.map((elo) => smoothedMetricAtElo('blundersPerGame', elo)));
   isNonDecreasing(accuracy);
   isNonIncreasing(acpl);
+  isNonIncreasing(SMOOTHED_CURVES.blundersPerGame);
+  isNonIncreasing(SMOOTHED_CURVES.mistakesPerGame);
 
-  // The raw inversion (higher accuracy -> lower Elo; higher ACPL -> higher Elo) is gone.
-  assert.ok(eloForMetricValue('accuracy', 77.46) >= eloForMetricValue('accuracy', 76.23));
-  assert.ok(eloForMetricValue('acpl', 84.74) >= eloForMetricValue('acpl', 85.30));
+  // Each smoothed value is an isotonic fit of the raw bracket means, so the
+  // inversion-prone midpoint ranges stay ordered regardless of band width.
+  const mid = Math.floor(BENCHMARK_CENTERS.length / 2);
+  const window = BENCHMARK_CENTERS.slice(Math.max(0, mid - 2), Math.min(BENCHMARK_CENTERS.length, mid + 3));
+  isNonDecreasing(window.map((elo) => smoothedMetricAtElo('accuracy', elo)));
+  isNonIncreasing(window.map((elo) => smoothedMetricAtElo('acpl', elo)));
+  for (let index = 1; index < window.length; index += 1) {
+    assert.ok(eloForMetricValue('accuracy', smoothedMetricAtElo('accuracy', window[index])) >= BENCHMARK_CENTERS[0] - 1e-6);
+  }
 
   // Generic PAV check: [5, 3, 4] pools the first two points to 4.
   assert.deepEqual(poolAdjacentViolators([5, 3, 4], null, true), [4, 4, 4]);
@@ -466,4 +497,23 @@ test('game-rating: buildSideGameSummary reads real review records, summaries and
   assert.ok(messy !== null);
   assert.equal(messy.quality.tier, 'too-short');
   assert.ok(Number.isFinite(messy.rating));
+});
+
+test('game-rating UI: Game Rating pills hide the visible "vs <elo>" suffix but keep the anchor explanation', () => {
+  const home = readWebSource('components/GameReviewHome.jsx');
+  const sideMetrics = sliceBetween(home, 'function SideGameMetrics', 'function SummaryCard');
+  assert.doesNotMatch(sideMetrics, />\s*vs\s/i, 'home Game Rating pill renders no visible vs <elo> text');
+  assert.doesNotMatch(sideMetrics, /vs\s*\{summary\.knownRating\}/);
+  assert.doesNotMatch(sideMetrics, /gr-rating-anchor/);
+  assert.match(sideMetrics, /versus PGN rating \$\{summary\.knownRating\}/, 'accessible label still exposes the PGN anchor');
+  assert.match(sideMetrics, /ratingTip/);
+  assert.match(home, /blended with the PGN rating \(\$\{summary\.knownRating\}\) as an anchor/, 'tooltip copy still explains the anchor');
+
+  const review = readWebSource('components/review.jsx');
+  const reviewMetrics = sliceBetween(review, 'function ReviewGameMetrics', 'function ReviewReportRail');
+  assert.doesNotMatch(reviewMetrics, />\s*vs\s/i, 'mobile review summary rating pill renders no visible vs <elo> text');
+  assert.doesNotMatch(reviewMetrics, /vs\s*\{entry\.known\}/);
+  assert.doesNotMatch(reviewMetrics, /review-game-rating-anchor/);
+  assert.match(reviewMetrics, /versus PGN rating \$\{entry\.known\}/, 'accessible label keeps the PGN anchor');
+  assert.match(reviewMetrics, /ratingTip/);
 });

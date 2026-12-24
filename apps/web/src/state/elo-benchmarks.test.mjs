@@ -10,7 +10,23 @@ import {
   scoreMetricAgainstElo
 } from './dna-elo.js';
 
-const BRACKET_KEYS = ['400', '600', '800', '1000', '1200', '1400', '1600', '1800', '2000', '2200', '2400'];
+const BRACKET_KEYS = (Array.isArray(benchmarks.meta?.bracketKeys) && benchmarks.meta.bracketKeys.length
+  ? benchmarks.meta.bracketKeys
+  : Object.keys(benchmarks.brackets || {}));
+const BAND_WIDTH = Number(benchmarks.meta?.bandWidth) || (BRACKET_KEYS.length === 21 ? 100 : 200);
+
+function expectedBracketKeys(width) {
+  const keys = [];
+  for (let min = 400; min < 2400; min += width) keys.push(String(min));
+  keys.push('2400');
+  return keys;
+}
+
+function centerOf(bracket) {
+  const min = Number(bracket.min);
+  const max = Number(bracket.max);
+  return max - min >= 1000 ? min + 150 : (min + max) / 2 + 0.5;
+}
 const REQUIRED_METRICS = [
   'accuracy',
   'acpl',
@@ -48,7 +64,11 @@ test('elo-benchmarks.json is compact and covers the full ladder with real sample
   const size = fs.statSync(new URL('../data/elo-benchmarks.json', import.meta.url)).size;
   assert.ok(size < 60 * 1024, `benchmark file should stay under 60 KB (got ${size} bytes)`);
   assert.equal(benchmarks.meta.source, 'chess.com-pubapi');
-  assert.ok(['rapid', 'blitz'].every((tc) => benchmarks.meta.timeClasses.includes(tc)));
+  assert.ok([100, 200].includes(BAND_WIDTH), `supported band widths are 100 and 200 (got ${BAND_WIDTH})`);
+  assert.deepEqual(BRACKET_KEYS, expectedBracketKeys(BAND_WIDTH));
+  assert.equal(BRACKET_KEYS.length, BAND_WIDTH === 100 ? 21 : 11);
+  assert.ok(benchmarks.meta.timeClasses.includes('rapid'));
+  assert.ok(benchmarks.meta.timeClasses.every((tc) => ['rapid', 'blitz'].includes(tc)));
   assert.ok(Number.isFinite(Number(benchmarks.meta.reviewDepth)) && benchmarks.meta.reviewDepth >= 10);
   assert.ok(benchmarks.meta.totalGames >= 250, 'calibration should be backed by a meaningful game sample');
   assert.ok(benchmarks.meta.totalUniquePlayers >= 100);
@@ -127,23 +147,36 @@ test('higher Elo brackets show higher accuracy and fewer blunders per game', () 
 });
 
 test('getBenchmarkForElo interpolates smoothly between bracket centres and clamps at the edges', () => {
-  const center = getBenchmarkForElo(500);
+  const centers = BRACKET_KEYS.map((key) => centerOf(benchmarks.brackets[key]));
+  const first = benchmarks.brackets[BRACKET_KEYS[0]];
+  const secondKey = BRACKET_KEYS[1];
+  const second = benchmarks.brackets[secondKey];
+  const third = benchmarks.brackets[BRACKET_KEYS[2]];
+
+  const center = getBenchmarkForElo(centers[0]);
   assert.ok(center);
-  assert.equal(center.bracket, '400');
-  assert.ok(Math.abs(center.metrics.accuracy.mean - benchmarks.brackets['400'].accuracy.mean) < 1e-6);
+  assert.equal(center.bracket, BRACKET_KEYS[0]);
+  assert.ok(Math.abs(center.metrics.accuracy.mean - first.accuracy.mean) < 1e-6);
   assert.ok(center.meta.totalGames === benchmarks.meta.totalGames);
 
-  const midpoint = getBenchmarkForElo(600);
-  assert.equal(midpoint.bracket, '600');
-  assert.ok(midpoint.metrics.accuracy.mean > benchmarks.brackets['400'].accuracy.mean);
-  assert.ok(midpoint.metrics.accuracy.mean < benchmarks.brackets['800'].accuracy.mean);
+  const midpoint = getBenchmarkForElo((centers[0] + centers[1]) / 2);
+  assert.equal(midpoint.bracket, secondKey);
+  const firstMean = first.accuracy.mean;
+  const secondMean = second.accuracy.mean;
+  assert.ok(midpoint.metrics.accuracy.mean >= Math.min(firstMean, secondMean) - 1e-6);
+  assert.ok(midpoint.metrics.accuracy.mean <= Math.max(firstMean, secondMean) + 1e-6);
+  assert.ok(Number.isFinite(third.accuracy.mean));
 
-  const between = getBenchmarkForElo(1350);
-  const at1200 = getBenchmarkForElo(1300);
-  const at1400 = getBenchmarkForElo(1500);
-  assert.ok(Math.abs(at1200.metrics.accuracy.mean - benchmarks.brackets['1200'].accuracy.mean) < 1e-6);
-  const lowEdge = Math.min(at1200.metrics.accuracy.mean, at1400.metrics.accuracy.mean);
-  const highEdge = Math.max(at1200.metrics.accuracy.mean, at1400.metrics.accuracy.mean);
+  const leftIndex = Math.min(4, BRACKET_KEYS.length - 2);
+  const leftKey = BRACKET_KEYS[leftIndex];
+  const rightKey = BRACKET_KEYS[leftIndex + 1];
+  const between = getBenchmarkForElo((centers[leftIndex] + centers[leftIndex + 1]) / 2);
+  const atLeft = getBenchmarkForElo(centers[leftIndex]);
+  const atRight = getBenchmarkForElo(centers[leftIndex + 1]);
+  assert.ok(Math.abs(atLeft.metrics.accuracy.mean - benchmarks.brackets[leftKey].accuracy.mean) < 1e-6);
+  assert.ok(Math.abs(atRight.metrics.accuracy.mean - benchmarks.brackets[rightKey].accuracy.mean) < 1e-6);
+  const lowEdge = Math.min(atLeft.metrics.accuracy.mean, atRight.metrics.accuracy.mean);
+  const highEdge = Math.max(atLeft.metrics.accuracy.mean, atRight.metrics.accuracy.mean);
   assert.ok(between.metrics.accuracy.mean >= lowEdge - 1e-6 && between.metrics.accuracy.mean <= highEdge + 1e-6);
   assert.ok(Number.isFinite(between.metrics.acpl.median));
   assert.ok(between.metrics.acpl.p25 <= between.metrics.acpl.p75);
