@@ -2,8 +2,10 @@
 // Keys include engine version, FEN, search depth, and MultiPV so evaluations are
 // strictly scoped to identical engine configurations and never drift across settings.
 
-const DEFAULT_DB_NAME = 'openchesscoach-position-cache';
-const DEFAULT_STORE_NAME = 'positions';
+import { POSITION_CACHE_DB_NAME, POSITION_CACHE_STORE } from '../config/app-constants.js';
+
+const DEFAULT_DB_NAME = POSITION_CACHE_DB_NAME;
+const DEFAULT_STORE_NAME = POSITION_CACHE_STORE;
 const DEFAULT_ENGINE_VERSION = 'sf19-wasm-v1';
 const DEFAULT_MEMORY_LIMIT = 2500;
 const DEFAULT_IDB_LIMIT = 15000;

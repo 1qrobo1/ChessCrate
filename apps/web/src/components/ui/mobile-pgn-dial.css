@@ -30,13 +30,13 @@
   background: var(--card, var(--occ-tile, #141716));
   box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground, #fff) 7%, transparent) inset;
   pointer-events: none;
-  z-index: 0;
+  z-index: var(--z-base);
   transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), border-color 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .occ-mobile-pgn-dial.is-settling .occ-mobile-pgn-dial-notch {
   transform: translate(-50%, -50%) scale(1.035);
-  border-color: color-mix(in srgb, var(--occ-mint, var(--primary, #7ee3b0)) 48%, var(--border, #2b2f33));
+  border-color: color-mix(in srgb, var(--occ-mint, var(--primary)) 48%, var(--border, #2b2f33));
 }
 
 .occ-mobile-pgn-dial-viewport {
@@ -60,7 +60,7 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   width: max-content;
   will-change: transform;
   transform: translate3d(0, 0, 0);
@@ -107,7 +107,7 @@
 }
 
 .occ-mobile-pgn-dial-chip:focus-visible {
-  outline: 2px solid var(--ring, var(--occ-mint, #7ee3b0));
+  outline: 2px solid var(--ring, var(--occ-mint));
   outline-offset: -4px;
 }
 
@@ -117,7 +117,7 @@
 
 .occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-san {
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--occ-mint, var(--primary, #7ee3b0)) 75%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--occ-mint, var(--primary)) 75%, transparent);
   text-underline-offset: 4px;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-num {
-  color: var(--occ-mint, var(--primary, #7ee3b0));
+  color: var(--occ-mint, var(--primary));
 }
 
 .occ-mobile-pgn-dial-san {

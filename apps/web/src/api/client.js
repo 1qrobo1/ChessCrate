@@ -1,3 +1,4 @@
+import { API_REQUEST_TIMEOUTS, DEFAULT_FETCH_TIMEOUT_MS } from '../config/app-constants.js';
 import { readAnalysisDepth, readClassifierProfile } from '../state/library.js';
 import {
   canUseClientWorkerEngine,
@@ -59,22 +60,11 @@ export const parseJsonResponse = async (response, fallbackMessage) => {
 
 // Per-endpoint deadlines. Engine-heavy routes get generous budgets; discovery
 // and health calls fail fast so a wedged API never leaves the UI spinning.
-const REQUEST_TIMEOUTS = Object.freeze({
-  review: 300_000,
-  analyze: 60_000,
-  streamConnect: 15_000,
-  health: 10_000,
-  puzzles: 20_000,
-  botMove: 60_000,
-  coach: 105_000,
-  ollamaModels: 12_000,
-  import: 60_000,
-  reportCard: 45_000
-});
+const REQUEST_TIMEOUTS = API_REQUEST_TIMEOUTS;
 
 // fetch() with an absolute deadline. A caller-supplied signal still wins if it
 // aborts first; our own timeout abort maps to a plain 'Request timed out' error.
-export async function fetchWithTimeout(url, { timeoutMs = 30_000, ...options } = {}) {
+export async function fetchWithTimeout(url, { timeoutMs = DEFAULT_FETCH_TIMEOUT_MS, ...options } = {}) {
   const controller = new AbortController();
   const upstream = options.signal;
   const onUpstreamAbort = () => controller.abort(upstream?.reason);
@@ -348,7 +338,7 @@ export const analyzeTopLines = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fen, depth, multiPv }),
-    timeoutMs: 120_000,
+    timeoutMs: API_REQUEST_TIMEOUTS.deepAnalyze,
     ...(signal ? { signal } : {})
   });
   const data = await parseJsonResponse(response, fallback);
@@ -429,7 +419,7 @@ export const compareMaiaMoves = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fen, targetElo, engineLines, playedUci }),
-    timeoutMs: 25_000,
+    timeoutMs: API_REQUEST_TIMEOUTS.maiaCompare,
     ...(signal ? { signal } : {})
   });
   return parseJsonResponse(response, 'Could not load Maia human-move comparison.');
@@ -866,7 +856,7 @@ export async function importChesscomDirect(username, max, {
   const limit = Math.max(1, Math.min(cap, Number(max) || (fullAccount ? 4000 : 20)));
   const archiveRes = await fetchWithTimeout(
     `https://api.chess.com/pub/player/${encodeURIComponent(lower)}/games/archives`,
-    { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: 20_000, signal }
+    { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: API_REQUEST_TIMEOUTS.archiveList, signal }
   );
   if (!archiveRes.ok) {
     const err = new Error(archiveRes.status === 404 ? `No Chess.com account named ${username}.` : `Chess.com archive list unavailable (HTTP ${archiveRes.status})`);
@@ -905,7 +895,7 @@ export async function importChesscomDirect(username, max, {
     try { origin = new URL(archiveUrl).origin; } catch (_err) { partial = true; continue; }
     if (origin !== 'https://api.chess.com') continue;
     const res = await fetchWithTimeout(archiveUrl, {
-      headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: 25_000, signal
+      headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: API_REQUEST_TIMEOUTS.archivePage, signal
     });
     if (res.status === 429) {
       if (collected.length === 0) {
@@ -982,7 +972,7 @@ export async function importLichessDirect(username, max, {
       headers: { Accept: 'application/x-ndjson' },
       credentials: 'omit',
       cache: 'no-store',
-      timeoutMs: fullAccount ? 180_000 : limit > 200 ? 90_000 : REQUEST_TIMEOUTS.import,
+      timeoutMs: fullAccount ? API_REQUEST_TIMEOUTS.importFull : limit > 200 ? API_REQUEST_TIMEOUTS.importExtended : REQUEST_TIMEOUTS.import,
       signal
     }
   );
@@ -1043,7 +1033,7 @@ export const importPublicGames = async (source, username, max, {
     : numericMax > 200
       ? `scope=extended&max=${Math.min(1000, numericMax)}`
       : `max=${numericMax}`;
-  const timeoutMs = fullAccount ? 185_000 : numericMax > 200 ? 95_000 : REQUEST_TIMEOUTS.import;
+  const timeoutMs = fullAccount ? API_REQUEST_TIMEOUTS.importProxyFull : numericMax > 200 ? API_REQUEST_TIMEOUTS.importProxyExtended : REQUEST_TIMEOUTS.import;
   try {
     const response = await fetchWithTimeout(`/api/import/${source}/${encodeURIComponent(username)}?${scopeQuery}${incrementalQuery}`, {
       timeoutMs,

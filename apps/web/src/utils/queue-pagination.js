@@ -1,7 +1,9 @@
 // Pure pagination helpers for the Blunder Fix spaced-repetition queue.
 // Kept free of React so the slicing/clamping rules can be unit tested.
 
-export const QUEUE_PAGE_SIZE = 25;
+import { QUEUE_PAGE_SIZE as QUEUE_PAGE_SIZE_CONFIG } from '../config/app-constants.js';
+
+export const QUEUE_PAGE_SIZE = QUEUE_PAGE_SIZE_CONFIG;
 
 export function clampQueueLimit(limit, total, pageSize = QUEUE_PAGE_SIZE) {
   const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : 0;

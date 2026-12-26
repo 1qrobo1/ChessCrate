@@ -41,13 +41,15 @@
 // pseudonym within one backup.
 
 export const BACKUP_FORMAT = 'occ-backup';
+import { MAX_BACKUP_BYTES as MAX_BACKUP_BYTES_CONFIG } from '../config/app-constants.js';
+
 export const BACKUP_VERSION = 2;
 // Older documents this build can migrate on import. Adding a version here
 // requires extending migrateBackup() with the step that upgrades it.
 export const READABLE_BACKUP_VERSIONS = Object.freeze([1, 2]);
 
 // Import size limit: 50 MiB (50 * 1024 * 1024 bytes).
-export const MAX_BACKUP_BYTES = 52_428_800;
+export const MAX_BACKUP_BYTES = MAX_BACKUP_BYTES_CONFIG;
 
 const PLAYER_NAME_KEY = 'playerName';
 

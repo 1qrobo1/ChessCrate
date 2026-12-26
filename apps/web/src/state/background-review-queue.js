@@ -26,16 +26,23 @@ import { reviewPositionCache } from '../engine/review-position-cache.js';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import { filterBlundersForPlayer } from '../utils/blunder-heatmap.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { BEST_MOVE_COLOR, CORAL_THREAT_COLOR } from './semantic-colors.js';
+import {
+  BG_REVIEW_BLUNDERS_STORE as BG_REVIEW_BLUNDERS_STORE_CONFIG,
+  BG_REVIEW_DB_NAME as BG_REVIEW_DB_NAME_CONFIG,
+  BG_REVIEW_JOBS_STORE as BG_REVIEW_JOBS_STORE_CONFIG,
+  DEFAULT_ACCOUNT_FETCH_LIMIT as DEFAULT_ACCOUNT_FETCH_LIMIT_CONFIG,
+  DEFAULT_AUTO_REVIEW_LIMIT as DEFAULT_AUTO_REVIEW_LIMIT_CONFIG
+} from '../config/app-constants.js';
 
-export const BG_REVIEW_DB_NAME = 'openchesscoach-bg-review-queue';
-export const BG_REVIEW_JOBS_STORE = 'jobs';
-export const BG_REVIEW_BLUNDERS_STORE = 'blunders';
-export const CORAL_THREAT_COLOR = '#FF7570';
-export const BEST_MOVE_COLOR = '#22C55E';
+export const BG_REVIEW_DB_NAME = BG_REVIEW_DB_NAME_CONFIG;
+export const BG_REVIEW_JOBS_STORE = BG_REVIEW_JOBS_STORE_CONFIG;
+export const BG_REVIEW_BLUNDERS_STORE = BG_REVIEW_BLUNDERS_STORE_CONFIG;
+export { BEST_MOVE_COLOR, CORAL_THREAT_COLOR };
 export const BG_REVIEW_COMPLETE_EVENT = 'occ:background-review-game-complete';
 export const LIVE_BLUNDER_EVENT = 'occ:live-blunder-discovered';
-export const DEFAULT_ACCOUNT_FETCH_LIMIT = 100;
-export const DEFAULT_AUTO_REVIEW_LIMIT = 6;
+export const DEFAULT_ACCOUNT_FETCH_LIMIT = DEFAULT_ACCOUNT_FETCH_LIMIT_CONFIG;
+export const DEFAULT_AUTO_REVIEW_LIMIT = DEFAULT_AUTO_REVIEW_LIMIT_CONFIG;
 
 function parseUciSquares(uci) {
   const clean = String(uci || '').trim().toLowerCase();
@@ -75,8 +82,8 @@ function resolvePlayerColor(headers = {}, username = '') {
 }
 
 /**
- * Extract playable blunder puzzle objects (including Coral `#FF7570` opponent
- * refutation threat arrows) from a completed browser game review.
+ * Extract playable blunder puzzle objects (including Coral opponent refutation
+ * threat arrows) from a completed browser game review.
  */
 export function extractBlundersFromReview(review, {
   username = '',

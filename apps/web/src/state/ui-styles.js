@@ -2,6 +2,7 @@
 // 3 navigation shells (Sidebar, Top Bar, Dock), 3 spacing densities,
 // and 3 glass finishes, each paired with a board and piece set.
 
+import { STORAGE_KEYS } from '../config/app-constants.js';
 import { BOARD_APPEARANCE_PRESETS, saveBoardAppearance } from './appearance.js';
 import {
   applyCustomThemeToDocument,
@@ -9,11 +10,11 @@ import {
   readCustomTheme
 } from './custom-theme.js';
 
-export const UI_STYLE_KEY = 'openchesscoach.uiStyle';
-export const UI_SHELL_KEY = 'openchesscoach.navShell';
-export const UI_SIDEBAR_COLLAPSED_KEY = 'openchesscoach.sidebarCollapsed';
-export const UI_DENSITY_KEY = 'openchesscoach.uiDensity';
-export const UI_GLASS_KEY = 'openchesscoach.uiGlass';
+export const UI_STYLE_KEY = STORAGE_KEYS.uiStyle;
+export const UI_SHELL_KEY = STORAGE_KEYS.navShell;
+export const UI_SIDEBAR_COLLAPSED_KEY = STORAGE_KEYS.sidebarCollapsed;
+export const UI_DENSITY_KEY = STORAGE_KEYS.uiDensity;
+export const UI_GLASS_KEY = STORAGE_KEYS.uiGlass;
 export const UI_STYLE_EVENT = 'openchesscoach:ui-style';
 
 export const DEFAULT_UI_STYLE = 'forest-club';

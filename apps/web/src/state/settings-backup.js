@@ -1,5 +1,6 @@
 import { exportLayout, importLayout } from './navigation.js';
 import { normalizeSettings } from './rating.js';
+import { SETTINGS_BACKUP_MAX_BYTES as SETTINGS_BACKUP_MAX_BYTES_CONFIG } from '../config/app-constants.js';
 
 export const SETTINGS_BACKUP_FORMAT = 'openchesscoach-settings';
 // New exports use the ChessCrate filename. The format string and legacy
@@ -11,7 +12,7 @@ export function isSettingsBackupFilename(filename) {
   return name === SETTINGS_BACKUP_FILENAME || SETTINGS_BACKUP_LEGACY_FILENAMES.includes(name);
 }
 export const SETTINGS_BACKUP_VERSION = 1;
-export const SETTINGS_BACKUP_MAX_BYTES = 200_000;
+export const SETTINGS_BACKUP_MAX_BYTES = SETTINGS_BACKUP_MAX_BYTES_CONFIG;
 
 function publicAccount(account) {
   return {

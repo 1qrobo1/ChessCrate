@@ -13,6 +13,7 @@ import {
 } from './ui/Primitives.jsx';
 import { CURATED_OPENING_MODELS } from '../data/advanced-drills-bank.js';
 import { rankOpeningModels } from '../utils/drill-engines.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 import { START_FEN } from '../state/library.js';
 import { fenPositionKey, findLocalOpeningMatchesAsync } from '../utils/opening-model-matches.js';
 import { analysisPositionPath, navigateToPath, readSearchParam } from './drill-handoffs.js';
@@ -114,7 +115,7 @@ export function OpeningModelsExplorer({
   const activeEcoLabel = activeEco || matchedPreset?.eco || '';
   const activeOpeningLabel = matchedPreset?.opening || (activeEcoLabel ? `ECO ${activeEcoLabel}` : 'Opening position');
   const lichessToken = useMemo(() => {
-    try { return String(localStorage.getItem('openchesscoach.lichessToken') || '').trim(); } catch (_error) { return ''; }
+    try { return String(localStorage.getItem(STORAGE_KEYS.lichessToken) || '').trim(); } catch (_error) { return ''; }
   }, []);
 
   const matchKey = localMatchCacheKey(fen, games, library);
@@ -190,7 +191,7 @@ export function OpeningModelsExplorer({
       return;
     }
     const token = (() => {
-      try { return localStorage.getItem('openchesscoach.lichessToken')?.trim() || ''; } catch (_e) { return ''; }
+      try { return localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() || ''; } catch (_e) { return ''; }
     })();
     if (!token) {
       setLiveNote(targetSource === 'masters'

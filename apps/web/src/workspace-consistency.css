@@ -38,7 +38,7 @@
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics {
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-tile {
@@ -46,7 +46,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 4px 10px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page .woodpecker-v2 .woodpecker-v2-metrics .occ-metric-value {
@@ -82,7 +82,7 @@
 
 .occ.app-shell:not(.review-app) .puzzle-page .puzzle-session .puzzle-session-head {
   padding: 0;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 0;
 }
 
@@ -115,7 +115,7 @@
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) {
   padding-top: 8px;
   padding-bottom: 16px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) > .hero.training-hero {
@@ -143,7 +143,7 @@
 
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session {
   padding: 10px 16px 12px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ.app-shell:not(.review-app) .puzzle-page:has(.woodpecker-v2) .puzzle-session-head h3,
@@ -185,7 +185,7 @@
 .occ.app-shell:not(.review-app) .openings-page,
 .occ.app-shell:not(.review-app) .opening-page {
   padding-top: 16px;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .occ.app-shell:not(.review-app) .openings-page .opening-stage .board-wrap,
@@ -257,11 +257,11 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
 }
 
 .occ .review-summary-screen .review-summary-tab-body {
-  gap: 16px !important;
+  gap: var(--space-4) !important;
 }
 
 .occ .review-summary-key-moments.is-tabbed {
-  gap: 12px !important;
+  gap: var(--space-3) !important;
 }
 
 /* 3. Openings: compact summary bar + clean unboxed deck metadata (zero pill badges) */
@@ -269,7 +269,7 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   padding: 14px 18px;
 }
@@ -313,7 +313,7 @@ html[data-viewport-mode="desktop"] .occ-apple-spotlight-pull {
 .dash-pickup-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   margin-top: auto;
 }
@@ -674,7 +674,7 @@ html[data-viewport-mode="mobile"] {
 
 .occ .occ-drill-page {
   padding-top: 10px;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* DNA, Dashboard, and Review headers: compact proportions without losing metadata */
@@ -719,7 +719,7 @@ html[data-viewport-mode="mobile"] {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-1) 10px;
 }
 
 .occ .review-game-title .eyebrow {
@@ -737,7 +737,7 @@ html[data-viewport-mode="mobile"] {
 .occ .gr-launching-heading {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--occ-mint);
 }
 

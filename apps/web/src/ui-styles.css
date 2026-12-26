@@ -48,8 +48,6 @@ html[data-ui-style],
   --accent-deep: var(--occ-mint);
   --accent-tint: var(--occ-mint-tint);
   --status-ok: var(--occ-mint);
-  --clr-danger: var(--occ-error);
-  --clr-danger-text: var(--occ-error);
   --radius-xl: var(--occ-radius-tile);
   --shadow-sm: var(--occ-control-shadow, none);
   --shadow-md: var(--occ-card-shadow, none);

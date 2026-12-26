@@ -8,6 +8,7 @@ import {
   isTacticalRecord
 } from '../utils/review-metrics.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
 const DIMENSION_ROUTES = Object.freeze({
   opening: 'openings',
@@ -361,7 +362,7 @@ export function computeDashboardAnalytics({
     .reverse();
 
   // Chess DNA all 5 pillars in canonical order
-  const baselineElo = Number.isFinite(Number(dnaProfile?.baselineElo)) ? Math.round(Number(dnaProfile.baselineElo)) : 1200;
+  const baselineElo = Number.isFinite(Number(dnaProfile?.baselineElo)) ? Math.round(Number(dnaProfile.baselineElo)) : DEFAULT_FALLBACK_ELO;
   const rawDimensions = Array.isArray(dnaProfile?.dimensions)
     ? dnaProfile.dimensions
     : Array.isArray(dnaProfile?.weakestFirst)

@@ -11,6 +11,7 @@ import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import { scoreToElo } from './dna-elo.js';
 import { peerBandForElo } from './elo-peer-bands.js';
 import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyzer.js';
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
 const GOOD_TYPES = new Set(['brilliant', 'great', 'best', 'excellent', 'good', 'only-move', 'book']);
@@ -68,7 +69,7 @@ function normalizeSan(san) {
   return String(san || '').replace(/[+#?!]+/g, '').trim();
 }
 
-export function peerBracketForElo(baselineElo = 1200) {
+export function peerBracketForElo(baselineElo = DEFAULT_FALLBACK_ELO) {
   const band = peerBandForElo(baselineElo);
   return {
     label: band.label,
@@ -310,7 +311,7 @@ function splitHalfDelta(values, formatter = Math.round) {
 // 1. OPENINGS ELO REPORT
 // ---------------------------------------------------------------------------
 function createOpeningsReportState(library = [], profile = null) {
-  const baselineElo = profile?.baselineElo || 1200;
+  const baselineElo = profile?.baselineElo || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'opening') || null;
   const sorted = [...(Array.isArray(library) ? library : [])]
@@ -551,7 +552,7 @@ export async function buildOpeningsReportAsync(library = [], profile = null, {
 // 2. BLUNDERS ELO REPORT
 // ---------------------------------------------------------------------------
 function createBlundersReportState(library = [], profile = null) {
-  const baselineElo = profile?.baselineElo || 1200;
+  const baselineElo = profile?.baselineElo || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'blunders') || null;
   const sorted = [...(Array.isArray(library) ? library : [])]
@@ -815,7 +816,7 @@ function isMistakeOrWorse(type) {
 // 3. TACTICS ELO REPORT
 // ---------------------------------------------------------------------------
 function createTacticsReportState(library = [], profile = null) {
-  const baselineElo = profile?.baselineElo || 1200;
+  const baselineElo = profile?.baselineElo || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'tactics') || null;
   const sorted = [...(Array.isArray(library) ? library : [])]
@@ -1147,7 +1148,7 @@ export async function buildTacticsReportAsync(library = [], profile = null, {
 // 4. CONVERSION ELO REPORT
 // ---------------------------------------------------------------------------
 function createConversionReportState(library = [], profile = null) {
-  const baselineElo = profile?.baselineElo || 1200;
+  const baselineElo = profile?.baselineElo || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'conversion') || null;
   const sorted = [...(Array.isArray(library) ? library : [])]
@@ -1448,7 +1449,7 @@ export async function buildConversionReportAsync(library = [], profile = null, {
 // 5. CLOCK ELO REPORT
 // ---------------------------------------------------------------------------
 function createClockReportState(library = [], profile = null) {
-  const baselineElo = profile?.baselineElo || 1200;
+  const baselineElo = profile?.baselineElo || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketForElo(baselineElo);
   const pillar = profile?.pillars?.find((p) => p.id === 'clock') || null;
   const sorted = [...(Array.isArray(library) ? library : [])]

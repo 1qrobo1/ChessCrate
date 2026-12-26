@@ -66,7 +66,7 @@
 
 .occ-hub-embedded {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -84,7 +84,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -161,7 +161,7 @@
 .occ-conversion-panel,
 .occ-endgame-drill-panel {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .occ-conversion-source {
@@ -223,7 +223,7 @@
 .occ-conversion-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ-conversion-actions button,
@@ -245,7 +245,7 @@
 /* Blunder Fix queue and clue drawer */
 .occ-blunder-queue-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ-blunder-queue-item {
@@ -309,7 +309,7 @@
 
 .occ-blunder-clue {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ-blunder-clue p {
@@ -349,7 +349,7 @@
 .occ-pacing-page .occ-report-card .button-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 .occ-pacing-page .occ-report-card .button-row > button {
@@ -396,13 +396,13 @@
   }
 
   .occ-hub-embedded .occ-board-workspace {
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .occ-pacing-page .occ-lookup-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ-pacing-page .occ-lookup-bar .occ-filter-segments {
@@ -428,7 +428,7 @@
   .occ-pacing-page .occ-tank-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ-pacing-page .occ-tank-row .button-row {

@@ -46,7 +46,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -156,7 +156,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: var(--space-2) 14px;
   padding: 9px 13px;
   border: 1px solid color-mix(in srgb, var(--occ-mint) 30%, var(--occ-line));
   border-radius: var(--occ-radius-tile, 12px);
@@ -241,7 +241,7 @@
 @media (max-width: 640px) {
   .occ .library-page > .occ-layout-head {
     flex-wrap: wrap;
-    row-gap: 8px;
+    row-gap: var(--space-2);
   }
 
   .occ .library-page > .occ-layout-head .occ-layout-actions {
@@ -269,7 +269,7 @@
   .occ .library-page .library-row-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
 
@@ -296,7 +296,7 @@
 @media (min-width: 1024px) and (max-width: 1360px) {
   .occ .dash-desktop > .occ-layout-head {
     flex-wrap: wrap;
-    row-gap: 8px;
+    row-gap: var(--space-2);
     align-items: flex-start;
   }
 
@@ -388,7 +388,7 @@
 .occ .library-page-size {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--occ-muted);
   font-size: 12px;
   font-weight: 600;
@@ -419,7 +419,7 @@
 .occ .library-page-buttons {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 @media (max-width: 640px) {

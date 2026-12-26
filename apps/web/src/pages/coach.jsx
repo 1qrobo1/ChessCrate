@@ -53,10 +53,8 @@ import { SyncComputeSettings } from '../components/sync-compute-settings.jsx';
 import { Badge, EmptyState, FocusedColumnLayout, RailSection } from '../components/ui/Primitives.jsx';
 import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import { answerLocalChessConcept } from '../utils/coach-feedback.js';
+import { ANALYSIS_DEPTH_MAX, ANALYSIS_DEPTH_MIN, LIGHT_ANALYSIS_DEPTH, STORAGE_KEYS } from '../config/app-constants.js';
 
-const ANALYSIS_DEPTH_MIN = 8;
-const ANALYSIS_DEPTH_MAX = 24;
-const LIGHT_ANALYSIS_DEPTH = 10;
 const DEPTH_PRESETS = Object.freeze([
   { label: 'Fast', value: 10 },
   { label: 'Balanced', value: 14 },
@@ -150,8 +148,8 @@ export function SettingsPage({
     return () => window.removeEventListener(ENGINE_PERF_MODE_EVENT, syncPerf);
   }, [engineMode]);
 
-  const [lichessToken, setLichessToken] = useState(() => localStorage.getItem('openchesscoach.lichessToken') || '');
-  const [lichessUsername, setLichessUsername] = useState(() => localStorage.getItem('openchesscoach.lichessUsername') || '');
+  const [lichessToken, setLichessToken] = useState(() => localStorage.getItem(STORAGE_KEYS.lichessToken) || '');
+  const [lichessUsername, setLichessUsername] = useState(() => localStorage.getItem(STORAGE_KEYS.lichessUsername) || '');
   const [lichessStatus, setLichessStatus] = useState('');
   const [lichessStatusError, setLichessStatusError] = useState(false);
   const [checkingLichess, setCheckingLichess] = useState(false);
@@ -287,8 +285,8 @@ export function SettingsPage({
       const account = await response.json();
       if (controller.signal.aborted) return;
       if (!account.username) throw new Error('Could not read Lichess username.');
-      localStorage.setItem('openchesscoach.lichessToken', token);
-      localStorage.setItem('openchesscoach.lichessUsername', account.username);
+      localStorage.setItem(STORAGE_KEYS.lichessToken, token);
+      localStorage.setItem(STORAGE_KEYS.lichessUsername, account.username);
       setLichessUsername(account.username); setLichessStatusError(false); setLichessStatus(`Connected as ${account.username}.`);
     } catch (error) {
       if (controller.signal.aborted || error?.name === 'AbortError') return;
@@ -303,15 +301,15 @@ export function SettingsPage({
   };
 
   const removeLichessToken = () => {
-    localStorage.removeItem('openchesscoach.lichessToken');
-    localStorage.removeItem('openchesscoach.lichessUsername');
+    localStorage.removeItem(STORAGE_KEYS.lichessToken);
+    localStorage.removeItem(STORAGE_KEYS.lichessUsername);
     setLichessToken(''); setLichessUsername(''); setLichessStatusError(false); setLichessStatus('Token removed.');
   };
 
   const clearLichessAccountState = () => {
     try {
-      localStorage.removeItem('openchesscoach.lichessToken');
-      localStorage.removeItem('openchesscoach.lichessUsername');
+      localStorage.removeItem(STORAGE_KEYS.lichessToken);
+      localStorage.removeItem(STORAGE_KEYS.lichessUsername);
     } catch (_error) { /* Cleared in state below. */ }
     setLichessToken(''); setLichessUsername(''); setLichessStatusError(false); setLichessStatus('');
   };
@@ -1181,7 +1179,7 @@ export function CoachPage({ review, library, games = [], aiSettings, onAIFeature
     const resolvedLibrary = Array.isArray(library) ? library : [];
     let accounts = [];
     try {
-      const raw = JSON.parse(localStorage.getItem('openchesscoach.ratingSettings') || '{}');
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.ratingSettings) || '{}');
       accounts = Array.isArray(raw?.accounts) ? raw.accounts : [];
     } catch (_error) { accounts = []; }
     const progress = readTrainingProgress();

@@ -10,6 +10,7 @@ import {
   recentArchiveMonths, removeAccountState, logLichessHistoryDiagnostics, summarizeLichessHistory, syncBackoffMs,
   usernameError
 } from './rating.js';
+import { RATING_CACHE_MAX_POINTS_PER_CONTROL as RATING_CACHE_MAX_POINTS_CONFIG } from '../config/app-constants.js';
 
 function readJSON(key) {
   try {
@@ -24,8 +25,8 @@ function writeJSON(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (_error) { return false; }
 }
 
-export function compactRatingCacheForStorage(cache, maxPointsPerControl = 1200) {
-  const cap = Math.max(50, Math.floor(Number(maxPointsPerControl) || 1200));
+export function compactRatingCacheForStorage(cache, maxPointsPerControl = RATING_CACHE_MAX_POINTS_CONFIG) {
+  const cap = Math.max(50, Math.floor(Number(maxPointsPerControl) || RATING_CACHE_MAX_POINTS_CONFIG));
   const next = {};
   for (const [id, entry] of Object.entries(cache && typeof cache === 'object' ? cache : {})) {
     if (!entry || typeof entry !== 'object') continue;
@@ -55,7 +56,7 @@ export function compactRatingCacheForStorage(cache, maxPointsPerControl = 1200) 
 }
 
 function writeRatingCache(cache) {
-  const compacted = compactRatingCacheForStorage(cache, 1200);
+  const compacted = compactRatingCacheForStorage(cache, RATING_CACHE_MAX_POINTS_CONFIG);
   if (writeJSON(RATING_CACHE_KEY, compacted)) return;
   const tight = compactRatingCacheForStorage(cache, 350);
   writeJSON(RATING_CACHE_KEY, tight);

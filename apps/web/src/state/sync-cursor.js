@@ -2,11 +2,18 @@
 // the exact point the last sync reached. A localStorage mirror keeps reads
 // synchronous-friendly and lets the pure cursor helpers run in Node tests
 // where indexedDB does not exist.
-export const SYNC_CURSOR_DB_NAME = 'openchesscoach-sync-cursors';
-export const SYNC_CURSOR_STORE = 'cursors';
-export const SYNC_CURSOR_STORAGE_KEY = 'openchesscoach.syncCursors';
+import {
+  MAX_CURSOR_GAME_IDS as MAX_CURSOR_GAME_IDS_LIMIT,
+  STORAGE_KEYS,
+  SYNC_CURSOR_DB_NAME as SYNC_CURSOR_DB_NAME_CONFIG,
+  SYNC_CURSOR_STORE as SYNC_CURSOR_STORE_CONFIG
+} from '../config/app-constants.js';
 
-const MAX_CURSOR_GAME_IDS = 12000;
+export const SYNC_CURSOR_DB_NAME = SYNC_CURSOR_DB_NAME_CONFIG;
+export const SYNC_CURSOR_STORE = SYNC_CURSOR_STORE_CONFIG;
+export const SYNC_CURSOR_STORAGE_KEY = STORAGE_KEYS.syncCursors;
+
+const MAX_CURSOR_GAME_IDS = MAX_CURSOR_GAME_IDS_LIMIT;
 
 export function normalizeCursorPlatform(value) {
   const raw = String(value || '').trim().toLowerCase();

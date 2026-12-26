@@ -1,4 +1,10 @@
-export const CUSTOM_PIECE_SETS_KEY = 'openchesscoach.customPieceSets';
+import {
+  MAX_CUSTOM_SET_BYTES as MAX_CUSTOM_SET_BYTES_CONFIG,
+  MAX_TOTAL_CUSTOM_BYTES as MAX_TOTAL_CUSTOM_BYTES_CONFIG,
+  STORAGE_KEYS
+} from '../config/app-constants.js';
+
+export const CUSTOM_PIECE_SETS_KEY = STORAGE_KEYS.customPieceSets;
 export const CUSTOM_PIECE_SETS_EVENT = 'openchesscoach:custom-piece-sets';
 export const CUSTOM_PIECE_SET_PREFIX = 'custom:';
 
@@ -7,8 +13,8 @@ export const REQUIRED_PIECE_IDS = Object.freeze([
   'bk', 'bq', 'br', 'bb', 'bn', 'bp'
 ]);
 
-export const MAX_CUSTOM_SET_BYTES = 1_200_000;
-export const MAX_TOTAL_CUSTOM_BYTES = 4_000_000;
+export const MAX_CUSTOM_SET_BYTES = MAX_CUSTOM_SET_BYTES_CONFIG;
+export const MAX_TOTAL_CUSTOM_BYTES = MAX_TOTAL_CUSTOM_BYTES_CONFIG;
 
 const PIECE_SET = new Set(REQUIRED_PIECE_IDS);
 const SAFE_DATA_IMAGE_URL = /^data:image\/(png|webp|jpeg|jpg|svg\+xml);base64,[a-z0-9+/=\s]+$/i;

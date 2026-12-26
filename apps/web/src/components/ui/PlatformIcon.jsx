@@ -45,7 +45,8 @@ export function PlatformIcon({
       {!decorative && <title>{accessibleLabel}</title>}
       {id === 'chesscom' ? (
         <>
-          <circle cx="12" cy="12" r="10.3" fill="#81B64C" stroke="currentColor" strokeOpacity="0.6" strokeWidth="1.2" />
+          {/* Chess.com green (#81B64C) comes from --brand-chesscom in tokens.css. */}
+          <circle cx="12" cy="12" r="10.3" style={{ fill: 'var(--brand-chesscom)' }} stroke="currentColor" strokeOpacity="0.6" strokeWidth="1.2" />
           <circle cx="12" cy="7.4" r="2.7" fill="#FFFFFF" />
           <path fill="#FFFFFF" d="M12 9.9c-1.1 1.9-2.7 3.7-4 5.4-.9 1.2-.2 2.9 1.4 3.1h5.2c1.6-.2 2.3-1.9 1.4-3.1-1.3-1.7-2.9-3.5-4-5.4z" />
           <rect x="7.1" y="17.7" width="9.8" height="2.3" rx="1.15" fill="#FFFFFF" />

@@ -37,7 +37,7 @@
 .occ-sidebar-head .occ-brand-word {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: 0.78rem;
   min-width: 0;
   flex: 1 1 auto;
@@ -230,7 +230,7 @@
 .occ-feedback-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;

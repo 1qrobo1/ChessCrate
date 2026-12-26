@@ -2,6 +2,7 @@ import core from '@openchesscoach/core';
 import { friendlyPgnFenError } from '../utils/friendly-errors.js';
 import { pgnKeyFromParsed } from './library.js';
 import { toBoardColor } from '../utils/featured-side.js';
+import { GAMES_MAX_STORED as GAMES_MAX_STORED_CONFIG } from '../config/app-constants.js';
 
 const { OPENING_BOOK, identifyOpening, replayPgn, toAnnotatedPgn } = core;
 
@@ -10,7 +11,7 @@ const { OPENING_BOOK, identifyOpening, replayPgn, toAnnotatedPgn } = core;
 // `openchesscoach.library` store and is joined by its normalized PGN key.
 export const GAMES_STORAGE_KEY = 'openchesscoach.games';
 export const GAMES_SYNC_KEY = 'openchesscoach.gameSync';
-export const GAMES_MAX_STORED = 4000;
+export const GAMES_MAX_STORED = GAMES_MAX_STORED_CONFIG;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

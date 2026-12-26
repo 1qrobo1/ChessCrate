@@ -19,11 +19,11 @@
 .occ-guide-ring {
   position: fixed;
   pointer-events: none;
-  border: 2px solid var(--occ-accent, #10b981);
+  border: 2px solid var(--occ-accent);
   border-radius: var(--occ-radius-md, 10px);
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--occ-accent, #10b981) 28%, transparent),
-    0 0 22px color-mix(in srgb, var(--occ-accent, #10b981) 42%, transparent);
+    0 0 0 4px color-mix(in srgb, var(--occ-accent) 28%, transparent),
+    0 0 22px color-mix(in srgb, var(--occ-accent) 42%, transparent);
   transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
 }
 
@@ -35,11 +35,11 @@
   border-radius: var(--occ-radius-lg, 14px);
   background: var(--occ-surface-elevated, var(--occ-surface, #161b26));
   color: var(--occ-text, #f4f7fb);
-  border: 1px solid color-mix(in srgb, var(--occ-accent, #10b981) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
+  border: 1px solid color-mix(in srgb, var(--occ-accent) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   z-index: 952;
   transition: top 180ms ease, left 180ms ease;
 }
@@ -49,7 +49,7 @@
   width: 12px;
   height: 12px;
   background: var(--occ-surface-elevated, var(--occ-surface, #161b26));
-  border: 1px solid color-mix(in srgb, var(--occ-accent, #10b981) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
+  border: 1px solid color-mix(in srgb, var(--occ-accent) 48%, var(--occ-border, rgba(255, 255, 255, 0.14)));
   transform: rotate(45deg);
 }
 
@@ -89,7 +89,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ-guide-step-pill {
@@ -101,8 +101,8 @@
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--occ-accent, #10b981);
-  background: color-mix(in srgb, var(--occ-accent, #10b981) 14%, transparent);
+  color: var(--occ-accent);
+  background: color-mix(in srgb, var(--occ-accent) 14%, transparent);
 }
 
 .occ-guide-close {
@@ -143,7 +143,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 6px;
   flex-wrap: wrap;
 }
@@ -194,7 +194,7 @@
 }
 
 .occ-guide-primary-btn {
-  background: var(--occ-accent, #10b981);
+  background: var(--occ-accent);
   color: var(--occ-accent-contrast, #04130d);
   border: 1px solid transparent;
 }

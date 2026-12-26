@@ -1,4 +1,13 @@
 import core from '@openchesscoach/core';
+import {
+  LIBRARY_DB_NAME,
+  LIBRARY_DB_STORE,
+  LIBRARY_DEFAULT_LIMIT as LIBRARY_DEFAULT_LIMIT_CONFIG,
+  LIBRARY_LOCALSTORAGE_MIRROR_MAX_CHARS as LIBRARY_MIRROR_MAX_CHARS_CONFIG,
+  LIBRARY_MAX_LIMIT as LIBRARY_MAX_LIMIT_CONFIG,
+  PGN_KEY_CACHE_MAX as PGN_KEY_CACHE_MAX_CONFIG,
+  STORAGE_KEYS
+} from '../config/app-constants.js';
 
 const { replayPgn } = core;
 
@@ -8,10 +17,10 @@ export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0
 // Review library keys and merging
 // ---------------------------------------------------------------------------
 
-export const LIBRARY_STORAGE_KEY = 'openchesscoach.library';
-export const LIBRARY_LIMIT_KEY = 'openchesscoach.libraryLimit';
-export const LIBRARY_DEFAULT_LIMIT = 100;
-export const LIBRARY_MAX_LIMIT = 500;
+export const LIBRARY_STORAGE_KEY = STORAGE_KEYS.library;
+export const LIBRARY_LIMIT_KEY = STORAGE_KEYS.libraryLimit;
+export const LIBRARY_DEFAULT_LIMIT = LIBRARY_DEFAULT_LIMIT_CONFIG;
+export const LIBRARY_MAX_LIMIT = LIBRARY_MAX_LIMIT_CONFIG;
 
 export function normalizeLibraryLimit(value) {
   if (value === null || value === undefined || value === '') return LIBRARY_DEFAULT_LIMIT;
@@ -31,7 +40,7 @@ export function saveLibraryLimit(limit) {
   catch (_error) { /* The in-session limit still applies. */ }
 }
 
-const PGN_KEY_CACHE_MAX = 500;
+const PGN_KEY_CACHE_MAX = PGN_KEY_CACHE_MAX_CONFIG;
 const pgnKeyCache = new Map();
 
 function normalizePgnForKey(pgn) {
@@ -250,8 +259,8 @@ export function readStoredLibrary() {
 function openReviewDatabase() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) { reject(new Error('Browser storage is unavailable')); return; }
-    const request = window.indexedDB.open('openchesscoach', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('state');
+    const request = window.indexedDB.open(LIBRARY_DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(LIBRARY_DB_STORE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Could not open local review storage'));
   });
@@ -266,8 +275,8 @@ export async function readReviewDatabase() {
       closed = true;
       try { database.close(); } catch (_err) { /* ignore */ }
     };
-    const transaction = database.transaction('state', 'readonly');
-    const request = transaction.objectStore('state').get('reviews');
+    const transaction = database.transaction(LIBRARY_DB_STORE, 'readonly');
+    const request = transaction.objectStore(LIBRARY_DB_STORE).get('reviews');
     let result = [];
     request.onsuccess = () => { result = Array.isArray(request.result) ? request.result : []; };
     request.onerror = () => { closeDb(); reject(request.error || new Error('Could not read local reviews')); };
@@ -286,8 +295,8 @@ export async function writeReviewDatabase(library) {
       closed = true;
       try { database.close(); } catch (_err) { /* ignore */ }
     };
-    const transaction = database.transaction('state', 'readwrite');
-    transaction.objectStore('state').put(library, 'reviews');
+    const transaction = database.transaction(LIBRARY_DB_STORE, 'readwrite');
+    transaction.objectStore(LIBRARY_DB_STORE).put(library, 'reviews');
     transaction.oncomplete = () => { closeDb(); resolve(); };
     transaction.onerror = () => { closeDb(); reject(transaction.error || new Error('Could not save local reviews')); };
     transaction.onabort = () => { closeDb(); reject(transaction.error || new Error('Local review storage was aborted')); };
@@ -304,7 +313,7 @@ export async function writeReviewDatabase(library) {
 let libraryWriteChain = Promise.resolve();
 let queuedLibraryWrite = null;
 
-const LIBRARY_LOCALSTORAGE_MIRROR_MAX_CHARS = 1_500_000;
+const LIBRARY_LOCALSTORAGE_MIRROR_MAX_CHARS = LIBRARY_MIRROR_MAX_CHARS_CONFIG;
 
 function estimateLibrarySerializedChars(library) {
   if (!Array.isArray(library)) return 0;
@@ -398,7 +407,7 @@ export async function persistLibrary(library) {
 // Training progress, AI settings, and coach/engine preferences
 // ---------------------------------------------------------------------------
 
-export const TRAINING_PROGRESS_KEY = 'openchesscoach.trainingProgress';
+export const TRAINING_PROGRESS_KEY = STORAGE_KEYS.trainingProgress;
 export const TRAINING_DEFAULTS = { rating: 1500, attempts: 0, correct: 0, solved: {}, solveTimes: [], daily: {}, woodpeckerCycle: 1, woodpeckerCyclesCompleted: 0, woodpeckerComplete: false };
 
 function isPlainObject(value) {
@@ -453,7 +462,7 @@ export function saveTrainingProgress(progress) {
   try { localStorage.setItem(TRAINING_PROGRESS_KEY, JSON.stringify(progress)); } catch (_error) { /* keep the in-memory progress for this session */ }
 }
 
-export const AI_SETTINGS_KEY = 'openchesscoach.aiSettings';
+export const AI_SETTINGS_KEY = STORAGE_KEYS.aiSettings;
 export const AI_FEATURE_DEFAULTS = { coachChat: true, puzzleHints: true, puzzleExplanations: true };
 
 export function readAISettings() {
@@ -474,8 +483,8 @@ export function saveAISettings(settings) {
   try { localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings)); } catch (_error) { /* AI remains disabled for this session if preferences cannot be saved. */ }
 }
 
-export const DEPTH_KEY = 'openchesscoach.depth';
-export const COACH_CONFIG_KEY = 'openchesscoach.coach';
+export const DEPTH_KEY = STORAGE_KEYS.depth;
+export const COACH_CONFIG_KEY = STORAGE_KEYS.coach;
 const COACH_CONFIG_DEFAULTS = { provider: 'local', model: 'llama3.2', baseUrl: 'http://127.0.0.1:11434', apiKey: '' };
 
 export function readAnalysisDepth() {
@@ -486,7 +495,7 @@ export function saveAnalysisDepth(depth) {
   localStorage.setItem(DEPTH_KEY, depth);
 }
 
-export const CLASSIFIER_PROFILE_KEY = 'openchesscoach.classifierProfile';
+export const CLASSIFIER_PROFILE_KEY = STORAGE_KEYS.classifierProfile;
 // Single calibrated rating-adaptive move classifier used site-wide.
 export const CLASSIFIER_PROFILES = ['chesscom'];
 
@@ -499,7 +508,7 @@ export function saveClassifierProfile() {
   catch (_error) { /* The calibrated classifier still applies to this session. */ }
 }
 
-export const REVIEW_SPEED_KEY = 'openchesscoach.reviewSpeed';
+export const REVIEW_SPEED_KEY = STORAGE_KEYS.reviewSpeed;
 export const REVIEW_SPEED_EVENT = 'openchesscoach:review-speed';
 export const REVIEW_SPEEDS = ['standard'];
 
@@ -533,8 +542,8 @@ export function saveCoachConfig(coach) {
 // Woodpecker / public puzzle pool persistence
 // ---------------------------------------------------------------------------
 
-export const PUBLIC_PUZZLE_POOL_KEY = 'openchesscoach.publicPuzzlePositions';
-export const WOODPECKER_SERVED_KEY = 'openchesscoach.woodpeckerServedPuzzles';
+export const PUBLIC_PUZZLE_POOL_KEY = STORAGE_KEYS.publicPuzzlePositions;
+export const WOODPECKER_SERVED_KEY = STORAGE_KEYS.woodpeckerServedPuzzles;
 
 export function readServedWoodpeckerKeys(progress = {}) {
   try {

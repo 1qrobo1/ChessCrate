@@ -51,7 +51,7 @@ html[data-viewport-mode="mobile"] .occ-more-header {
 .occ-more-quick-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 html[data-viewport-mode="mobile"] .occ-more-quick-actions {
@@ -94,7 +94,7 @@ html[data-viewport-mode="mobile"] .occ-more-quick-actions > :last-child:nth-chil
 .occ-more-controls {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .occ-more-search-field {
@@ -161,7 +161,7 @@ html[data-viewport-mode="mobile"] .occ-more-search-field input {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -221,7 +221,7 @@ html[data-viewport-mode="mobile"] .occ-more-search-field input {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 0 2px;
 }
 
@@ -261,7 +261,7 @@ html[data-viewport-mode="mobile"] .occ-more-search-field input {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 60px;
   padding: 12px 14px;
@@ -341,7 +341,7 @@ html[data-viewport-mode="mobile"] .occ-more-search-field input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--occ-line);

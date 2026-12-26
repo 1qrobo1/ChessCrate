@@ -18,7 +18,7 @@
 .sp-roster-shell {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   max-width: 100%;
 }
@@ -26,7 +26,7 @@
 .sp-resign-confirm {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 10px 12px;
   border: 1px solid var(--occ-line-strong, var(--stroke-strong));
   border-radius: var(--occ-radius-control, 8px);
@@ -42,14 +42,14 @@
 .sp-resign-confirm .button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .sp-roster-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -61,7 +61,7 @@
 .sp-roster {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .sp-bot-pill {
@@ -168,7 +168,7 @@
 .sp-workspace {
   display: grid;
   grid-template-columns: var(--sp-board-size) minmax(320px, 460px);
-  gap: 24px;
+  gap: var(--space-5);
   align-items: start;
   justify-content: space-between;
 }
@@ -178,7 +178,7 @@
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* Player strips above & below board (matches Review) */
@@ -202,7 +202,7 @@
 .sp-player-id {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -366,7 +366,7 @@
   color: var(--text-soft, var(--occ-text));
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
+  transition: opacity var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
 @starting-style {
   .sp-history-banner {
@@ -407,7 +407,7 @@
 .sp-sidebar-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   padding-bottom: 12px;
   border-bottom: 1px solid var(--stroke, var(--occ-line));
 }
@@ -448,7 +448,7 @@
 .sp-adaptive-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 12px;
   border: 1px solid var(--occ-line-strong);
   border-radius: var(--occ-radius-control, 8px);
@@ -468,7 +468,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .sp-adaptive-label {
@@ -497,7 +497,7 @@
 .sp-adaptive-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .sp-adaptive-metrics > div {
@@ -548,7 +548,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .sp-field-label {
@@ -606,7 +606,7 @@
 .sp-chat-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 12px 13px;
   border: 1px solid var(--stroke, var(--occ-line));
   border-radius: var(--occ-radius-control, 10px);
@@ -614,8 +614,8 @@
 }
 
 .sp-chat-card.is-tilted {
-  border-color: rgba(248, 113, 113, 0.36);
-  background: rgba(248, 113, 113, 0.06);
+  border-color: var(--tint-red-36);
+  background: var(--tint-red-06);
 }
 
 .sp-chat-history {
@@ -643,7 +643,7 @@
 .sp-pressure {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 11.5px;
   color: var(--text-muted, var(--occ-muted));
 }
@@ -651,7 +651,7 @@
 .sp-pressure-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-soft, var(--occ-text));
 }
 
@@ -712,7 +712,7 @@
 .sp-actions-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .sp-action-btn {
@@ -764,7 +764,7 @@
 .sp-flow-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   padding-top: 10px;
   border-top: 1px solid var(--stroke, var(--occ-line));
 }
@@ -784,7 +784,7 @@
   }
   .sp-workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-4);
     justify-content: center;
   }
   .sp-board-col {
@@ -809,7 +809,7 @@
   .sp-roster-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: var(--space-1);
   }
 
   .sp-roster-note {
@@ -819,7 +819,7 @@
   .sp-roster {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
     max-width: 100%;
     padding-bottom: 2px;
@@ -860,7 +860,7 @@
 
   .sp-workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .sp-board-col {
@@ -871,7 +871,7 @@
 
   .sp-sidebar {
     padding: 13px;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .sp-icon-btn,

@@ -12,6 +12,7 @@ import {
   readPuzzleCursor, resolveInitialPuzzleIndex, savePuzzleCursor
 } from '../state/puzzle-cursor.js';
 import { STARTER_BLUNDER_SHIELD } from '../data/training-presets.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 import { OFFLINE_PUZZLE_CATALOG_SIZE, queryOfflinePuzzleDatabase } from '../state/puzzle-database.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 import { sanForUci } from '../utils/chess.js';
@@ -89,7 +90,7 @@ function resolveLegacyMode(modeProp, initialSubMode = 'all') {
   return 'puzzles';
 }
 
-const WOODPECKER_CYCLES_KEY = 'openchesscoach.woodpeckerCycleTimes';
+const WOODPECKER_CYCLES_KEY = STORAGE_KEYS.woodpeckerCycleTimes;
 
 const WOODPECKER_SUBMODES = Object.freeze([
   { id: 'all', label: 'All Sprints', themes: [] },

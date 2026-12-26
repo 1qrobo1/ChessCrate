@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { BookOpen, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { START_FEN } from '../state/library.js';
+import { API_REQUEST_TIMEOUTS, STORAGE_KEYS } from '../config/app-constants.js';
 import { Board } from '../components/Board.jsx';
 import { OpeningDrillsPanel } from '../components/openingDrills.jsx';
 import { ListudyTrainer } from '../components/ListudyTrainer.jsx';
@@ -165,7 +166,7 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
   useEffect(() => () => { requestController.current?.abort(); requestController.current = null; }, []);
   const loadSuggestions = async () => {
     const token = (() => {
-      try { return localStorage.getItem('openchesscoach.lichessToken')?.trim() || ''; } catch (_e) { return ''; }
+      try { return localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() || ''; } catch (_e) { return ''; }
     })();
     const cacheKey = `${database}:${fen}`;
     const cached = OPENING_EXPLORER_CACHE.get(cacheKey);
@@ -185,7 +186,7 @@ export function OpeningExplorerPanel({ fen, onMoveSelected }) {
     requestController.current?.abort();
     const controller = new AbortController();
     requestController.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    const timeout = window.setTimeout(() => controller.abort(), API_REQUEST_TIMEOUTS.explorer);
     setLoading(true); setError(''); setData(null); setSelectedMove(''); onMoveSelected('');
     const params = new URLSearchParams({ fen, moves: '8', topGames: '0', recentGames: '0', source: 'analysis' });
     if (database === 'lichess') {
@@ -280,7 +281,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   const [query, setQuery] = useState('');
   const [importedOpenings, setImportedOpenings] = useState(readImportedOpenings);
   const [lichessStudies, setLichessStudies] = useState([]);
-  const [studyUsername, setStudyUsername] = useState(() => localStorage.getItem('openchesscoach.lichessUsername') || connectedLichess || '');
+  const [studyUsername, setStudyUsername] = useState(() => localStorage.getItem(STORAGE_KEYS.lichessUsername) || connectedLichess || '');
   useEffect(() => {
     if (!studyUsername && connectedLichess) setStudyUsername(connectedLichess);
   }, [connectedLichess, studyUsername]);
@@ -352,7 +353,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   });
 
   const loadLichessStudies = async () => {
-    const token = localStorage.getItem('openchesscoach.lichessToken')?.trim() || '';
+    const token = localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() || '';
     const username = studyUsername.trim();
     if (!username) { setStudyError('Enter a Lichess username whose studies you want to browse.'); return; }
     studiesRequest.current?.abort();
@@ -373,7 +374,7 @@ export function OpeningsPage({ library, games = [], accountSync = null, connecte
   };
 
   const importLichessStudy = async (study) => {
-    const token = localStorage.getItem('openchesscoach.lichessToken')?.trim() || '';
+    const token = localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() || '';
     if (importingStudy) return false;
     studyImportRequest.current?.abort();
     const controller = new AbortController();

@@ -7,9 +7,10 @@
 import { Chess } from 'chess.js';
 import { START_FEN } from './library.js';
 import { EXPANDED_LISTUDY_DECKS } from '../data/expanded-openings.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 
-export const LISTUDY_STORAGE_KEY = 'openchesscoach.listudySrs.v1';
-export const LISTUDY_DECKS_KEY = 'openchesscoach.listudyDecks.v1';
+export const LISTUDY_STORAGE_KEY = STORAGE_KEYS.listudySrs;
+export const LISTUDY_DECKS_KEY = STORAGE_KEYS.listudyDecks;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;

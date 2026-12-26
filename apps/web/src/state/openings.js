@@ -1,8 +1,9 @@
 import { Chess } from 'chess.js';
 import { START_FEN } from './library.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 
-export const OPENING_PROGRESS_KEY = 'openchesscoach.openingProgress';
-export const LICHESS_OPENINGS_KEY = 'openchesscoach.lichessOpenings';
+export const OPENING_PROGRESS_KEY = STORAGE_KEYS.openingProgress;
+export const LICHESS_OPENINGS_KEY = STORAGE_KEYS.lichessOpenings;
 export const OPENING_INTERVALS = [4 * 60 * 60 * 1000, 24 * 60 * 60 * 1000, 3 * 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000, 14 * 24 * 60 * 60 * 1000, 30 * 24 * 60 * 60 * 1000, 90 * 24 * 60 * 60 * 1000];
 
 export const OPENING_EXPLORER_CACHE = new Map();

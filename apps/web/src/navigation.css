@@ -19,13 +19,13 @@ html {
   z-index: 120;
   padding: 10px 14px;
   border-radius: var(--occ-radius-control, 8px);
-  background: var(--occ-mint, #7EE3B0);
+  background: var(--occ-mint);
   color: var(--occ-mint-ink, #090A0B);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   transform: translateY(-200%);
-  transition: transform 120ms ease-out;
+  transition: transform var(--dur-fast) ease-out;
 }
 .occ-skip-link:focus-visible {
   transform: translateY(0);
@@ -162,11 +162,11 @@ html {
 
 .occ-bar {
   position: sticky;
-  z-index: 40;
+  z-index: var(--z-header);
   top: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: var(--occ-bar-height);
   padding: 0 20px;
   border-bottom: 1px solid var(--occ-line);
@@ -187,14 +187,14 @@ html {
   white-space: nowrap;
 }
 
-.occ-bar-items { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.occ-bar-items { position: relative; display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1 1 auto; }
 
-.occ-bar-end { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.occ-bar-end { flex: none; display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
 .occ-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 44px;
   min-height: 44px;
   max-width: 100%;
@@ -261,7 +261,7 @@ html {
 .occ-pill.is-active svg { color: var(--occ-mint); }
 
 /* Items that do not fit are moved to "More"; they remain measurable here. */
-.occ-measure { position: absolute; inset: 0 auto auto 0; display: flex; gap: 8px; visibility: hidden; pointer-events: none; }
+.occ-measure { position: absolute; inset: 0 auto auto 0; display: flex; gap: var(--space-2); visibility: hidden; pointer-events: none; }
 .occ-measure .is-hidden, .occ-bar-items > .is-hidden { position: absolute; left: -9999px; top: 0; visibility: hidden; pointer-events: none; }
 
 .occ-folder { position: relative; flex: none; display: flex; }
@@ -328,7 +328,7 @@ html {
 
 .occ-menu {
   position: absolute;
-  z-index: 50;
+  z-index: var(--z-nav);
   top: calc(100% + 10px);
   left: 0;
   display: flex;
@@ -351,7 +351,7 @@ html {
   text-transform: uppercase;
 }
 
-.occ-menu-row { display: flex; align-items: center; gap: 4px; }
+.occ-menu-row { display: flex; align-items: center; gap: var(--space-1); }
 .occ-menu-link, .occ-menu-footer, .occ-menu-row > .occ-menu-link {
   display: flex;
   align-items: center;
@@ -398,12 +398,12 @@ html {
 
 .occ-popover {
   position: absolute;
-  z-index: 50;
+  z-index: var(--z-nav);
   top: calc(100% + 10px);
   right: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   width: 264px;
   padding: 16px;
   border: 1px solid var(--occ-line);
@@ -422,7 +422,7 @@ html {
   font: inherit;
   font-size: 14px;
 }
-.occ-popover-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.occ-popover-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: 4px; }
 
 .occ-button {
   min-height: 44px;
@@ -461,7 +461,7 @@ html {
 
 /* ---------------------------------------------------------------- edit mode */
 
-.occ-header { position: sticky; z-index: 40; top: 0; background: var(--occ-bg); }
+.occ-header { position: sticky; z-index: var(--z-header); top: 0; background: var(--occ-bg); }
 
 .occ-bar.is-editing { padding-bottom: 0; }
 .occ-bar.is-grid-locked { background-image: repeating-linear-gradient(to right, rgba(236, 239, 233, .05) 0 1px, transparent 1px var(--occ-grid)); }
@@ -522,7 +522,7 @@ html {
 
 .occ-item-popover {
   position: absolute;
-  z-index: 80;
+  z-index: var(--z-popover);
   top: calc(100% + 14px);
   left: 0;
   display: flex;
@@ -603,14 +603,14 @@ html {
   font-weight: 600;
 }
 .occ-size.is-active { border-color: var(--occ-mint); color: var(--occ-mint-ink); background: var(--occ-mint); }
-.occ-edit-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.occ-edit-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .occ-edit-actions .occ-button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
 .occ-file-input { position: absolute; width: 1px !important; height: 1px !important; margin: -1px; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
 
 .occ-live { color: var(--occ-muted); font-size: 11px; min-height: 1px; }
 .occ-import-error { margin: 0; color: var(--occ-error); font-size: 12px; }
 
-.occ-tray { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.occ-tray { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .occ-tray-label { color: var(--occ-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
 .occ-tray-empty { color: var(--occ-muted); font-size: 12px; }
 .occ-chip {
@@ -664,7 +664,7 @@ html {
   background: var(--occ-tile);
   box-shadow: var(--shadow-lg);
 }
-.occ-palette-field { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--occ-line); }
+.occ-palette-field { display: flex; align-items: center; gap: var(--space-3); padding: 16px 18px; border-bottom: 1px solid var(--occ-line); }
 .occ-palette-field svg { color: var(--occ-muted); flex: none; }
 .occ-palette-field input {
   flex: 1 1 auto;
@@ -697,7 +697,7 @@ html {
 .occ-palette-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 48px;
   padding: 7px 12px;
   border-radius: var(--occ-radius-control, 10px);
@@ -830,7 +830,7 @@ html {
   outline: 1px solid var(--occ-mint);
   scale: 1.02;
   cursor: grabbing;
-  transition: scale 120ms var(--occ-ease-out);
+  transition: scale var(--dur-fast) var(--occ-ease-out);
 }
 
 /* Hover styling is pointer-only: a tap must not leave a pill stuck in its hover

@@ -164,3 +164,9 @@ export function contrastRatio(a, b) {
   const lo = Math.min(la, lb);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/* ── Shared JS color literals for Canvas/SVG consumers ────────────────────── */
+/** Coral threat arrow color (mirrors --destructive / --occ-danger). */
+export const CORAL_THREAT_COLOR = '#FF7570';
+/** Suggested best-move arrow color: the canonical 'best' classification fill. */
+export const BEST_MOVE_COLOR = SEMANTIC_PALETTES['forest-club'].best.bg;

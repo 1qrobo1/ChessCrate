@@ -13,7 +13,7 @@
 
 /* Key moments: the review's largest win-chance swings (capped at 6), one row
  * per moment; clicking a row opens the move-by-move review at that ply. */
-.review-summary-key-moments { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding: 8px 10px; border: 1px solid var(--stroke); border-radius: var(--radius-lg); background: var(--bg-deep); }
+.review-summary-key-moments { display: flex; flex-direction: column; gap: var(--space-1); margin-top: 16px; padding: 8px 10px; border: 1px solid var(--stroke); border-radius: var(--radius-lg); background: var(--bg-deep); }
 .summary-key-moments-title { display: flex; align-items: center; gap: 7px; padding: 3px 4px; color: var(--text-soft); font-size: 12px; font-weight: 600; }
 .summary-key-moments-title small { margin-left: auto; color: var(--text-dim); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .summary-key-moment { display: grid; grid-template-columns: auto auto 1fr auto; gap: 9px; align-items: center; padding: 7px 9px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--bg-raise); color: var(--text-muted); font: 12px var(--font-mono); cursor: pointer; text-align: left; }
@@ -87,12 +87,12 @@
 .review-screen .stats-table .stats-count { color: var(--text-hi); }
 /* Primary buttons in the review screens use solid Brand Mint fill with dark ink (no double-hatting). */
 .review-screen button.primary {
-  background: var(--occ-mint, #7EE3B0);
+  background: var(--occ-mint);
   color: var(--occ-mint-ink, #090A0B);
   border-color: transparent;
 }
 .review-screen button.primary:not(:disabled):hover {
-  background: var(--occ-mint, #7EE3B0);
+  background: var(--occ-mint);
   filter: brightness(1.06);
 }
 .summary-zero-toggle {

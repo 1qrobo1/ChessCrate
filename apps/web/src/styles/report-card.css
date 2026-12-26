@@ -73,8 +73,8 @@
 }
 .rc-badge-strength { color: var(--accent-hi); border-color: var(--accent-deep); background: var(--accent-tint); }
 .rc-badge-solid { color: var(--clr-excellent); border-color: rgba(109, 157, 197, .4); }
-.rc-badge-watch { color: var(--clr-inaccuracy); border-color: rgba(242, 201, 76, .4); }
-.rc-badge-weakness { color: var(--clr-danger-text); border-color: rgba(248, 113, 113, .45); background: rgba(248, 113, 113, .08); }
+.rc-badge-watch { color: var(--clr-inaccuracy); border-color: var(--tint-gold-40); }
+.rc-badge-weakness { color: var(--clr-danger-text); border-color: var(--tint-red-45); background: var(--tint-red-08); }
 
 .rc-metrics {
   display: grid;
@@ -147,7 +147,7 @@
 .report-practice-context {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-inset);

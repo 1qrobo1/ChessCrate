@@ -94,7 +94,7 @@ html[data-viewport-mode="mobile"] {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: var(--space-1);
     border: 0;
     border-radius: var(--occ-radius-control, 10px);
     background: transparent;
@@ -137,7 +137,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dash-mobile-utils-left {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
   }
   .occ .dash-mobile-brand {
@@ -161,7 +161,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dash-mobile-streak-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     padding: 3px 8px;
     border-radius: var(--occ-radius-pill, 999px);
     border: 1px solid rgba(246, 173, 85, 0.35);
@@ -204,7 +204,7 @@ html[data-viewport-mode="mobile"] {
   /* Horizontal Quick-Launch Trainer Rail (Chess.com / Chessigma mobile home) */
   .occ .dash-mobile-quick-rail {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     overflow-x: auto;
     scroll-snap-type: x proximity;
     padding: 2px 0 12px;
@@ -221,7 +221,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: var(--space-1);
     padding: 10px 11px;
     min-height: 82px;
     border: 1px solid var(--occ-line);
@@ -302,7 +302,7 @@ html[data-viewport-mode="mobile"] {
     color: var(--occ-text);
     text-align: left;
     cursor: pointer;
-    transition: transform 160ms var(--occ-ease-spring), border-color 140ms var(--occ-ease-out);
+    transition: transform var(--dur-base) var(--occ-ease-spring), border-color 140ms var(--occ-ease-out);
   }
   .occ .dash-mobile-game-row:active {
     transform: scale(0.98);
@@ -407,7 +407,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
     padding-bottom: 12px;
     border-bottom: 1px solid var(--occ-line);
     flex: none;
@@ -444,7 +444,7 @@ html[data-viewport-mode="mobile"] {
   .occ-mobile-sheet-quick {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 12px 0;
     flex: none;
   }
@@ -455,7 +455,7 @@ html[data-viewport-mode="mobile"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     border: 1px solid var(--occ-line-strong);
     border-radius: var(--occ-radius-tile, 12px);
     background: var(--occ-bg);
@@ -479,7 +479,7 @@ html[data-viewport-mode="mobile"] {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--space-4);
     padding-top: 4px;
   }
 
@@ -495,7 +495,7 @@ html[data-viewport-mode="mobile"] {
   .occ-mobile-sheet-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ-mobile-sheet-item {
@@ -534,7 +534,7 @@ html[data-viewport-mode="mobile"] {
   /* Generic page gutter + shared responsive polish */
   .occ .page {
     padding: 10px 12px 24px !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
 
   /* Match mobile drill pages to the unified 8px side gutter so boards sit at full --occ-mobile-board-size */
@@ -600,13 +600,13 @@ html[data-viewport-mode="mobile"] {
    * ========================================================================= */
   .occ .dash {
     padding: 16px 16px 32px !important;
-    gap: 16px !important;
+    gap: var(--space-4) !important;
   }
 
   .occ .dash-grid {
     display: flex !important;
     flex-direction: column !important;
-    gap: 16px !important;
+    gap: var(--space-4) !important;
   }
 
   .occ .dash-card {
@@ -644,7 +644,7 @@ html[data-viewport-mode="mobile"] {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: var(--space-1);
     min-height: 68px;
   }
   .occ .dash-numbers-row strong {
@@ -692,7 +692,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dash-task-button {
     min-height: 50px !important;
     padding: 12px 14px !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
   .occ .dash-task-title {
     font-size: 14px !important;
@@ -701,7 +701,7 @@ html[data-viewport-mode="mobile"] {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     margin-top: 16px !important;
   }
   .occ .dash-count {
@@ -724,7 +724,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dash-puzzle-body {
     display: grid !important;
     grid-template-columns: 112px minmax(0, 1fr) !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
     align-items: center;
   }
   .occ .dash-puzzle-body.is-empty {
@@ -790,7 +790,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .occ .gr-phone-tabs {
@@ -916,7 +916,7 @@ html[data-viewport-mode="mobile"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     width: 100%;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ .gr-home.is-phone-view-games .gr-games-heading-actions > button[data-testid="gr-header-connect-account"] {
     grid-column: 1 / -1;
@@ -983,7 +983,7 @@ html[data-viewport-mode="mobile"] {
   .occ .gr-home.is-phone-view-games .gr-empty-actions {
     display: grid !important;
     grid-template-columns: 1fr !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     width: 100%;
     margin-top: 14px;
   }
@@ -1030,7 +1030,7 @@ html[data-viewport-mode="mobile"] {
     max-width: min(calc(100vw - 20px), 440px);
     margin: 8px auto 0 !important;
     justify-content: space-between !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
   }
   .occ .gr-board-toolbar .gr-icon-button {
     flex: 1 1 0;
@@ -1060,7 +1060,7 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .review-summary {
     padding: 12px 14px 16px !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
   .occ .review-summary-hero,
   .occ .review-summary-main {
@@ -1069,7 +1069,7 @@ html[data-viewport-mode="mobile"] {
   .occ .review-summary-grid {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
   .occ .review-summary-side {
     width: 100% !important;
@@ -1086,12 +1086,12 @@ html[data-viewport-mode="mobile"] {
     max-height: none !important;
   }
   .occ .review-game-metrics {
-    gap: 8px;
+    gap: var(--space-2);
     padding: 10px 0 8px;
   }
   .occ .review-game-metrics-row {
     grid-template-columns: minmax(58px, 0.72fr) minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 8px;
+    column-gap: var(--space-2);
   }
   .occ .review-game-metrics-label {
     font-size: 10px;
@@ -1147,7 +1147,7 @@ html[data-viewport-mode="mobile"] {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-    transition: background-color 140ms var(--occ-ease-out), color 140ms var(--occ-ease-out), transform 120ms var(--occ-ease-out);
+    transition: background-color 140ms var(--occ-ease-out), color 140ms var(--occ-ease-out), transform var(--dur-fast) var(--occ-ease-out);
   }
   .occ .summary-zero-toggle:active {
     background: var(--occ-tile);
@@ -1164,7 +1164,7 @@ html[data-viewport-mode="mobile"] {
     z-index: 45;
     display: flex !important;
     align-items: center;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     padding: 10px 14px;
     border-top: 1px solid var(--occ-line);
     background: color-mix(in srgb, var(--occ-bg) 96%, transparent);
@@ -1185,7 +1185,7 @@ html[data-viewport-mode="mobile"] {
     color: var(--occ-primary-color, var(--occ-mint-ink));
     border: var(--occ-primary-border, 0);
     box-shadow: var(--occ-primary-shadow, none);
-    transition: opacity 140ms var(--occ-ease-out), transform 120ms var(--occ-ease-out);
+    transition: opacity 140ms var(--occ-ease-out), transform var(--dur-fast) var(--occ-ease-out);
   }
   .occ .review-summary-primary-row .review-start:active {
     transform: scale(0.97);
@@ -1206,7 +1206,7 @@ html[data-viewport-mode="mobile"] {
   .occ .review-summary-secondary-row {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     margin-top: 8px;
   }
   .occ .review-summary-secondary-row button {
@@ -1257,7 +1257,7 @@ html[data-viewport-mode="mobile"] {
     height: 36px;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 0 8px;
     border-bottom: 1px solid var(--occ-line);
     background: var(--occ-tile);
@@ -1278,7 +1278,7 @@ html[data-viewport-mode="mobile"] {
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms var(--occ-ease-out), transform 120ms var(--occ-ease-out);
+    transition: background-color 140ms var(--occ-ease-out), transform var(--dur-fast) var(--occ-ease-out);
   }
   .occ .analysis-mobile-back:active {
     background: var(--occ-tile-2);
@@ -1299,7 +1299,7 @@ html[data-viewport-mode="mobile"] {
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ .analysis-mobile-util-btn,
   .occ .analysis-mobile-header .board-appearance-trigger {
@@ -1361,7 +1361,7 @@ html[data-viewport-mode="mobile"] {
     min-height: 60px;
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
+    gap: var(--space-1);
     padding: 6px 14px;
     overflow: hidden !important;
     background: var(--occ-bg);
@@ -1369,7 +1369,7 @@ html[data-viewport-mode="mobile"] {
   .occ .analysis-mobile-hud-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
   }
   .occ .analysis-mobile-move {
@@ -1402,7 +1402,7 @@ html[data-viewport-mode="mobile"] {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     font-family: var(--font-mono);
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
@@ -1506,7 +1506,7 @@ html[data-viewport-mode="mobile"] {
     flex-shrink: 0;
     flex-direction: column;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 6px 12px calc(12px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--occ-line);
     background: var(--occ-tile);
@@ -1517,7 +1517,7 @@ html[data-viewport-mode="mobile"] {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: var(--space-1);
     width: 100%;
     padding: 2px 0 4px;
     border: 0;
@@ -1544,7 +1544,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
     max-width: 366px;
     margin: 0 auto;
@@ -1565,7 +1565,7 @@ html[data-viewport-mode="mobile"] {
     justify-content: center;
     line-height: 1;
     box-shadow: var(--occ-control-shadow, none);
-    transition: transform 120ms var(--occ-ease-out), background-color 140ms var(--occ-ease-out), border-color 140ms var(--occ-ease-out);
+    transition: transform var(--dur-fast) var(--occ-ease-out), background-color 140ms var(--occ-ease-out), border-color 140ms var(--occ-ease-out);
   }
   @media (max-height: 680px) {
     .occ .analysis-mobile-deck {
@@ -1594,7 +1594,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
     max-width: 366px;
     margin: 0 auto;
@@ -1640,7 +1640,7 @@ html[data-viewport-mode="mobile"] {
     white-space: nowrap;
     cursor: pointer;
     box-shadow: var(--occ-control-shadow, none);
-    transition: transform 120ms var(--occ-ease-out), background-color 140ms var(--occ-ease-out);
+    transition: transform var(--dur-fast) var(--occ-ease-out), background-color 140ms var(--occ-ease-out);
   }
   .occ .analysis-mobile-action:active {
     transform: scale(0.96);
@@ -1695,7 +1695,7 @@ html[data-viewport-mode="mobile"] {
   .occ .analysis-mobile-sheet-head {
     display: flex !important;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 8px 14px 10px;
     border-bottom: 1px solid var(--occ-line);
     flex: none;
@@ -1739,7 +1739,7 @@ html[data-viewport-mode="mobile"] {
     display: none !important;
   }
   .occ .analysis-screen .analysis-panel.is-mobile-sheet-open .analysis-panel-topbar {
-    gap: 8px;
+    gap: var(--space-2);
     padding: 8px 12px;
   }
   .occ .analysis-screen .analysis-panel.is-mobile-sheet-open .analysis-tabs {
@@ -1783,7 +1783,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 0 2px;
     min-height: 32px;
     flex: none;
@@ -1879,7 +1879,7 @@ html[data-viewport-mode="mobile"] {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     padding: 5px 10px !important;
     margin: 0 !important;
     border: 1px solid var(--occ-line) !important;
@@ -1942,7 +1942,7 @@ html[data-viewport-mode="mobile"] {
   .occ .puzzle-turn-lead {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
   }
   .occ .puzzle-turn-emblem {
@@ -2105,7 +2105,7 @@ html[data-viewport-mode="mobile"] {
     gap: 6px !important;
     padding: 8px 0 !important;
     border: 0 !important;
-    border-top: 1px solid rgba(248, 113, 113, 0.35) !important;
+    border-top: 1px solid var(--tint-red-35) !important;
     border-radius: 0 !important;
     background: transparent !important;
   }
@@ -2123,7 +2123,7 @@ html[data-viewport-mode="mobile"] {
   .occ .puzzle-result-actions {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .puzzle-result-actions button:first-child {
     grid-column: 1 / -1;
@@ -2156,7 +2156,7 @@ html[data-viewport-mode="mobile"] {
   .occ .shield-v2-layout {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -2186,7 +2186,7 @@ html[data-viewport-mode="mobile"] {
   .occ .shield-v2-choices {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .shield-v2-choice {
     min-height: 46px !important;
@@ -2194,7 +2194,7 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .shield-v2-prompt {
     padding: 8px 10px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .shield-v2-prompt p {
     font-size: 12px !important;
@@ -2247,7 +2247,7 @@ html[data-viewport-mode="mobile"] {
   /* Blunder Fix mobile: compact 1-row filter strip + viewport-fitted board + compact verdict card — ZERO SCROLL */
   .occ .blunder-repeat-bar {
     padding: 4px 6px !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
     border-radius: var(--occ-radius-control, 10px) !important;
     flex: none;
   }
@@ -2257,7 +2257,7 @@ html[data-viewport-mode="mobile"] {
   .occ .blunder-repeat-bar .button-row {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
     width: 100% !important;
   }
   .occ .blunder-repeat-bar .button-row button {
@@ -2282,7 +2282,7 @@ html[data-viewport-mode="mobile"] {
   .occ .blunder-fix-v2-layout {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -2294,12 +2294,12 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .blunder-fix-v2-card {
     padding: 10px 12px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     border-radius: var(--occ-radius-tile, 12px) !important;
     flex: none;
   }
   .occ .blunder-fix-v2-card-top {
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .blunder-fix-v2-source {
     font-size: 11.5px !important;
@@ -2349,7 +2349,7 @@ html[data-viewport-mode="mobile"] {
   .occ .blunder-fix-v2-actions {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .blunder-fix-v2-actions button:only-child {
     grid-column: 1 / -1;
@@ -2386,7 +2386,7 @@ html[data-viewport-mode="mobile"] {
   .occ .woodpecker-submodes {
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
     margin-top: 2px !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -2406,7 +2406,7 @@ html[data-viewport-mode="mobile"] {
   .occ .endgame-cat-bar {
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
     margin-top: 2px !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -2430,7 +2430,7 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .woodpecker-v2-actions .puzzle-source-toggle {
     flex-wrap: nowrap !important;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
   }
   .occ .woodpecker-v2-actions .puzzle-source-toggle button {
     min-height: 30px !important;
@@ -2448,17 +2448,17 @@ html[data-viewport-mode="mobile"] {
    * ========================================================================= */
   .occ .gm-telemetry-page {
     padding: 6px 8px 20px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .gm-trainer {
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     width: 100%;
     max-width: 100%;
     min-width: 0;
   }
   .occ .gm-source-bar {
     padding: 8px 10px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     border-radius: var(--occ-radius-tile, 12px) !important;
   }
   .occ .gm-source-tabs {
@@ -2507,7 +2507,7 @@ html[data-viewport-mode="mobile"] {
   .occ .gm-workspace {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -2531,7 +2531,7 @@ html[data-viewport-mode="mobile"] {
     min-width: 0;
     overflow-x: auto !important;
     scroll-snap-type: x proximity;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     padding-right: 0 !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -2547,7 +2547,7 @@ html[data-viewport-mode="mobile"] {
   .occ .gm-stage {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .gm-board-col {
     gap: 6px !important;
@@ -2569,7 +2569,7 @@ html[data-viewport-mode="mobile"] {
   .occ .gm-coach-col .button-row {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .gm-coach-col .button-row button:only-child {
     grid-column: 1 / -1;
@@ -2645,7 +2645,7 @@ html[data-viewport-mode="mobile"] {
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 4px !important;
+    gap: var(--space-1) !important;
     padding: 3px !important;
     border-radius: var(--occ-radius-tile, 12px) !important;
   }
@@ -2676,7 +2676,7 @@ html[data-viewport-mode="mobile"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 8px 10px;
     border: 1px solid var(--occ-line);
     border-radius: var(--occ-radius-tile, 12px);
@@ -2706,7 +2706,7 @@ html[data-viewport-mode="mobile"] {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: var(--space-2);
     overflow: hidden;
   }
   .occ .listudy-side-pills {
@@ -2729,7 +2729,7 @@ html[data-viewport-mode="mobile"] {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ .listudy-deck-search {
     width: 100%;
@@ -2767,7 +2767,7 @@ html[data-viewport-mode="mobile"] {
   .occ .listudy-deck-card {
     padding: 12px 14px !important;
     border-radius: var(--occ-radius-tile, 14px) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .listudy-deck-card h4,
   .occ .listudy-deck-card h3 {
@@ -2790,7 +2790,7 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .listudy-deck-foot {
     align-items: center !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .listudy-deck-foot button.primary {
     min-height: 44px !important;
@@ -2835,7 +2835,7 @@ html[data-viewport-mode="mobile"] {
   .occ .opening-v2-nav {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .listudy-drill-actions button,
   .occ .opening-v2-nav button {
@@ -2881,7 +2881,7 @@ html[data-viewport-mode="mobile"] {
   .occ .coach-page .button-row {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     width: 100%;
   }
   .occ .coach-page .ai-gate-actions button,
@@ -2970,7 +2970,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dna-pillars-baseline-label {
     flex-direction: row !important;
     align-items: baseline !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .dna-pillars-baseline-label small {
     margin-left: auto;
@@ -3055,7 +3055,7 @@ html.occ-landscape-desktop {
   .occ .occ-sidebar {
     width: 176px;
     padding: 10px 8px;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ .page {
@@ -3076,7 +3076,7 @@ html.occ-landscape-desktop {
     display: grid !important;
     grid-template-columns: auto minmax(0, 1fr) !important;
     align-items: start !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
 
   .occ .training-board,
@@ -3107,12 +3107,12 @@ html.occ-landscape-desktop {
   .occ .shield-v2,
   .occ .puzzle-session {
     padding: 8px 10px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
 
   .occ .blunder-fix-v2-card {
     padding: 10px 12px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .blunder-fix-v2-card .blunder-played-label {
     display: none !important;
@@ -3132,7 +3132,7 @@ html.occ-landscape-desktop {
 
   .occ .blunder-repeat-bar {
     padding: 6px 10px !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
     flex-direction: row !important;
     align-items: center !important;
     justify-content: space-between !important;
@@ -3158,7 +3158,7 @@ html.occ-landscape-desktop {
   .occ .ab-layout {
     grid-template-columns: auto minmax(0, 1fr) !important;
     align-items: start !important;
-    gap: 12px !important;
+    gap: var(--space-3) !important;
   }
   .occ .ab-panel {
     width: 100% !important;
@@ -3226,7 +3226,7 @@ html[data-viewport-mode="mobile"] .occ .puzzle-page .puzzle-coach > p {
     align-items: flex-start !important;
     max-height: none !important;
     overflow: visible !important;
-    gap: 8px !important;
+    gap: var(--space-2) !important;
   }
   .occ .occ-layout-head-titles {
     flex: 1 1 100% !important;

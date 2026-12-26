@@ -6,7 +6,7 @@
   grid-template-columns: minmax(0, 288px) minmax(432px, 1fr) minmax(0, 232px);
   justify-content: center;
   align-items: start;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
   max-width: var(--occ-page-max-wide);
   margin-inline: auto;
@@ -87,7 +87,7 @@
   line-height: 1.4;
 }
 
-.occ .gr-games-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.occ .gr-games-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .occ .gr-games-heading-actions > button { flex: 1 1 auto; min-width: 0; justify-content: center; white-space: nowrap; }
 .occ .gr-games-heading-actions > button[data-testid="gr-header-connect-account"] { flex: 1 1 100%; }
 .occ .gr-games-heading-actions .gr-sync-secondary { flex: 1 1 auto; min-width: 0; padding: 0 12px; color: var(--occ-muted); white-space: nowrap; }
@@ -122,7 +122,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 96px;
   padding: 0 14px;
 }
@@ -139,7 +139,7 @@
 .occ .gr-account-chips {
   flex: none;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   margin-top: 14px;
   overflow-x: auto;
@@ -173,14 +173,14 @@
   flex: none;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 12px;
 }
 
 .occ .gr-search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   height: 44px;
   padding: 0 12px;
@@ -372,7 +372,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 44px;
   margin-top: 8px;
@@ -427,7 +427,7 @@
   align-content: start;
   justify-items: stretch;
   text-align: left;
-  gap: 8px;
+  gap: var(--space-2);
   height: auto;
   min-height: 0;
   width: 100%;
@@ -443,7 +443,7 @@
 .occ .gr-empty-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   margin-top: 4px;
 }
@@ -518,7 +518,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   margin-top: 16px;
 }
@@ -579,7 +579,7 @@
 .occ .gr-summary-facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px 18px;
+  gap: var(--space-4) 18px;
   margin-top: 24px;
   min-height: 72px;
 }
@@ -882,7 +882,7 @@
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: min(620px, calc(100% - 32px));
   padding: 10px 10px 10px 14px;
   transform: translate(-50%, 0) scale(1);
@@ -892,7 +892,7 @@
   color: var(--occ-error);
   background: color-mix(in srgb, var(--occ-error) 12%, var(--occ-tile));
   font-size: 12.5px;
-  transition: opacity 160ms var(--occ-ease-out), transform 160ms var(--occ-ease-out);
+  transition: opacity var(--dur-base) var(--occ-ease-out), transform var(--dur-base) var(--occ-ease-out);
 }
 @starting-style {
   .occ .gr-home-notice {
@@ -918,7 +918,7 @@
 .occ .gr-games-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 0 14px;
 }
 .occ .gr-games-toggle small {
@@ -962,7 +962,7 @@
   transform-origin: center;
   opacity: 1;
   transform: scale(1);
-  transition: opacity 160ms var(--occ-ease-out), transform 160ms var(--occ-ease-out);
+  transition: opacity var(--dur-base) var(--occ-ease-out), transform var(--dur-base) var(--occ-ease-out);
 }
 @starting-style {
   .occ .gr-dialog-backdrop { opacity: 0; }
@@ -972,7 +972,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   padding: 24px 24px 16px;
 }
 .occ .gr-dialog-head h2 {
@@ -989,7 +989,7 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 154px;
   padding: 20px;
   border: 1px dashed var(--occ-line-strong);
@@ -1041,7 +1041,7 @@
   margin-top: 14px;
 }
 .occ .gr-dialog-detected p { margin: 0; color: var(--occ-muted); font-size: 12.5px; line-height: 1.4; }
-.occ .gr-dialog-add-actions { display: flex; align-items: center; gap: 8px; }
+.occ .gr-dialog-add-actions { display: flex; align-items: center; gap: var(--space-2); }
 .occ .gr-dialog-add-actions .gr-primary { min-height: 48px; padding: 0 16px; font-size: 13px; }
 .occ .gr-dialog-link {
   min-height: 44px;
@@ -1064,8 +1064,8 @@
   background: rgba(255, 138, 122, .06);
   font-size: 12.5px;
 }
-.occ .gr-parse-errors > div { display: flex; align-items: center; gap: 8px; }
-.occ .gr-parse-errors ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0 0 0 24px; color: var(--occ-text); }
+.occ .gr-parse-errors > div { display: flex; align-items: center; gap: var(--space-2); }
+.occ .gr-parse-errors ul { display: grid; gap: var(--space-1); margin: 8px 0 0; padding: 0 0 0 24px; color: var(--occ-text); }
 .occ .gr-parse-errors li span { margin-right: 6px; color: var(--occ-muted); }
 
 .occ .gr-auto-import { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--occ-line); }
@@ -1073,7 +1073,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   color: var(--occ-muted);
   font-size: 12px;
   font-weight: 600;
@@ -1094,8 +1094,8 @@
 .occ .gr-account-import-head > span { color: var(--occ-muted); font-size: 12px; text-align: right; white-space: nowrap; }
 .occ .gr-account-import-row.is-error .gr-account-import-head > span { color: var(--occ-warn); }
 .occ .gr-import-progress { height: 5px; margin-top: 9px; overflow: hidden; border-radius: var(--occ-radius-pill, 999px); background: var(--occ-line); }
-.occ .gr-import-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--occ-mint); transition: width 160ms var(--occ-ease-out); }
-.occ .gr-account-import-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--occ-muted); font-size: 12px; }
+.occ .gr-import-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--occ-mint); transition: width var(--dur-base) var(--occ-ease-out); }
+.occ .gr-account-import-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: 8px; color: var(--occ-muted); font-size: 12px; }
 .occ .gr-account-import-error button {
   min-height: 44px;
   padding: 0 12px;
@@ -1110,7 +1110,7 @@
 }
 .occ .gr-auto-empty { margin-top: 12px; }
 .occ .gr-auto-empty p { margin: 0 0 10px; color: var(--occ-muted); font-size: 12.5px; line-height: 1.5; }
-.occ .gr-auto-import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.occ .gr-auto-import-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 14px; }
 .occ .gr-auto-import-actions .gr-secondary { padding: 0 14px; }
 
 .occ .gr-drop-overlay {
@@ -1129,7 +1129,7 @@
   pointer-events: none;
   opacity: 1;
   transform: scale(1);
-  transition: opacity 160ms var(--occ-ease-out), transform 160ms var(--occ-ease-out);
+  transition: opacity var(--dur-base) var(--occ-ease-out), transform var(--dur-base) var(--occ-ease-out);
 }
 @starting-style {
   .occ .gr-drop-overlay {
@@ -1144,7 +1144,7 @@
 .occ .gr-dropbar-hint {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 12px 0 0;
   padding: 10px 12px;
   border: 1px dashed var(--occ-line);
@@ -1216,7 +1216,7 @@
 .occ .gr-batch-cpu-hint {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--semantic-caution);
   font-size: 12px;
   font-weight: 600;
@@ -1277,11 +1277,11 @@
 }
 
 @media (max-width: 620px) {
-  .occ .gr-home { gap: 16px; padding: 14px 14px 24px; }
+  .occ .gr-home { gap: var(--space-4); padding: 14px 14px 24px; }
   .occ .gr-games-column { padding: 14px; }
   .occ .gr-games-heading h1 { font-size: 30px; }
   .occ .gr-games-heading { min-height: 48px; }
-  .occ .gr-filter-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .occ .gr-filter-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .occ .gr-search { height: 48px; padding-inline: 10px; }
   .occ .gr-segmented { height: 48px; }
   .occ .gr-segmented button { flex: 1 1 auto; min-height: 44px; padding-inline: 7px; font-size: 12px; }

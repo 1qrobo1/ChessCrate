@@ -1,4 +1,6 @@
-export const SYNC_IMPORT_LIMIT = 100;
+import { SYNC_IMPORT_LIMIT as SYNC_IMPORT_LIMIT_CONFIG } from '../config/app-constants.js';
+
+export const SYNC_IMPORT_LIMIT = SYNC_IMPORT_LIMIT_CONFIG;
 export const SYNC_AUTO_REVIEW_LIMIT = 100;
 
 export const SYNC_IMPORT_MIN = 10;

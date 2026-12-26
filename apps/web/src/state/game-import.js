@@ -8,8 +8,9 @@ import { friendlyErrorMessage } from '../utils/friendly-errors.js';
 import {
   nextSyncCursor, readAllSyncCursors, syncCursorKey, writeSyncCursor
 } from './sync-cursor.js';
+import { AUTO_REFRESH_MS as AUTO_REFRESH_MS_CONFIG } from '../config/app-constants.js';
 
-const AUTO_REFRESH_MS = 2 * 60_000;
+const AUTO_REFRESH_MS = AUTO_REFRESH_MS_CONFIG;
 
 function yieldToBrowser() {
   return new Promise((resolve) => { window.setTimeout(resolve, 0); });

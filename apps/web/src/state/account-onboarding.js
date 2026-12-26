@@ -2,9 +2,16 @@
 // The full setup wizard is strictly opt-in (Settings → Relaunch onboarding).
 // Cold arrivals and deep links never block on it; /dashboard shows Quick Start.
 
-export const ACCOUNT_ONBOARDING_KEY = 'openchesscoach.accountOnboarding.v1';
-export const USER_PROFILE_DB_NAME = 'openchesscoach-user-profile';
-export const USER_PROFILE_STORE = 'profile';
+import { CORAL_THREAT_COLOR } from './semantic-colors.js';
+import {
+  STORAGE_KEYS,
+  USER_PROFILE_DB_NAME as USER_PROFILE_DB_NAME_CONFIG,
+  USER_PROFILE_STORE as USER_PROFILE_STORE_CONFIG
+} from '../config/app-constants.js';
+
+export const ACCOUNT_ONBOARDING_KEY = STORAGE_KEYS.accountOnboarding;
+export const USER_PROFILE_DB_NAME = USER_PROFILE_DB_NAME_CONFIG;
+export const USER_PROFILE_STORE = USER_PROFILE_STORE_CONFIG;
 export const USER_PROFILE_EVENT = 'occ:user-profile-updated';
 
 export const TRAINING_FOCUS_OPTIONS = Object.freeze([
@@ -34,7 +41,7 @@ export const WARMUP_INTERMISSION_PUZZLES = Object.freeze([
       from: 'd8',
       to: 'g5',
       uci: 'd8g5',
-      color: '#FF7570',
+      color: CORAL_THREAT_COLOR,
       san: 'Qg5',
       label: 'Trap threat after Nxe5?: Qg5'
     },
@@ -62,7 +69,7 @@ export const WARMUP_INTERMISSION_PUZZLES = Object.freeze([
       from: 'g7',
       to: 'g6',
       uci: 'g7g6',
-      color: '#FF7570',
+      color: CORAL_THREAT_COLOR,
       san: 'g6',
       label: 'Escape luft if you hesitate: g6'
     },

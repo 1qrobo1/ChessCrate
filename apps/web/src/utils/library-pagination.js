@@ -1,8 +1,13 @@
 // Pure pagination helpers for the Game Library. Kept framework-free so the
 // 1,000+ game scale cases can be verified in node tests.
 
-export const LIBRARY_PAGE_SIZES = Object.freeze([25, 50, 100]);
-export const DEFAULT_LIBRARY_PAGE_SIZE = 25;
+import {
+  DEFAULT_LIBRARY_PAGE_SIZE as DEFAULT_LIBRARY_PAGE_SIZE_CONFIG,
+  LIBRARY_PAGE_SIZES as LIBRARY_PAGE_SIZES_CONFIG
+} from '../config/app-constants.js';
+
+export const LIBRARY_PAGE_SIZES = LIBRARY_PAGE_SIZES_CONFIG;
+export const DEFAULT_LIBRARY_PAGE_SIZE = DEFAULT_LIBRARY_PAGE_SIZE_CONFIG;
 
 export function normalizeLibraryPageSize(value) {
   const parsed = Number(value);

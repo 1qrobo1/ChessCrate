@@ -13,6 +13,7 @@ import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import { parseOptionalFiniteNumber } from '../utils/optional-number.js';
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
 import { poolAdjacentViolators } from './game-rating.js';
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
 export { fallbackDimensionScore };
 
@@ -589,13 +590,13 @@ function opponentEloFromHeaders(headers, color) {
  * dimensions rise above baseline (up to +320 Elo) and weaker dimensions drop
  * below baseline (down to -380 Elo), clamped to [400, 2900].
  */
-export function scoreToElo(score0to100, baselineElo = 1200) {
+export function scoreToElo(score0to100, baselineElo = DEFAULT_FALLBACK_ELO) {
   if (score0to100 === null || score0to100 === undefined || score0to100 === '') return null;
   const num = Number(score0to100);
   if (!Number.isFinite(num)) return null;
   const anchor = Number.isFinite(Number(baselineElo)) && Number(baselineElo) >= 300
     ? Number(baselineElo)
-    : 1200;
+    : DEFAULT_FALLBACK_ELO;
   const offset = (clamp(num, 0, 100) - 65) * 6.5;
   return clamp(roundTo5(anchor + offset), 400, 2900);
 }
@@ -1188,7 +1189,7 @@ export function buildDnaEloProfile({
     : latestHeaderRating
       ?? (Number.isFinite(Number(progress?.rating)) && Number(progress.rating) >= 200 && hasAnyGames
         ? Math.round(Number(progress.rating))
-        : 1200);
+        : DEFAULT_FALLBACK_ELO);
 
   // Win rate across filtered games + analyzed reviews
   const last30 = buildLast30Strip(filteredGames, filteredAnalyzed);

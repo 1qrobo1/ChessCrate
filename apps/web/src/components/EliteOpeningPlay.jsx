@@ -6,6 +6,7 @@ import { START_FEN } from '../state/library.js';
 import { ELITE_OPENING_BOOK_FALLBACK } from '../data/advanced-drills-bank.js';
 import { pickWeightedOpeningMove } from '../utils/drill-engines.js';
 import { requestBotMove } from '../api/client.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 
 function fenKey(fen) {
   return String(fen || '').trim().split(/\s+/).slice(0, 4).join(' ');
@@ -25,7 +26,7 @@ export function EliteOpeningPlay() {
 
   const fetchEliteReplies = async (targetFen, signal) => {
     try {
-      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('openchesscoach.lichessToken')?.trim() : '';
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() : '';
       if (token) {
         const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
         const params = new URLSearchParams({ fen: targetFen, moves: '8', topGames: '0', recentGames: '0' });

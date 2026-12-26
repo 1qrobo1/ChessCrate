@@ -8,13 +8,13 @@
   box-sizing: border-box;
   overflow-x: clip;
   padding: 20px clamp(16px, 3vw, 40px) 64px;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .occ.app-shell .page.occ-onboarding-shell > .occ-layout-head {
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-4);
   padding-bottom: 4px;
   min-height: 0;
 }
@@ -23,7 +23,7 @@
   flex: 1 1 320px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--space-1);
   overflow: visible;
 }
 
@@ -471,7 +471,7 @@ html[data-viewport-mode="mobile"] .occ-bg-review-pill {
 .occ-bg-review-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: fit-content;
   max-width: min(560px, calc(100vw - 32px));
   min-width: 0;

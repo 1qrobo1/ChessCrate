@@ -8,6 +8,7 @@ import { OpeningStrategyStrip, ReplayBoard } from './OpeningBoardOverlays.jsx';
 import { StudyImporter } from './StudyImporter.jsx';
 import { OpeningEcoExplorer } from './OpeningEcoExplorer.jsx';
 import { annotateOpeningMoves } from '../../utils/opening-move-annotator.js';
+import { STORAGE_KEYS } from '../../config/app-constants.js';
 import {
   FEATURED_OPENINGS,
   OPENING_COLOR_OPTIONS,
@@ -48,7 +49,7 @@ const EXPLORER_HOSTS = Object.freeze(['https://explorer.lichess.org']);
 function readOptionalLichessToken() {
   try {
     return typeof localStorage !== 'undefined'
-      ? (localStorage.getItem('openchesscoach.lichessToken')?.trim() || '')
+      ? (localStorage.getItem(STORAGE_KEYS.lichessToken)?.trim() || '')
       : '';
   } catch (_error) {
     return '';

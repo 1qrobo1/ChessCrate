@@ -89,7 +89,7 @@
 .occ .settings-head {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   padding: 0 2px;
 }
 
@@ -124,7 +124,7 @@
   display: flex;
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
+  transition: opacity var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
 @starting-style {
   .occ .settings-section.is-active {
@@ -137,7 +137,7 @@
 .occ .occ-set-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -145,7 +145,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 0 4px;
 }
 
@@ -174,7 +174,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   min-height: 56px;
   padding: 13px 16px;
   border-bottom: 1px solid var(--occ-line, rgba(255, 255, 255, 0.07));
@@ -196,7 +196,7 @@
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 120ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
+  transition: background-color var(--dur-fast) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -234,7 +234,7 @@
 .occ .occ-set-control {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex: 0 0 auto;
   min-width: 0;
 }
@@ -277,7 +277,7 @@
   border-radius: var(--occ-radius-pill, 999px);
   background: rgba(128, 128, 128, 0.28);
   border: var(--occ-border-width, 1px) solid var(--occ-line-strong, rgba(255, 255, 255, 0.14));
-  transition: background-color 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), border-color 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
+  transition: background-color var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), border-color var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
 
 .occ .occ-switch-thumb {
@@ -385,7 +385,7 @@
 .occ .occ-stepper-bundle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: nowrap;
   justify-content: flex-end;
 }
@@ -460,7 +460,7 @@
 .occ .occ-set-status-banner {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--occ-radius-control, 10px);
@@ -471,7 +471,7 @@
   color: var(--occ-text);
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform 160ms var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
+  transition: opacity var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1)), transform var(--dur-base) var(--occ-ease-out, cubic-bezier(.23, 1, .32, 1));
 }
 @starting-style {
   .occ .occ-set-status-banner {
@@ -505,7 +505,7 @@
 .occ .occ-compute-warning-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 13px 16px;
   border-top: 1px solid var(--occ-line, rgba(255, 255, 255, 0.08));
   background: rgba(255, 255, 255, 0.02);
@@ -537,7 +537,7 @@
 .occ .occ-compute-warning-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -608,7 +608,7 @@
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 156px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ .occ-account-add-form select,
@@ -637,7 +637,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 13px 16px 10px;
 }
 
@@ -685,7 +685,7 @@
 .occ .occ-account-item-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 150px;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 0 16px 10px;
 }
 
@@ -714,7 +714,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   padding: 8px 16px 13px;
   border-top: 1px solid var(--occ-line, rgba(255, 255, 255, 0.06));
@@ -723,7 +723,7 @@
 .occ .occ-account-item-actions-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -852,12 +852,12 @@
 .occ .style-studio.is-embedded .style-studio-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .occ .style-studio.is-embedded .style-card {
   padding: 12px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .occ .style-studio.is-embedded .style-card-meta {
@@ -907,7 +907,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -1147,7 +1147,7 @@
 
   .occ .occ-set-group-head {
     flex-wrap: wrap;
-    row-gap: 8px;
+    row-gap: var(--space-2);
   }
 
   .occ .occ-seg {
@@ -1185,7 +1185,7 @@
 
   .occ .occ-set-row {
     padding: 12px 14px;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .occ .occ-set-row:not(.occ-set-toggle-row) {
@@ -1209,7 +1209,7 @@
     width: 100%;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ .occ-stepper-bundle .occ-seg {
@@ -1361,7 +1361,7 @@
 
   .occ .occ-set-group-head {
     flex-wrap: wrap;
-    row-gap: 8px;
+    row-gap: var(--space-2);
   }
 }
 
@@ -1416,7 +1416,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
 }
 
@@ -1445,7 +1445,7 @@
   min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 4px 6px;
   margin: 0 0 0 -6px;
   border: none;
@@ -1463,7 +1463,7 @@
 .occ .occ-nav-folder-copy {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -1477,7 +1477,7 @@
 .occ .occ-folder-name-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .occ .occ-folder-items-list {
@@ -1510,7 +1510,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -1526,7 +1526,7 @@
 .occ .occ-picker-added-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--occ-muted, #94a3b8);

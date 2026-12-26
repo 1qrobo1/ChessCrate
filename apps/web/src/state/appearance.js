@@ -3,8 +3,9 @@ import {
   getCustomPieceSetById,
   readCustomPieceSets
 } from './custom-piece-sets.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 
-export const BOARD_APPEARANCE_KEY = 'openchesscoach.boardAppearance';
+export const BOARD_APPEARANCE_KEY = STORAGE_KEYS.boardAppearance;
 export const BOARD_APPEARANCE_EVENT = 'openchesscoach:board-appearance';
 export const BOARD_APPEARANCE_PRESETS = {
   classic: { label: 'Classic Green', lightSquare: '#eeeed2', darkSquare: '#769656', pieceShadow: 0.5 },
@@ -109,7 +110,7 @@ export function saveBoardAppearance(value) {
   return normalized;
 }
 
-export const BOARD_ORIENTATION_KEY = 'openchesscoach.boardOrientation';
+export const BOARD_ORIENTATION_KEY = STORAGE_KEYS.boardOrientation;
 export const BOARD_ORIENTATION_EVENT = 'openchesscoach:board-orientation';
 
 export function normalizeBoardOrientation(value) {
@@ -128,7 +129,7 @@ export function saveBoardOrientation(value) {
   return normalized;
 }
 
-export const INTERACTION_PREFERENCES_KEY = 'openchesscoach.interactionPreferences';
+export const INTERACTION_PREFERENCES_KEY = STORAGE_KEYS.interactionPreferences;
 export const INTERACTION_PREFERENCES_EVENT = 'openchesscoach:interaction-preferences';
 export const DEFAULT_INTERACTION_PREFERENCES = { sounds: false, haptics: false, externalLinks: true, githubButton: true, discordButton: true };
 

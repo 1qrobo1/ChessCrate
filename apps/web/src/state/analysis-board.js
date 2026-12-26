@@ -8,6 +8,7 @@ import {
 import { formatLineScore } from '../engine/client-engine-logic.js';
 import { MOVE_QUALITY_PRESENTATION } from '../components/review-presentation.js';
 import { sanForUci } from '../utils/chess.js';
+import { STORAGE_KEYS } from '../config/app-constants.js';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -645,7 +646,7 @@ export function summarizeClassifications(moves = []) {
 // across routes without putting application state into a global store.
 // ---------------------------------------------------------------------------
 
-export const MISTAKE_DRILL_HANDOFF_KEY = 'occ.handoff.mistakeDrill';
+export const MISTAKE_DRILL_HANDOFF_KEY = STORAGE_KEYS.mistakeDrillHandoff;
 
 export function isValidFen(fen) {
   const clean = String(fen || '').trim();

@@ -1,4 +1,5 @@
 import { trainingCandidates } from '../state/training.js';
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
 function gameTokens(game) {
   return [
@@ -119,6 +120,6 @@ export function buildNextBestStep({ library = [], games = [], progress = {} } = 
     description: 'Start a short puzzle set to warm up your calculation and keep your streak moving.',
     actionLabel: 'Open Puzzles',
     route: 'puzzles',
-    meta: `${progress?.rating || 1200} Elo`
+    meta: `${progress?.rating || DEFAULT_FALLBACK_ELO} Elo`
   };
 }

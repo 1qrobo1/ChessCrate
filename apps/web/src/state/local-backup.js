@@ -31,10 +31,15 @@ import {
   SYNC_CURSOR_STORE,
   resetSyncCursorCache
 } from './sync-cursor.js';
+import {
+  LIBRARY_LOCALSTORAGE_MIRROR_MAX_CHARS,
+  LOCAL_BACKUP_MAX_BYTES as LOCAL_BACKUP_MAX_BYTES_CONFIG,
+  STORAGE_KEYS
+} from '../config/app-constants.js';
 
 export const LOCAL_BACKUP_FORMAT = 'openchesscoach-local-backup';
 export const LOCAL_BACKUP_SCHEMA_VERSION = 1;
-export const LOCAL_BACKUP_MAX_BYTES = 50 * 1024 * 1024; // 50 MB safety cap
+export const LOCAL_BACKUP_MAX_BYTES = LOCAL_BACKUP_MAX_BYTES_CONFIG; // 50 MB safety cap
 export const LOCAL_BACKUP_RESTORED_EVENT = 'occ:local-backup-restored';
 export const LOCAL_DATA_WIPED_EVENT = 'occ:local-data-wiped';
 
@@ -94,19 +99,19 @@ export function sanitizeManagedStorageEntry(key, value) {
   if (typeof key !== 'string' || typeof value !== 'string') return null;
   if (!key || key.length > MAX_STORAGE_KEY_CHARS || value.length > MAX_STORAGE_VALUE_CHARS) return null;
   if (FORBIDDEN_STORAGE_KEYS.has(key) || !isManagedStorageKey(key)) return null;
-  if (key === 'openchesscoach.uiStyle') {
+  if (key === STORAGE_KEYS.uiStyle) {
     const trimmed = value.trim();
     return VALID_UI_STYLE_IDS.has(trimmed) ? trimmed : null;
   }
-  if (key === 'openchesscoach.navShell') {
+  if (key === STORAGE_KEYS.navShell) {
     const trimmed = value.trim();
     return VALID_NAV_SHELL_IDS.has(trimmed) ? trimmed : null;
   }
-  if (key === 'openchesscoach.uiDensity') {
+  if (key === STORAGE_KEYS.uiDensity) {
     const trimmed = value.trim();
     return VALID_DENSITY_IDS.has(trimmed) ? trimmed : null;
   }
-  if (key === 'openchesscoach.uiGlass') {
+  if (key === STORAGE_KEYS.uiGlass) {
     const trimmed = value.trim();
     return VALID_GLASS_IDS.has(trimmed) ? trimmed : null;
   }
@@ -284,7 +289,7 @@ function countOpeningMastery(openingProgress, storage) {
     return entries.filter((card) => card && (Number(card.reps || card.repetitions || card.streak || 0) > 0 || card.dueAt)).length;
   }
   if (!storage) return 0;
-  const parsed = safeJsonParse(storage.getItem('openchesscoach.openings.progress'), null);
+  const parsed = safeJsonParse(storage.getItem(STORAGE_KEYS.legacyOpeningsProgress), null);
   if (parsed && typeof parsed === 'object') {
     return Object.values(parsed).filter(Boolean).length;
   }
@@ -453,7 +458,7 @@ export async function importFullLocalBackupText(rawText, { merge = false } = {})
   if (storage) {
     try {
       const serialized = JSON.stringify(finalReviews);
-      if (serialized.length <= 1_500_000) storage.setItem(LIBRARY_STORAGE_KEY, serialized);
+      if (serialized.length <= LIBRARY_LOCALSTORAGE_MIRROR_MAX_CHARS) storage.setItem(LIBRARY_STORAGE_KEY, serialized);
     } catch (_err) { /* IDB is primary */ }
   }
 

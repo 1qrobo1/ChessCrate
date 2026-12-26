@@ -5,6 +5,7 @@
 
 import { Chess } from 'chess.js';
 import offlinePuzzleDatabase from '../../../api/data/offline-puzzles.json' with { type: 'json' };
+import { API_REQUEST_TIMEOUTS } from '../config/app-constants.js';
 
 const ALLOWED_PUZZLE_THEMES = new Set([
   'mix',
@@ -197,7 +198,7 @@ async function fetchHfRowsPage(offset, length, signal) {
   const url = `${HF_PUZZLES_BASE}/rows?dataset=Lichess/chess-puzzles&config=default&split=train&offset=${offset}&length=${length}`;
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 12000);
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, API_REQUEST_TIMEOUTS.puzzleQuery);
   const abortFromCaller = () => controller.abort();
   signal?.addEventListener('abort', abortFromCaller, { once: true });
   try {

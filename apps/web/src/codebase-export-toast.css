@@ -7,7 +7,7 @@
   left: auto;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 45;
+  z-index: var(--z-toast);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -106,7 +106,7 @@ body[data-bg-pill-active="true"] .occ-export-toast {
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity 150ms var(--occ-ease-out), transform 120ms var(--occ-ease-out);
+  transition: opacity 150ms var(--occ-ease-out), transform var(--dur-fast) var(--occ-ease-out);
 }
 
 .occ-export-toast-cta:disabled {

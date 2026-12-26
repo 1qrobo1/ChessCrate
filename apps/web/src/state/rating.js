@@ -14,13 +14,20 @@
 // Both endpoints returned Access-Control-Allow-Origin: * to a browser-origin
 // request, so the app does not proxy these public reads.
 
-export const RATING_SETTINGS_KEY = 'openchesscoach.ratingSettings';
-export const RATING_CACHE_KEY = 'openchesscoach.ratingCache';
+import {
+  CHESSCOM_REFRESH_MS as CHESSCOM_REFRESH_MS_CONFIG,
+  LICHESS_REFRESH_MS as LICHESS_REFRESH_MS_CONFIG,
+  RATING_SYNC_TIMEOUT_MS as RATING_SYNC_TIMEOUT_MS_CONFIG,
+  STORAGE_KEYS
+} from '../config/app-constants.js';
 
-export const RATING_SYNC_TIMEOUT_MS = 120_000;
+export const RATING_SETTINGS_KEY = STORAGE_KEYS.ratingSettings;
+export const RATING_CACHE_KEY = STORAGE_KEYS.ratingCache;
+
+export const RATING_SYNC_TIMEOUT_MS = RATING_SYNC_TIMEOUT_MS_CONFIG;
 export const RATING_STALE_MS = 24 * 60 * 60_000;
-export const LICHESS_REFRESH_MS = 15 * 60_000;
-export const CHESSCOM_REFRESH_MS = 12 * 60 * 60_000;
+export const LICHESS_REFRESH_MS = LICHESS_REFRESH_MS_CONFIG;
+export const CHESSCOM_REFRESH_MS = CHESSCOM_REFRESH_MS_CONFIG;
 export const CHESSCOM_HISTORY_MONTHS = 24;
 export const CHESSCOM_OLDER_HISTORY_MONTHS = 24;
 export const RATING_ESTIMATE_MIN_POINTS = 20;

@@ -4,8 +4,9 @@
 // from here so the displayed band always matches the benchmark data.
 
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
-const DEFAULT_ELO = 1200;
+const DEFAULT_ELO = DEFAULT_FALLBACK_ELO;
 
 const PEER_BANDS = (Array.isArray(eloBenchmarks?.meta?.bracketKeys)
   ? eloBenchmarks.meta.bracketKeys

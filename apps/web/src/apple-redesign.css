@@ -17,7 +17,7 @@
 .occ textarea:focus-visible,
 .occ [role="tab"]:focus-visible,
 .occ [tabindex]:focus-visible {
-  outline: 2px solid var(--occ-mint, #7EE3B0);
+  outline: 2px solid var(--occ-mint);
   outline-offset: 2px;
 }
 
@@ -113,7 +113,7 @@
 /* Crisp primary button contrast across dark & light modes */
 html[data-ui-style="forest-club"] .occ button.primary,
 html[data-ui-style="forest-club"] .occ .gr-primary {
-  background: var(--occ-mint, #7EE3B0);
+  background: var(--occ-mint);
   color: #090A0B;
   font-weight: 600;
 }
@@ -161,7 +161,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 .occ .gm-telemetry-page,
 .occ .occ-drill-page {
   padding-top: 10px;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .occ .occ-drill-head h1 {
@@ -191,7 +191,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ .puzzle-page:has(.woodpecker-v2) {
     padding-top: 6px;
     padding-bottom: 12px;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .occ .puzzle-page:has(.woodpecker-v2) .puzzle-panel,
@@ -251,7 +251,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 
 /* Semantic color accuracy: Reliable Weapons use Mint, Weaknesses use Coral */
 .occ .occ-weakness-score.is-good {
-  color: var(--occ-mint, #7EE3B0) !important;
+  color: var(--occ-mint) !important;
 }
 
 /* Endgame category chips wrap cleanly inside the left sidebar without clipping */
@@ -275,7 +275,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 }
 
 .occ-palette-row.is-active {
-  box-shadow: inset 2px 0 0 var(--occ-mint, #7EE3B0);
+  box-shadow: inset 2px 0 0 var(--occ-mint);
 }
 
 /* Linear-style compact filter pills & segmented controls */
@@ -418,7 +418,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 }
 
 .occ .analysis-screen .analysis-board {
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* Board Corners control inside Board Appearance popover & Settings */
@@ -434,7 +434,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--text-soft, var(--occ-muted));
   font-size: 11px;
   font-weight: 600;
@@ -466,7 +466,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 
 .occ-board-radius-controls {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* ── Puzzle workspaces: board-first fit inside the desktop fold ───────────── */
@@ -538,11 +538,11 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   /* Woodpecker summary: compact cycle header */
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 {
     padding: 0 !important;
-    gap: 4px;
+    gap: var(--space-1);
     border: 0 !important;
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2 .occ-rail-section-body {
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-top {
     gap: 6px;
@@ -575,7 +575,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     border-radius: var(--occ-radius-xs, 4px);
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-submodes {
-    gap: 4px 8px;
+    gap: var(--space-1) 8px;
     margin-top: 0 !important;
     min-height: 0;
   }
@@ -591,7 +591,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     font-size: 11.5px;
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-v2-chips {
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .woodpecker-chip {
     padding: 2px 6px;
@@ -600,14 +600,14 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .endgame-cat-bar {
     margin-top: 0;
-    gap: 4px;
+    gap: var(--space-1);
   }
 
   /* Puzzle solver: board left, coach and source stacked on the right */
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-session.puzzle-sequence {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-1);
     align-items: stretch;
     padding: 0 !important;
     border: 0 !important;
@@ -617,7 +617,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     align-items: center;
     padding: 0;
     border: 0;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-session-head > div {
     display: flex;
@@ -650,7 +650,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-turn-copy {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence .puzzle-turn-desktop-label {
@@ -689,7 +689,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-content > .puzzle-side {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-3);
     min-width: 0;
     align-self: start;
   }
@@ -707,7 +707,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence-progress {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     margin-top: 6px;
     min-height: 22px;
   }
@@ -716,7 +716,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     white-space: nowrap;
   }
   .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-line-chips {
-    gap: 4px;
+    gap: var(--space-1);
     min-height: 22px;
     flex-wrap: nowrap;
     overflow: hidden;
@@ -846,7 +846,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     gap: 6px;
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-shell {
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-roster-head {
     gap: 6px;
@@ -870,7 +870,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill {
     min-height: 44px;
     padding: 4px 10px;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-bot-pill .bot-avatar-svg {
     width: 28px;
@@ -894,7 +894,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-board-col {
     width: var(--sp-board-size);
     max-width: 100%;
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-board-host {
     width: var(--sp-board-size) !important;
@@ -920,13 +920,13 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar {
     min-height: 32px;
     padding-top: 0;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-status-text {
     font-size: 11.5px;
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar-nav {
-    gap: 4px;
+    gap: var(--space-1);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar .sp-icon-btn,
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.sp-screen) .sp-toolbar .board-appearance-trigger {
@@ -1040,7 +1040,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   }
   html[data-viewport-mode="mobile"] .occ .occ-layout-board > .occ-layout-head > .occ-layout-head-titles {
     position: relative !important;
-    z-index: 0 !important;
+    z-index: var(--z-base) !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
     overflow: hidden !important;
@@ -1105,7 +1105,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ .settings-page .occ-set-confirm .button-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .occ .settings-page .occ-set-confirm .button-row > button {
     flex: 1 1 140px;
@@ -1135,7 +1135,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ .opening-course-card .button-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
   .occ .opening-course-card .button-row > button {
@@ -1161,7 +1161,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ .occ-endgame-hub .button-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
   .occ .occ-board-workspace-rail .button-row > button,
@@ -1182,7 +1182,7 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   .occ .settings-page .occ-data-card .button-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
   /* Token input + Connect is an input/control pair: keep the surface gap. */

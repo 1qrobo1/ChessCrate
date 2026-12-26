@@ -1,5 +1,9 @@
 import { trainingCandidates } from './training.js';
 import { dateKey } from '../utils/dates.js';
+import {
+  RECENT_RETRY_GAME_WINDOW as RECENT_RETRY_GAME_WINDOW_CONFIG,
+  RECENT_RETRY_LIMIT as RECENT_RETRY_LIMIT_CONFIG
+} from '../config/app-constants.js';
 
 // Data-driven Daily plan: today's tasks are suggested from the user's saved
 // reviews and training results — Opening Trainer work that is due, recent
@@ -8,8 +12,8 @@ import { dateKey } from '../utils/dates.js';
 
 const CRITICAL_TYPES = ['blunder', 'mistake', 'miss'];
 
-export const RECENT_RETRY_GAME_WINDOW = 5;
-export const RECENT_RETRY_LIMIT = 10;
+export const RECENT_RETRY_GAME_WINDOW = RECENT_RETRY_GAME_WINDOW_CONFIG;
+export const RECENT_RETRY_LIMIT = RECENT_RETRY_LIMIT_CONFIG;
 
 function storedBestMoveUci(record) {
   return record?.classification?.bestMoveUci || record?.bestMoveUci || record?.engineBefore?.bestMoveUci || '';

@@ -3,6 +3,7 @@ import { expectedScore, isForcedMove } from '@openchesscoach/core';
 import { buildGameClassificationSummary } from '../utils/review-metrics.js';
 import { peerBandForElo } from './elo-peer-bands.js';
 import { parseOptionalFiniteNumber } from '../utils/optional-number.js';
+import { DEFAULT_FALLBACK_ELO } from '../config/app-constants.js';
 
 const GOOD_TYPES = new Set(['book', 'best', 'brilliant', 'great', 'only-move', 'excellent', 'good']);
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -51,7 +52,7 @@ function clocksAligned(records, clocks) {
 
 function peerBracketLabel(elo) {
   const raw = Number(elo);
-  const rating = Number.isFinite(raw) && raw > 100 ? raw : 1300;
+  const rating = Number.isFinite(raw) && raw > 100 ? raw : DEFAULT_FALLBACK_ELO;
   const band = peerBandForElo(rating);
   return { label: band.label, low: band.low, high: band.high, rating };
 }
@@ -235,7 +236,7 @@ export function buildGameInsights(review, focusColor = 'w') {
   const sign = color === 'w' ? 1 : -1;
   const own = records.filter((r) => r.color === color && !isForcedRecord(r));
 
-  const playerElo = Number(color === 'w' ? headers.WhiteElo : headers.BlackElo) || 1300;
+  const playerElo = Number(color === 'w' ? headers.WhiteElo : headers.BlackElo) || DEFAULT_FALLBACK_ELO;
   const peer = peerBracketLabel(playerElo);
   const clocks = parseClockSecondsList(review?.pgn);
   const tc = parseTimeControl(headers.TimeControl);

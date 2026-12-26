@@ -36,7 +36,7 @@
 .occ .review-game-title strong small { color: var(--occ-muted); font: inherit; font-size: .58em; }
 .occ .review-game-title > span:last-child { color: var(--occ-muted); font-size: 12px; }
 .occ .review-header-actions { gap: 10px; }
-.occ .engine-online { color: var(--occ-muted); font-size: 12px; gap: 8px; }
+.occ .engine-online { color: var(--occ-muted); font-size: 12px; gap: var(--space-2); }
 .occ .engine-online i { width: 6px; height: 6px; box-shadow: none; }
 
 /* Buttons: ranked by importance, never colored by meaning. */
@@ -149,7 +149,7 @@
 .occ .move-list-nav {
   width: min(68vh, 660px);
   margin: 12px auto 0;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: center;
 }
 .occ .move-list-nav .strip-control,
@@ -190,7 +190,7 @@
   padding: 16px;
 }
 .occ .coach-bar {
-  gap: 12px;
+  gap: var(--space-3);
   margin: 16px 16px 0;
   padding: 14px 16px;
   border: 1px solid var(--occ-line);
@@ -208,7 +208,7 @@
   font-variant-numeric: tabular-nums;
 }
 .occ .coach-best-line { color: var(--occ-mint); }
-.occ .coach-actions { gap: 8px; }
+.occ .coach-actions { gap: var(--space-2); }
 .occ .coach-actions .secondary,
 .occ .coach-actions .primary { flex: 1 1 auto; justify-content: center; }
 
@@ -243,7 +243,7 @@
 /* Report sections: hairlines, not nested cards. */
 .occ .report-head {
   align-items: flex-start;
-  gap: 16px;
+  gap: var(--space-4);
   padding: 0 0 16px;
   border-bottom: 1px solid var(--occ-line);
 }
@@ -256,7 +256,7 @@
   letter-spacing: -.012em;
   line-height: 1.15;
 }
-.occ .report-actions { align-items: center; gap: 8px; }
+.occ .report-actions { align-items: center; gap: var(--space-2); }
 .occ .local-save-status { color: var(--occ-mint); font-size: 12px; font-weight: 600; }
 .occ .analysis-provenance,
 .occ .retry-banner {
@@ -267,7 +267,7 @@
   background: var(--occ-tile);
   color: var(--occ-muted);
 }
-.occ .retry-banner { border-color: rgba(240, 185, 85, .35); color: var(--occ-warn); }
+.occ .retry-banner { border-color: var(--tint-warn-35); color: var(--occ-warn); }
 .occ .retry-banner span { color: var(--occ-warn); }
 
 .occ .game-stats, .occ .eval-panel {
@@ -276,11 +276,11 @@
   background: var(--occ-tile);
   padding: 16px;
 }
-.occ .game-stats { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
+.occ .game-stats { margin-top: 16px; display: flex; flex-direction: column; gap: var(--space-4); }
 .occ .panel-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0 0 12px;
   color: var(--occ-text);
   font-size: 13px;
@@ -302,7 +302,7 @@
 .occ .graph-zero { stroke: var(--occ-line-strong); }
 .occ .graph-axis { color: var(--occ-muted); }
 
-.occ .stats-players { gap: 12px; }
+.occ .stats-players { gap: var(--space-3); }
 .occ .stats-player {
   padding: 12px 14px;
   border: 1px solid var(--occ-line);
@@ -318,7 +318,7 @@
 .occ .stats-row {
   grid-template-columns: minmax(0, 1fr) 58px 18px 58px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 40px;
   padding: 0;
   border-bottom: 1px solid var(--occ-line);
@@ -380,10 +380,10 @@
 /* ---------------------------------------------------------------- summary */
 
 .occ .review-summary {
-  gap: 24px;
+  gap: var(--space-5);
   padding: clamp(18px, 2.6vw, 32px) clamp(16px, 3vw, 36px) 56px;
 }
-.occ .review-summary-hero { gap: 12px; }
+.occ .review-summary-hero { gap: var(--space-3); }
 .occ .review-summary-hero .coach-bubble {
   padding: 14px 18px;
   border: 1px solid var(--occ-line);
@@ -393,11 +393,11 @@
 .occ .review-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, .85fr);
-  gap: 24px;
+  gap: var(--space-5);
   align-items: start;
 }
 .occ .review-summary-main,
-.occ .review-summary-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.occ .review-summary-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .occ .review-summary-main > .eval-panel {
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile);
@@ -427,13 +427,13 @@
 .occ .summary-count-label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-start;
   padding-left: 12px;
   color: var(--occ-muted);
   font-size: 12.5px;
 }
-.occ .review-summary-players { gap: 8px; }
+.occ .review-summary-players { gap: var(--space-2); }
 .occ .review-summary-player {
   min-height: 44px;
   padding: 0 14px;
@@ -474,7 +474,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: auto;
   padding: 12px 18px 14px;
   border-top: 1px solid var(--occ-line);
@@ -507,7 +507,7 @@
   grid-template-columns: minmax(64px, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   column-gap: 6px;
-  row-gap: 4px;
+  row-gap: var(--space-1);
   min-width: 0;
 }
 .occ .review-game-metrics-label {
@@ -541,7 +541,7 @@
   line-height: 1.15;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 140ms var(--occ-ease-out), background-color 140ms var(--occ-ease-out), transform 120ms var(--occ-ease-out);
+  transition: border-color 140ms var(--occ-ease-out), background-color 140ms var(--occ-ease-out), transform var(--dur-fast) var(--occ-ease-out);
 }
 .occ .review-game-metric-trigger:hover {
   border-color: var(--occ-line-strong);
@@ -615,7 +615,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 56px 56px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 40px;
   border-bottom: 1px solid var(--occ-line);
   color: var(--occ-muted);
@@ -753,7 +753,7 @@
     flex: 1 1 auto;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 10px 20px 8px;
     overflow: hidden;
   }
@@ -788,10 +788,10 @@
     height: auto;
     min-height: 0;
     padding: 12px 28px 14px;
-    gap: 12px;
+    gap: var(--space-3);
     overflow: hidden;
   }
-  .occ .review-summary-grid { gap: 16px; min-height: 0; }
+  .occ .review-summary-grid { gap: var(--space-4); min-height: 0; }
   .occ .review-summary-main > .eval-panel { padding: 12px 14px; }
   .occ .eval-graph { height: 104px; }
   .occ .summary-count-row { min-height: 30px; }
@@ -845,10 +845,10 @@
 
 
 /* The aside is narrow: action rows wrap instead of overhanging the card. */
-.occ .coach-actions { flex-wrap: wrap; gap: 8px; }
+.occ .coach-actions { flex-wrap: wrap; gap: var(--space-2); }
 .occ .coach-actions .secondary,
 .occ .coach-actions .primary { flex: 1 1 auto; min-width: 0; padding-inline: 10px; }
-.occ .report-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
+.occ .report-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-2); }
 
 
 /* Move list and current-move coach live in their own tab, separate from the
@@ -896,7 +896,7 @@
   display: grid;
   flex: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 .occ .review-report-actions .primary,
 .occ .review-report-actions .secondary {
@@ -931,17 +931,17 @@
   .occ .review-aside > .report:has(.game-stats) .local-save-status { font-size: 12px; }
   .occ .review-aside > .report:has(.game-stats) .analysis-provenance { padding: 6px 10px; font-size: 12px; }
 
-  .occ .review-aside .game-stats { margin-top: 8px; gap: 8px; padding: 10px; }
+  .occ .review-aside .game-stats { margin-top: 8px; gap: var(--space-2); padding: 10px; }
   .occ .review-aside .game-stats .panel-title { margin-bottom: 4px; font-size: 12px; }
   .occ .review-aside .game-stats .eval-graph { height: 52px; }
   .occ .review-aside .game-stats .eval-panel { padding: 8px; }
 
-  .occ .review-aside .game-stats .stats-players { gap: 8px; padding: 0; }
+  .occ .review-aside .game-stats .stats-players { gap: var(--space-2); padding: 0; }
   .occ .review-aside .game-stats .stats-player {
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr);
     grid-template-rows: auto auto;
-    column-gap: 8px;
+    column-gap: var(--space-2);
     row-gap: 1px;
     align-items: center;
     justify-items: start;
@@ -962,7 +962,7 @@
   .occ .review-aside .game-stats > .stats-table { border-top: 1px solid var(--occ-line); }
   .occ .review-aside .game-stats > .stats-table > .stats-row {
     grid-template-columns: minmax(0, 1fr) 58px 22px 58px;
-    gap: 8px;
+    gap: var(--space-2);
     min-height: 27px;
   }
   .occ .review-aside .game-stats > .stats-table > .stats-row .stats-label,
@@ -977,7 +977,7 @@
   }
   .occ .review-aside .game-stats > .stats-table > .accuracy-row {
     grid-template-columns: minmax(0, 1fr) 64px 64px;
-    gap: 4px;
+    gap: var(--space-1);
     min-height: 34px;
   }
   .occ .review-aside .game-stats > .stats-table > .accuracy-row .stats-value { font-size: 17px; line-height: 1; }
@@ -1030,7 +1030,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
     min-height: 0;
   }
@@ -1053,7 +1053,7 @@
     text-align: center;
   }
 
-  .occ .review-summary-side { gap: 8px; min-height: 0; padding: 10px 16px; }
+  .occ .review-summary-side { gap: var(--space-2); min-height: 0; padding: 10px 16px; }
   .occ .review-summary-side > .eval-panel { flex: 0 0 auto; margin: 0; padding: 10px 12px; }
   .occ .review-summary-side > .eval-panel .panel-title { margin-bottom: 4px; font-size: 12.5px; }
   .occ .review-summary-side > .eval-panel .panel-title svg { width: 15px; height: 15px; }
@@ -1061,7 +1061,7 @@
   .occ .review-summary-side > .eval-panel .eval-graph { height: clamp(70px, 9vh, 100px); }
   .occ .review-summary-side > .eval-panel .graph-axis { font-size: 9.5px; }
 
-  .occ .review-summary-players { gap: 8px; }
+  .occ .review-summary-players { gap: var(--space-2); }
   .occ .review-summary-player { min-height: 36px; padding: 0 12px; }
   .occ .review-summary-player strong { font-size: 12.5px; }
   .occ .review-summary-player small { font-size: 10px; }
@@ -1128,7 +1128,7 @@
 @media (min-width: 1100px) and (max-height: 1180px) {
   .occ .review-summary-counts { padding: 0; }
   .occ .summary-count-row,
-  .occ .review-summary-screen .summary-count-head { column-gap: 8px; }
+  .occ .review-summary-screen .summary-count-head { column-gap: var(--space-2); }
 }
 
 /* Summary board: read-only squares are disabled buttons, and the global
@@ -1185,7 +1185,7 @@
   background: transparent;
 }
 .occ .review-summary-screen .review-screen-header .review-game-title {
-  gap: 4px;
+  gap: var(--space-1);
 }
 .occ .review-summary-screen .review-screen-header .review-game-title > span:last-child {
   color: var(--summary-muted);
@@ -1229,7 +1229,7 @@
 .occ .review-summary > .review-summary-key-moments {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 4px;
+  gap: var(--space-1);
   margin-top: 18px;
   padding: 10px 12px;
 }
@@ -1276,7 +1276,7 @@
 .occ .review-summary-screen .review-board-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .occ .review-summary-screen .review-board-nav-button {
   display: grid;
@@ -1445,7 +1445,7 @@
 .occ .review-summary-screen .review-summary-players {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 7px 18px;
   border: 0;
   border-radius: 0;
@@ -1496,7 +1496,7 @@
 .occ .review-summary-screen .review-summary-accuracy {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 0 18px 11px;
   border: 0;
   border-bottom: 1px solid var(--occ-line);
@@ -1543,7 +1543,7 @@
 .occ .review-summary-screen .summary-count-head {
   display: grid;
   grid-template-columns: 1fr 48px 36px 48px;
-  column-gap: 4px;
+  column-gap: var(--space-1);
   align-items: center;
   min-height: 31px;
   padding: 0;
@@ -1581,7 +1581,7 @@
   grid-template-columns: 1fr 48px 36px 48px;
   flex: 1 1 0;
   min-height: 24px;
-  column-gap: 4px;
+  column-gap: var(--space-1);
   align-items: center;
   padding: 0;
   border: 0;
@@ -1650,7 +1650,7 @@
   position: relative;
   display: grid;
   grid-template-columns: 1fr 48px 36px 48px;
-  column-gap: 4px;
+  column-gap: var(--space-1);
   width: 100%;
   height: auto;
   min-height: 34px;
@@ -1800,14 +1800,14 @@
    behind a focusable tooltip instead of squeezing the player rows. */
 .occ .review-summary-screen .review-summary-players {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
+  gap: var(--space-3) 16px;
   padding: 7px 18px;
 }
 .occ .review-summary-screen .review-summary-player {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: 8px;
+  column-gap: var(--space-2);
   row-gap: 1px;
   align-items: center;
   min-height: 0;
@@ -1954,12 +1954,12 @@
   max-height: min(56vh, 520px);
   padding: 18px 20px 20px;
 }
-.occ .import-connected { display: grid; gap: 12px; }
+.occ .import-connected { display: grid; gap: var(--space-3); }
 .occ .import-connected-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .occ .import-connected-head p { margin: 4px 0 0; color: var(--occ-muted); font-size: 12px; }
 .occ .import-connected-accounts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1998,7 +1998,7 @@
   background: var(--occ-tile);
   font: inherit;
 }
-.occ .import-empty { display: grid; justify-items: start; gap: 8px; padding: 4px 0; }
+.occ .import-empty { display: grid; justify-items: start; gap: var(--space-2); padding: 4px 0; }
 .occ .import-empty h4 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
 .occ .import-empty p { margin: 0; max-width: 50ch; color: var(--occ-muted); font-size: 13px; line-height: 1.5; }
 
@@ -2078,7 +2078,7 @@
 .occ .review-practice-handoffs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 .occ .review-summary-handoffs > button,

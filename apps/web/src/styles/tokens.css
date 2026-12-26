@@ -109,6 +109,49 @@
   --occ-ease-spring: cubic-bezier(0.22, 1.4, 0.36, 1);
   --occ-spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* ── Motion Durations ───────────────────────────────────────────── */
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+
+  /* ── Stacking Order (z-index scale) ───────────────────────────────────── */
+  --z-base: 0;
+  --z-sticky: 5;
+  --z-header: 40;
+  --z-toast: 45;
+  --z-nav: 50;
+  --z-popover: 80;
+  --z-modal: 1200;
+
+  /* ── Brand & Classification Anchors ─────────────────────────────────── */
+  --brand-mint: #7EE3B0;
+  --brand-chesscom: #81B64C;
+
+  /* ── Fixed Alpha Tints (shared translucent surfaces) ─────────────────── */
+  --tint-gold-14: rgba(242, 201, 76, 0.14);
+  --tint-gold-24: rgba(242, 201, 76, 0.24);
+  --tint-gold-26: rgba(242, 201, 76, 0.26);
+  --tint-gold-35: rgba(242, 201, 76, 0.35);
+  --tint-gold-40: rgba(242, 201, 76, 0.4);
+  --tint-amber-12: rgba(239, 166, 62, 0.12);
+  --tint-warn-07: rgba(240, 185, 85, 0.07);
+  --tint-warn-30: rgba(240, 185, 85, 0.3);
+  --tint-warn-35: rgba(240, 185, 85, 0.35);
+  --tint-warn-42: rgba(240, 185, 85, 0.42);
+  --tint-coral-08: rgba(255, 117, 112, 0.08);
+  --tint-coral-34: rgba(255, 117, 112, 0.34);
+  --tint-red-06: rgba(248, 113, 113, 0.06);
+  --tint-red-08: rgba(248, 113, 113, 0.08);
+  --tint-red-25: rgba(248, 113, 113, 0.25);
+  --tint-red-32: rgba(248, 113, 113, 0.32);
+  --tint-red-35: rgba(248, 113, 113, 0.35);
+  --tint-red-36: rgba(248, 113, 113, 0.36);
+  --tint-red-38: rgba(248, 113, 113, 0.38);
+  --tint-red-45: rgba(248, 113, 113, 0.45);
+  --tint-red-70: rgba(248, 113, 113, 0.7);
+  --tint-maroon-10: rgba(127, 29, 29, 0.1);
+  --tint-maroon-13: rgba(127, 29, 29, 0.13);
+  --tint-maroon-16: rgba(127, 29, 29, 0.16);
+
   /* â”€â”€ Backwards-Compatible Semantic Aliases (derived from canonical tokens) â”€ */
   --occ-bg-deep: var(--occ-bg);
   --occ-tile: var(--occ-surface);
@@ -176,8 +219,6 @@
   --shadow-md: none;
   --shadow-lg: none;
   --status-ok: var(--occ-accent);
-  --clr-danger: var(--occ-danger);
-  --clr-danger-text: var(--occ-danger);
 
   /* -- Semantic Color-to-Meaning Palette (single source of truth) ------------
      Every tier exposes:
@@ -645,4 +686,11 @@ html[data-ui-tone="light"],
   --dna-band-good-bg: var(--semantic-positive-surface);
   --dna-band-bad-text: var(--semantic-danger);
   --dna-band-bad-bg: var(--semantic-danger-surface);
+}
+
+/* Theme-aware --clr-danger bridge: themed destructive color when a UI style is active. */
+html[data-ui-style],
+[data-ui-style] .occ {
+  --clr-danger: var(--occ-error);
+  --clr-danger-text: var(--occ-error);
 }

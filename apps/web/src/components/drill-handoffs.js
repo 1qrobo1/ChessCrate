@@ -2,7 +2,9 @@
 // Query parameters keep a destination bookmarkable and reload-safe; the
 // session handoff carries a custom mistake drill without storing it in the URL.
 
-export const MISTAKE_DRILL_HANDOFF_KEY = 'occ.handoff.mistakeDrill';
+import { STORAGE_KEYS } from '../config/app-constants.js';
+
+export const MISTAKE_DRILL_HANDOFF_KEY = STORAGE_KEYS.mistakeDrillHandoff;
 
 function appendParams(path, params = {}) {
   const search = new URLSearchParams();
