@@ -112,7 +112,7 @@ export function SyncComputeSettings({ depth = 14, onDepthChange = null }) {
             : 'Fetch only the newest games from each linked account'
         }
         control={
-          <div className="occ-seg" role="group" aria-label="Account sync scope">
+          <div className="occ-seg" role="group" data-segmented="true" aria-label="Account sync scope">
             <button
               type="button"
               data-testid="sync-mode-recent"

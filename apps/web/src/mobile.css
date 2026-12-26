@@ -174,7 +174,7 @@ html[data-viewport-mode="mobile"] {
   .occ .dash-mobile-utils-actions {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .occ .dash-mobile-util-btn {
     width: 44px;
@@ -1819,7 +1819,7 @@ html[data-viewport-mode="mobile"] {
   .occ .puzzle-mobile-hud-actions {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
     flex: none;
   }
 
@@ -2414,7 +2414,7 @@ html[data-viewport-mode="mobile"] {
   .occ .woodpecker-v2-actions {
     display: flex !important;
     align-items: center !important;
-    gap: 4px !important;
+    gap: var(--cc-btn-gap, 8px) !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
     scrollbar-width: none;
@@ -2901,7 +2901,7 @@ html[data-viewport-mode="mobile"] {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
-    gap: 6px !important;
+    gap: var(--cc-btn-gap, 8px) !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     -webkit-mask-image: none;
@@ -2977,7 +2977,7 @@ html[data-viewport-mode="mobile"] {
   }
   .occ .dna-pillars-bars {
     width: 100%;
-    gap: 1px !important;
+    gap: var(--cc-btn-gap, 8px) !important;
   }
   .occ .dna-pillar-col {
     min-width: 0;

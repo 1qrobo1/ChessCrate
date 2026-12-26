@@ -85,7 +85,8 @@ function readableCache(raw) {
       olderLoadedAt: Number(entry.olderLoadedAt) || null,
       lastSynced: Number(entry.lastSynced),
       lastAttempt: Number(entry.lastAttempt) || Number(entry.lastSynced),
-      profileUrl: String(entry.profileUrl || '')
+      profileUrl: String(entry.profileUrl || ''),
+      ...(entry.partial === true ? { partial: true } : {})
     };
   }
   return next;
@@ -213,6 +214,10 @@ export async function syncChesscom(account, existing, signal, { fetchImpl = fetc
   const collectedPoints = [];
   const fetchedMonths = { ...existingMonths };
   let fetchedCount = 0;
+  // True when the archive walk stopped early after collecting some months.
+  // The entry then keeps its previous lastSynced timestamp and is marked
+  // `partial` so the UI can be honest that the history is incomplete.
+  let partial = false;
   for (const archive of months) {
     if (existingMonths[archive.key] && archive.key !== currentKey) continue;
     await wait(200, signal);
@@ -226,11 +231,12 @@ export async function syncChesscom(account, existing, signal, { fetchImpl = fetc
         try {
           data = await fetchChesscom(archive.url);
         } catch (retryError) {
-          if (fetchedCount > 0) break;
+          if (fetchedCount > 0) { partial = true; break; }
           throw retryError;
         }
       } else if (fetchedCount > 0) {
         // Keep already-synced recent months instead of discarding the whole account sync.
+        partial = true;
         break;
       } else {
         throw error;
@@ -243,6 +249,7 @@ export async function syncChesscom(account, existing, signal, { fetchImpl = fetc
     fetchedCount += 1;
   }
   const history = mergeHistory(existing?.history || emptyHistory(), collectedPoints);
+  const now = Date.now();
   return {
     provider: 'chesscom',
     username: account.username,
@@ -251,8 +258,10 @@ export async function syncChesscom(account, existing, signal, { fetchImpl = fetc
     history,
     months: fetchedMonths,
     archiveUrls: archiveData.archives,
-    lastSynced: Date.now(),
-    lastAttempt: Date.now(),
+    ...(partial ? { partial: true } : {}),
+    // A partial walk must not look freshly synced; keep the previous timestamp.
+    lastSynced: partial ? (Number(existing?.lastSynced) || 0) : now,
+    lastAttempt: now,
     profileUrl: stats.profileUrl
   };
 }
@@ -409,7 +418,7 @@ export function useAccountSync(progress) {
     const status = currentStatuses[id] || {};
     const timestamp = Date.now();
     if (!force && cached && timestamp - cached.lastSynced < providerRefreshMs(account.provider)) {
-      setStatus(id, { state: 'connected', error: '', nextRetryAt: 0, failures: 0 });
+      setStatus(id, { state: 'connected', error: '', nextRetryAt: 0, failures: 0, partial: cached.partial === true });
       return cached;
     }
     if (!force && status.nextRetryAt && timestamp < status.nextRetryAt) return cached;
@@ -425,7 +434,11 @@ export function useAccountSync(progress) {
         if (!mountedRef.current) return entry;
         if (!accountById(stateRef.current.settings, id)) return null;
         setCache((current) => ({ ...current, [id]: entry }));
-        setStatus(id, { state: 'connected', error: '', failures: 0, nextRetryAt: 0, lastSuccess: entry.lastSynced, historyState: 'idle', historyError: '', historyProgress: null });
+        setStatus(id, {
+          state: 'connected', error: '', failures: 0, nextRetryAt: 0, lastSuccess: entry.lastSynced,
+          partial: entry.partial === true,
+          historyState: 'idle', historyError: '', historyProgress: null
+        });
         return entry;
       } catch (error) {
         clearTimeout(timer);

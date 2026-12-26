@@ -210,3 +210,23 @@ test('Blunder Repeat scheduler promotes first-try solves, resets misses to box 0
   assert.equal(blunderRepeatIntervalLabel(10 * 60 * 1000), '10 minutes');
   assert.equal(blunderRepeatIntervalLabel(24 * 60 * 60 * 1000), '1 day');
 });
+
+test('P3-4 regression: due filter returns nothing when only scheduled repeats exist, never silent fallbacks', () => {
+  const t0 = 1_700_000_000_000;
+  const store = recordBlunderRepeat({}, '1-2', true, { firstTry: true, now: t0 });
+  const scheduledOnly = [
+    { puzzleKey: '1-2', classification: { winDrop: 25 } }
+  ];
+  assert.equal(store['1-2'].dueAt > t0, true);
+  assert.deepEqual(orderBlunderRepeatCandidates(scheduledOnly, store, { filter: 'due', now: t0 + 1000 }), []);
+  assert.deepEqual(orderBlunderRepeatCandidates(scheduledOnly, store, { filter: 'all', now: t0 + 1000 }).map((c) => c.puzzleKey), ['1-2']);
+
+  const withFresh = [
+    ...scheduledOnly,
+    { puzzleKey: '1-6', classification: { winDrop: 30 } }
+  ];
+  assert.deepEqual(
+    orderBlunderRepeatCandidates(withFresh, store, { filter: 'due', now: t0 + 1000 }).map((c) => c.puzzleKey),
+    ['1-6']
+  );
+});

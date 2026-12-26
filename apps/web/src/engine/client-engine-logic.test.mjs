@@ -7,7 +7,8 @@ import {
   reviewGameInClient,
   deepAnalyzeInClient,
   compareMaiaInClient,
-  selectClientBotMove
+  selectClientBotMove,
+  buildReviewSummaries
 } from './client-engine-logic.js';
 
 test('parseUciInfoLine extracts depth, multipv, cp/mate, and pv moves', () => {
@@ -505,6 +506,22 @@ test('reviewGameInClient uses 3-stage pipeline: 1-PV Stage 1, targeted warm-Hash
   const move4Pass1 = calls.find((c) => c.depth === 14 && c.fen.endsWith(' 4') && c.fen.includes(' w '));
   const move4Pass2 = calls.filter((c) => c.depth >= 16 && c.fen === move4Pass1.fen);
   assert.ok(move4Pass2.some((c) => c.multiPv >= 2), 'Expected Pass 2 safety net to upgrade FEN to MultiPV when deeper bestMove matches played move');
+});
+
+test('P2-3 regression: ACPL is null when a side has no eligible non-book/non-forced moves', () => {
+  const onlyBookAndForced = [
+    { color: 'w', san: 'e4', classification: { type: 'book', centipawnLoss: 0, winDrop: 0 } },
+    { color: 'w', san: 'Kf1', forced: true, classification: { type: 'forced', centipawnLoss: 0, winDrop: 0 } }
+  ];
+  const summaries = buildReviewSummaries(onlyBookAndForced, {});
+  assert.equal(summaries.w.averageCentipawnLoss, null);
+  assert.equal(summaries.b.averageCentipawnLoss, null);
+
+  const withRealMove = [
+    ...onlyBookAndForced,
+    { color: 'w', san: 'Nf3', classification: { type: 'best', centipawnLoss: 12, winDrop: 0 } }
+  ];
+  assert.equal(buildReviewSummaries(withRealMove, {}).w.averageCentipawnLoss, '12.0');
 });
 
 

@@ -18,6 +18,25 @@ OpenChessCoach is a local-first chess workspace built for long, focused study an
 - **Visual hierarchy (hero focus)**
   - On every board screen, **one obvious hero area (the chessboard)** dominates roughly **65–75% of the screen**. Secondary tools stay quiet and tucked cleanly beside it.
 
+### Minimum Button Clearance
+Buttons, pills, and interactive chips never crowd each other, their enclosing container, or nearby major surfaces. These minimums are enforced programmatically by `npm run test:button-gaps` (Playwright geometry audit across every route, theme, and viewport).
+
+| Rule | Token | Minimum |
+| --- | --- | --- |
+| Sibling gap between any two buttons/pills/chips in the same row or column | `--cc-btn-gap` | `8px` |
+| Inset between a button's outer border and its enclosing card/toolbar border | `--cc-btn-edge-inset` | `8px` |
+| Clearance between a button/toolbar and adjacent major surfaces (chessboard, eval bar, tables, inputs) | `--cc-btn-surface-gap` | `12px` |
+
+- **Buttons must never overlap**, and their edge-to-edge gap must be `>= var(--cc-btn-gap)` in the same visual row or column.
+- **Bordered or filled containers** (cards, toolbars, panels) keep at least `var(--cc-btn-edge-inset)` padding around every contained button, unless the button is explicitly full-bleed (a row-width list item or tile that intentionally touches the container edges).
+- **Major surfaces**: buttons and toolbars stay at least `var(--cc-btn-surface-gap)` away from the chessboard, eval bar, tables, and form inputs. The board hero never relies on button crowding to fit.
+- **Documented exemptions — the only permitted opt-outs**:
+  - **Intentional segmented controls**: descendants of `[role="tablist"]` (tab bars, pill tab groups), descendants of `[data-segmented="true"]` (segmented toggles), and fused board transport steppers (`.review-board-nav`, `.analysis-mobile-transport`) where adjacent icon buttons form one joined playback control.
+  - **Full-bleed / divided list and grid rows**: border-separated rows or cells of one composite list or grid (including full-bleed row buttons that intentionally touch the container edge) are treated as a single composite control rather than separate buttons.
+  - **Clipped scroll content**: controls inside a horizontally scrolling strip, or clipped by a scroll viewport, are exempt because their offset against the clip edge changes with scroll position.
+
+  No other control family may opt out of the clearance rules. The audit also keeps layers separate: controls inside a `position: fixed` overlay (modal or bottom sheet) are measured against each other, never against the page underneath.
+
 ---
 
 ## 2. Navigation, Panels, Overlays & Mobile Behavior

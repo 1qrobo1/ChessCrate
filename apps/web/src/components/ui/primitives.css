@@ -403,9 +403,9 @@
   font-size: 18px;
 }
 
-.occ-metric-tile.is-mint .occ-metric-value { color: var(--occ-mint); }
-.occ-metric-tile.is-coral .occ-metric-value { color: var(--occ-coral, #FF7570); }
-.occ-metric-tile.is-amber .occ-metric-value { color: var(--occ-amber, #F5B841); }
+.occ-metric-tile.is-mint .occ-metric-value { color: var(--semantic-positive); }
+.occ-metric-tile.is-coral .occ-metric-value { color: var(--semantic-danger); }
+.occ-metric-tile.is-amber .occ-metric-value { color: var(--semantic-caution); }
 
 .occ-metric-sub {
   font-size: 12px;

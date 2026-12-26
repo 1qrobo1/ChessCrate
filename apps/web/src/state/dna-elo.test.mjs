@@ -6,6 +6,7 @@ import {
   buildDnaEloProfile,
   buildLast30Strip,
   buildTacticsCollection,
+  buildTacticsCollectionAsync,
   scoreToElo,
   topPercentForElo
 } from './dna-elo.js';
@@ -109,11 +110,60 @@ test('buildActivityHeatmap aggregates 84 days into 12 weeks and counts played & 
   assert.equal(heatmap.totalPlayed, 1);
 });
 
-test('buildTacticsCollection extracts brilliant, mates, and tactics from reviewed games', () => {
+test('buildTacticsCollection keeps Brilliant strict and never backfills Great moves', () => {
   const game = makeReviewedGame({ id: 1700000000000, date: '2026.11.28' });
   const collection = buildTacticsCollection([game]);
-  assert.ok(collection.brilliant.length >= 1, 'should include Great/Brilliant blow');
-  assert.ok(collection.mates.length >= 1, 'should include Smothered mate');
+  // The fixture only has a "great" move at idx 11 — Brilliant must stay empty.
+  assert.equal(collection.brilliant.length, 0, 'Great moves must not appear in the Brilliant bucket');
+  assert.ok(collection.mates.length >= 1, 'should include mate motifs');
+
+  const brilliantGame = makeReviewedGame({ id: 1700000000001, date: '2026.11.28' });
+  brilliantGame.review.records[11].classification.type = 'brilliant';
+  const withBrilliant = buildTacticsCollection([brilliantGame]);
+  assert.equal(withBrilliant.brilliant.length, 1);
+  assert.equal(withBrilliant.brilliant[0].gameId, 1700000000001);
+  assert.equal(withBrilliant.brilliant[0].ply, 11);
+  assert.equal(withBrilliant.brilliant[0].motifType, 'Brilliant');
+  assert.equal(withBrilliant.brilliant[0].result, 'found');
+
+  // No bucket may ever surface a forced ("Only Legal Move") ply.
+  for (const bucket of Object.values(withBrilliant)) {
+    for (const entry of bucket) {
+      assert.notEqual(entry.classification, 'forced');
+      assert.notEqual(entry.motifType, 'Forced');
+    }
+  }
+});
+
+test('buildTacticsCollection dedupes by (gameId, ply) and excludes forced plies', async () => {
+  const id = 1700000000002;
+  const game = makeReviewedGame({ id, date: '2026.11.28' });
+  game.review.records[11].classification.type = 'brilliant';
+  const single = buildTacticsCollection([game]);
+  const duplicated = buildTacticsCollection([game, game, { ...game }]);
+  for (const key of ['brilliant', 'tactics', 'hanging', 'mates']) {
+    assert.equal(duplicated[key].length, single[key].length, `${key} bucket should not duplicate the same game/ply`);
+    const keys = duplicated[key].map((e) => `${e.gameId}:${e.ply}`);
+    assert.equal(new Set(keys).size, keys.length, `${key} bucket entries must be unique by (gameId, ply)`);
+  }
+
+  const asyncCollection = await buildTacticsCollectionAsync([game, game, { ...game }]);
+  assert.deepEqual(
+    asyncCollection.brilliant.map((e) => `${e.gameId}:${e.ply}`),
+    duplicated.brilliant.map((e) => `${e.gameId}:${e.ply}`)
+  );
+
+  const forcedGame = makeReviewedGame({ id: 1700000000003, date: '2026.11.28' });
+  forcedGame.review.records[11].classification.type = 'brilliant';
+  forcedGame.review.records[11].isForced = true;
+  const forcedCollection = buildTacticsCollection([forcedGame]);
+  assert.equal(forcedCollection.brilliant.length, 0, 'forced plies must never appear in Brilliant');
+  for (const bucket of Object.values(forcedCollection)) {
+    for (const entry of bucket) {
+      assert.notEqual(entry.classification, 'forced');
+      assert.notEqual(entry.motifType, 'Forced');
+    }
+  }
 });
 
 test('buildDnaEloProfile plots Elo curve from imported games using youRating', () => {
@@ -129,5 +179,26 @@ test('buildDnaEloProfile plots Elo curve from imported games using youRating', (
   assert.equal(profile.rating.highest, 1221);
   assert.equal(profile.rating.now, 1221);
   assert.equal(profile.rating.delta, 41);
+});
+
+test('P1-2 regression: null accuracy and ACPL stay null in profile metrics instead of becoming zero', () => {
+  const now = new Date('2026-11-28T12:00:00Z');
+  const library = [1, 2, 3].map((day) => {
+    const game = makeReviewedGame({
+      id: Date.parse(`2026-11-2${day}T12:00:00Z`),
+      date: `2026.11.2${day}`,
+      acc: null
+    });
+    game.review.summaries = {
+      w: { accuracy: null, averageCentipawnLoss: null },
+      b: { accuracy: undefined, averageCentipawnLoss: null }
+    };
+    return game;
+  });
+  const profile = buildDnaEloProfile({ library, games: [], progress: { rating: 1221 }, now });
+  assert.equal(profile.metrics.acpl, null, 'missing ACPL must not be averaged as 0 cp');
+  assert.notEqual(profile.averageAccuracy, 0, 'missing accuracy must not be averaged as 0%');
+  assert.ok(profile.averageAccuracy > 0 && profile.averageAccuracy <= 100, 'null stored accuracy falls back to the accuracy derived from the move records');
+  assert.equal(profile.averageAccuracy, profile.metrics.accuracy);
 });
 

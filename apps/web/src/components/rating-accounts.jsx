@@ -71,7 +71,7 @@ export function RatingAccountsSettings({ accountSync }) {
           title="Top-bar time control"
           hint="Shown in the header badge and account graph"
           control={
-            <div className="occ-seg" role="group" aria-label="Top-bar time control">
+            <div className="occ-seg" role="group" data-segmented="true" aria-label="Top-bar time control">
               {RATING_TIME_CONTROLS.map((control) => {
                 const active = settings.timeControl === control;
                 return (
@@ -161,6 +161,9 @@ export function RatingAccountsSettings({ accountSync }) {
                       {row.tag && <span className={`account-tag-badge ${row.tag}`}>{accountTagLabel(row.tag)}</span>}
                     </strong>
                     <span>{row.providerLabel} · @{row.username}</span>
+                    {row.partial && (
+                      <span className="occ-account-partial-note">Partial sync — some months could not be loaded.</span>
+                    )}
                   </div>
                 </div>
                 <div className="occ-account-item-rating">

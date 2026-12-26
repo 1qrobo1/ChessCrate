@@ -414,17 +414,20 @@ export async function importFullLocalBackupText(rawText, { merge = false } = {})
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
 
   // 1. Restore managed localStorage keys
-  if (storage && data.localStorage) {
-    if (!merge) {
-      const existingKeys = [];
-      for (let i = 0; i < storage.length; i += 1) {
-        const key = storage.key(i);
-        if (isManagedStorageKey(key)) existingKeys.push(key);
-      }
-      for (const key of existingKeys) {
-        try { storage.removeItem(key); } catch (_e) { /* ignore */ }
-      }
+  // Replace mode clears every managed key even when the backup has no
+  // localStorage section, otherwise stale local settings would survive the
+  // restore and contradict the backed-up state. Unmanaged keys are untouched.
+  if (storage && !merge) {
+    const existingKeys = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (isManagedStorageKey(key)) existingKeys.push(key);
     }
+    for (const key of existingKeys) {
+      try { storage.removeItem(key); } catch (_e) { /* ignore */ }
+    }
+  }
+  if (storage && data.localStorage) {
     for (const [key, value] of Object.entries(data.localStorage)) {
       if (FORBIDDEN_STORAGE_KEYS.has(key)) continue;
       const sanitized = sanitizeManagedStorageEntry(key, value);

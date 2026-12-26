@@ -932,6 +932,11 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
   const sortNewestFirst = (list) => [...list].sort((a, b) => Number(b?.end_time || 0) - Number(a?.end_time || 0));
   let games = [];
   let newestFetchedArchive = '';
+  // True when the Chess.com archive walk stopped early (failed archive, 429
+  // after some games, or the soft time budget). The response is then flagged
+  // `partial: true` and carries no `lastArchiveUrl`, so the client keeps its
+  // previous sync cursor and retries the missing window next time.
+  let archiveWalkPartial = false;
   try {
     if (req.query.year || req.query.month) {
       const year = Number(req.query.year || new Date().getUTCFullYear());
@@ -940,7 +945,14 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
       if (!Number.isInteger(month) || month < 1 || month > 12) return res.status(400).json({ error: 'Invalid archive month' });
       const archive = await scheduleChesscomFetch(`https://api.chess.com/pub/player/${encodeURIComponent(lowerUsername)}/games/${year}/${String(month).padStart(2, '0')}`, { headers: upstreamHeaders, cache: 'no-store', signal: controller.signal });
       if (!archive.ok) return res.status(archive.status).json({ error: 'Chess.com archive unavailable' });
-      games = sortNewestFirst(((await archive.json()).games || []).filter(isUsableGame));
+      games = sortNewestFirst(((await archive.json()).games || []).filter(isUsableGame))
+        .filter((game) => {
+          // P3-2: a single-archive request must honour `since` exactly like the
+          // multi-archive walk so incremental syncs never return already-seen games.
+          if (!(sinceMs > 0)) return true;
+          const endedAtMs = Number(game.end_time) > 0 ? Number(game.end_time) * 1000 : 0;
+          return !endedAtMs || endedAtMs >= sinceMs;
+        });
     } else {
       const archiveIndex = await scheduleChesscomFetch(`https://api.chess.com/pub/player/${encodeURIComponent(lowerUsername)}/games/archives`, { headers: upstreamHeaders, cache: 'no-store', signal: controller.signal });
       if (!archiveIndex.ok) return res.status(archiveIndex.status).json({ error: 'Chess.com archive list unavailable' });
@@ -969,14 +981,27 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
       const seenGameUrls = new Set();
       let hitRateLimit = false;
       for (const archiveUrl of candidateUrls) {
-        if (games.length > 0 && Date.now() - startedAt > SOFT_BUDGET_MS) break;
+        if (games.length > 0 && Date.now() - startedAt > SOFT_BUDGET_MS) {
+          archiveWalkPartial = true;
+          break;
+        }
         if (!keepArchive(archiveUrl)) continue;
         const archive = await scheduleChesscomFetch(archiveUrl, { headers: upstreamHeaders, cache: 'no-store', signal: controller.signal });
         if (archive.status === 429) {
           hitRateLimit = true;
+          // Games already collected are kept, but the walk is incomplete so the
+          // caller must not advance its sync cursor past the unfetched months.
+          if (games.length > 0) archiveWalkPartial = true;
           break;
         }
-        if (!archive.ok) continue;
+        if (!archive.ok) {
+          // A 404 on the synthetic current-month URL is normal early in a month
+          // with no games yet; any other failed archive leaves a gap.
+          const isBenignCurrentMonth404 = archive.status === 404
+            && normalizeArchiveUrl(archiveUrl) === normalizeArchiveUrl(currentMonthUrl);
+          if (!isBenignCurrentMonth404) archiveWalkPartial = true;
+          continue;
+        }
         if (!newestFetchedArchive) newestFetchedArchive = archiveUrl;
         const archiveGames = sortNewestFirst(((await archive.json()).games || []).filter(isUsableGame));
         for (const game of archiveGames) {
@@ -1004,6 +1029,7 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
     res.json({
       source: 'chess.com',
       username,
+      ...(archiveWalkPartial ? { partial: true } : {}),
       games: games.slice(0, max).map((game) => ({
         url: game.url,
         pgn: game.pgn,
@@ -1013,7 +1039,9 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
         black: game.black?.username,
         result: game.white?.result === 'win' ? '1-0' : game.black?.result === 'win' ? '0-1' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(game.white?.result) ? '1/2-1/2' : '*'
       })),
-      ...(responseArchiveUrl ? { lastArchiveUrl: responseArchiveUrl } : {})
+      // Only report a new cursor position after a complete archive walk; a
+      // partial response omits it so the caller keeps its previous cursor.
+      ...(!archiveWalkPartial && responseArchiveUrl ? { lastArchiveUrl: responseArchiveUrl } : {})
     });
   } catch (error) {
     if (games.length > 0 && !gameId) {
@@ -1030,8 +1058,7 @@ app.get('/api/import/chesscom/:username', async (req, res) => {
           white: game.white?.username,
           black: game.black?.username,
           result: game.white?.result === 'win' ? '1-0' : game.black?.result === 'win' ? '0-1' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(game.white?.result) ? '1/2-1/2' : '*'
-        })),
-        ...(newestFetchedArchive || lastArchiveUrl ? { lastArchiveUrl: newestFetchedArchive || lastArchiveUrl } : {})
+        }))
       });
     }
     if (res.writableEnded) return;

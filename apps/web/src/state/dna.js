@@ -13,6 +13,7 @@
 //
 // A report uses profile games only when at least five such games and forty
 // moves are available; otherwise it uses games reviewed without that profile.
+import { isForcedMove } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
@@ -192,7 +193,14 @@ function winDropFor(record) {
   return loss === null ? null : loss * 100;
 }
 
+// Forced ("Only Legal Move") plies are not player decisions: they never
+// receive a performance label and never enter DNA denominators.
+function isForcedRecord(record) {
+  return record?.classification?.type === 'forced' || isForcedMove(record);
+}
+
 function profileLabelFor(record, index) {
+  if (isForcedRecord(record)) return 'forced';
   const centipawnLoss = numberOrNull(record?.classification?.centipawnLoss ?? record?.centipawnLoss);
   const ply = Number.isFinite(Number(record?.ply)) ? Number(record.ply) + 1 : index + 1;
   if (centipawnLoss !== null && ply <= CHESSCOM_BOOK.maxPly && centipawnLoss <= CHESSCOM_BOOK.maxCentipawnLoss) {
@@ -260,8 +268,11 @@ function sortEvidence(items) {
 
 function analyzeGame(item, playerColor, useProfile) {
   const allRecords = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
+  // Forced plies are excluded up front so every entry, label and denominator
+  // (moves, opening, blunders, critical, winning, clock, pressure) counts only
+  // decisions the player actually had.
   const playerRecords = allRecords
-    .filter((record) => record.color === playerColor)
+    .filter((record) => record.color === playerColor && !isForcedRecord(record))
     .slice()
     .sort((left, right) => Number(left.ply) - Number(right.ply));
 

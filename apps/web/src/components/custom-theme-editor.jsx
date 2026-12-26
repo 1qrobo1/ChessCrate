@@ -244,7 +244,7 @@ export function CustomThemeEditor({ onThemeUpdated }) {
               value={theme.name}
               onChange={(event) => commit({ name: event.target.value })}
             />
-            <div className="occ-seg" role="group" aria-label="Theme tone">
+            <div className="occ-seg" role="group" data-segmented="true" aria-label="Theme tone">
               <button
                 type="button"
                 data-testid="custom-tone-dark"
@@ -310,7 +310,7 @@ export function CustomThemeEditor({ onThemeUpdated }) {
         {/* 2. Custom Background */}
         <div className="custom-theme-section">
           <span className="custom-theme-section-title">Custom background</span>
-          <div className="occ-seg" role="group" aria-label="Background type">
+          <div className="occ-seg" role="group" data-segmented="true" aria-label="Background type">
             {CUSTOM_BG_MODES.map((mode) => (
               <button
                 key={mode.id}
@@ -470,7 +470,7 @@ export function CustomThemeEditor({ onThemeUpdated }) {
           </label>
 
           <div className="custom-theme-inline-row">
-            <div className="occ-seg" role="group" aria-label="Border thickness">
+            <div className="occ-seg" role="group" data-segmented="true" aria-label="Border thickness">
               <button
                 type="button"
                 className={theme.borderWidth === 1 ? 'is-active' : ''}
@@ -489,7 +489,7 @@ export function CustomThemeEditor({ onThemeUpdated }) {
               </button>
             </div>
 
-            <div className="occ-seg" role="group" aria-label="Card shadow style">
+            <div className="occ-seg" role="group" data-segmented="true" aria-label="Card shadow style">
               {CUSTOM_SHADOW_PRESETS.map((sh) => (
                 <button
                   key={sh.id}

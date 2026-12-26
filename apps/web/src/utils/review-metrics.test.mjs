@@ -293,3 +293,20 @@ test('gradeTacticsForSide and gradeOverallGameForSide return null when empty', (
   assert.equal(gradeTacticsForSide([], 'w'), null);
   assert.equal(gradeOverallGameForSide({ records: [] }, [], 'w'), null);
 });
+
+test('P1-2 regression: null accuracy/winDrop are unknown, not a 0% or zero-loss move', () => {
+  assert.equal(gradeOverallGameForSide({ summaries: { w: { accuracy: null } }, records: [] }, [], 'w'), null);
+  assert.equal(
+    gradeOverallGameForSide({ summaries: { w: { accuracy: null } }, records: [] }, [], 'w'),
+    null
+  );
+  const records = [{
+    color: 'w',
+    san: 'Nf3',
+    classification: { type: 'best', accuracy: null, winDrop: null }
+  }];
+  const graded = gradeOverallGameForSide({ summaries: { w: { accuracy: null } } }, records, 'w');
+  assert.equal(graded.meanLoss, null, 'null winDrop must not be averaged as 0');
+  assert.equal(graded.type, 'great', 'classification fallback must be used instead of a 0 score');
+  assert.ok(graded.score >= 89);
+});

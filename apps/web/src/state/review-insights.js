@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js';
 import { expectedScore, isForcedMove } from '@openchesscoach/core';
 import { buildGameClassificationSummary } from '../utils/review-metrics.js';
+import { peerBandForElo } from './elo-peer-bands.js';
+import { parseOptionalFiniteNumber } from '../utils/optional-number.js';
 
 const GOOD_TYPES = new Set(['book', 'best', 'brilliant', 'great', 'only-move', 'excellent', 'good']);
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -35,10 +37,23 @@ function parseTimeControl(tc) {
   return { base: Number(match[1]), inc: Number(match[2] || 0) };
 }
 
+// A clock stamp is only trustworthy when the PGN supplied one finite value
+// per reviewed ply. A partial or shifted clock list would attribute the wrong
+// clock (and time spent) to every later move, so clock pillars/time charts are
+// skipped unless the list lines up exactly with the records.
+function clocksAligned(records, clocks) {
+  return Array.isArray(records)
+    && Array.isArray(clocks)
+    && clocks.length > 0
+    && clocks.length === records.length
+    && clocks.every((value) => Number.isFinite(value));
+}
+
 function peerBracketLabel(elo) {
-  const rating = Number.isFinite(Number(elo)) && Number(elo) > 100 ? Number(elo) : 1300;
-  const low = Math.max(400, Math.floor(rating / 200) * 200);
-  return { label: `${low}-${low + 199}`, low, high: low + 199, rating };
+  const raw = Number(elo);
+  const rating = Number.isFinite(raw) && raw > 100 ? raw : 1300;
+  const band = peerBandForElo(rating);
+  return { label: band.label, low: band.low, high: band.high, rating };
 }
 
 function pieceCountFromFen(fen) {
@@ -119,8 +134,8 @@ function isForcedRecord(record) {
 function avgAccuracy(records) {
   const vals = records
     .filter((r) => !isForcedRecord(r))
-    .map((r) => Number(r?.classification?.accuracy))
-    .filter(Number.isFinite);
+    .map((r) => parseOptionalFiniteNumber(r?.classification?.accuracy))
+    .filter((value) => value !== null);
   if (!vals.length) return null;
   return round1(vals.reduce((s, v) => s + v, 0) / vals.length);
 }
@@ -143,9 +158,14 @@ function stampFromAccuracy(acc, blunders) {
 }
 
 function scoreSideForGame(records, color, clocks, tc) {
-  const own = records.filter((r) => r.color === color && !isForcedRecord(r));
-  const opening = own.filter((r, idx) => phaseOfRecord(r, r.ply ?? idx * 2) === 'opening');
-  const middlegame = own.filter((r, idx) => phaseOfRecord(r, r.ply ?? idx * 2) === 'middlegame');
+  // Keep each record's index in the FULL records array so the phase fallback
+  // ply stays correct after filtering out the opponent's and forced plies.
+  const ownEntries = records
+    .map((record, index) => ({ record, plyIndex: record?.ply ?? index }))
+    .filter(({ record }) => record?.color === color && !isForcedRecord(record));
+  const own = ownEntries.map(({ record }) => record);
+  const opening = ownEntries.filter(({ record, plyIndex }) => phaseOfRecord(record, plyIndex) === 'opening').map(({ record }) => record);
+  const middlegame = ownEntries.filter(({ record, plyIndex }) => phaseOfRecord(record, plyIndex) === 'middlegame').map(({ record }) => record);
   const tacticsMoves = own.filter((r) => /[x+#]/.test(String(r.san || '')) || ['brilliant', 'great', 'miss'].includes(r.classification?.type));
   const blunders = own.filter((r) => r.classification?.type === 'blunder').length;
   const mistakes = own.filter((r) => r.classification?.type === 'mistake').length;
@@ -174,7 +194,7 @@ function scoreSideForGame(records, color, clocks, tc) {
   const blunderScore = own.length ? clamp(95 - blunders * 26 - mistakes * 10, 20, 96) : null;
 
   let clockScore = null;
-  if (tc.base && clocks.length >= 4) {
+  if (tc.base && clocksAligned(records, clocks) && clocks.length >= 4) {
     let lowBlunders = 0;
     own.forEach((r) => {
       const clk = clocks[r.ply];
@@ -312,8 +332,8 @@ export function buildGameInsights(review, focusColor = 'w') {
 
   // 3. Where you stand this game (peer comparison vs rating bracket)
   const expectedPeerAcc = clamp(58 + ((peer.rating - 600) / 1600) * 26, 56, 88);
-  const gameAcc = Number(review?.summaries?.[color]?.accuracy);
-  const ownAcc = Number.isFinite(gameAcc) ? gameAcc : (avgAccuracy(own) ?? 72);
+  const gameAcc = parseOptionalFiniteNumber(review?.summaries?.[color]?.accuracy);
+  const ownAcc = gameAcc !== null ? gameAcc : (avgAccuracy(own) ?? 72);
   const openAcc = avgAccuracy(openingRecords) ?? ownAcc;
   const midAcc = avgAccuracy(middleRecords) ?? ownAcc;
   const ownBlunders = own.filter((r) => r.classification?.type === 'blunder').length;
@@ -392,10 +412,10 @@ export function buildGameInsights(review, focusColor = 'w') {
 
   // 7. Time per move (mirrored White/Black bars parsed from PGN [%clk])
   const timeSeries = [];
-  if (tc.base && clocks.length >= 2) {
+  if (tc.base && clocksAligned(records, clocks) && clocks.length >= 2) {
     let prevW = tc.base;
     let prevB = tc.base;
-    const totalPlies = Math.max(records.length, clocks.length);
+    const totalPlies = records.length;
     const timeMap = new Map();
     for (let ply = 0; ply < totalPlies; ply += 1) {
       const clk = clocks[ply];
@@ -421,6 +441,8 @@ export function buildGameInsights(review, focusColor = 'w') {
   const maxWhiteTime = timeSeries.reduce((m, r) => (r.wSec > m.sec ? { move: r.move, sec: r.wSec } : m), { move: 0, sec: 0 });
   const maxBlackTime = timeSeries.reduce((m, r) => (r.bSec > m.sec ? { move: r.move, sec: r.bSec } : m), { move: 0, sec: 0 });
 
+  const summaryWhiteAcc = parseOptionalFiniteNumber(review?.summaries?.w?.accuracy);
+  const summaryBlackAcc = parseOptionalFiniteNumber(review?.summaries?.b?.accuracy);
   return {
     focusColor: color,
     peerBracket: peer.label,
@@ -448,8 +470,8 @@ export function buildGameInsights(review, focusColor = 'w') {
     accuracyChart: {
       whiteName: headers.White || 'White',
       blackName: headers.Black || 'Black',
-      whiteAccuracy: Number.isFinite(Number(review?.summaries?.w?.accuracy)) ? round1(Number(review.summaries.w.accuracy)) : (avgAccuracy(records.filter((r) => r.color === 'w')) ?? 0),
-      blackAccuracy: Number.isFinite(Number(review?.summaries?.b?.accuracy)) ? round1(Number(review.summaries.b.accuracy)) : (avgAccuracy(records.filter((r) => r.color === 'b')) ?? 0),
+      whiteAccuracy: summaryWhiteAcc !== null ? round1(summaryWhiteAcc) : (avgAccuracy(records.filter((r) => r.color === 'w')) ?? 0),
+      blackAccuracy: summaryBlackAcc !== null ? round1(summaryBlackAcc) : (avgAccuracy(records.filter((r) => r.color === 'b')) ?? 0),
       series: accuracySeries
     },
     timeChart: {

@@ -933,7 +933,7 @@ export function PuzzleTrainingPage({ mode: modeProp, initialSubMode = 'all', emb
             </div>
             <div className="woodpecker-v2-actions">
               <span className="woodpecker-cycle-badge" data-testid="woodpecker-cycle-badge">Cycle {cycle} / 5</span>
-              <div className="puzzle-source-toggle" role="group" aria-label="Puzzle database source" data-testid="woodpecker-source-toggle">
+              <div className="puzzle-source-toggle" role="group" data-segmented="true" aria-label="Puzzle database source" data-testid="woodpecker-source-toggle">
                 <button
                   type="button"
                   className={puzzleSource === 'offline' ? 'primary compact' : 'secondary compact'}

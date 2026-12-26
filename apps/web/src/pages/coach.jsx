@@ -410,7 +410,7 @@ export function SettingsPage({
                     title="CPU performance mode"
                     hint={`${computeCaps.cores} CPU threads · ${activeReviewWorkers} parallel analysis${computeCaps.threadedWasm ? ` · Multi-threaded engine (${activeInteractiveThreads}T)` : ''}`}
                     control={
-                      <div className="occ-seg" role="group" aria-label="CPU performance mode" data-testid="engine-perf-mode-toggle">
+                      <div className="occ-seg" role="group" data-segmented="true" aria-label="CPU performance mode" data-testid="engine-perf-mode-toggle">
                         <button
                           type="button"
                           data-testid="engine-perf-balanced"

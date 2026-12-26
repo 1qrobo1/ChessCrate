@@ -5,12 +5,16 @@
 // ad-hoc hex drift between the two layers.
 //
 // Meaning contract:
-//   brilliant  = cyan / teal          great     = royal blue
-//   best       = vivid emerald        excellent = fresh green
-//   good       = sage / leaf green    book      = warm tan (never orange)
-//   inaccuracy = yellow / gold        mistake   = orange
-//   miss       = soft red / coral     blunder   = red
+//   brilliant  = teal                 great     = steel blue
+//   best       = leaf green           excellent = yellow-green
+//   good       = sage green           book      = warm tan (never orange)
+//   inaccuracy = gold / yellow        mistake   = amber / orange
+//   miss       = salmon / coral       blunder   = brick red
 //   forced     = neutral grey/slate   (Only Legal Move: no choice, no score)
+//
+// bg/fg values are the original move-classification hexes from 5f5e8f5
+// (verified verbatim against tokens.css). -text/-surface/-border are subtle
+// legible shades derived from those same base hues.
 
 export const SEMANTIC_THEMES = Object.freeze(['forest-club', 'frutiger-aero']);
 
@@ -31,10 +35,12 @@ export const SEMANTIC_TIERS = Object.freeze([
 export const SEMANTIC_PARTS = Object.freeze(['bg', 'fg', 'text', 'surface', 'border']);
 
 // Status / classifier aliases -> canonical tier.
-// positive=green, elite=dark blue, caution=yellow/amber,
-// warning/mixed=orange, danger/weakness/bad=red, only-move=excellent.
+// positive/strong=green, elite/great=dark blue, caution=yellow/amber,
+// warning/mixed=orange, danger/weakness/bad/rough=red, neutral/forced=slate,
+// only-move=excellent.
 export const SEMANTIC_ALIASES = Object.freeze({
   positive: 'best',
+  strong: 'best',
   elite: 'great',
   caution: 'inaccuracy',
   warning: 'mistake',
@@ -42,6 +48,8 @@ export const SEMANTIC_ALIASES = Object.freeze({
   danger: 'blunder',
   weakness: 'blunder',
   bad: 'blunder',
+  rough: 'blunder',
+  neutral: 'forced',
   'only-move': 'excellent',
   onlymove: 'excellent',
   'only-legal-move': 'forced',
@@ -50,29 +58,29 @@ export const SEMANTIC_ALIASES = Object.freeze({
 
 export const SEMANTIC_PALETTES = Object.freeze({
   'forest-club': Object.freeze({
-    brilliant: Object.freeze({ bg: '#22D3EE', fg: '#042F2E', text: '#67E8F9', surface: 'rgba(34, 211, 238, 0.14)', border: 'rgba(34, 211, 238, 0.45)' }),
-    great: Object.freeze({ bg: '#2563EB', fg: '#FFFFFF', text: '#93C5FD', surface: 'rgba(59, 130, 246, 0.16)', border: 'rgba(96, 165, 250, 0.48)' }),
-    best: Object.freeze({ bg: '#10B981', fg: '#022C22', text: '#6EE7B7', surface: 'rgba(16, 185, 129, 0.15)', border: 'rgba(52, 211, 153, 0.45)' }),
-    excellent: Object.freeze({ bg: '#22C55E', fg: '#052E16', text: '#86EFAC', surface: 'rgba(34, 197, 94, 0.14)', border: 'rgba(74, 222, 128, 0.42)' }),
-    good: Object.freeze({ bg: '#8FBF6A', fg: '#10210A', text: '#A7D28F', surface: 'rgba(143, 191, 106, 0.14)', border: 'rgba(143, 191, 106, 0.42)' }),
-    book: Object.freeze({ bg: '#B08968', fg: '#1F1208', text: '#D6B79A', surface: 'rgba(176, 137, 104, 0.16)', border: 'rgba(176, 137, 104, 0.44)' }),
-    inaccuracy: Object.freeze({ bg: '#FACC15', fg: '#1A1400', text: '#FDE047', surface: 'rgba(250, 204, 21, 0.14)', border: 'rgba(250, 204, 21, 0.44)' }),
-    mistake: Object.freeze({ bg: '#F97316', fg: '#1F0E00', text: '#FDBA74', surface: 'rgba(249, 115, 22, 0.15)', border: 'rgba(249, 115, 22, 0.45)' }),
-    miss: Object.freeze({ bg: '#FB7185', fg: '#2A0606', text: '#FDA4AF', surface: 'rgba(251, 113, 133, 0.15)', border: 'rgba(251, 113, 133, 0.45)' }),
-    blunder: Object.freeze({ bg: '#DC2626', fg: '#FFFFFF', text: '#FCA5A5', surface: 'rgba(220, 38, 38, 0.18)', border: 'rgba(248, 113, 113, 0.5)' }),
+    brilliant: Object.freeze({ bg: '#26C2A3', fg: '#000000', text: '#7DDAC8', surface: 'rgba(38, 194, 163, 0.16)', border: 'rgba(38, 194, 163, 0.45)' }),
+    great: Object.freeze({ bg: '#5C8BB0', fg: '#000000', text: '#9DB9D0', surface: 'rgba(92, 139, 176, 0.16)', border: 'rgba(92, 139, 176, 0.45)' }),
+    best: Object.freeze({ bg: '#81B64C', fg: '#000000', text: '#B3D394', surface: 'rgba(129, 182, 76, 0.16)', border: 'rgba(129, 182, 76, 0.45)' }),
+    excellent: Object.freeze({ bg: '#96BC4B', fg: '#000000', text: '#C0D793', surface: 'rgba(150, 188, 75, 0.16)', border: 'rgba(150, 188, 75, 0.45)' }),
+    good: Object.freeze({ bg: '#96AF8B', fg: '#000000', text: '#C0CFB9', surface: 'rgba(150, 175, 139, 0.16)', border: 'rgba(150, 175, 139, 0.45)' }),
+    book: Object.freeze({ bg: '#A88865', fg: '#000000', text: '#CBB8A3', surface: 'rgba(168, 136, 101, 0.16)', border: 'rgba(168, 136, 101, 0.45)' }),
+    inaccuracy: Object.freeze({ bg: '#F7C631', fg: '#000000', text: '#FADD83', surface: 'rgba(247, 198, 49, 0.16)', border: 'rgba(247, 198, 49, 0.45)' }),
+    mistake: Object.freeze({ bg: '#E6912C', fg: '#000000', text: '#F0BD80', surface: 'rgba(230, 145, 44, 0.16)', border: 'rgba(230, 145, 44, 0.45)' }),
+    miss: Object.freeze({ bg: '#FF7769', fg: '#000000', text: '#FFADA5', surface: 'rgba(255, 119, 105, 0.16)', border: 'rgba(255, 119, 105, 0.45)' }),
+    blunder: Object.freeze({ bg: '#CA3431', fg: '#FFFFFF', text: '#DF8583', surface: 'rgba(202, 52, 49, 0.16)', border: 'rgba(202, 52, 49, 0.45)' }),
     forced: Object.freeze({ bg: '#94A3B8', fg: '#0F172A', text: '#CBD5E1', surface: 'rgba(148, 163, 184, 0.14)', border: 'rgba(148, 163, 184, 0.42)' })
   }),
   'frutiger-aero': Object.freeze({
-    brilliant: Object.freeze({ bg: '#22D3EE', fg: '#042F2E', text: '#0E7490', surface: 'rgba(14, 116, 144, 0.10)', border: 'rgba(14, 116, 144, 0.40)' }),
-    great: Object.freeze({ bg: '#2563EB', fg: '#FFFFFF', text: '#1D4ED8', surface: 'rgba(29, 78, 216, 0.10)', border: 'rgba(29, 78, 216, 0.40)' }),
-    best: Object.freeze({ bg: '#10B981', fg: '#022C22', text: '#047857', surface: 'rgba(4, 120, 87, 0.10)', border: 'rgba(4, 120, 87, 0.38)' }),
-    excellent: Object.freeze({ bg: '#22C55E', fg: '#052E16', text: '#15803D', surface: 'rgba(21, 128, 61, 0.10)', border: 'rgba(21, 128, 61, 0.38)' }),
-    good: Object.freeze({ bg: '#8FBF6A', fg: '#10210A', text: '#4D7C0F', surface: 'rgba(77, 124, 15, 0.10)', border: 'rgba(77, 124, 15, 0.35)' }),
-    book: Object.freeze({ bg: '#B08968', fg: '#1F1208', text: '#7C4A1E', surface: 'rgba(124, 74, 30, 0.10)', border: 'rgba(124, 74, 30, 0.35)' }),
-    inaccuracy: Object.freeze({ bg: '#FACC15', fg: '#1A1400', text: '#854D0E', surface: 'rgba(250, 204, 21, 0.18)', border: 'rgba(161, 98, 7, 0.45)' }),
-    mistake: Object.freeze({ bg: '#F97316', fg: '#1F0E00', text: '#C2410C', surface: 'rgba(234, 88, 12, 0.10)', border: 'rgba(194, 65, 12, 0.40)' }),
-    miss: Object.freeze({ bg: '#FB7185', fg: '#2A0606', text: '#BE123C', surface: 'rgba(190, 18, 60, 0.09)', border: 'rgba(190, 18, 60, 0.38)' }),
-    blunder: Object.freeze({ bg: '#DC2626', fg: '#FFFFFF', text: '#B91C1C', surface: 'rgba(185, 28, 28, 0.09)', border: 'rgba(185, 28, 28, 0.40)' }),
+    brilliant: Object.freeze({ bg: '#26C2A3', fg: '#000000', text: '#136152', surface: 'rgba(38, 194, 163, 0.12)', border: 'rgba(38, 194, 163, 0.42)' }),
+    great: Object.freeze({ bg: '#5C8BB0', fg: '#000000', text: '#2E4658', surface: 'rgba(92, 139, 176, 0.12)', border: 'rgba(92, 139, 176, 0.42)' }),
+    best: Object.freeze({ bg: '#81B64C', fg: '#000000', text: '#415B26', surface: 'rgba(129, 182, 76, 0.12)', border: 'rgba(129, 182, 76, 0.42)' }),
+    excellent: Object.freeze({ bg: '#96BC4B', fg: '#000000', text: '#4B5E26', surface: 'rgba(150, 188, 75, 0.12)', border: 'rgba(150, 188, 75, 0.42)' }),
+    good: Object.freeze({ bg: '#96AF8B', fg: '#000000', text: '#4B5846', surface: 'rgba(150, 175, 139, 0.12)', border: 'rgba(150, 175, 139, 0.42)' }),
+    book: Object.freeze({ bg: '#A88865', fg: '#000000', text: '#544433', surface: 'rgba(168, 136, 101, 0.12)', border: 'rgba(168, 136, 101, 0.42)' }),
+    inaccuracy: Object.freeze({ bg: '#F7C631', fg: '#000000', text: '#7C6319', surface: 'rgba(247, 198, 49, 0.12)', border: 'rgba(247, 198, 49, 0.42)' }),
+    mistake: Object.freeze({ bg: '#E6912C', fg: '#000000', text: '#734916', surface: 'rgba(230, 145, 44, 0.12)', border: 'rgba(230, 145, 44, 0.42)' }),
+    miss: Object.freeze({ bg: '#FF7769', fg: '#000000', text: '#803C35', surface: 'rgba(255, 119, 105, 0.12)', border: 'rgba(255, 119, 105, 0.42)' }),
+    blunder: Object.freeze({ bg: '#CA3431', fg: '#FFFFFF', text: '#651A19', surface: 'rgba(202, 52, 49, 0.12)', border: 'rgba(202, 52, 49, 0.42)' }),
     forced: Object.freeze({ bg: '#64748B', fg: '#FFFFFF', text: '#475569', surface: 'rgba(100, 116, 139, 0.10)', border: 'rgba(100, 116, 139, 0.38)' })
   })
 });

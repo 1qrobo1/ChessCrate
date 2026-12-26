@@ -10,6 +10,7 @@ import { fallbackDimensionScore } from './dna-dimension-fallback.js';
 import { buildAnalyzedGameDataset, buildAnalyzedGameDatasetAsync, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
+import { parseOptionalFiniteNumber } from '../utils/optional-number.js';
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
 import { poolAdjacentViolators } from './game-rating.js';
 
@@ -419,13 +420,13 @@ function summarizeProfileMetrics(items = []) {
   for (const item of Array.isArray(items) ? items : []) {
     const color = resolvePlayerColor(item);
     const summary = item?.review?.summaries?.[color];
-    const accuracy = Number(summary?.accuracy);
-    if (Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100) {
+    const accuracy = parseOptionalFiniteNumber(summary?.accuracy);
+    if (accuracy !== null && accuracy >= 0 && accuracy <= 100) {
       accuracySum += accuracy;
       accuracyCount += 1;
     }
-    const acpl = Number(summary?.averageCentipawnLoss);
-    if (Number.isFinite(acpl) && acpl >= 0) {
+    const acpl = parseOptionalFiniteNumber(summary?.averageCentipawnLoss);
+    if (acpl !== null && acpl >= 0) {
       acplSum += acpl;
       acplCount += 1;
     }
@@ -792,8 +793,19 @@ export function buildTacticsCollection(library = []) {
     hanging: [],
     mates: []
   };
+  const seen = { brilliant: new Set(), tactics: new Set(), hanging: new Set(), mates: new Set() };
+  const items = Array.isArray(library) ? library : [];
 
-  for (const item of Array.isArray(library) ? library : []) {
+  const addToBucket = (bucket, record) => {
+    if (buckets[bucket].length >= 8) return;
+    const dedupeKey = `${record.gameId}:${record.ply}`;
+    if (seen[bucket].has(dedupeKey)) return;
+    seen[bucket].add(dedupeKey);
+    buckets[bucket].push(record);
+  };
+
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx += 1) {
+    const item = items[itemIdx];
     if (
       buckets.brilliant.length >= 8
       && buckets.tactics.length >= 8
@@ -802,6 +814,7 @@ export function buildTacticsCollection(library = []) {
     ) break;
     const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
     const playerColor = resolvePlayerColor(item);
+    const gameKey = item?.id ?? item?.sourceKey ?? `game-${itemIdx}`;
     for (let index = 0; index < records.length; index += 1) {
       const needBrilliant = buckets.brilliant.length < 8;
       const needMates = buckets.mates.length < 8;
@@ -817,20 +830,21 @@ export function buildTacticsCollection(library = []) {
       const beforeCpAbs = Math.abs(Number(rec.classification?.beforeCp || 0));
       const afterCpAbs = Math.abs(Number(rec.classification?.afterCp || 0));
       const possibleMate = sanStr.includes('#') || beforeCpAbs >= 9000 || afterCpAbs >= 9000;
-      const isBrilliantOrGreat = type === 'brilliant' || type === 'great';
+      // Brilliant is strict: only moves classified exactly "brilliant" belong here.
+      const isBrilliant = type === 'brilliant';
 
-      // Once tactics & hanging buckets are full, only inspect brilliant/great or mate candidates
-      if (!needTactics && !needHanging && !isBrilliantOrGreat && !possibleMate) continue;
+      // Once tactics & hanging buckets are full, only inspect brilliant or mate candidates
+      if (!needTactics && !needHanging && !isBrilliant && !possibleMate) continue;
 
       const motifs = (needTactics || needHanging || possibleMate)
         ? cachedDetectMoveMotifs(rec, { records, index, lite: true })
         : { themes: [] };
 
       const entry = {
-        id: `${item.id || item.sourceKey || 'game'}-${index}`,
-        gameId: item.id,
-        gameTitle: item.title || 'Analyzed game',
-        review: item.review,
+        id: `${gameKey}-${index}`,
+        gameId: gameKey,
+        gameTitle: item?.title || 'Analyzed game',
+        review: item?.review,
         ply: index,
         moveNumber: rec.moveNumber || Math.floor(index / 2) + 1,
         color: rec.color || playerColor,
@@ -842,10 +856,12 @@ export function buildTacticsCollection(library = []) {
         themes: motifs.themes || []
       };
 
-      if (isBrilliantOrGreat && needBrilliant) {
-        buckets.brilliant.push({
+      if (isBrilliant && needBrilliant) {
+        addToBucket('brilliant', {
           ...entry,
-          motifLabel: type === 'brilliant' ? 'Brilliant move' : 'Great move'
+          motifType: 'Brilliant',
+          result: 'found',
+          motifLabel: 'Brilliant move'
         });
       }
 
@@ -855,9 +871,12 @@ export function buildTacticsCollection(library = []) {
         const allowedMate = Boolean(motifs.mateAfter && motifs.mateAfter < 0 && (!motifs.mateBefore || motifs.mateBefore >= 0));
         const isMate = Boolean(motifs.isCheckmate || namedMate || /#/.test(sanStr) || missedMate || allowedMate);
         if (isMate) {
-          buckets.mates.push({
+          const motifLabel = namedMate || (missedMate ? 'Missed mate' : allowedMate ? 'Allowed mate' : 'Checkmate');
+          addToBucket('mates', {
             ...entry,
-            motifLabel: namedMate || (missedMate ? 'Missed mate' : allowedMate ? 'Allowed mate' : 'Checkmate')
+            motifType: motifLabel,
+            result: missedMate || allowedMate ? 'missed' : 'found',
+            motifLabel
           });
         }
       }
@@ -867,15 +886,18 @@ export function buildTacticsCollection(library = []) {
           motifs.hungMovedPiece || motifs.hungOtherPiece || motifs.missedFreePiece || motifs.wonFreePiece || motifs.trappedPiece
         );
         if (isHanging) {
-          buckets.hanging.push({
+          const motifLabel = motifs.trappedPiece
+            ? 'Trapped piece'
+            : motifs.hungMovedPiece || motifs.hungOtherPiece
+              ? 'Hung piece'
+              : motifs.missedFreePiece
+                ? `Missed ${motifs.missedFreePiece}`
+                : `Won ${motifs.wonFreePiece}`;
+          addToBucket('hanging', {
             ...entry,
-            motifLabel: motifs.trappedPiece
-              ? 'Trapped piece'
-              : motifs.hungMovedPiece || motifs.hungOtherPiece
-                ? 'Hung piece'
-                : motifs.missedFreePiece
-                  ? `Missed ${motifs.missedFreePiece}`
-                  : `Won ${motifs.wonFreePiece}`
+            motifType: motifLabel,
+            result: motifs.wonFreePiece && !motifs.missedFreePiece && !motifs.hungMovedPiece && !motifs.hungOtherPiece ? 'found' : 'missed',
+            motifLabel
           });
         }
       }
@@ -904,7 +926,12 @@ export function buildTacticsCollection(library = []) {
                                 : motifs.missedRemovingDefender ? 'Missed tactic'
                                   : motifs.allowedFork ? 'Allowed fork'
                                     : 'Tactic';
-          buckets.tactics.push({ ...entry, motifLabel: label });
+          const missed = Boolean(
+            motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
+            || motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
+            || motifs.missedRemovingDefender
+          ) || ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(type);
+          addToBucket('tactics', { ...entry, motifType: label, result: missed ? 'missed' : 'found', motifLabel: label });
         }
       }
     }
@@ -930,7 +957,16 @@ export async function buildTacticsCollectionAsync(library = [], {
     mates: []
   };
   const items = Array.isArray(library) ? library : [];
+  const seen = { brilliant: new Set(), tactics: new Set(), hanging: new Set(), mates: new Set() };
   let sliceStart = performance.now();
+
+  const addToBucket = (bucket, record) => {
+    if (buckets[bucket].length >= 8) return;
+    const dedupeKey = `${record.gameId}:${record.ply}`;
+    if (seen[bucket].has(dedupeKey)) return;
+    seen[bucket].add(dedupeKey);
+    buckets[bucket].push(record);
+  };
 
   for (let itemIdx = 0; itemIdx < items.length; itemIdx += 1) {
     if (signal?.aborted) return null;
@@ -943,6 +979,7 @@ export async function buildTacticsCollectionAsync(library = [], {
     const item = items[itemIdx];
     const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
     const playerColor = resolvePlayerColor(item);
+    const gameKey = item?.id ?? item?.sourceKey ?? `game-${itemIdx}`;
     for (let index = 0; index < records.length; index += 1) {
       if (signal?.aborted) return null;
       if (performance.now() - sliceStart >= chunkBudgetMs) {
@@ -965,19 +1002,20 @@ export async function buildTacticsCollectionAsync(library = [], {
       const beforeCpAbs = Math.abs(Number(rec.classification?.beforeCp || 0));
       const afterCpAbs = Math.abs(Number(rec.classification?.afterCp || 0));
       const possibleMate = sanStr.includes('#') || beforeCpAbs >= 9000 || afterCpAbs >= 9000;
-      const isBrilliantOrGreat = type === 'brilliant' || type === 'great';
+      // Brilliant is strict: only moves classified exactly "brilliant" belong here.
+      const isBrilliant = type === 'brilliant';
 
-      if (!needTactics && !needHanging && !isBrilliantOrGreat && !possibleMate) continue;
+      if (!needTactics && !needHanging && !isBrilliant && !possibleMate) continue;
 
       const motifs = (needTactics || needHanging || possibleMate)
         ? cachedDetectMoveMotifs(rec, { records, index, lite: true })
         : { themes: [] };
 
       const entry = {
-        id: `${item.id || item.sourceKey || 'game'}-${index}`,
-        gameId: item.id,
-        gameTitle: item.title || 'Analyzed game',
-        review: item.review,
+        id: `${gameKey}-${index}`,
+        gameId: gameKey,
+        gameTitle: item?.title || 'Analyzed game',
+        review: item?.review,
         ply: index,
         moveNumber: rec.moveNumber || Math.floor(index / 2) + 1,
         color: rec.color || playerColor,
@@ -989,10 +1027,12 @@ export async function buildTacticsCollectionAsync(library = [], {
         themes: motifs.themes || []
       };
 
-      if (isBrilliantOrGreat && needBrilliant) {
-        buckets.brilliant.push({
+      if (isBrilliant && needBrilliant) {
+        addToBucket('brilliant', {
           ...entry,
-          motifLabel: type === 'brilliant' ? 'Brilliant move' : 'Great move'
+          motifType: 'Brilliant',
+          result: 'found',
+          motifLabel: 'Brilliant move'
         });
       }
 
@@ -1002,9 +1042,12 @@ export async function buildTacticsCollectionAsync(library = [], {
         const allowedMate = Boolean(motifs.mateAfter && motifs.mateAfter < 0 && (!motifs.mateBefore || motifs.mateBefore >= 0));
         const isMate = Boolean(motifs.isCheckmate || namedMate || /#/.test(sanStr) || missedMate || allowedMate);
         if (isMate) {
-          buckets.mates.push({
+          const motifLabel = namedMate || (missedMate ? 'Missed mate' : allowedMate ? 'Allowed mate' : 'Checkmate');
+          addToBucket('mates', {
             ...entry,
-            motifLabel: namedMate || (missedMate ? 'Missed mate' : allowedMate ? 'Allowed mate' : 'Checkmate')
+            motifType: motifLabel,
+            result: missedMate || allowedMate ? 'missed' : 'found',
+            motifLabel
           });
         }
       }
@@ -1014,15 +1057,18 @@ export async function buildTacticsCollectionAsync(library = [], {
           motifs.hungMovedPiece || motifs.hungOtherPiece || motifs.missedFreePiece || motifs.wonFreePiece || motifs.trappedPiece
         );
         if (isHanging) {
-          buckets.hanging.push({
+          const motifLabel = motifs.trappedPiece
+            ? 'Trapped piece'
+            : motifs.hungMovedPiece || motifs.hungOtherPiece
+              ? 'Hung piece'
+              : motifs.missedFreePiece
+                ? `Missed ${motifs.missedFreePiece}`
+                : `Won ${motifs.wonFreePiece}`;
+          addToBucket('hanging', {
             ...entry,
-            motifLabel: motifs.trappedPiece
-              ? 'Trapped piece'
-              : motifs.hungMovedPiece || motifs.hungOtherPiece
-                ? 'Hung piece'
-                : motifs.missedFreePiece
-                  ? `Missed ${motifs.missedFreePiece}`
-                  : `Won ${motifs.wonFreePiece}`
+            motifType: motifLabel,
+            result: motifs.wonFreePiece && !motifs.missedFreePiece && !motifs.hungMovedPiece && !motifs.hungOtherPiece ? 'found' : 'missed',
+            motifLabel
           });
         }
       }
@@ -1051,7 +1097,12 @@ export async function buildTacticsCollectionAsync(library = [], {
                                 : motifs.missedRemovingDefender ? 'Missed tactic'
                                   : motifs.allowedFork ? 'Allowed fork'
                                     : 'Tactic';
-          buckets.tactics.push({ ...entry, motifLabel: label });
+          const missed = Boolean(
+            motifs.missedFork || motifs.missedPinOrSkewer || motifs.missedDiscovered
+            || motifs.allowedFork || motifs.allowedPinOrSkewer || motifs.allowedDiscovered
+            || motifs.missedRemovingDefender
+          ) || ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(type);
+          addToBucket('tactics', { ...entry, motifType: label, result: missed ? 'missed' : 'found', motifLabel: label });
         }
       }
     }
@@ -1152,8 +1203,8 @@ export function buildDnaEloProfile({
 
   for (const item of filteredAnalyzed) {
     const color = resolvePlayerColor(item);
-    const acc = Number(item?.review?.summaries?.[color]?.accuracy);
-    if (Number.isFinite(acc)) accuracies.push(acc);
+    const acc = parseOptionalFiniteNumber(item?.review?.summaries?.[color]?.accuracy);
+    if (acc !== null) accuracies.push(acc);
     const oppElo = opponentEloFromHeaders(item?.review?.headers || {}, color);
     const outcome = outcomeForColor(item?.review?.headers?.Result, color);
     if (oppElo !== null && outcome) {

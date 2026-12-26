@@ -887,14 +887,22 @@ export async function importChesscomDirect(username, max, {
   const collected = [];
   const seenGames = new Set();
   let newestFetchedArchive = '';
+  // True when the archive walk stopped early (failed archive, 429 after some
+  // games, or the soft time budget). A partial response must not advance the
+  // sync cursor past months that were never fetched.
+  let partial = false;
+  const currentMonthKey = normalizeArchiveUrl(currentMonthUrl);
   const drawSet = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
   const startedAt = Date.now();
   const softBudgetMs = fullAccount ? 150_000 : limit > 200 ? 75_000 : 35_000;
   for (const archiveUrl of candidates) {
     if (collected.length >= limit) break;
-    if (collected.length > 0 && Date.now() - startedAt > softBudgetMs) break;
+    if (collected.length > 0 && Date.now() - startedAt > softBudgetMs) {
+      partial = true;
+      break;
+    }
     let origin;
-    try { origin = new URL(archiveUrl).origin; } catch (_err) { continue; }
+    try { origin = new URL(archiveUrl).origin; } catch (_err) { partial = true; continue; }
     if (origin !== 'https://api.chess.com') continue;
     const res = await fetchWithTimeout(archiveUrl, {
       headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', timeoutMs: 25_000, signal
@@ -905,9 +913,16 @@ export async function importChesscomDirect(username, max, {
         err.status = 429;
         throw err;
       }
+      partial = true;
       break;
     }
-    if (!res.ok) continue;
+    if (!res.ok) {
+      // A 404 on the synthetic current-month URL is normal early in a month
+      // with no games yet; any other failed archive leaves a gap.
+      const isBenignCurrentMonth404 = res.status === 404 && normalizeArchiveUrl(archiveUrl) === currentMonthKey;
+      if (!isBenignCurrentMonth404) partial = true;
+      continue;
+    }
     if (!newestFetchedArchive) newestFetchedArchive = archiveUrl;
     let monthData;
     try { monthData = await res.json(); }
@@ -943,7 +958,10 @@ export async function importChesscomDirect(username, max, {
     source: 'chess.com',
     username,
     games: collected.slice(0, limit),
-    lastArchiveUrl: newestFetchedArchive || lastArchiveUrl || ''
+    ...(partial ? { partial: true } : {}),
+    // A partial walk keeps the previous cursor instead of claiming the newest
+    // fetched archive as fully synced.
+    lastArchiveUrl: partial ? (lastArchiveUrl || '') : (newestFetchedArchive || lastArchiveUrl || '')
   };
 }
 

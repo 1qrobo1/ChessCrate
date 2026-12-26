@@ -9,6 +9,7 @@ import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import { scoreToElo } from './dna-elo.js';
+import { peerBandForElo } from './elo-peer-bands.js';
 import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyzer.js';
 
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
@@ -68,15 +69,12 @@ function normalizeSan(san) {
 }
 
 export function peerBracketForElo(baselineElo = 1200) {
-  const elo = Number.isFinite(Number(baselineElo)) ? Number(baselineElo) : 1200;
-  const low = Math.max(400, Math.min(2600, Math.floor(elo / 200) * 200));
-  const high = low + 200;
-  const tier = clamp((elo - 600) / 1800, 0, 1);
+  const band = peerBandForElo(baselineElo);
   return {
-    label: `${low}-${high}`,
-    low,
-    high,
-    tier
+    label: band.label,
+    low: band.low,
+    high: band.high,
+    tier: band.tier
   };
 }
 
@@ -650,6 +648,8 @@ function processBlundersGame(state, item, gameIdx) {
         if (rec.prevFen && rec.uci) {
           worstMoves.push({
             id: `${item.id || gameIdx}-${i}`,
+            gameId: item.id ?? item.sourceKey ?? `game-${gameIdx}`,
+            ply: i,
             prevFen: rec.prevFen,
             playedUci: rec.uci,
             bestMoveUci: rec.classification?.bestMoveUci || '',
@@ -707,7 +707,7 @@ function finalizeBlundersReport(state) {
   const recentTotal = Math.max(1, recentPhases.opening + recentPhases.middlegame + recentPhases.endgame);
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
-    const own = item.review.records.filter((r) => r && r.color === color);
+    const own = item.review.records.filter((r) => r && r.color === color && !isForcedRecord(r));
     if (!own.length) return null;
     const bl = own.filter((r) => r.classification?.type === 'blunder').length;
     return clamp(94 - (bl / own.length) * 100 * 5.2, 18, 96);
@@ -855,6 +855,7 @@ function createTacticsReportState(library = [], profile = null) {
     costlyMisses: 0,
     allowedMoments: 0,
     collection: [],
+    seen: { brilliant: new Set(), tactics: new Set(), hanging: new Set(), mates: new Set() },
     categoryCounts: { brilliant: 0, tactics: 0, hanging: 0, mates: 0 }
   };
 }
@@ -865,6 +866,7 @@ function processTacticsGame(state, item, gameIdx) {
   const records = item.review.records;
   const opp = opponentName(item, color);
   const dt = shortDate(item);
+  const gameId = item.id ?? item.sourceKey ?? `game-${gameIdx}`;
 
   for (let i = 0; i < records.length; i += 1) {
     const rec = records[i];
@@ -891,12 +893,17 @@ function processTacticsGame(state, item, gameIdx) {
     const pieceLabel = PIECE_NAMES[pieceType] || 'Piece';
 
     const pushMoment = (category, motifType, found, side = isPlayerMove ? (found ? 'found' : 'missed') : 'allowed') => {
+      const dedupeKey = `${gameId}:${i}`;
+      if (state.seen[category]?.has(dedupeKey)) return;
       if (collection.length >= MAX_TACTICS_COLLECTION) return;
       if ((categoryCounts[category] || 0) >= MAX_TACTICS_PER_CATEGORY) return;
+      state.seen[category]?.add(dedupeKey);
       if (side === 'allowed') state.allowedMoments += 1;
       categoryCounts[category] = (categoryCounts[category] || 0) + 1;
       collection.push({
-        id: `${item.id || gameIdx}-${i}-${category}`,
+        id: `${gameId}-${i}-${category}`,
+        gameId,
+        ply: i,
         category,
         side,
         result: found ? 'found' : 'missed',
@@ -915,8 +922,10 @@ function processTacticsGame(state, item, gameIdx) {
       });
     };
 
-    if (type === 'brilliant' || type === 'great') {
-      pushMoment('brilliant', type === 'brilliant' ? 'Brilliant' : 'Great', true, isPlayerMove ? 'found' : 'allowed');
+    // Strict: the Brilliant tab contains only the player's moves classified
+    // exactly "brilliant" — never "great" or any other tier.
+    if (type === 'brilliant' && isPlayerMove) {
+      pushMoment('brilliant', 'Brilliant', true, 'found');
     }
 
     // Motif classification using real top-level detectMoveMotifs properties
@@ -1230,6 +1239,8 @@ function processConversionGame(state, item, gameIdx) {
           if (rec.prevFen && rec.uci) {
             thrownBoards.push({
               id: `${item.id || gameIdx}-${i}-thrown`,
+              gameId: item.id ?? item.sourceKey ?? `game-${gameIdx}`,
+              ply: i,
               prevFen: rec.prevFen,
               playedUci: rec.uci,
               bestMoveUci: rec.classification?.bestMoveUci || '',
@@ -1254,6 +1265,8 @@ function processConversionGame(state, item, gameIdx) {
           if (rec.prevFen && rec.uci) {
             skippedBoards.push({
               id: `${item.id || gameIdx}-${i}-trade`,
+              gameId: item.id ?? item.sourceKey ?? `game-${gameIdx}`,
+              ply: i,
               prevFen: rec.prevFen,
               playedUci: rec.uci,
               bestMoveUci: bestUci,
@@ -1322,7 +1335,7 @@ function finalizeConversionReport(state) {
     const outcome = outcomeForColor(item.review.headers?.Result, color);
     const safeRecs = item.review.records.filter(Boolean);
     const maxAdv = Math.max(
-      ...safeRecs.map((r) => {
+      ...safeRecs.filter((r) => !isForcedRecord(r)).map((r) => {
         const raw = Number(r.classification?.beforeCp ?? 0);
         return Number.isFinite(raw) ? raw * sign : 0;
       }),
@@ -1500,7 +1513,7 @@ function processClockGame(state, item) {
         bucket.accSum += acc;
         bucket.accCount += 1;
       }
-      if (bucket && rec && ['blunder', 'mistake', 'miss'].includes(rec.classification?.type)) {
+      if (bucket && rec && !isForcedRecord(rec) && ['blunder', 'mistake', 'miss'].includes(rec.classification?.type)) {
         bucket.blunders += 1;
       }
 
@@ -1530,7 +1543,7 @@ function processClockGame(state, item) {
       if (isLow) {
         enteredTimeTrouble = true;
         if (bucket) bucket.lowClockCount += 1;
-        if (rec?.classification?.type === 'blunder') state.timeTroubleBlunders += 1;
+        if (rec?.classification?.type === 'blunder' && !isForcedRecord(rec)) state.timeTroubleBlunders += 1;
       }
     }
 
@@ -1606,7 +1619,7 @@ function finalizeClockReport(state) {
     const clocks = parseClockSecondsList(item.review.pgn);
     const { base } = parseTimeControlSeconds(headers.TimeControl, clocks);
     if (!base || clocks.length < 4 || !clocks.some(Number.isFinite)) return null;
-    const own = item.review.records.filter((r) => r && r.color === color);
+    const own = item.review.records.filter((r) => r && r.color === color && !isForcedRecord(r));
     if (!own.length) return null;
     const lowErrs = own.filter((r, idx) => {
       const ply = Number.isFinite(Number(r.ply)) ? Number(r.ply) : (color === 'w' ? idx * 2 : idx * 2 + 1);

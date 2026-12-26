@@ -360,3 +360,55 @@ test('analysis game added to the library can be removed with its saved review an
   assert.equal(chessRemoved.library.length, 0);
   assert.ok(chessRemoved.tokens.includes('https://www.chess.com/game/live/999'));
 });
+
+test('P1-3 regression: a failed archive after some games flags the direct Chess.com import partial and keeps the previous cursor', async () => {
+  const archives = [monthUrl(-2), monthUrl(-1), monthUrl(0)];
+  const previousCursor = monthUrl(-1);
+  const payload = await withFetch(async (url) => {
+    const key = String(url);
+    if (key.endsWith('/games/archives')) return response({ json: { archives } });
+    if (key === monthUrl(0)) {
+      return response({
+        json: {
+          games: [{
+            url: 'https://www.chess.com/game/live/901',
+            pgn: PLAYABLE_PGN('new-game'),
+            end_time: 1_760_000_300,
+            white: { username: 'tester', result: 'win' },
+            black: { username: 'opp' }
+          }]
+        }
+      });
+    }
+    if (key === monthUrl(-1)) return response({ ok: false, status: 500, json: {} });
+    return response({ json: { games: [] } });
+  }, () => importChesscomDirect('Tester', 50, { lastArchiveUrl: previousCursor }));
+
+  assert.equal(payload.partial, true);
+  assert.equal(payload.games.length, 1);
+  assert.equal(payload.lastArchiveUrl, previousCursor, 'a partial import must keep the caller\'s previous cursor');
+});
+
+test('P1-3 regression: a benign 404 on the synthetic current-month URL is not treated as partial', async () => {
+  const archives = [monthUrl(-1)];
+  const payload = await withFetch(async (url) => {
+    const key = String(url);
+    if (key.endsWith('/games/archives')) return response({ json: { archives } });
+    if (key === monthUrl(0)) return response({ ok: false, status: 404, json: {} });
+    return response({
+      json: {
+        games: [{
+          url: 'https://www.chess.com/game/live/902',
+          pgn: PLAYABLE_PGN('prev-month-game'),
+          end_time: 1_760_000_300,
+          white: { username: 'tester', result: 'win' },
+          black: { username: 'opp' }
+        }]
+      }
+    });
+  }, () => importChesscomDirect('Tester', 50));
+
+  assert.equal(payload.partial, undefined);
+  assert.equal(payload.games.length, 1);
+  assert.equal(payload.lastArchiveUrl, monthUrl(-1));
+});

@@ -203,7 +203,7 @@ export function OpeningWeaknessFinder({
             { id: 'otb', label: 'OTB / GM' }
           ]}
           actions={
-            <div className="occ-filter-segments" role="group" aria-label="Color filter">
+            <div className="occ-filter-segments" role="group" data-segmented="true" aria-label="Color filter">
               {[
                 { id: 'both', label: 'Both' },
                 { id: 'w', label: 'White' },

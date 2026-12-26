@@ -92,3 +92,21 @@ test('suggestedPgnFilename formats a clean .pgn filename from headers', () => {
   });
   assert.equal(name, 'Player-One-vs-GM-Bot-2026-11-28-annotated.pgn');
 });
+
+test('P1-2 regression: null accuracy never exports 0.0% or a fake accuracy header', () => {
+  const bothNull = buildReviewedGame();
+  bothNull.summaries = { w: { accuracy: null }, b: { accuracy: null } };
+  const nullPgn = buildAnnotatedCoachPgn(bothNull);
+  assert.doesNotMatch(nullPgn, /\[WhiteAccuracy/);
+  assert.doesNotMatch(nullPgn, /\[BlackAccuracy/);
+  assert.match(nullPgn, /\{Analyzed by ChessCrate\}/);
+  assert.doesNotMatch(nullPgn, /0\.0%/);
+
+  const partial = buildReviewedGame();
+  partial.summaries = { w: { accuracy: 96.4 }, b: { accuracy: null } };
+  const partialPgn = buildAnnotatedCoachPgn(partial);
+  assert.match(partialPgn, /\[WhiteAccuracy "96\.4"\]/);
+  assert.doesNotMatch(partialPgn, /\[BlackAccuracy/);
+  assert.match(partialPgn, /\{Analyzed by ChessCrate \| White accuracy: 96\.4% \| Black accuracy: \u2014\}/);
+  assert.doesNotMatch(partialPgn, /0\.0%/);
+});

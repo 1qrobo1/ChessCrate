@@ -148,7 +148,7 @@
 }
 
 .occ .dash-quick-status.is-error {
-  color: #fca5a5;
+  color: var(--semantic-danger);
 }
 
 .occ .occ-empty-demo-strip {
@@ -441,7 +441,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .occ .library-page-buttons > button {

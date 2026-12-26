@@ -774,7 +774,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
             <div className="occ-heat-controls" data-testid="heat-controls">
               <div className="occ-heat-control-group">
                 <span className="occ-heat-control-label">Side</span>
-                <div className="occ-filter-segments" role="group" aria-label="Filter blunders by side">
+                <div className="occ-filter-segments" role="group" data-segmented="true" aria-label="Filter blunders by side">
                   {sideSegments.map((seg) => (
                     <button
                       key={seg.id}
@@ -791,7 +791,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
               </div>
               <div className="occ-heat-control-group">
                 <span className="occ-heat-control-label">Square</span>
-                <div className="occ-filter-segments" role="group" aria-label="Filter blunders by square type">
+                <div className="occ-filter-segments" role="group" data-segmented="true" aria-label="Filter blunders by square type">
                   {typeSegments.map((seg) => (
                     <button
                       key={seg.id}

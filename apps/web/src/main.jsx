@@ -1352,6 +1352,37 @@ function App() {
     else routerNavigate('/review');
   };
 
+  // DNA collection cards hand back the saved review plus the exact ply. Resolve
+  // the library entry by game id so the /review deep link restores the game
+  // and lands on the same move the card previewed.
+  const openDnaGame = (reviewObj, ply = -1, entry = null) => {
+    if (!reviewObj) return;
+    const safePly = Number.isFinite(Number(ply)) ? Math.max(-1, Math.floor(Number(ply))) : -1;
+    const gameId = entry?.gameId;
+    const pool = [
+      ...(Array.isArray(trainingLibrary) ? trainingLibrary : []),
+      ...(Array.isArray(libraryRef.current) ? libraryRef.current : [])
+    ];
+    const matched = gameId !== undefined && gameId !== null
+      ? pool.find((item) => item && (
+        String(item.id ?? '') === String(gameId)
+        || (item.sourceKey && String(item.sourceKey) === String(gameId))
+        || (item.key && String(item.key) === String(gameId))
+      ))
+      : null;
+    if (matched?.review) {
+      openSavedReview(matched, safePly);
+      return;
+    }
+    setReview(reviewObj);
+    setReviewImmersive(false);
+    setReviewImmersivePly(safePly);
+    setReviewingGame(null);
+    setReviewProgress(null);
+    setReviewFocusKey('');
+    navigate('review');
+  };
+
   // Remove a game (reviewed or not) along with its saved review and any
   // matching blunder-drill records, updating every view immediately.
   const removeStoredGame = React.useCallback((target) => {
@@ -1750,7 +1781,7 @@ function App() {
           <Route path="/coach" element={<LazyCoachPage review={review} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
           <Route path="/sparring" element={<LazySparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
           <Route path="/leaderboard" element={<Navigate to="/dna" replace />} />
-          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} hydrating={!libraryReady || !gamesHydrated} onOpenGame={(reviewObj) => { setReview(reviewObj); setReviewImmersive(false); navigate('review'); }} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
+          <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} hydrating={!libraryReady || !gamesHydrated} onOpenGame={openDnaGame} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />
           <Route path="/account" element={<Navigate to="/settings/accounts" replace />} />
           <Route path="/courses" element={<Navigate to="/dashboard" replace />} />
           <Route path="/styles" element={<Navigate to="/settings/appearance" replace />} />

@@ -26,7 +26,7 @@
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--cc-btn-surface-gap, 12px);
 }
 
 .ab-board-topstrip {
@@ -37,7 +37,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--stroke);
   border-radius: var(--occ-radius-control, 10px);
   background: var(--bg-panel-2);
@@ -73,7 +73,7 @@
 .ab-board-top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
   flex: none;
 }
 
@@ -111,7 +111,7 @@
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--cc-btn-surface-gap, 12px);
   border: 1px solid var(--stroke-strong);
   border-radius: var(--occ-radius-control, 10px);
   background: var(--bg-panel-2);
@@ -119,7 +119,7 @@
 .ab-loader-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 .ab-preset-btn {
   min-height: 36px;
@@ -139,6 +139,11 @@
     border-color: var(--occ-mint);
     background: var(--accent-tint);
   }
+}
+.ab-loader-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-btn-surface-gap, 12px);
 }
 .ab-loader-panel textarea {
   width: 100%;
@@ -248,7 +253,7 @@
 .ab-preview-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 .ab-preview-step-btn {
   width: 30px;
@@ -274,7 +279,7 @@
 .ab-toolbar-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 .ab-toolbar-export {
   flex-wrap: wrap;
@@ -577,7 +582,7 @@
   display: grid;
   grid-auto-flow: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 .ab-line-btn {
   min-height: 36px;
@@ -632,7 +637,7 @@
   min-height: 28px;
   min-width: 0;
   max-width: 100%;
-  margin: 0 4px 0 0;
+  margin: 0 var(--cc-btn-gap, 8px) 0 0;
   padding: 3px 7px;
   display: inline-flex;
   align-items: center;
@@ -839,21 +844,22 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
-  color: #000000;
+  color: var(--semantic-forced-fg);
+  background: var(--semantic-forced-bg);
 }
 .ab-move-badge svg { display: block; flex-shrink: 0; }
-.ab-move-badge.brilliant { background: var(--clr-brilliant); color: var($1); }
-.ab-move-badge.great { background: var(--clr-great); color: var($1); }
-.ab-move-badge.only-move { background: var(--clr-only-move); color: var($1); }
-.ab-move-badge.best { background: var(--clr-best); color: var($1); }
-.ab-move-badge.excellent { background: var(--clr-excellent); color: var($1); }
-.ab-move-badge.good { background: var(--clr-good); color: var($1); }
-.ab-move-badge.book { background: var(--clr-book); color: var($1); }
-.ab-move-badge.forced { background: var(--clr-forced); color: var(--clr-forced-ink); }
-.ab-move-badge.inaccuracy { background: var(--clr-inaccuracy); color: var($1); }
-.ab-move-badge.mistake { background: var(--clr-mistake); color: var($1); }
-.ab-move-badge.miss { background: var(--clr-miss); color: var($1); }
-.ab-move-badge.blunder { background: var(--clr-blunder); color: var($1); }
+.ab-move-badge.brilliant { background: var(--semantic-brilliant-bg); color: var(--semantic-brilliant-fg); }
+.ab-move-badge.great { background: var(--semantic-great-bg); color: var(--semantic-great-fg); }
+.ab-move-badge.only-move { background: var(--semantic-excellent-bg); color: var(--semantic-excellent-fg); }
+.ab-move-badge.best { background: var(--semantic-best-bg); color: var(--semantic-best-fg); }
+.ab-move-badge.excellent { background: var(--semantic-excellent-bg); color: var(--semantic-excellent-fg); }
+.ab-move-badge.good { background: var(--semantic-good-bg); color: var(--semantic-good-fg); }
+.ab-move-badge.book { background: var(--semantic-book-bg); color: var(--semantic-book-fg); }
+.ab-move-badge.forced { background: var(--semantic-forced-bg); color: var(--semantic-forced-fg); }
+.ab-move-badge.inaccuracy { background: var(--semantic-inaccuracy-bg); color: var(--semantic-inaccuracy-fg); }
+.ab-move-badge.mistake { background: var(--semantic-mistake-bg); color: var(--semantic-mistake-fg); }
+.ab-move-badge.miss { background: var(--semantic-miss-bg); color: var(--semantic-miss-fg); }
+.ab-move-badge.blunder { background: var(--semantic-blunder-bg); color: var(--semantic-blunder-fg); }
 .ab-move-pending { color: var(--text-dim); font-size: 11px; }
 
 .ab-summary-strip {
@@ -936,14 +942,14 @@ html[data-viewport-mode="mobile"] {
 
   .ab-board-column {
     width: var(--ab-board-size);
-    gap: 6px;
+    gap: var(--cc-btn-surface-gap, 12px);
   }
 
   .ab-board-topstrip {
     width: 100%;
     margin-left: 0;
-    min-height: 40px;
-    padding: 4px 10px;
+    min-height: 44px;
+    padding: 8px 10px;
     border-radius: var(--occ-radius-control, 10px);
     gap: 8px;
   }
@@ -1066,17 +1072,17 @@ html[data-viewport-mode="mobile"] {
     width: 100%;
     margin-left: 0;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .ab-toolbar-group {
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
     flex: 1 1 auto;
   }
   .ab-toolbar-export {
     flex: 1 1 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .ab-toolbar-export .ab-ghost-btn {
     width: 100%;
@@ -1125,7 +1131,7 @@ html[data-viewport-mode="mobile"] {
     display: none;
     flex: none;
     padding: 8px 10px;
-    gap: 6px;
+    gap: var(--cc-btn-surface-gap, 12px);
     border-bottom: 1px solid var(--occ-line);
     background: var(--occ-bg);
   }
@@ -1154,7 +1160,7 @@ html[data-viewport-mode="mobile"] {
   }
   .ab-panel.ab-mobile-tab-analysis .ab-controls-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: var(--cc-btn-surface-gap, 12px);
   }
   .ab-panel.ab-mobile-tab-analysis .ab-select-field {
     flex-direction: row;
@@ -1275,12 +1281,12 @@ html[data-viewport-mode="mobile"] {
   }
 
   .ab-lines-list {
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .ab-line-row {
-    padding: 7px 9px;
-    gap: 4px;
+    padding: 8px 10px 10px;
+    gap: calc(var(--cc-btn-gap, 8px) + 1px);
   }
 
   .ab-line-btn {
@@ -1347,7 +1353,7 @@ html[data-viewport-mode="mobile"] {
   .ab-sheet-controls {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--cc-btn-surface-gap, 12px);
   }
   .ab-sheet-controls .ab-select-field select {
     min-height: 44px;
@@ -1357,7 +1363,7 @@ html[data-viewport-mode="mobile"] {
   .ab-sheet-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--cc-btn-gap, 8px);
     padding-top: 4px;
   }
 }

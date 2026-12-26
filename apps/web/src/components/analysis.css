@@ -320,9 +320,9 @@
   background: linear-gradient(180deg, rgba(76, 200, 142, 0.08) 0%, var(--bg-deep) 64%);
 }
 .occ .analysis-coach-motif-tag.is-threat-tag {
-  border-color: rgba(255, 117, 112, 0.44);
-  background: rgba(255, 117, 112, 0.14);
-  color: #FF7570;
+  border-color: var(--semantic-danger-border);
+  background: var(--semantic-danger-surface);
+  color: var(--semantic-danger);
 }
 .occ .coach-threat-reply {
   margin-top: 6px;
@@ -330,10 +330,10 @@
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border: 1px solid rgba(255, 117, 112, 0.32);
+  border: 1px solid var(--semantic-danger-border);
   border-radius: var(--occ-radius-pill, 999px);
-  background: rgba(255, 117, 112, 0.10);
-  color: #FF7570;
+  background: var(--semantic-danger-surface);
+  color: var(--semantic-danger);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -442,7 +442,7 @@
 [data-ui-style="warm-clay"] .coach-best-pill {
   border-color: rgba(15, 23, 42, 0.18);
   background: rgba(255, 255, 255, 0.72);
-  color: #0f172a;
+  color: var(--semantic-best-text);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 [data-ui-style="nordic-frost"] .coach-best-pill.is-revealed,
@@ -568,8 +568,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: #000000;
-  background: var(--text-muted);
+  color: var(--semantic-forced-fg);
+  background: var(--semantic-forced-bg);
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -1042,8 +1042,8 @@
   color: var(--occ-mint, var(--accent-hi));
 }
 
-.maia-verdict.is-warn .maia-verdict-tag { color: var(--clr-blunder, #FF7570); }
-.maia-verdict.is-accent .maia-verdict-tag { color: var(--occ-mint, #7EE3B0); }
+.maia-verdict.is-warn .maia-verdict-tag { color: var(--semantic-danger); }
+.maia-verdict.is-accent .maia-verdict-tag { color: var(--semantic-best-text); }
 
 .maia-verdict p {
   margin: 0;
@@ -1197,7 +1197,7 @@
   color: var(--occ-text);
 }
 [data-ui-tone="light"] .maia-prob-fill {
-  background: #64748b;
+  background: var(--semantic-forced-bg);
 }
 
 /* Guarded "Wrong grade?" classifier feedback (overlays the coach card with
@@ -1314,7 +1314,7 @@
   line-height: 1.4;
 }
 .wrong-grade-note::placeholder { color: var(--text-muted); opacity: 1; }
-.wrong-grade-error { margin: 0; font-size: 11.5px; line-height: 1.35; color: #ff8a85; }
+.wrong-grade-error { margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--semantic-danger); }
 .wrong-grade-fallback { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wrong-grade-copy-hint { font-size: 11px; color: var(--text-muted); }
 .wrong-grade-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }

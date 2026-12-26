@@ -527,6 +527,7 @@ export function ratingErrorMessage(provider, status, username = '', fallback = '
 export function accountConnectionCopy(account, { entry = null, status = {}, online = true, now = Date.now(), timeControl = DEFAULT_TIME_CONTROL } = {}) {
   const provider = providerById(account?.provider);
   const label = account?.label || provider?.label || 'Account';
+  const partial = status?.partial === true || entry?.partial === true;
   if (!account) return { state: 'not-connected', label: 'Not connected', detail: 'Add a public username to read a rating.' };
   if (status.state === 'syncing') {
     const detail = account.provider === 'chesscom'
@@ -551,12 +552,14 @@ export function accountConnectionCopy(account, { entry = null, status = {}, onli
   if (entry) {
     const rating = ratingFor(entry, timeControl);
     const stale = now - Number(entry.lastSynced) > RATING_STALE_MS;
+    const syncedDetail = rating !== null
+      ? `${rating} ${timeControl} · synced ${ageLabel(entry.lastSynced, now)}.`
+      : `No ${timeControl} rating on ${provider?.label || 'the provider'} · synced ${ageLabel(entry.lastSynced, now)}.`;
     return {
       state: stale ? 'stale' : 'connected',
       label: stale ? 'Stale · cached' : 'Connected',
-      detail: rating !== null
-        ? `${rating} ${timeControl} · synced ${ageLabel(entry.lastSynced, now)}.`
-        : `No ${timeControl} rating on ${provider?.label || 'the provider'} · synced ${ageLabel(entry.lastSynced, now)}.`
+      partial,
+      detail: partial ? `${syncedDetail} Some months could not be loaded; history may be incomplete.` : syncedDetail
     };
   }
   return { state: 'syncing', label: 'Waiting for sync', detail: `Reading the public ${provider?.label || 'provider'} profile and rating history.` };

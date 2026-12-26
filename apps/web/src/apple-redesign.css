@@ -299,8 +299,8 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
 
   /* BetaBanner: slim height yet comfortable 40px touch hit regions */
   .occ-beta-banner-inner {
-    padding: 2px 10px;
-    gap: 6px;
+    padding: 8px 10px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .occ-beta-banner-link {
@@ -781,12 +781,13 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     padding: 0;
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-column {
-    gap: 6px;
+    gap: var(--cc-btn-surface-gap, 12px);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-topstrip {
-    min-height: 34px;
-    height: 34px;
-    padding: 3px 10px;
+    min-height: 46px;
+    height: auto;
+    padding: 8px 10px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-topstrip .ab-turn-meta {
     gap: 6px;
@@ -800,10 +801,10 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar {
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar-group {
-    gap: 4px;
+    gap: var(--cc-btn-gap, 8px);
   }
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .analysis-tool,
   .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-toolbar .board-sound-toggle,
@@ -1183,6 +1184,14 @@ html[data-ui-style="forest-club"] .occ .gr-primary:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     width: 100%;
+  }
+  /* Token input + Connect is an input/control pair: keep the surface gap. */
+  .occ .settings-page .occ-rail-section .button-row.occ-token-row,
+  .occ .settings-page .occ-bento-card .button-row.occ-token-row,
+  .occ .settings-page .settings-form .button-row.occ-token-row,
+  .occ .settings-page .settings-subsection .button-row.occ-token-row,
+  .occ .settings-page .occ-data-card .button-row.occ-token-row {
+    gap: var(--cc-btn-surface-gap, 12px);
   }
   .occ .settings-page .occ-rail-section .button-row > button,
   .occ .settings-page .occ-bento-card .button-row > button,

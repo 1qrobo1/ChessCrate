@@ -29,8 +29,8 @@
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: var(--cc-btn-gap, 8px);
+  padding: var(--cc-btn-edge-inset, 8px);
   border-radius: var(--occ-radius-tile, 12px);
   background-color: var(--occ-tile, #14171c);
   background-image: var(--occ-card-bg-image, none);
@@ -599,7 +599,7 @@
 .occ .occ-account-add-form {
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--cc-btn-surface-gap, 12px);
   padding: 14px 16px;
   border-bottom: 1px solid var(--occ-line, rgba(255, 255, 255, 0.07));
 }
@@ -784,7 +784,7 @@
 .occ .occ-pin-actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--cc-btn-gap, 8px);
 }
 
 .occ .occ-icon-btn {
@@ -929,7 +929,7 @@
 .occ .occ-piece-set-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 
 .occ .occ-board-preset-btn,
@@ -1047,7 +1047,7 @@
 .occ .occ-piece-import-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--cc-btn-surface-gap, 12px);
   flex-wrap: wrap;
   width: 100%;
 }
@@ -1101,8 +1101,8 @@
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
-    padding: 5px;
+    gap: var(--cc-btn-gap, 8px);
+    padding: var(--cc-btn-edge-inset, 8px);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
@@ -1261,7 +1261,7 @@
   .occ .occ-board-preset-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .occ .occ-board-preset-btn {
@@ -1282,7 +1282,7 @@
   .occ .occ-piece-set-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .occ .occ-piece-set-grid:has(> :nth-child(2):last-child) {
@@ -1343,11 +1343,11 @@
   }
 
   .occ .settings-shell .occ-pin-row {
-    gap: 6px;
+    gap: var(--cc-btn-gap, 8px);
   }
 
   .occ .settings-shell .occ-pin-actions {
-    gap: 4px;
+    gap: var(--cc-btn-gap, 8px);
   }
 }
 
@@ -1405,6 +1405,7 @@
 
 .occ .occ-token-row {
   width: 100%;
+  gap: var(--cc-btn-surface-gap, 12px);
 }
 
 .occ .occ-token-input {
@@ -1446,7 +1447,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 6px;
-  margin: -4px -6px;
+  margin: 0 0 0 -6px;
   border: none;
   border-radius: var(--occ-radius-sm, 8px);
   background: transparent;

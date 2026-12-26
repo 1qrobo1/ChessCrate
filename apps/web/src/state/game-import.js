@@ -267,7 +267,11 @@ export function useGameImport({ accounts = [], onAddGames, games = [] }) {
         }
       }
       if (!mountedRef.current || runRef.current !== runId || controller.signal.aborted) return emptyResult;
-      const partial = parseErrors.length > 0;
+      // A provider response flagged `partial` means some archives were not
+      // fetched (rate limit, failed archive, time budget): treat it like a
+      // parse failure so the cursor is not advanced past the missing window.
+      const providerPartial = payload?.partial === true;
+      const partial = parseErrors.length > 0 || providerPartial;
       // Only merge genuinely new games; already-stored games keep their
       // reviews, evaluations, and blunder records untouched.
       if (added.length) {
@@ -292,7 +296,12 @@ export function useGameImport({ accounts = [], onAddGames, games = [] }) {
         cursorsRef.current = { ...cursorsRef.current, [nextCursor.key]: nextCursor };
         await writeSyncCursor(nextCursor);
       }
-      setLastSyncAt(now);
+      if (!partial) setLastSyncAt(now);
+      const partialMessage = parseErrors.length > 0
+        ? `${parseErrors.length} game${parseErrors.length === 1 ? '' : 's'} could not be read.`
+        : providerPartial
+          ? 'Some games could not be fetched. Sync again to finish catching up.'
+          : '';
       setStatus(account.id, {
         state: partial ? 'partial' : 'connected',
         done: rawGames.length,
@@ -301,9 +310,9 @@ export function useGameImport({ accounts = [], onAddGames, games = [] }) {
         imported: added.length,
         added: added.length,
         incremental,
-        lastSynced: now,
+        lastSynced: partial ? (prevStatus?.lastSynced || 0) : now,
         lastResult: added.length ? `Added ${added.length} new game${added.length === 1 ? '' : 's'}` : 'Already up to date',
-        error: partial ? `${parseErrors.length} game${parseErrors.length === 1 ? '' : 's'} could not be read.` : ''
+        error: partialMessage
       });
       return {
         added: added.length,

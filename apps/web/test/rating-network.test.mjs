@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  archiveCoverage, makeAccount, parseArchiveMonth, planOlderArchiveMonths,
+  accountConnectionCopy, archiveCoverage, makeAccount, parseArchiveMonth, planOlderArchiveMonths,
   ratingErrorMessage, syncBackoffMs
 } from '../src/state/rating.js';
 import { syncChesscom, syncChesscomOlder, syncLichess } from '../src/state/account-sync.js';
@@ -173,4 +173,28 @@ test('older Chess.com pages are serial, progress-reported and cached as they com
   assert.equal(cached.length, 3);
   assert.equal(Object.keys(entry.months).length, 27);
   assert.equal(planOlderArchiveMonths(entry.archiveUrls, entry.months, 24).length, 0);
+});
+
+test('P3-1 regression: a Chess.com sync stopping after some months is partial and keeps lastSynced', async () => {
+  const urls = archiveUrls('fixture-chesscom', 2);
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/stats')) return ok({ chess_rapid: { last: { rating: 1500 }, record: { win: 1 } } });
+    if (url.endsWith('/games/archives')) return ok({ archives: urls });
+    if (url === urls[0]) return ok({ games: [chesscomGame({ month: 12, index: 0 })] });
+    return status(500);
+  };
+  const existing = {
+    provider: 'chesscom', username: 'fixture-chesscom', ratings: { rapid: 1450 }, stats: {},
+    history: { rapid: [] }, months: {}, archiveUrls: urls, lastSynced: 12345, profileUrl: ''
+  };
+  const entry = await syncChesscom(account('chesscom', 'fixture-chesscom'), existing, undefined, {
+    fetchImpl, wait: noWait
+  });
+  assert.equal(entry.partial, true);
+  assert.equal(entry.lastSynced, 12345, 'a partial sync must not claim a fresh lastSynced timestamp');
+  assert.ok(entry.lastAttempt > 0);
+
+  const copy = accountConnectionCopy(account('chesscom', 'fixture-chesscom'), { entry, now: Date.now() });
+  assert.equal(copy.partial, true);
+  assert.match(copy.detail, /incomplete/i);
 });

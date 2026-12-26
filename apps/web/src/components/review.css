@@ -68,20 +68,20 @@
 .review-summary .review-summary-player small,
 .review-summary .review-summary-accuracy-box small { color: var(--text-muted); }
 .review-summary .summary-level-row .summary-phase-grade { color: var(--text-muted); }
-/* Game-stats classification symbols: official Chess.com fills paired with
- * pure black (#000000) or pure white (#FFFFFF) glyphs for WCAG AA+ contrast. */
-.review-screen .rating-brilliant .stats-row-icon { color: var($1); background: var(--clr-brilliant); }
-.review-screen .rating-great .stats-row-icon { color: var($1); background: var(--clr-great); }
-.review-screen .rating-only-move .stats-row-icon { color: var($1); background: var(--clr-only-move); }
-.review-screen .rating-best .stats-row-icon { color: var($1); background: var(--clr-best); }
-.review-screen .rating-excellent .stats-row-icon { color: var($1); background: var(--clr-excellent); }
-.review-screen .rating-good .stats-row-icon { color: var($1); background: var(--clr-good); }
-.review-screen .rating-book .stats-row-icon { color: var($1); background: var(--clr-book); }
-.review-screen .rating-forced .stats-row-icon { color: var(--clr-forced-ink); background: var(--clr-forced); }
-.review-screen .rating-inaccuracy .stats-row-icon { color: var($1); background: var(--clr-inaccuracy); }
-.review-screen .rating-mistake .stats-row-icon { color: var($1); background: var(--clr-mistake); }
-.review-screen .rating-miss .stats-row-icon { color: var($1); background: var(--clr-miss); }
-.review-screen .rating-blunder .stats-row-icon { color: var($1); background: var(--clr-blunder); }
+/* Game-stats classification symbols: semantic tier fills paired with their
+ * AA-safe inks (see tokens.css) so every glyph passes >=4.5:1 in both themes. */
+.review-screen .rating-brilliant .stats-row-icon { color: var(--semantic-brilliant-fg); background: var(--semantic-brilliant-bg); }
+.review-screen .rating-great .stats-row-icon { color: var(--semantic-great-fg); background: var(--semantic-great-bg); }
+.review-screen .rating-only-move .stats-row-icon { color: var(--semantic-excellent-fg); background: var(--semantic-excellent-bg); }
+.review-screen .rating-best .stats-row-icon { color: var(--semantic-best-fg); background: var(--semantic-best-bg); }
+.review-screen .rating-excellent .stats-row-icon { color: var(--semantic-excellent-fg); background: var(--semantic-excellent-bg); }
+.review-screen .rating-good .stats-row-icon { color: var(--semantic-good-fg); background: var(--semantic-good-bg); }
+.review-screen .rating-book .stats-row-icon { color: var(--semantic-book-fg); background: var(--semantic-book-bg); }
+.review-screen .rating-forced .stats-row-icon { color: var(--semantic-forced-fg); background: var(--semantic-forced-bg); }
+.review-screen .rating-inaccuracy .stats-row-icon { color: var(--semantic-inaccuracy-fg); background: var(--semantic-inaccuracy-bg); }
+.review-screen .rating-mistake .stats-row-icon { color: var(--semantic-mistake-fg); background: var(--semantic-mistake-bg); }
+.review-screen .rating-miss .stats-row-icon { color: var(--semantic-miss-fg); background: var(--semantic-miss-bg); }
+.review-screen .rating-blunder .stats-row-icon { color: var(--semantic-blunder-fg); background: var(--semantic-blunder-bg); }
 /* Colored count numbers do not reliably reach 4.5:1; the icon and label
  * still carry the classification color. */
 .review-screen .stats-table .stats-count { color: var(--text-hi); }

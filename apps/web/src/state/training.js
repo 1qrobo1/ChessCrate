@@ -175,8 +175,11 @@ export function orderBlunderRepeatCandidates(candidates, repeatMap = {}, { filte
   if (filter === 'all') {
     return [...due.map((item) => item.candidate), ...fresh, ...scheduled.map((item) => item.candidate)];
   }
-  const active = [...due.map((item) => item.candidate), ...fresh];
-  return active.length ? active : scheduled.map((item) => item.candidate);
+  // `due` means due-now repeats plus never-reviewed positions. Scheduled
+  // repeats are intentionally excluded: when nothing is due the caller gets
+  // an empty list and can show an honest empty state instead of silently
+  // serving positions that are not due yet.
+  return [...due.map((item) => item.candidate), ...fresh];
 }
 
 export function uniqueUnservedWoodpeckerPositions(positions, servedKeys) {

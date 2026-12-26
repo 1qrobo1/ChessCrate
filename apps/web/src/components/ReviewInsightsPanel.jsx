@@ -265,7 +265,7 @@ export function ReviewInsightsPanel({ review, onOpenPly, defaultFocus = 'w', aiS
       <section className="ri-block ri-verdict-block" aria-label="Coach game verdict">
         <div className="ri-focus-row">
           <span className="ri-eyebrow">Game Insights</span>
-          <div className="ri-side-toggle" role="group" aria-label="Inspect insights for player">
+          <div className="ri-side-toggle" role="group" data-segmented="true" aria-label="Inspect insights for player">
             <button
               type="button"
               className={focusColor === 'w' ? 'is-active' : ''}

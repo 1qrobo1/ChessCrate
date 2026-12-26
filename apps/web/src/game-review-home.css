@@ -258,7 +258,7 @@
   align-items: center;
   gap: 5px;
   height: 68px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-control, 10px);
   cursor: pointer;
@@ -1217,7 +1217,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--occ-amber, #d97706);
+  color: var(--semantic-caution);
   font-size: 12px;
   font-weight: 600;
 }

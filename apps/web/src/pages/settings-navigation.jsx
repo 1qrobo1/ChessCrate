@@ -769,7 +769,7 @@ export function SettingsNavigationPage({
             title="Grid step"
             hint="Pixel increment for bar alignment"
             control={
-              <div className="occ-seg" role="group" aria-label="Grid size">
+              <div className="occ-seg" role="group" data-segmented="true" aria-label="Grid size">
                 {GRID_SIZES.map((size) => (
                   <button
                     key={size}

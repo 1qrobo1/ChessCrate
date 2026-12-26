@@ -622,9 +622,10 @@ export function buildReviewSummaries(records, headers = {}, { profile, classifie
         ? chesscomEstimateGameRating(accuracy, opponentAccuracy, playerElo, opponentElo, headers?.Result, color, { timeClass })
         : estimateGameRating(accuracy, opponentAccuracy, playerElo, opponentElo),
       performanceRating: performanceRatingFromResult(opponentElo, headers?.Result, color),
-      averageCentipawnLoss: Number(acplMoves.length
-        ? acplMoves.reduce((sum, record) => sum + Number(record.classification?.centipawnLoss || 0), 0) / acplMoves.length
-        : 0).toFixed(1),
+      // No eligible moves means ACPL is unknown, not a perfect 0.0 cp.
+      averageCentipawnLoss: acplMoves.length
+        ? Number(acplMoves.reduce((sum, record) => sum + Number(record.classification?.centipawnLoss || 0), 0) / acplMoves.length).toFixed(1)
+        : null,
       counts: moves.reduce((counts, record) => {
         const type = record.classification?.type;
         if (type) counts[type] = (counts[type] || 0) + 1;

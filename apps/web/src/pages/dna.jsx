@@ -71,6 +71,23 @@ const TACTICS_TABS = [
   { id: 'mates', label: 'Mates', icon: Crown }
 ];
 
+// Keep every tactics bucket deduplicated by (gameId, ply) so the tab badge
+// always matches the cards actually rendered for that bucket.
+function dedupeTacticsEntries(entries = []) {
+  const seen = new Set();
+  const out = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry) continue;
+    const key = entry.gameId !== undefined && entry.gameId !== null && entry.ply !== undefined && entry.ply !== null
+      ? `${entry.gameId}:${entry.ply}`
+      : String(entry.id ?? `${out.length}`);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
 const TIME_CONTROL_OPTIONS = [
   { id: 'all', label: 'All' },
   { id: 'rapid', label: 'Rapid' },
@@ -521,7 +538,7 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
   const activeDeepReport = deepRunKey && deepReport.key === deepRunKey ? deepReport.report : null;
   const baselineElo = profile?.baselineElo ?? 0;
   const hasBaseline = Boolean(profile) && (profile.hasAnyGames || profile.rating.now !== null);
-  const activeTactics = profile?.tacticsCollection?.[tacticTab] || [];
+  const activeTactics = dedupeTacticsEntries(profile?.tacticsCollection?.[tacticTab] || []);
   const overviewTactics = activeTactics.slice(0, 4);
   const baselineMin = Math.max(400, baselineElo - 350);
   const baselineMax = Math.min(2900, baselineElo + 350);
@@ -1005,7 +1022,9 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
           <div ref={dnaTacticsTabsRef} className="dna-tactics-tabs" role="tablist" aria-label="Tactics categories">
             {TACTICS_TABS.map((tab) => {
               const Icon = tab.icon;
-              const count = (profile.tacticsCollection[tab.id] || []).length;
+              // Match the badge to the cards actually shown for this tab.
+              const bucket = dedupeTacticsEntries(profile.tacticsCollection[tab.id] || []);
+              const count = (tab.id === tacticTab ? overviewTactics : bucket.slice(0, 4)).length;
               return (
                 <button
                   key={tab.id}
@@ -1034,7 +1053,7 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
                 type="button"
                 key={entry.id}
                 className="dna-tactic-tile"
-                onClick={() => entry.review && onOpenGame?.(entry.review)}
+                onClick={() => entry.review && onOpenGame?.(entry.review, Number.isFinite(Number(entry.ply)) ? Number(entry.ply) : -1, entry)}
               >
                 <div className="dna-tactic-board">
                     <Board
@@ -1052,9 +1071,11 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
                 </button>
               )) : (
                 <EmptyState
-                  icon={<Puzzle size={20} aria-hidden="true" />}
-                  title={`No ${tacticTab} moments yet`}
-                  description={`No ${tacticTab} moments in your games yet.`}
+                  icon={tacticTab === 'brilliant' ? <Sparkles size={20} aria-hidden="true" /> : <Puzzle size={20} aria-hidden="true" />}
+                  title={tacticTab === 'brilliant' ? 'No brilliant moves yet' : `No ${tacticTab} moments yet`}
+                  description={tacticTab === 'brilliant'
+                    ? 'Only moves classified exactly as Brilliant appear here. Great and Best moves stay in their own buckets.'
+                    : `No ${tacticTab} moments in your games yet.`}
                   action={onNavigate ? (
                     <button type="button" className="primary compact" onClick={() => onNavigate('review')}>
                       Review a game

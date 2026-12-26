@@ -105,9 +105,48 @@ function makeSampleReviewedGame({
   };
 }
 
-test('peerBracketForElo maps ratings into 200-Elo brackets', () => {
-  assert.equal(peerBracketForElo(1450).label, '1400-1600');
-  assert.equal(peerBracketForElo(1221).label, '1200-1400');
+test('peerBracketForElo maps ratings into exact calibrated 100-Elo bands across the full range', () => {
+  assert.equal(peerBracketForElo(1450).label, '1400-1499');
+  assert.equal(peerBracketForElo(1221).label, '1200-1299');
+
+  const expected = [
+    [0, '400-499', 400, 499],
+    [399, '400-499', 400, 499],
+    [400, '400-499', 400, 499],
+    [499, '400-499', 400, 499],
+    [500, '500-599', 500, 599],
+    [600, '600-699', 600, 699],
+    [700, '700-799', 700, 799],
+    [800, '800-899', 800, 899],
+    [900, '900-999', 900, 999],
+    [1000, '1000-1099', 1000, 1099],
+    [1100, '1100-1199', 1100, 1199],
+    [1200, '1200-1299', 1200, 1299],
+    [1300, '1300-1399', 1300, 1399],
+    [1400, '1400-1499', 1400, 1499],
+    [1500, '1500-1599', 1500, 1599],
+    [1600, '1600-1699', 1600, 1699],
+    [1700, '1700-1799', 1700, 1799],
+    [1800, '1800-1899', 1800, 1899],
+    [1900, '1900-1999', 1900, 1999],
+    [2000, '2000-2099', 2000, 2099],
+    [2100, '2100-2199', 2100, 2199],
+    [2200, '2200-2299', 2200, 2299],
+    [2300, '2300-2399', 2300, 2399],
+    [2399, '2300-2399', 2300, 2399],
+    [2400, '2400+', 2400, 3600],
+    [2600, '2400+', 2400, 3600],
+    [9999, '2400+', 2400, 3600]
+  ];
+  for (const [elo, label, low, high] of expected) {
+    const band = peerBracketForElo(elo);
+    assert.equal(band.label, label, `Elo ${elo} label`);
+    assert.equal(band.low, low, `Elo ${elo} low`);
+    assert.equal(band.high, high, `Elo ${elo} high`);
+    assert.ok(band.tier >= 0 && band.tier <= 1, `Elo ${elo} tier in range`);
+  }
+  assert.equal(peerBracketForElo(Number.NaN).label, '1200-1299');
+  assert.equal(peerBracketForElo().label, '1200-1299');
 });
 
 test('buildOpeningsReport aggregates opening tables, exit status, and top weapon', () => {
@@ -118,7 +157,7 @@ test('buildOpeningsReport aggregates opening tables, exit status, and top weapon
   ];
   const report = buildOpeningsReport(games, { baselineElo: 1450, pillars: [{ id: 'opening', elo: 1510, eloDelta: 24 }] });
   assert.equal(report.elo, 1510);
-  assert.equal(report.peerBracket, '1400-1600');
+  assert.equal(report.peerBracket, '1400-1499');
   assert.equal(report.whiteOpenings.length, 2);
   assert.equal(report.weapon.name, 'Caro-Kann Defense');
   assert.equal(report.weapon.games, 2);
@@ -160,7 +199,11 @@ test('buildTacticsReport and buildConversionReport and buildClockReport produce 
   assert.equal(all.tactics.motifs.length, 5);
   assert.equal(all.tactics.hanging.length, 4);
   assert.equal(all.tactics.mateDepth.length, 3);
-  assert.ok(all.tactics.collection.length >= 1);
+  assert.ok(Array.isArray(all.tactics.collection));
+  // These fixtures contain a Great move but no exact Brilliant moves, so the
+  // Brilliant bucket stays honestly empty instead of backfilling Great.
+  assert.equal(all.tactics.collection.filter((e) => e.category === 'brilliant').length, 0);
+  assert.equal(all.tactics.collection.some((e) => e.motifType === 'Great'), false);
 
   assert.equal(all.conversion.aheadBuckets.length, 3);
   assert.equal(all.conversion.behindBuckets.length, 3);
@@ -256,4 +299,98 @@ test('buildTacticsReportAsync matches sync report, reports progress, and respect
   controller.abort();
   const aborted = await buildTacticsReportAsync(games, profile, { signal: controller.signal });
   assert.equal(aborted, null);
+});
+
+test('buildTacticsReport Brilliant tab contains only exact brilliant moves (never great, best, or forced)', () => {
+  // Baseline fixture has a "great" move at ply 10 and zero "brilliant" moves.
+  const baseline = buildTacticsReport(
+    [makeSampleReviewedGame({ id: 'brill-1', blunderAt: 12 })],
+    { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] }
+  );
+  assert.equal(baseline.collection.filter((e) => e.category === 'brilliant').length, 0);
+  assert.equal(baseline.collection.some((e) => e.motifType === 'Great' || e.motifType === 'Forced'), false);
+
+  const brilliantGame = makeSampleReviewedGame({ id: 'brill-2', blunderAt: 12 });
+  brilliantGame.review.records[10].classification.type = 'brilliant';
+  const report = buildTacticsReport(
+    [brilliantGame],
+    { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] }
+  );
+  const brilliant = report.collection.filter((e) => e.category === 'brilliant');
+  assert.equal(brilliant.length, 1);
+  assert.equal(brilliant[0].gameId, 'brill-2');
+  assert.equal(brilliant[0].ply, 10);
+  assert.equal(brilliant[0].motifType, 'Brilliant');
+  assert.equal(brilliant[0].result, 'found');
+
+  // A "great" move stays out, and a forced brilliant ply is excluded entirely.
+  const greatPlusForced = makeSampleReviewedGame({ id: 'brill-3', blunderAt: 12 });
+  greatPlusForced.review.records[10].classification.type = 'great';
+  greatPlusForced.review.records[8].classification.type = 'brilliant';
+  greatPlusForced.review.records[8].isForced = true;
+  const excluded = buildTacticsReport(
+    [greatPlusForced],
+    { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] }
+  );
+  assert.equal(excluded.collection.filter((e) => e.category === 'brilliant').length, 0);
+  for (const entry of excluded.collection) {
+    assert.notEqual(entry.motifType, 'Great');
+    assert.notEqual(entry.motifType, 'Forced');
+    assert.notEqual(entry.ply, 8);
+  }
+});
+
+test('buildTacticsReport dedupes by (gameId, ply) per bucket and category counts match collection arrays', () => {
+  const game = makeSampleReviewedGame({ id: 'dup-1', blunderAt: 12 });
+  game.review.records[10].classification.type = 'brilliant';
+  const profile = { baselineElo: 1450, pillars: [{ id: 'tactics', elo: 1480, eloDelta: 12 }] };
+  const single = buildTacticsReport([game], profile);
+  const duplicated = buildTacticsReport([game, game, { ...game, review: { ...game.review } }], profile);
+
+  assert.equal(duplicated.collection.length, single.collection.length);
+  const allKeys = duplicated.collection.map((e) => `${e.gameId}:${e.ply}:${e.category}`);
+  assert.equal(new Set(allKeys).size, allKeys.length);
+
+  for (const tab of ['brilliant', 'tactics', 'hanging', 'mates']) {
+    for (const side of ['player', 'allowed']) {
+      const items = duplicated.collection.filter(
+        (e) => e.category === tab && (side === 'allowed' ? e.side === 'allowed' : e.side !== 'allowed')
+      );
+      const keys = items.map((e) => `${e.gameId}:${e.ply}`);
+      assert.equal(new Set(keys).size, keys.length, `${tab}/${side} must be unique by (gameId, ply)`);
+    }
+  }
+  // Every stored entry carries the identity used by the UI counter.
+  for (const entry of duplicated.collection) {
+    assert.ok(entry.gameId !== undefined && entry.gameId !== null);
+    assert.ok(Number.isInteger(entry.ply));
+  }
+});
+
+test('forced plies are excluded from blunder worst moves, conversion boards, and clock blunders', () => {
+  const normalGame = makeSampleReviewedGame({ id: 'forced-a', blunderAt: 12 });
+  const forcedGame = makeSampleReviewedGame({ id: 'forced-b', blunderAt: 12 });
+  forcedGame.review.records[12].isForced = true;
+  const profile = { baselineElo: 1450, pillars: [] };
+
+  const normalBlunders = buildBlundersReport([normalGame], profile);
+  const forcedBlunders = buildBlundersReport([forcedGame], profile);
+  assert.ok(normalBlunders.worstMoves.some((m) => m.ply === 12));
+  assert.equal(forcedBlunders.worstMoves.some((m) => m.ply === 12), false);
+  assert.ok(forcedBlunders.worstMoves.every((m) => Number.isInteger(m.ply) && m.gameId !== undefined));
+
+  const normalConversion = buildConversionReport([normalGame], profile);
+  const forcedConversion = buildConversionReport([forcedGame], profile);
+  assert.ok(normalConversion.boards.thrownPositions.some((b) => b.ply === 12));
+  assert.equal(forcedConversion.boards.thrownPositions.some((b) => b.ply === 12), false);
+
+  const normalClock = buildClockReport([normalGame], profile);
+  const forcedClock = buildClockReport([forcedGame], profile);
+  const normalMove7 = normalClock.moveTimeCurve.find((p) => p.move === 7);
+  const forcedMove7 = forcedClock.moveTimeCurve.find((p) => p.move === 7);
+  assert.ok(normalMove7 && forcedMove7);
+  // The forced blunder no longer feeds the clock accuracy bucket or time-trouble blunders.
+  assert.ok(normalMove7.accuracy !== null);
+  assert.equal(forcedMove7.accuracy, null);
+  assert.ok(forcedClock.timeTrouble.timeTroubleBlundersPerGame <= normalClock.timeTrouble.timeTroubleBlundersPerGame);
 });

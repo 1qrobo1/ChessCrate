@@ -13,6 +13,7 @@ import {
   rescoreTraceEntry
 } from '../../../../scripts/calibrate-elo-baselines.mjs';
 import { bracketCenter } from './dna-elo.js';
+import { peerBandForElo, PEER_BAND_KEYS } from './elo-peer-bands.js';
 import { benchmarkBracketCenter } from './game-rating.js';
 
 const SCRIPT_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../scripts/calibrate-elo-baselines.mjs');
@@ -76,6 +77,28 @@ test('buildBands supports 21 x 100-point bands and legacy 11 x 200-point bands',
   assert.equal(bracketForRating(399, fine), null);
   assert.equal(bracketForRating(null, fine), null);
   assert.throws(() => buildBands(0), RangeError);
+});
+
+test('peerBandForElo returns exact 100-Elo labels for every calibrated band boundary', () => {
+  assert.deepEqual(PEER_BAND_KEYS, FINE_KEYS);
+  for (const band of buildBands(100)) {
+    const first = peerBandForElo(band.min);
+    assert.equal(first.key, band.key, `band start ${band.min}`);
+    assert.equal(first.label, band.label, `band start ${band.min} label`);
+    assert.equal(first.low, band.min);
+    assert.equal(first.high, band.max);
+    if (band.max < 2400) {
+      const last = peerBandForElo(band.max);
+      assert.equal(last.key, band.key, `band end ${band.max}`);
+      assert.equal(last.label, band.label, `band end ${band.max} label`);
+      const next = peerBandForElo(band.max + 1);
+      assert.equal(next.key, String(band.max + 1), `band transition ${band.max + 1}`);
+    }
+  }
+  assert.equal(peerBandForElo(350).label, '400-499');
+  assert.equal(peerBandForElo(2399).label, '2300-2399');
+  assert.equal(peerBandForElo(2400).label, '2400+');
+  assert.equal(peerBandForElo(9999).label, '2400+');
 });
 
 test('parseArgs defaults to rapid, 100-point bands, 100 games/band and supports workers/cache/out flags', () => {

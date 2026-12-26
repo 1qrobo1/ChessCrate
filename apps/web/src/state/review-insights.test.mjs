@@ -56,7 +56,7 @@ function makeSampleReview() {
 
 test('buildGameInsights computes principles, peer standing, accuracy curve, and mirrored clock bars', () => {
   const insights = buildGameInsights(makeSampleReview(), 'w');
-  assert.equal(insights.peerBracket, '1200-1399');
+  assert.equal(insights.peerBracket, '1300-1399');
   assert.ok(insights.winChance > 50 && insights.winChance <= 100);
   assert.equal(insights.principles.opening.length, 3);
   assert.equal(insights.principles.middlegame.length, 5);
@@ -80,4 +80,55 @@ test('buildGameInsights handles empty or clockless reviews safely', () => {
   assert.equal(insights.timeChart.hasClocks, false);
   assert.equal(insights.principles.opening.length, 3);
   assert.equal(insights.whereYouStand.length, 4);
+});
+
+test('P1-2 regression: null summary accuracy is treated as unknown, not as 0%', () => {
+  const nullReview = makeSampleReview();
+  nullReview.summaries = { w: { accuracy: null }, b: { accuracy: null } };
+  const missingReview = makeSampleReview();
+  delete missingReview.summaries;
+
+  const withNull = buildGameInsights(nullReview, 'w');
+  const withMissing = buildGameInsights(missingReview, 'w');
+  const nullRow = withNull.whereYouStand.find((row) => row.id === 'accuracy');
+  const missingRow = withMissing.whereYouStand.find((row) => row.id === 'accuracy');
+
+  assert.deepEqual(nullRow, missingRow);
+  assert.ok(nullRow.norm > 0, 'fallback move accuracy must be used instead of a coerced 0');
+  assert.equal(withNull.coachVerdict, withMissing.coachVerdict);
+});
+
+test('P2-1 regression: partial clock comments disable the clock pillar and time chart', () => {
+  const review = makeSampleReview();
+  review.pgn = review.pgn.replace(' Bg6 {[%clk 0:08:05]}', ' Bg6');
+  const insights = buildGameInsights(review, 'w');
+  assert.equal(insights.timeChart.hasClocks, false);
+  assert.equal(insights.timeChart.series.length, 0);
+  const clockRow = insights.coachReview.rows.find((row) => row.id === 'clock');
+  assert.equal(clockRow.w, null);
+  assert.equal(clockRow.b, null);
+});
+
+test('P2-2 regression: phase fallback ply uses the full records index after filtering forced/opponent plies', () => {
+  const records = [
+    { color: 'w', san: 'e4', classification: { type: 'best', accuracy: 98, winDrop: 0 } }
+  ];
+  for (let index = 1; index < 20; index += 1) {
+    records.push({
+      color: index % 2 ? 'b' : 'w',
+      san: 'Nf3',
+      forced: true,
+      classification: { type: 'forced', accuracy: 50, winDrop: 0 }
+    });
+  }
+  records.push({ color: 'w', san: 'Qh5', classification: { type: 'best', accuracy: 30, winDrop: 0 } });
+
+  const insights = buildGameInsights({ headers: {}, records }, 'w');
+  const opening = insights.coachReview.rows.find((row) => row.id === 'opening');
+  // Full index 0 -> moveNumber fallback 1 (opening, accuracy 98). The forced
+  // plies and the white move at full index 20 must not be treated as opening
+  // moves just because they are adjacent in the filtered own-move list.
+  // Buggy filtered-index fallback averaged 98 and 30 into 64 -> 'good', delta -5.
+  assert.equal(opening.w.quality, 'best', 'only the move at full index 0 belongs to the opening');
+  assert.equal(opening.w.delta, Math.round((98 - 74) * 0.45));
 });

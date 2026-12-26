@@ -262,7 +262,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
   };
 
   const toneSegmented = (
-    <div className="occ-seg" role="group" aria-label="Filter styles by tone">
+    <div className="occ-seg" role="group" data-segmented="true" aria-label="Filter styles by tone">
       <button type="button" className={toneFilter === 'all' ? 'is-active' : ''} onClick={() => setToneFilter('all')}>
         All ({resolvedStyles.length})
       </button>
@@ -350,7 +350,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
             title="Navigation shell"
             hint="Collapsible sidebar, top bar, or floating dock"
             control={
-              <div className="occ-seg" role="group" aria-label="Navigation shell">
+              <div className="occ-seg" role="group" data-segmented="true" aria-label="Navigation shell">
                 {NAV_SHELLS.map((shell) => (
                   <button
                     key={shell.id}
@@ -370,7 +370,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
             title="Material"
             hint="Solid or translucent panels"
             control={
-              <div className="occ-seg" role="group" aria-label="Material">
+              <div className="occ-seg" role="group" data-segmented="true" aria-label="Material">
                 {UI_GLASS_MODES.map((mode) => (
                   <button
                     key={mode.id}
@@ -389,7 +389,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
           <SettingsRow
             title="Spacing density"
             control={
-              <div className="occ-seg" role="group" aria-label="Spacing density">
+              <div className="occ-seg" role="group" data-segmented="true" aria-label="Spacing density">
                 {UI_DENSITIES.map((density) => (
                   <button
                     key={density.id}
@@ -455,7 +455,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
       <FilterBar className="style-arch-controls" aria-label="Layout and material controls">
         <div className="style-arch-group">
           <span className="style-arch-label"><LayoutGrid size={14} aria-hidden="true" /> Navigation shell</span>
-          <div className="occ-seg" role="group" aria-label="Navigation shell">
+          <div className="occ-seg" role="group" data-segmented="true" aria-label="Navigation shell">
             {NAV_SHELLS.map((shell) => (
               <button
                 key={shell.id}
@@ -473,7 +473,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
 
         <div className="style-arch-group">
           <span className="style-arch-label"><Layers size={14} aria-hidden="true" /> Material</span>
-          <div className="occ-seg" role="group" aria-label="Material">
+          <div className="occ-seg" role="group" data-segmented="true" aria-label="Material">
             {UI_GLASS_MODES.map((mode) => (
               <button
                 key={mode.id}
@@ -491,7 +491,7 @@ export function StyleStudioPage({ onNavigate, embedded = false, isStylesPinned =
 
         <div className="style-arch-group">
           <span className="style-arch-label"><Palette size={14} aria-hidden="true" /> Density</span>
-          <div className="occ-seg" role="group" aria-label="Spacing density">
+          <div className="occ-seg" role="group" data-segmented="true" aria-label="Spacing density">
             {UI_DENSITIES.map((density) => (
               <button
                 key={density.id}

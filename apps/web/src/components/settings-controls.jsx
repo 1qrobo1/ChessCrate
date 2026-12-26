@@ -89,7 +89,7 @@ export function SettingsStepper({
   return (
     <div className="occ-stepper-bundle">
       {Array.isArray(presets) && presets.length > 0 && (
-        <div className="occ-seg" role="group" aria-label={`${ariaLabel} presets`}>
+        <div className="occ-seg" role="group" data-segmented="true" aria-label={`${ariaLabel} presets`}>
           {presets.map((preset) => {
             const active = safeValue === preset.value;
             return (

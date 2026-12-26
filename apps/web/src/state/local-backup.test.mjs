@@ -134,3 +134,40 @@ test('importFullLocalBackupText writes sanitized localStorage values only', asyn
     else delete globalThis.localStorage;
   }
 });
+
+test('P3-3 regression: replace import clears managed keys even without a localStorage section, merge preserves them', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = createStorageMock({
+    'openchesscoach.uiStyle': 'obsidian',
+    occ_queue: 'cached',
+    'occ.training': 'cached',
+    'unrelated.setting': 'keep-me'
+  });
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
+  try {
+    const backup = {
+      format: LOCAL_BACKUP_FORMAT,
+      version: LOCAL_BACKUP_SCHEMA_VERSION,
+      indexedDB: { reviews: [], queueJobs: [], queueBlunders: [], userProfile: null }
+    };
+
+    const merged = await importFullLocalBackupText(JSON.stringify(backup), { merge: true });
+    assert.equal(merged.ok, true);
+    let stored = storage.dump();
+    assert.equal(stored['openchesscoach.uiStyle'], 'obsidian');
+    assert.equal(stored.occ_queue, 'cached');
+    assert.equal(stored['occ.training'], 'cached');
+    assert.equal(stored['unrelated.setting'], 'keep-me');
+
+    const replaced = await importFullLocalBackupText(JSON.stringify(backup));
+    assert.equal(replaced.ok, true);
+    stored = storage.dump();
+    assert.equal(stored['openchesscoach.uiStyle'], undefined);
+    assert.equal(stored.occ_queue, undefined);
+    assert.equal(stored['occ.training'], undefined);
+    assert.equal(stored['unrelated.setting'], 'keep-me', 'unmanaged keys must survive replace mode');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+});

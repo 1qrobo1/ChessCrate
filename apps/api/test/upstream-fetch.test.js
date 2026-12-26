@@ -313,5 +313,109 @@ test('/api/import/chesscom supports scope=full across all archives and validates
   );
 });
 
+test('P1-3 regression: a failed archive after some games marks the response partial and omits lastArchiveUrl', async () => {
+  const now = new Date();
+  const ym = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const currentArchive = `https://api.chess.com/pub/player/partialuser/games/${ym}`;
+  const olderArchive = 'https://api.chess.com/pub/player/partialuser/games/2025/01';
+  const newerArchive = 'https://api.chess.com/pub/player/partialuser/games/2025/02';
+  await withUpstream(
+    (url) => {
+      if (url.endsWith('/games/archives')) {
+        return new Response(JSON.stringify({ archives: [olderArchive, newerArchive] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === currentArchive) {
+        return new Response(JSON.stringify({ games: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === newerArchive) {
+        return new Response(JSON.stringify({
+          games: [
+            { url: 'https://www.chess.com/game/live/801', rules: 'chess', end_time: 1700000200, pgn: '[Event "Live"]\n\n1. e4 e5 1-0', white: { username: 'partialuser' }, black: { username: 'opp1' } }
+          ]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === olderArchive) {
+        return new Response('server error', { status: 500 });
+      }
+      return new Response('{}', { status: 404 });
+    },
+    () => withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/import/chesscom/partialuser?max=20`);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.equal(data.partial, true);
+      assert.equal(data.lastArchiveUrl, undefined, 'a partial walk must not publish a new sync cursor');
+      assert.deepEqual(data.games.map((game) => game.url), ['https://www.chess.com/game/live/801']);
+    })
+  );
+});
+
+test('P1-3 regression: a benign 404 on the synthetic current-month URL keeps the response complete', async () => {
+  const archives = ['https://api.chess.com/pub/player/benignuser/games/2025/01'];
+  await withUpstream(
+    (url) => {
+      if (url.endsWith('/games/archives')) {
+        return new Response(JSON.stringify({ archives }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === archives[0]) {
+        return new Response(JSON.stringify({
+          games: [
+            { url: 'https://www.chess.com/game/live/802', rules: 'chess', end_time: 1700000300, pgn: '[Event "Live"]\n\n1. d4 d5 1-0', white: { username: 'benignuser' }, black: { username: 'opp2' } }
+          ]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    },
+    () => withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/import/chesscom/benignuser?max=20`);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.equal(data.partial, undefined);
+      assert.equal(data.games.length, 1);
+      assert.equal(data.lastArchiveUrl, archives[0]);
+    })
+  );
+});
+
+test('P3-2 regression: a single-archive Chess.com request honours since and drops older games', async () => {
+  const archive = 'https://api.chess.com/pub/player/singleuser/games/2025/01';
+  const sinceMs = 1_760_000_000_000;
+  const sinceSec = Math.floor(sinceMs / 1000);
+  const makeGame = (id, endTime, label) => ({
+    url: `https://www.chess.com/game/live/${id}`,
+    rules: 'chess',
+    end_time: endTime,
+    pgn: `[Event "${label}"]\n\n1. e4 e5 1-0`,
+    white: { username: 'singleuser' },
+    black: { username: 'opp' }
+  });
+  const upstreamGames = [
+    makeGame(901, sinceSec - 600, 'old'),
+    makeGame(902, sinceSec + 600, 'new')
+  ];
+  await withUpstream(
+    (url) => {
+      if (url === archive) {
+        return new Response(JSON.stringify({ games: upstreamGames }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    },
+    () => withServer(async (baseUrl) => {
+      const incremental = await fetch(`${baseUrl}/api/import/chesscom/singleuser?year=2025&month=01&since=${sinceMs}&max=20`);
+      assert.equal(incremental.status, 200);
+      const incrementalData = await incremental.json();
+      assert.deepEqual(incrementalData.games.map((game) => game.url), ['https://www.chess.com/game/live/902']);
+
+      const complete = await fetch(`${baseUrl}/api/import/chesscom/singleuser?year=2025&month=01&max=20`);
+      assert.equal(complete.status, 200);
+      const completeData = await complete.json();
+      assert.deepEqual(completeData.games.map((game) => game.url), [
+        'https://www.chess.com/game/live/902',
+        'https://www.chess.com/game/live/901'
+      ]);
+    })
+  );
+});
+
 
 

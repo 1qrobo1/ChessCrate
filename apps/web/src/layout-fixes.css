@@ -657,7 +657,7 @@
 .occ .review-summary-screen .review-summary-side .review-summary-actions {
   flex: none;
   padding: 8px 12px 9px;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
   border-top: 1px solid var(--occ-line);
   margin-top: 0;
   display: flex;
@@ -2306,7 +2306,7 @@
 }
 
 .occ .dna-tile.is-win { background: var(--semantic-best-bg); }
-.occ .dna-tile.is-draw { background: #475569; }
+.occ .dna-tile.is-draw { background: var(--semantic-forced-bg); color: var(--semantic-forced-fg); }
 .occ .dna-tile.is-loss { background: var(--semantic-blunder-bg); }
 .occ .dna-tile.is-latest { box-shadow: inset 0 0 0 2px var(--occ-text); }
 .occ .dna-tile.is-empty { background: var(--occ-tile); }
@@ -2354,7 +2354,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
+  gap: var(--cc-btn-gap, 8px);
   align-items: stretch;
   padding-top: 0;
   border: 1px solid var(--occ-line);
@@ -3575,8 +3575,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px;
+  gap: var(--cc-btn-gap, 8px);
+  padding: var(--cc-btn-edge-inset, 8px);
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile, 14px);
   background: var(--occ-tile);
@@ -4260,6 +4260,10 @@
   gap: 14px;
 }
 
+.occ .dna-show-more {
+  margin-top: var(--cc-btn-gap, 8px);
+}
+
 .occ .dna-mini-card {
   display: flex;
   flex-direction: column;
@@ -4449,7 +4453,7 @@
 
 .occ .dna-pager-btns {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--cc-btn-gap, 8px);
 }
 
 .occ .dna-pager-btns button {
@@ -4723,7 +4727,7 @@
 .occ .ri-principle-col {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--cc-btn-gap, 8px);
   min-width: 0;
 }
 
@@ -4864,9 +4868,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.occ .ri-stand-verdict.is-good { color: var(--occ-mint); }
-.occ .ri-stand-verdict.is-neutral { color: var(--occ-muted); }
-.occ .ri-stand-verdict.is-warn { color: var(--occ-error, var(--semantic-danger)); }
+.occ .ri-stand-verdict.is-good { color: var(--semantic-positive); }
+.occ .ri-stand-verdict.is-neutral { color: var(--semantic-forced-text); }
+.occ .ri-stand-verdict.is-warn { color: var(--semantic-danger); }
 
 /* Coach Review 5 Pillars */
 .occ .ri-coach-stamps {
@@ -5698,7 +5702,7 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 .occ .dash-kpi-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
+  gap: var(--cc-btn-gap, 8px);
   border: 1px solid var(--occ-line);
   border-radius: var(--occ-radius-tile);
   background: var(--occ-line);

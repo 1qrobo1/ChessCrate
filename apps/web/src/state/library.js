@@ -401,13 +401,56 @@ export async function persistLibrary(library) {
 export const TRAINING_PROGRESS_KEY = 'openchesscoach.trainingProgress';
 export const TRAINING_DEFAULTS = { rating: 1500, attempts: 0, correct: 0, solved: {}, solveTimes: [], daily: {}, woodpeckerCycle: 1, woodpeckerCyclesCompleted: 0, woodpeckerComplete: false };
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Normalise stored training progress so a malformed or partially written
+// value can never crash a page: `solved`/`daily` are always plain objects,
+// `solveTimes` is always an array of finite-timestamp entries, and every
+// numeric counter is a finite number (falling back to its default).
 export function readTrainingProgress() {
-  try { return { ...TRAINING_DEFAULTS, ...JSON.parse(localStorage.getItem(TRAINING_PROGRESS_KEY) || '{}') }; }
-  catch (_error) { return TRAINING_DEFAULTS; }
+  const defaults = { ...TRAINING_DEFAULTS, solved: {}, solveTimes: [], daily: {} };
+  let stored;
+  try {
+    stored = JSON.parse(localStorage.getItem(TRAINING_PROGRESS_KEY) || '{}');
+  } catch (_error) {
+    return defaults;
+  }
+  if (!isPlainObject(stored)) return defaults;
+  const rating = Number(stored.rating);
+  const attempts = Number(stored.attempts);
+  const correct = Number(stored.correct);
+  const woodpeckerCycle = Number(stored.woodpeckerCycle);
+  const woodpeckerCyclesCompleted = Number(stored.woodpeckerCyclesCompleted);
+  const solved = {};
+  if (isPlainObject(stored.solved)) {
+    for (const [key, value] of Object.entries(stored.solved)) {
+      if (value) solved[key] = true;
+    }
+  }
+  const solveTimes = (Array.isArray(stored.solveTimes) ? stored.solveTimes : [])
+    .filter((item) => isPlainObject(item))
+    .map((item) => ({ ...item, seconds: Number(item.seconds) }))
+    .filter((item) => Number.isFinite(item.seconds));
+  return {
+    ...defaults,
+    rating: Number.isFinite(rating) && rating > 0 ? rating : defaults.rating,
+    attempts: Number.isFinite(attempts) && attempts >= 0 ? Math.floor(attempts) : defaults.attempts,
+    correct: Number.isFinite(correct) && correct >= 0 ? Math.floor(correct) : defaults.correct,
+    solved,
+    solveTimes,
+    daily: isPlainObject(stored.daily) ? stored.daily : {},
+    woodpeckerCycle: Number.isFinite(woodpeckerCycle) && woodpeckerCycle >= 1 ? Math.floor(woodpeckerCycle) : defaults.woodpeckerCycle,
+    woodpeckerCyclesCompleted: Number.isFinite(woodpeckerCyclesCompleted) && woodpeckerCyclesCompleted >= 0 ? Math.floor(woodpeckerCyclesCompleted) : defaults.woodpeckerCyclesCompleted,
+    woodpeckerComplete: stored.woodpeckerComplete === true
+  };
 }
 
 export function saveTrainingProgress(progress) {
-  localStorage.setItem(TRAINING_PROGRESS_KEY, JSON.stringify(progress));
+  // Progress is a convenience cache: if storage is full or unavailable the
+  // session keeps working in memory instead of throwing from the save effect.
+  try { localStorage.setItem(TRAINING_PROGRESS_KEY, JSON.stringify(progress)); } catch (_error) { /* keep the in-memory progress for this session */ }
 }
 
 export const AI_SETTINGS_KEY = 'openchesscoach.aiSettings';

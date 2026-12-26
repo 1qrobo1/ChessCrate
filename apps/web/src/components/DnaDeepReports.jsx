@@ -34,7 +34,7 @@ function deltaTone(delta, lowerIsBetter = false) {
   return good ? 'up' : 'down';
 }
 
-function DualLineEloChart({ points = [], metricLabel = 'Elo', peerBracket = '1200-1400' }) {
+function DualLineEloChart({ points = [], metricLabel = 'Elo', peerBracket = '1200-1299' }) {
   if (!Array.isArray(points) || points.length < 2) {
     return (
       <div className="dna-dual-chart">
@@ -230,6 +230,23 @@ function PhaseBlockGrid({ items = [], showDelta = false }) {
   );
 }
 
+// Deduplicate a collection bucket by its (gameId, ply) identity so the badge
+// count, filters and rendered cards all agree on the same exact list.
+function dedupeCollectionEntries(entries = []) {
+  const seen = new Set();
+  const out = [];
+  for (const entry of entries) {
+    if (!entry) continue;
+    const key = entry.gameId !== undefined && entry.gameId !== null && entry.ply !== undefined && entry.ply !== null
+      ? `${entry.gameId}:${entry.ply}`
+      : String(entry.id ?? `${out.length}`);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
 function MiniBoardCard({ item, onOpenGame, frameTone = 'default', showBestArrow = false, showPlayedArrow = true }) {
   const moveText = `${item.moveNumber}${item.color === 'b' ? '...' : '.'} ${item.playedSan || item.san || ''}`;
   const drop = Number(item.winDrop || 0);
@@ -240,7 +257,7 @@ function MiniBoardCard({ item, onOpenGame, frameTone = 'default', showBestArrow 
     <button
       type="button"
       className={`dna-mini-card is-frame-${frameTone}`}
-      onClick={() => item.review && onOpenGame?.(item.review)}
+      onClick={() => item.review && onOpenGame?.(item.review, Number.isFinite(Number(item.ply)) ? Number(item.ply) : -1, item)}
     >
       <div className="dna-mini-board">
         {typeof item.prevFen === 'string' && item.prevFen.split(/\s+/)[0]?.split('/').length === 8 ? (
@@ -536,25 +553,30 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
 
   const matchesSide = (entry) => (sideFilter === 'allowed' ? entry.side === 'allowed' : entry.side !== 'allowed');
 
-  const categoryItems = useMemo(() => {
-    return safeCollection.filter((entry) => entry.category === catTab && matchesSide(entry));
-  }, [safeCollection, catTab, sideFilter]);
+  // Single source of truth: every tab counts (and renders) the same deduped,
+  // side-filtered (gameId, ply) list.
+  const sideBuckets = useMemo(() => {
+    const buckets = {};
+    for (const tab of TABS) {
+      buckets[tab.id] = dedupeCollectionEntries(
+        safeCollection.filter((entry) => entry.category === tab.id && matchesSide(entry))
+      );
+    }
+    return buckets;
+  }, [safeCollection, sideFilter]);
+
+  const categoryItems = sideBuckets[catTab] || [];
 
   const tabStats = useMemo(() => {
     const stats = {};
     for (const tab of TABS) {
-      let count = 0;
-      let found = 0;
-      for (const e of safeCollection) {
-        if (e.category === tab.id && matchesSide(e)) {
-          count += 1;
-          if (e.result === 'found') found += 1;
-        }
-      }
+      const items = sideBuckets[tab.id] || [];
+      const count = items.length;
+      const found = items.filter((e) => e.result === 'found').length;
       stats[tab.id] = { count, foundPct: count ? Math.round((found / count) * 100) : 0 };
     }
     return stats;
-  }, [safeCollection, sideFilter]);
+  }, [sideBuckets]);
 
   const uniqueTypes = useMemo(() => [...new Set(categoryItems.map((e) => e.motifType).filter(Boolean))], [categoryItems]);
   const uniquePieces = useMemo(() => [...new Set(categoryItems.map((e) => e.piece).filter(Boolean))], [categoryItems]);
@@ -733,9 +755,13 @@ export function TacticsReportView({ report, onBack, onOpenGame }) {
                   </div>
                 )}
               </>
-            ) : (
-              <p className="dna-empty-line">No matching {catTab} moments in this filter.</p>
-            )}
+            ) : catTab === 'brilliant'
+              && categoryItems.length === 0
+              && typeFilter === 'all' && pieceFilter === 'all' && resultFilter === 'all' ? (
+                <p className="dna-empty-line">No brilliant moves yet — only moves classified exactly as Brilliant appear here. Great and other strong moves stay in their own buckets.</p>
+              ) : (
+                <p className="dna-empty-line">No matching {catTab} moments in this filter.</p>
+              )}
           </div>
         </div>
       </section>

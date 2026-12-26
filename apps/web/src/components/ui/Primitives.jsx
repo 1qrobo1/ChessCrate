@@ -400,7 +400,7 @@ export function FilterBar({
         </label>
       )}
       {showSegments && (
-        <div className="occ-filter-segments" role="group" aria-label={segmentLabel} data-testid={segmentTestId}>
+        <div className="occ-filter-segments" role="group" data-segmented="true" aria-label={segmentLabel} data-testid={segmentTestId}>
           {segments.map((seg) => {
             const isActive = activeSegment === seg.id;
             return (

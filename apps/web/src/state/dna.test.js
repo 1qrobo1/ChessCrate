@@ -362,3 +362,46 @@ test('undated games are excluded from the date trend', () => {
   assert.equal(blunders.trend.rest.games, 3);
   assert.equal(blunders.trend.delta, 100);
 });
+
+test('P1-1 regression: forced plies are excluded from Chess.com profile DNA samples and never relabeled', () => {
+  const playerMoves = tenMoves({ blunders: 2 }).map((entry) => ({
+    ...entry,
+    classification: { ...entry.classification, profile: 'chesscom' }
+  }));
+  const forcedMoves = Array.from({ length: 10 }, (_, index) => record({
+    ply: 10 + index,
+    type: 'forced',
+    winDrop: 45,
+    centipawnLoss: 0,
+    san: 'Kf1',
+    uci: 'e1f1',
+    profile: 'chesscom'
+  }));
+  const withForced = Array.from({ length: 5 }, (_, index) => game({
+    id: `forced-${index + 1}`,
+    date: `2026.04.0${index + 1}`,
+    records: [...playerMoves, ...forcedMoves],
+    profile: 'chesscom'
+  }));
+  const plain = Array.from({ length: 5 }, (_, index) => game({
+    id: `plain-${index + 1}`,
+    date: `2026.04.0${index + 1}`,
+    records: playerMoves,
+    profile: 'chesscom'
+  }));
+  const forcedReport = buildDnaReport(withForced, {});
+  const plainReport = buildDnaReport(plain, {});
+  const forcedBlunders = byId(forcedReport, 'blunders');
+  const plainBlunders = byId(plainReport, 'blunders');
+
+  assert.equal(forcedReport.labelSource, 'chesscom-profile');
+  assert.equal(forcedBlunders.sample.games, 5);
+  assert.equal(forcedBlunders.sample.moves, 50, 'forced plies must not inflate the sample');
+  assert.equal(forcedBlunders.score, plainBlunders.score);
+  assert.deepEqual(forcedBlunders.sample, plainBlunders.sample);
+  assert.ok(forcedBlunders.evidence.every((item) => item.label === 'blunder'));
+  for (const dimension of forcedReport.dimensions) {
+    const baseline = plainReport.dimensions.find((entry) => entry.id === dimension.id);
+    assert.equal(dimension.sample.moves, baseline.sample.moves, `${dimension.id} sample must ignore forced plies`);
+  }
+});

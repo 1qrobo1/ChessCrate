@@ -5,6 +5,7 @@ import { openingNameFor } from './game-library.js';
 import { normalizeGameKey, pgnKeyFromParsed } from './library.js';
 import { trainingLibraryFor } from './training-accounts.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
+import { parseOptionalFiniteNumber } from '../utils/optional-number.js';
 
 const {
   isBookMove,
@@ -1354,17 +1355,20 @@ export function normalizeReviewedLibraryItem(item, { accountUsernames = [] } = {
   const validRecords = records.filter((r) => r && typeof r === 'object');
   const finalFen = item.review.finalFen || validRecords[validRecords.length - 1]?.fen || '';
   const opening = openingNameFor(headers, validRecords);
-  const wAcc = Number(item.review.summaries?.w?.accuracy);
-  const bAcc = Number(item.review.summaries?.b?.accuracy);
+  // P1-2: an explicit null/undefined accuracy is “not recorded”, not 0%.
+  // Number(null) is 0 and finite, which used to pin a missing accuracy to 0
+  // instead of falling back to the accuracy derived from the move records.
+  const wAcc = parseOptionalFiniteNumber(item.review.summaries?.w?.accuracy);
+  const bAcc = parseOptionalFiniteNumber(item.review.summaries?.b?.accuracy);
   const summaries = {
     ...(item.review.summaries || {}),
     w: {
       ...(item.review.summaries?.w || {}),
-      accuracy: Number.isFinite(wAcc) ? wAcc : lichessGameAccuracy(validRecords, 'w')
+      accuracy: wAcc !== null ? wAcc : lichessGameAccuracy(validRecords, 'w')
     },
     b: {
       ...(item.review.summaries?.b || {}),
-      accuracy: Number.isFinite(bAcc) ? bAcc : lichessGameAccuracy(validRecords, 'b')
+      accuracy: bAcc !== null ? bAcc : lichessGameAccuracy(validRecords, 'b')
     }
   };
 

@@ -21,6 +21,7 @@
 
 import { isForcedMove } from '@openchesscoach/core';
 import { PHASE_SPLIT, PHASE_GRADE_LEVELS, PHASE_GRADE_ADJUSTMENTS, KEY_MOMENTS } from './review-constants.js';
+import { parseOptionalFiniteNumber } from './optional-number.js';
 
 // Forced ("Only Legal Move") plies are neutral: they never affect grades,
 // key moments, tactics, or averages. They are transparent in phase boundaries.
@@ -95,8 +96,8 @@ export function gradePhaseForSide(records, phase, color) {
   }
   if (!plies.length) return null;
   const losses = plies
-    .map((record) => Number(record?.classification?.winDrop))
-    .filter((loss) => Number.isFinite(loss));
+    .map((record) => parseOptionalFiniteNumber(record?.classification?.winDrop))
+    .filter((loss) => loss !== null);
   if (!losses.length) return null;
   const meanLoss = losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
   let level = PHASE_GRADE_LEVELS.findIndex((entry) => meanLoss <= entry.maxMeanLoss);
@@ -268,20 +269,20 @@ export function gradeMoveIconFromScore(score, {
 function summarizeMoveSlice(plies, explicitAccuracy = null) {
   const activePlies = (Array.isArray(plies) ? plies : []).filter((rec) => !isForcedRecord(rec));
   if (activePlies.length === 0) return null;
+  // Null/missing values are unknown, never 0: a coerced 0 would drag the
+  // accuracy average down and look like a flawless win-percent loss.
   const accValues = activePlies
-    .map((rec) => Number(rec?.classification?.accuracy))
-    .filter(Number.isFinite);
+    .map((rec) => parseOptionalFiniteNumber(rec?.classification?.accuracy))
+    .filter((value) => value !== null);
   const lossValues = activePlies
-    .map((rec) => Number(rec?.classification?.winDrop))
-    .filter(Number.isFinite);
+    .map((rec) => parseOptionalFiniteNumber(rec?.classification?.winDrop))
+    .filter((value) => value !== null);
 
   const meanLoss = lossValues.length
     ? lossValues.reduce((sum, v) => sum + v, 0) / lossValues.length
     : null;
 
-  let derivedScore = explicitAccuracy !== null && explicitAccuracy !== undefined && Number.isFinite(Number(explicitAccuracy))
-    ? Number(explicitAccuracy)
-    : null;
+  let derivedScore = parseOptionalFiniteNumber(explicitAccuracy);
   if (derivedScore === null && accValues.length > 0) {
     derivedScore = accValues.reduce((sum, v) => sum + v, 0) / accValues.length;
   }
@@ -382,10 +383,10 @@ export function gradeTacticsForSide(records, color) {
 export function gradeOverallGameForSide(review, records, color) {
   const list = Array.isArray(records) ? records : (Array.isArray(review?.records) ? review.records : []);
   const own = list.filter((rec) => rec?.color === color && !isForcedRecord(rec));
-  const explicitAcc = review?.summaries?.[color]?.accuracy;
-  if (!own.length && !Number.isFinite(Number(explicitAcc))) return null;
+  const explicitAcc = parseOptionalFiniteNumber(review?.summaries?.[color]?.accuracy);
+  if (!own.length && explicitAcc === null) return null;
   if (!own.length) {
-    const graded = gradeMoveIconFromScore(Number(explicitAcc));
+    const graded = gradeMoveIconFromScore(explicitAcc);
     return graded ? { ...graded, moveCount: 0, meanLoss: null, blunders: 0, mistakes: 0, misses: 0, highlights: 0 } : null;
   }
   return summarizeMoveSlice(own, explicitAcc);

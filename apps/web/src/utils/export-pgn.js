@@ -1,6 +1,7 @@
 import core from '@openchesscoach/core';
 import { sanForUci } from './chess.js';
 import { generateCoachFeedback } from './coach-feedback.js';
+import { parseOptionalFiniteNumber } from './optional-number.js';
 
 const { toAnnotatedPgn } = core;
 
@@ -71,11 +72,11 @@ function buildMoveComment(record, index, records, reviewHeaders = {}) {
 
 function buildGameSummaryComment(review) {
   const parts = ['Analyzed by ChessCrate'];
-  const wAcc = Number(review?.summaries?.w?.accuracy);
-  const bAcc = Number(review?.summaries?.b?.accuracy);
-  if (Number.isFinite(wAcc) || Number.isFinite(bAcc)) {
-    const wText = Number.isFinite(wAcc) ? `${wAcc.toFixed(1)}%` : '—';
-    const bText = Number.isFinite(bAcc) ? `${bAcc.toFixed(1)}%` : '—';
+  const wAcc = parseOptionalFiniteNumber(review?.summaries?.w?.accuracy);
+  const bAcc = parseOptionalFiniteNumber(review?.summaries?.b?.accuracy);
+  if (wAcc !== null || bAcc !== null) {
+    const wText = wAcc !== null ? `${wAcc.toFixed(1)}%` : '—';
+    const bText = bAcc !== null ? `${bAcc.toFixed(1)}%` : '—';
     parts.push(`White accuracy: ${wText}`, `Black accuracy: ${bText}`);
   }
   return parts.join(' | ');
@@ -92,10 +93,10 @@ export function buildAnnotatedCoachPgn(review, options = {}) {
   }
   const headers = review.headers && typeof review.headers === 'object' ? review.headers : {};
   const headerExtras = { Annotator: 'ChessCrate' };
-  const wAcc = Number(review?.summaries?.w?.accuracy);
-  const bAcc = Number(review?.summaries?.b?.accuracy);
-  if (Number.isFinite(wAcc)) headerExtras.WhiteAccuracy = wAcc.toFixed(1);
-  if (Number.isFinite(bAcc)) headerExtras.BlackAccuracy = bAcc.toFixed(1);
+  const wAcc = parseOptionalFiniteNumber(review?.summaries?.w?.accuracy);
+  const bAcc = parseOptionalFiniteNumber(review?.summaries?.b?.accuracy);
+  if (wAcc !== null) headerExtras.WhiteAccuracy = wAcc.toFixed(1);
+  if (bAcc !== null) headerExtras.BlackAccuracy = bAcc.toFixed(1);
 
   return toAnnotatedPgn(review, {
     includeNags: options.includeNags !== false,
