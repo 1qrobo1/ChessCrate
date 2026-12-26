@@ -1052,9 +1052,20 @@ test('three themes at desktop and mobile keep icons crisp, layout clean, and boa
           if (!info.board) {
             fail('analysis board missing');
           } else {
-            const target = viewport.mobile ? 364 : 538;
-            if (Math.abs(info.board.w - target) > 1.5 || Math.abs(info.board.h - target) > 1.5) {
-              fail(`analysis board ${info.board.w}x${info.board.h}, expected ${target}x${target}`);
+            if (viewport.mobile) {
+              const target = 364;
+              if (Math.abs(info.board.w - target) > 1.5 || Math.abs(info.board.h - target) > 1.5) {
+                fail(`analysis board ${info.board.w}x${info.board.h}, expected ${target}x${target}`);
+              }
+            } else {
+              // Desktop analysis boards scale with the workspace column and
+              // viewport height (up to the 860px desktop ceiling) instead of 538px.
+              if (Math.abs(info.board.w - info.board.h) > 1.5) {
+                fail(`analysis board not square ${info.board.w}x${info.board.h}`);
+              }
+              if (info.board.w < 500 || info.board.w > 880) {
+                fail(`analysis board ${info.board.w}x${info.board.h} outside desktop range 500-880`);
+              }
             }
             if (info.boardRadius !== '10px') fail(`analysis board radius=${info.boardRadius}`);
             if (info.boardOverflow !== 'hidden') fail(`analysis board overflow=${info.boardOverflow}`);

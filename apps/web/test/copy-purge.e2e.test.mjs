@@ -369,6 +369,7 @@ test('every route renders purged copy inside a single shared layout archetype at
           boardOverflow: boardCs?.overflow ?? null,
           frameRadius: frameCs?.borderRadius ?? null,
           frameOverflow: frameCs?.overflow ?? null,
+          frameHasFooter: Boolean(frame && frame.querySelector('.board-footer-bar')),
           heatmap: rect(heatmap),
           heatFrameRadius: heatFrameCs?.borderRadius ?? null,
           heatFrameOverflow: heatFrameCs?.overflow ?? null,
@@ -430,9 +431,20 @@ test('every route renders purged copy inside a single shared layout archetype at
             fail('missing board');
           }
         } else {
-          const target = viewport.mobile ? 364 : 538;
-          if (Math.abs(info.board.w - target) > 1 || Math.abs(info.board.h - target) > 1) {
-            fail(`board ${info.board.w}x${info.board.h}, expected ${target}x${target}`);
+          if (viewport.mobile) {
+            const target = 364;
+            if (Math.abs(info.board.w - target) > 1 || Math.abs(info.board.h - target) > 1) {
+              fail(`board ${info.board.w}x${info.board.h}, expected ${target}x${target}`);
+            }
+          } else {
+            // Desktop boards scale with the workspace column and viewport height
+            // (up to the 860px desktop ceiling) instead of a fixed 538px size.
+            if (Math.abs(info.board.w - info.board.h) > 1) {
+              fail(`board not square ${info.board.w}x${info.board.h}`);
+            }
+            if (info.board.w < 500 || info.board.w > 880) {
+              fail(`board ${info.board.w}x${info.board.h} outside desktop range 500-880`);
+            }
           }
           if (!viewport.mobile && (info.board.top < 0 || info.board.bottom > viewport.height)) {
             fail(`board outside fold: top=${info.board.top} bottom=${info.board.bottom}`);
@@ -440,7 +452,11 @@ test('every route renders purged copy inside a single shared layout archetype at
           if (info.boardRadius !== '10px') fail(`board radius=${info.boardRadius}`);
           if (info.boardOverflow !== 'hidden') fail(`board overflow=${info.boardOverflow}`);
           if (info.frameRadius !== '10px') fail(`frame radius=${info.frameRadius}`);
-          if (info.frameOverflow !== 'hidden') fail(`frame overflow=${info.frameOverflow}`);
+          // A frame may show its own in-frame board footer controls (sound/appearance)
+          // by using overflow visible; otherwise the board must stay contained.
+          if (info.frameOverflow !== 'hidden' && !(info.frameHasFooter && info.frameOverflow === 'visible')) {
+            fail(`frame overflow=${info.frameOverflow}`);
+          }
         }
       }
 

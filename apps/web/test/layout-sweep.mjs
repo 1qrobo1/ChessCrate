@@ -588,6 +588,7 @@ try {
             boardOverflow: boardCs?.overflow ?? null,
             frameRadius: frameCs?.borderRadius ?? null,
             frameOverflow: frameCs?.overflow ?? null,
+            frameHasFooter: Boolean(frame && frame.querySelector('.board-footer-bar')),
             heatmap: rect(heatmap),
             heatFrameRadius: heatFrameCs?.borderRadius ?? null,
             heatFrameOverflow: heatFrameCs?.overflow ?? null,
@@ -647,14 +648,21 @@ try {
             }
           } else {
             if (!geometryOnly) {
-              const target = isMobile ? 364 : 538;
-              if (Math.abs(info.board.w - target) > 1 || Math.abs(info.board.h - target) > 1) f.push(`boardSize=${info.board.w}x${info.board.h} expected ${target}`);
+              if (isMobile) {
+                const target = 364;
+                if (Math.abs(info.board.w - target) > 1 || Math.abs(info.board.h - target) > 1) f.push(`boardSize=${info.board.w}x${info.board.h} expected ${target}`);
+              } else {
+                // Desktop boards scale with the workspace column and viewport
+                // height (up to the 860px desktop ceiling), staying square.
+                if (Math.abs(info.board.w - info.board.h) > 1) f.push(`boardNotSquare=${info.board.w}x${info.board.h}`);
+                if (info.board.w < 500 || info.board.w > 880) f.push(`boardSize=${info.board.w}x${info.board.h} outside desktop range 500-880`);
+              }
             }
             if (!geometryOnly && !isMobile && (info.board.top < 0 || info.board.bottom > vh)) f.push(`boardBelowFold=${info.board.top}..${info.board.bottom}`);
             if (info.boardRadius !== '10px') f.push(`boardRadius=${info.boardRadius}`);
             if (info.boardOverflow !== 'hidden') f.push(`boardOverflow=${info.boardOverflow}`);
             if (info.frameRadius !== '10px') f.push(`frameRadius=${info.frameRadius}`);
-            if (info.frameOverflow !== 'hidden') f.push(`frameOverflow=${info.frameOverflow}`);
+            if (info.frameOverflow !== 'hidden' && !(info.frameHasFooter && info.frameOverflow === 'visible')) f.push(`frameOverflow=${info.frameOverflow}`);
           }
         }
 

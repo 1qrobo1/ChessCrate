@@ -1,0 +1,374 @@
+/* desktop-utilization.css
+ *
+ * Desktop-only layout utilization pass: removes the 1280px page cap on wide
+ * monitors, scales the board workspaces (review summary, review active ply,
+ * analysis board, puzzles) to the viewport, and lets the review summary rail
+ * show every classification row without an internal scroll trap.
+ *
+ * Every selector is prefixed with html:not([data-viewport-mode="mobile"]) and
+ * wrapped in a desktop min-width media query, so the mobile layouts and
+ * MobileBottomNav/mobile-liquid-glass rules are never touched.
+ * Imported last from main.jsx so it wins over route CSS regardless of order.
+ */
+
+/* ── 1. Shared desktop tokens + fluid content pages ─────────────────────── */
+@media (min-width: 1021px) {
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell {
+    --occ-desk-rail: clamp(420px, 32vw, 560px);
+    --occ-desk-board-max: 860px;
+    --occ-desk-gap: 24px;
+  }
+
+  /* Content routes (dashboard, DNA, library, settings, ...) use the width. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .page.occ-layout {
+    max-width: min(1560px, 100%);
+  }
+
+  /* Long-form prose keeps a readable measure even on wide monitors. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .page.occ-layout :is(
+    .occ-layout-head p,
+    .occ-layout-subtitle,
+    .occ-page-intro,
+    .dna-report-v2 p,
+    .dna-report p,
+    .settings-description
+  ) {
+    max-width: 72ch;
+  }
+}
+
+/* ── 2. Board workspaces on wide desktop ────────────────────────────────── */
+@media (min-width: 1101px) {
+
+  /* Board hub pages (analysis, puzzles) get the wider stage cap. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .page.occ-layout-board {
+    max-width: min(1680px, 100%);
+  }
+
+  /* ── 2a. Analysis board (/analysis) ──────────────────────────────────── */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-screen {
+    --ab-board-size: min(
+      var(--occ-desk-board-max),
+      calc(100dvh - 212px),
+      calc(100vw - var(--occ-sidebar-w, 236px) - 2 * var(--occ-page-pad-x) - var(--occ-desk-rail) - var(--occ-desk-gap) - 18px - 16px)
+    );
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-layout {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr) var(--occ-desk-rail);
+    gap: var(--occ-desk-gap);
+    align-items: start;
+    justify-content: stretch;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-board-column {
+    justify-self: center;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-panel {
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 99px);
+    height: auto;
+    align-self: stretch;
+  }
+  /* Keep a clear gap between the PV moves row and the line action buttons even
+     while the loading state settles on sub-pixel positions (>= 8px clearance). */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.occ-layout-board:has(.ab-screen) .ab-line-row {
+    gap: 10px;
+  }
+
+  /* ── 2b. Puzzles (/puzzles) ──────────────────────────────────────────── */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page:has(.woodpecker-v2) {
+    /* Budget: board + footer bar + line progress + the external link card
+       (shown above 839px height) must fit the fold without page scroll. */
+    --occ-puzzle-board-size: min(
+      var(--occ-desk-board-max),
+      calc(100dvh - 376px),
+      calc(100vw - var(--occ-sidebar-w, 236px) - 2 * var(--occ-page-pad-x) - var(--occ-desk-rail) - 36px - 12px)
+    );
+  }
+  @media (max-height: 839px) {
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page,
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page:has(.woodpecker-v2) {
+      --occ-puzzle-board-size: min(
+        var(--occ-desk-board-max),
+        calc(100dvh - 330px),
+        calc(100vw - var(--occ-sidebar-w, 236px) - 2 * var(--occ-page-pad-x) - var(--occ-desk-rail) - 36px - 12px)
+      );
+    }
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-sequence > .puzzle-content,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-session:not(.puzzle-sequence) .puzzle-content {
+    grid-template-columns: var(--occ-puzzle-board-size) minmax(0, var(--occ-desk-rail));
+    justify-content: center;
+    gap: 36px;
+    width: 100%;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .shield-v2-layout,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .blunder-fix-v2-layout {
+    grid-template-columns: var(--occ-puzzle-board-size) minmax(0, var(--occ-desk-rail));
+    justify-content: center;
+    gap: 36px;
+  }
+  /* Scale the actual chessboard stage with the column. workspace-consistency.css
+     pins --board-size to the 540px --occ-board-size-desktop token, which left
+     the board small inside the wider desktop column. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .training-board,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .training-board .board-wrap,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-board-col .board-wrap,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .puzzle-solver-board .board-wrap,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .shield-v2-board .board-wrap,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .blunder-fix-v2-board .board-wrap {
+    --board-size: var(--occ-puzzle-board-size);
+  }
+  /* The 1:1 frame clipped the board footer controls (sound + appearance) once
+     the board approached the frame edge. Let the frame grow around the board
+     plus its footer instead of hiding part of it. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .occ-board-frame:has(> .board-wrap > .board-footer-bar) {
+    aspect-ratio: auto;
+    height: auto;
+    overflow: visible;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell:not(.review-app) .page.puzzle-page .occ-board-frame:has(> .board-wrap > .board-footer-bar) > .board-wrap {
+    overflow: visible;
+  }
+
+  /* ── 2c. Game Review summary (/review) ───────────────────────────────── */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen.review-screen,
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen {
+    --occ-review-rail: var(--occ-desk-rail);
+    --occ-review-board: min(
+      var(--occ-desk-board-max),
+      calc(100dvh - 208px),
+      calc(100vw - var(--occ-sidebar-w, 236px) - 2 * var(--occ-page-pad-x) - var(--occ-desk-rail) - var(--occ-desk-gap) - 16px)
+    );
+    display: block;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary {
+    width: 100%;
+    max-width: min(1680px, 100%);
+    height: auto;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 16px clamp(20px, 2vw, 32px) 20px;
+    justify-content: flex-start;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-grid {
+    grid-template-columns: var(--occ-review-board) var(--occ-review-rail);
+    gap: var(--occ-desk-gap);
+    width: 100%;
+    max-width: none;
+    height: auto;
+    align-items: start;
+    justify-content: center;
+    margin: 0 auto;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-main {
+    align-self: start;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-side {
+    width: var(--occ-review-rail);
+    height: auto;
+    max-height: none;
+    align-self: start;
+    overflow: visible;
+  }
+
+  /* The rail's scroll trap becomes a normal auto-height stack. */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 8px 14px 6px;
+    gap: 8px !important;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body > .review-summary-key-moments.is-tabbed {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* Every classification row stays visible (review.css hides three at <=950px). */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-count-row[data-type] {
+    display: grid;
+  }
+
+  /* Full-density summary rail (>=951px tall viewports). */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-side-tabs {
+    padding: 5px 10px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .eval-graph {
+    height: 64px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-players {
+    padding: 2px 8px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-accuracy {
+    padding: 2px 8px 6px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-counts {
+    margin: 0;
+    padding: 0;
+    gap: 1px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-count-row {
+    min-height: 26px;
+    padding: 2px 8px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-level {
+    padding: 2px 0 0;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-game-rating {
+    min-height: 24px;
+    padding: 1px 8px 0;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-phase-row {
+    min-height: 22px;
+    padding: 1px 8px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-phase-row.is-overall {
+    margin-top: 0;
+    padding-top: 2px;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-game-metrics {
+    padding: 4px 0;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-side .review-summary-actions {
+    padding: 8px 12px;
+  }
+
+  /* Compact summary rail for 1366x768 / 1440x900 / 1280x800 desktops. */
+  @media (max-height: 950px) {
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary {
+      padding: 10px clamp(20px, 2vw, 32px) 12px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-side-tabs {
+      padding: 4px 10px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-side-tabs button[role="tab"] {
+      min-height: 30px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body {
+      padding: 4px 14px 2px;
+      gap: 4px !important;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .eval-graph {
+      height: 48px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-players {
+      padding: 1px 8px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-player strong {
+      font-size: 13px;
+      line-height: 1.2;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-player small {
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-accuracy {
+      padding: 1px 8px 4px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-counts {
+      gap: 0;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-count-row {
+      height: 22px;
+      min-height: 22px;
+      max-height: 22px;
+      padding: 1px 8px;
+      overflow: hidden;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metrics {
+      padding: 1px 0;
+      gap: 2px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metrics-row {
+      height: 20px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metric-cell {
+      height: 20px;
+      min-height: 0;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-game-rating {
+      min-height: 20px;
+      padding: 0 8px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-phase-row {
+      height: 17px;
+      min-height: 17px;
+      padding: 0 8px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .summary-phase-row.is-overall {
+      padding-top: 1px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-tab-body .review-summary-level {
+      padding: 0;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-side .review-summary-actions {
+      padding: 8px 12px;
+      gap: 8px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-actions .review-start,
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-actions .review-practice-btn {
+      min-height: 34px;
+      height: 34px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-side .review-summary-secondary-row .secondary {
+      min-height: 24px;
+      height: 24px;
+    }
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-handoffs > button,
+    html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-summary-screen .review-summary-handoffs > .explain-more-wrap > button {
+      min-height: 28px;
+      height: 28px;
+    }
+  }
+
+  /* ── 2d. Game Review active ply (/immersive-review) ──────────────────── */
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-screen.analysis-screen {
+    --occ-review-rail: var(--occ-desk-rail);
+    --occ-review-board: min(
+      var(--occ-desk-board-max),
+      calc(100dvh - 250px),
+      calc(100vw - var(--occ-sidebar-w, 236px) - 2 * var(--occ-page-pad-x) - var(--occ-desk-rail) - var(--occ-desk-gap) - 18px - 16px)
+    );
+    display: block;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-screen.analysis-screen .analysis-layout {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin: 0 auto;
+    padding: 14px clamp(20px, 2vw, 32px) 20px;
+    grid-template-columns: minmax(0, 1fr) var(--occ-desk-rail);
+    gap: var(--occ-desk-gap);
+    align-items: start;
+    justify-content: stretch;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-screen.analysis-screen .analysis-main {
+    justify-content: center;
+  }
+  html:not([data-viewport-mode="mobile"]) .occ.app-shell .review-screen.analysis-screen .analysis-panel {
+    width: auto;
+    max-width: none;
+    height: calc(100dvh - 77px);
+    max-height: calc(100dvh - 77px);
+    align-self: start;
+  }
+}
