@@ -448,25 +448,25 @@
 [data-ui-style="nordic-frost"] .coach-best-pill.is-revealed,
 [data-ui-style="swiss-paper"] .coach-best-pill.is-revealed,
 [data-ui-style="warm-clay"] .coach-best-pill.is-revealed {
-  border-color: #15803d;
-  background: rgba(76, 200, 142, 0.24);
-  color: #065f46;
+  border-color: var(--semantic-best-border);
+  background: var(--semantic-best-surface);
+  color: var(--semantic-best-text);
 }
 [data-ui-tone="light"] .occ .coach-top-line {
-  border-color: rgba(21, 128, 61, 0.32);
-  background: rgba(76, 200, 142, 0.20);
-  color: #065f46;
+  border-color: var(--semantic-best-border);
+  background: var(--semantic-best-surface);
+  color: var(--semantic-best-text);
 }
 [data-ui-tone="light"] .occ .coach-top-line-head,
 [data-ui-tone="light"] .occ .coach-top-line-head code,
 [data-ui-tone="light"] .occ .analysis-coach-copy .coach-top-line-pv {
-  color: #065f46;
+  color: var(--semantic-best-text);
 }
 [data-ui-tone="light"] .occ .analysis-coach-motif-tag.is-threat-tag,
 [data-ui-tone="light"] .occ .coach-threat-reply {
-  color: #b91c1c;
-  border-color: rgba(185, 28, 28, 0.35);
-  background: rgba(255, 117, 112, 0.14);
+  color: var(--semantic-danger);
+  border-color: var(--semantic-danger-border);
+  background: var(--semantic-danger-surface);
 }
 
 .quality-badge {
@@ -490,6 +490,7 @@
 .quality-badge.excellent { color: var(--clr-excellent-ink, #000000); background: var(--clr-excellent); }
 .quality-badge.good { color: var(--clr-good-ink, #000000); background: var(--clr-good); }
 .quality-badge.book { color: var(--clr-book-ink, #000000); background: var(--clr-book); }
+.quality-badge.forced { color: var(--clr-forced-ink, #0F172A); background: var(--clr-forced); }
 .quality-badge.inaccuracy { color: var(--clr-inaccuracy-ink, #000000); background: var(--clr-inaccuracy); }
 .quality-badge.mistake { color: var(--clr-mistake-ink, #000000); background: var(--clr-mistake); }
 .quality-badge.miss { color: var(--clr-miss-ink, #000000); background: var(--clr-miss); }
@@ -580,6 +581,7 @@
 .analysis-key-marker.excellent { color: var(--clr-excellent-ink, #000000); background: var(--clr-excellent); }
 .analysis-key-marker.good { color: var(--clr-good-ink, #000000); background: var(--clr-good); }
 .analysis-key-marker.book { color: var(--clr-book-ink, #000000); background: var(--clr-book); }
+.analysis-key-marker.forced { color: var(--clr-forced-ink, #0F172A); background: var(--clr-forced); }
 .analysis-key-marker.inaccuracy { color: var(--clr-inaccuracy-ink, #000000); background: var(--clr-inaccuracy); }
 .analysis-key-marker.mistake { color: var(--clr-mistake-ink, #000000); background: var(--clr-mistake); }
 .analysis-key-marker.miss { color: var(--clr-miss-ink, #000000); background: var(--clr-miss); }
@@ -798,7 +800,7 @@
 .deep-analysis-error {
   margin: 0;
   font-size: 12px;
-  color: var(--occ-error, #f87171);
+  color: var(--occ-error, var(--semantic-danger));
 }
 
 .deep-analysis-verdict {
@@ -1185,11 +1187,11 @@
 
 /* Light-theme readability for Maia badges */
 [data-ui-tone="light"] .maia-verdict.is-warn {
-  background: rgba(220, 38, 38, 0.08);
-  border-color: rgba(220, 38, 38, 0.25);
+  background: var(--semantic-danger-surface);
+  border-color: var(--semantic-danger-border);
 }
 [data-ui-tone="light"] .maia-verdict.is-warn .maia-verdict-tag {
-  color: #b91c1c;
+  color: var(--semantic-danger);
 }
 [data-ui-tone="light"] .maia-verdict p {
   color: var(--occ-text);

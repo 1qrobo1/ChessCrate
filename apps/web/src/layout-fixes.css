@@ -788,7 +788,7 @@
 }
 
 .occ .review-practice-feedback.is-correct {
-  border-color: color-mix(in srgb, var(--occ-accent, #10b981) 55%, var(--occ-line));
+  border-color: var(--semantic-positive-border);
 }
 
 .occ .review-practice-solution {
@@ -1036,7 +1036,7 @@
 
 .occ .analysis-panel-utils .engine-online.offline i,
 .occ .review-side-tabs-meta .engine-online.offline i {
-  background: var(--occ-error, #f87171);
+  background: var(--occ-error, var(--semantic-danger));
 }
 
 .occ .analysis-panel-utils .engine-online.checking i,
@@ -1192,8 +1192,8 @@
 }
 
 .occ .analysis-coach.is-brilliant .analysis-coach-followup {
-  background: color-mix(in srgb, var(--clr-brilliant) 12%, transparent);
-  color: #b7eae7;
+  background: var(--semantic-brilliant-surface);
+  color: var(--semantic-brilliant-text);
 }
 
 .occ .analysis-coach-actions {
@@ -1588,8 +1588,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--clr-brilliant, #26C2A3);
-  color: var(--clr-brilliant-ink, #000000);
+  background: var(--clr-brilliant);
+  color: var(--clr-brilliant-ink);
   font-size: 10.5px;
   font-weight: 900;
   letter-spacing: -.04em;
@@ -1597,15 +1597,15 @@
 
 .occ .classification-badge.brilliant.is-celebrating {
   animation: occ-brilliant-badge-pop 760ms cubic-bezier(.22, 1.45, .36, 1) both;
-  box-shadow: 0 0 0 2px var(--clr-brilliant, #26C2A3);
+  box-shadow: 0 0 0 2px var(--clr-brilliant);
 }
 
 .occ .analysis-coach.is-brilliant {
   position: relative;
   overflow: hidden;
-  border-color: rgba(45, 212, 191, .52);
-  background: linear-gradient(135deg, rgba(27, 172, 166, .18) 0%, rgba(16, 26, 24, .95) 62%);
-  box-shadow: 0 0 0 1px rgba(94, 234, 212, .22), 0 10px 30px rgba(13, 148, 136, .18);
+  border-color: var(--semantic-brilliant-border);
+  background: linear-gradient(135deg, var(--semantic-brilliant-surface) 0%, var(--occ-tile) 62%);
+  box-shadow: 0 0 0 1px var(--semantic-brilliant-border), 0 10px 30px var(--semantic-brilliant-surface);
 }
 
 .occ .analysis-coach.is-brilliant::after {
@@ -1613,7 +1613,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(112deg, transparent 20%, rgba(153, 246, 228, .22) 48%, rgba(255, 255, 255, .14) 52%, transparent 78%);
+  background: linear-gradient(112deg, transparent 20%, color-mix(in srgb, var(--semantic-brilliant-bg) 22%, transparent) 48%, rgba(255, 255, 255, .14) 52%, transparent 78%);
   transform: translateX(-120%);
   animation: occ-brilliant-coach-sheen 1050ms cubic-bezier(.2, .8, .25, 1) 80ms 1 forwards;
 }
@@ -1631,13 +1631,13 @@
   gap: 4px;
   padding: 2px 7px;
   border-radius: var(--occ-radius-sm, 6px);
-  border: 1px solid rgba(94, 234, 212, .48);
-  background: rgba(27, 172, 166, .24);
-  color: #99f6e4;
+  border: 1px solid var(--semantic-brilliant-border);
+  background: var(--semantic-brilliant-surface);
+  color: var(--semantic-brilliant-text);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .02em;
-  box-shadow: 0 0 12px rgba(45, 212, 191, .28);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--semantic-brilliant-bg) 28%, transparent);
 }
 
 @keyframes occ-brilliant-board-pulse {
@@ -1792,13 +1792,13 @@
 }
 
 .occ .review-outcome-overlay.is-win .review-outcome-card {
-  border-color: rgba(142, 209, 164, .42);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, .58), 0 0 32px rgba(142, 209, 164, .16);
+  border-color: var(--semantic-best-border);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, .58), 0 0 32px color-mix(in srgb, var(--semantic-best-bg) 16%, transparent);
 }
 
 .occ .review-outcome-overlay.is-loss .review-outcome-card {
-  border-color: rgba(239, 107, 107, .36);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, .62), 0 0 28px rgba(220, 38, 38, .12);
+  border-color: var(--semantic-blunder-border);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, .62), 0 0 28px color-mix(in srgb, var(--semantic-blunder-bg) 12%, transparent);
 }
 
 .occ .review-outcome-overlay.is-draw .review-outcome-card {
@@ -1842,21 +1842,21 @@
 }
 
 .occ .review-outcome-emblem.is-win {
-  color: #f3c969;
-  background: linear-gradient(145deg, rgba(243, 201, 105, .2), rgba(142, 209, 164, .16));
-  border: 1px solid rgba(243, 201, 105, .36);
+  color: var(--semantic-best-text);
+  background: var(--semantic-best-surface);
+  border: 1px solid var(--semantic-best-border);
 }
 
 .occ .review-outcome-emblem.is-loss {
-  color: #f28b82;
-  background: rgba(220, 38, 38, .16);
-  border: 1px solid rgba(239, 107, 107, .34);
+  color: var(--semantic-blunder-text);
+  background: var(--semantic-blunder-surface);
+  border: 1px solid var(--semantic-blunder-border);
 }
 
 .occ .review-outcome-emblem.is-draw {
-  color: #cbd5e1;
-  background: rgba(148, 163, 184, .14);
-  border: 1px solid rgba(148, 163, 184, .3);
+  color: var(--occ-muted);
+  background: var(--occ-surface-2);
+  border: 1px solid var(--occ-line);
 }
 
 .occ .review-outcome-eyebrow {
@@ -2068,7 +2068,7 @@
 }
 
 .occ .dna-gauge-needle {
-  stroke: #f8fafc;
+  stroke: var(--occ-text);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -2135,13 +2135,13 @@
   height: 7px;
   border-radius: var(--occ-radius-sm, 4px);
   overflow: hidden;
-  background: rgba(255, 255, 255, .08);
+  background: var(--dna-track);
   margin: 2px 0;
 }
 
-.occ .dna-wdl-bar i.is-win { background: #10b981; }
-.occ .dna-wdl-bar i.is-draw { background: #64748b; }
-.occ .dna-wdl-bar i.is-loss { background: #ef6b6b; }
+.occ .dna-wdl-bar i.is-win { background: var(--semantic-positive-bg); }
+.occ .dna-wdl-bar i.is-draw { background: var(--occ-muted); }
+.occ .dna-wdl-bar i.is-loss { background: var(--semantic-danger-bg); }
 
 .occ .dna-stat-big {
   font-size: 24px;
@@ -2167,15 +2167,15 @@
 }
 
 .occ .dna-elo-delta.up {
-  background: rgba(16, 185, 129, .14);
-  border: 1px solid rgba(16, 185, 129, .36);
-  color: #34d399;
+  background: var(--semantic-positive-surface);
+  border: 1px solid var(--semantic-positive-border);
+  color: var(--semantic-positive);
 }
 
 .occ .dna-elo-delta.down {
-  background: rgba(239, 107, 107, .14);
-  border: 1px solid rgba(239, 107, 107, .36);
-  color: #f87171;
+  background: var(--semantic-danger-surface);
+  border: 1px solid var(--semantic-danger-border);
+  color: var(--semantic-danger);
 }
 
 .occ .dna-spark-wrap {
@@ -2205,7 +2205,7 @@
 }
 
 .occ .dna-spark-dot {
-  fill: #ffffff;
+  fill: var(--occ-text);
   stroke: var(--dna-accent-amber, var(--occ-mint));
   stroke-width: 2;
 }
@@ -2217,7 +2217,7 @@
 }
 
 .occ .dna-spark-callout {
-  fill: #e2e8f0;
+  fill: var(--occ-text-soft);
   font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2278,9 +2278,9 @@
   border-radius: var(--occ-radius-xs, 2px);
 }
 
-.occ .dna-last30-summary .dot.is-win { background: #10b981; }
-.occ .dna-last30-summary .dot.is-draw { background: #64748b; }
-.occ .dna-last30-summary .dot.is-loss { background: #ef6b6b; }
+.occ .dna-last30-summary .dot.is-win { background: var(--semantic-positive-bg); }
+.occ .dna-last30-summary .dot.is-draw { background: var(--occ-muted); }
+.occ .dna-last30-summary .dot.is-loss { background: var(--semantic-danger-bg); }
 
 .occ .dna-streak-count {
   color: var(--dna-accent-amber, var(--occ-mint));
@@ -2302,13 +2302,13 @@
   place-items: center;
   height: 30px;
   border-radius: 0;
-  color: #fef08a;
+  color: var(--semantic-best-fg);
 }
 
-.occ .dna-tile.is-win { background: #10b981; }
+.occ .dna-tile.is-win { background: var(--semantic-best-bg); }
 .occ .dna-tile.is-draw { background: #475569; }
-.occ .dna-tile.is-loss { background: #ef6b6b; }
-.occ .dna-tile.is-latest { box-shadow: inset 0 0 0 2px #f8fafc; }
+.occ .dna-tile.is-loss { background: var(--semantic-blunder-bg); }
+.occ .dna-tile.is-latest { box-shadow: inset 0 0 0 2px var(--occ-text); }
 .occ .dna-tile.is-empty { background: var(--occ-tile); }
 
 .occ .dna-empty-line {
@@ -2399,20 +2399,20 @@
 }
 
 .occ .dna-pillar-elo.is-above {
-  color: #34d399;
-  border-color: rgba(52, 211, 153, .32);
+  color: var(--semantic-positive);
+  border-color: var(--semantic-positive-border);
 }
 
 .occ .dna-pillar-elo.is-below {
   color: var(--dna-accent-amber, var(--occ-mint));
-  border-color: rgba(245, 184, 46, .32);
+  border-color: var(--semantic-caution-border);
 }
 
 .occ .dna-pillar-track {
   width: 34px;
   height: 142px;
   border-radius: var(--occ-radius-control, 7px);
-  background: rgba(255, 255, 255, .05);
+  background: color-mix(in srgb, var(--occ-text) 6%, transparent);
   border: 1px solid var(--occ-line);
   display: flex;
   align-items: flex-end;
@@ -2427,7 +2427,7 @@
 }
 
 .occ .dna-pillar-fill.is-above {
-  background: linear-gradient(180deg, #34d399 0%, #0f766e 100%);
+  background: linear-gradient(180deg, var(--semantic-best-bg) 0%, color-mix(in srgb, var(--semantic-best-bg) 65%, var(--semantic-best-fg)) 100%);
 }
 
 .occ .dna-pillar-icon {
@@ -2485,9 +2485,9 @@
   cursor: pointer;
 }
 
-.occ .dna-heat-cell.lvl-1 { background: color-mix(in srgb, #f5b82e 24%, var(--occ-tile)); }
-.occ .dna-heat-cell.lvl-2 { background: color-mix(in srgb, #f5b82e 48%, var(--occ-tile)); }
-.occ .dna-heat-cell.lvl-3 { background: color-mix(in srgb, #f5b82e 74%, var(--occ-tile)); }
+.occ .dna-heat-cell.lvl-1 { background: color-mix(in srgb, var(--dna-accent-amber) 24%, var(--occ-tile)); }
+.occ .dna-heat-cell.lvl-2 { background: color-mix(in srgb, var(--dna-accent-amber) 48%, var(--occ-tile)); }
+.occ .dna-heat-cell.lvl-3 { background: color-mix(in srgb, var(--dna-accent-amber) 74%, var(--occ-tile)); }
 .occ .dna-heat-cell.lvl-4 { background: var(--dna-accent-amber, var(--occ-mint)); }
 .occ .dna-heat-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--occ-text); }
 
@@ -2496,7 +2496,7 @@
   position: absolute;
   inset: 32%;
   border-radius: 50%;
-  background: #10b981;
+  background: var(--semantic-best-bg);
   box-shadow: 0 0 0 1.5px rgba(10, 14, 12, .7);
 }
 
@@ -2935,13 +2935,13 @@
 }
 
 .occ .shield-v2-choice.is-safe {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, .14);
+  border-color: var(--semantic-positive-border);
+  background: var(--semantic-positive-surface);
 }
 
 .occ .shield-v2-choice.is-trap {
-  border-color: #ef4444;
-  background: rgba(239, 68, 68, .14);
+  border-color: var(--semantic-blunder-border);
+  background: var(--semantic-blunder-surface);
 }
 
 .occ .shield-v2-choice.is-muted {
@@ -2956,18 +2956,18 @@
   border-radius: 50%;
   border: 1.5px solid var(--occ-line-strong);
   background: var(--occ-tile-2);
-  color: #052e16;
+  color: var(--occ-text);
   flex: none;
 }
 
 .occ .shield-v2-dot.is-safe {
-  background: #10b981;
-  color: #052e16;
+  background: var(--semantic-best-bg);
+  color: var(--semantic-best-fg);
 }
 
 .occ .shield-v2-dot.is-trap {
-  background: #ef4444;
-  color: #ffffff;
+  background: var(--semantic-blunder-bg);
+  color: var(--semantic-blunder-fg);
 }
 
 .occ .shield-v2-prompt {
@@ -3016,31 +3016,31 @@
 }
 
 .occ .shield-v2-prompt.is-good {
-  border-color: rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.08);
+  border-color: var(--semantic-positive-border);
+  background: var(--semantic-positive-surface);
 }
 
 .occ .shield-v2-prompt.is-good .shield-v2-prompt-icon {
-  background: rgba(52, 211, 153, 0.16);
-  color: #34d399;
+  background: var(--semantic-positive-surface);
+  color: var(--semantic-positive);
 }
 
 .occ .shield-v2-prompt.is-good .shield-v2-prompt-label {
-  color: #34d399;
+  color: var(--semantic-positive);
 }
 
 .occ .shield-v2-prompt.is-bad {
-  border-color: rgba(248, 113, 113, 0.35);
-  background: rgba(248, 113, 113, 0.08);
+  border-color: var(--semantic-danger-border);
+  background: var(--semantic-danger-surface);
 }
 
 .occ .shield-v2-prompt.is-bad .shield-v2-prompt-icon {
-  background: rgba(248, 113, 113, 0.16);
-  color: #f87171;
+  background: var(--semantic-danger-surface);
+  color: var(--semantic-danger);
 }
 
 .occ .shield-v2-prompt.is-bad .shield-v2-prompt-label {
-  color: #f87171;
+  color: var(--semantic-danger);
 }
 
 .occ .shield-v2-actions {
@@ -3054,7 +3054,7 @@
 .occ .shield-v2-gain {
   font-size: 13px;
   font-weight: 600;
-  color: #34d399;
+  color: var(--semantic-positive);
 }
 
 .occ .shield-v2-line {
@@ -3141,24 +3141,24 @@
   flex: none;
   border-radius: 50%;
   border: 1px solid rgba(9, 10, 11, .35);
-  background: var(--clr-blunder, #CA3431);
+  background: var(--clr-blunder);
   box-shadow: none;
-  color: var(--clr-blunder-ink, #FFFFFF);
+  color: var(--clr-blunder-ink);
 }
 
 .occ .blunder-seal.is-miss {
-  background: var(--clr-miss, #FF7769);
-  color: var(--clr-miss-ink, #000000);
+  background: var(--clr-miss);
+  color: var(--clr-miss-ink);
 }
 
 .occ .blunder-seal.is-mistake {
-  background: var(--clr-mistake, #E6912C);
-  color: var(--clr-mistake-ink, #000000);
+  background: var(--clr-mistake);
+  color: var(--clr-mistake-ink);
 }
 
 .occ .blunder-seal.is-inaccuracy {
-  background: var(--clr-inaccuracy, #F7C631);
-  color: var(--clr-inaccuracy-ink, #000000);
+  background: var(--clr-inaccuracy);
+  color: var(--clr-inaccuracy-ink);
 }
 
 .occ .blunder-verdict-body {
@@ -3564,10 +3564,11 @@
   --dna-peer-tick: rgba(255, 255, 255, .86);
   --dna-zone-fill: rgba(255, 255, 255, .07);
   --dna-accent-amber: var(--occ-mint);
-  --dna-accent-warn: #f5b82e;
-  --dna-accent-green: #22c55e;
-  --dna-accent-coral: #ef6b6b;
-  --dna-accent-mint: #5eead4;
+  /* Semantic DNA accents: theme-aware, always AA on card surfaces. */
+  --dna-accent-warn: var(--semantic-blunder-bg);
+  --dna-accent-green: var(--semantic-positive);
+  --dna-accent-coral: var(--semantic-danger);
+  --dna-accent-mint: var(--semantic-brilliant-bg);
 }
 
 .occ .dna-subnav {
@@ -3815,8 +3816,8 @@
 }
 
 .occ .dna-bar-fill.is-amber { background: var(--dna-accent-amber); }
-.occ .dna-bar-fill.is-green { background: var(--dna-accent-green); }
-.occ .dna-bar-fill.is-coral { background: var(--dna-accent-coral); }
+.occ .dna-bar-fill.is-green { background: var(--semantic-positive-bg); }
+.occ .dna-bar-fill.is-coral { background: var(--semantic-danger-bg); }
 
 .occ .dna-peer-tick {
   position: absolute;
@@ -3844,18 +3845,18 @@
 }
 
 .occ .dna-status-tag.is-strong {
-  background: rgba(34, 197, 94, .16);
-  color: #4ade80;
+  background: var(--dna-band-good-bg);
+  color: var(--dna-band-good-text);
 }
 
 .occ .dna-status-tag.is-mixed {
-  background: rgba(245, 184, 46, .16);
-  color: var(--dna-accent-amber, var(--occ-mint));
+  background: var(--semantic-warning-surface);
+  color: var(--semantic-warning);
 }
 
 .occ .dna-status-tag.is-needs-work {
-  background: rgba(239, 107, 107, .16);
-  color: #f87171;
+  background: var(--dna-band-bad-bg);
+  color: var(--dna-band-bad-text);
 }
 
 .occ .dna-status-tag.is-no-data {
@@ -3909,7 +3910,7 @@
 
 .occ .dna-clock-acc-line {
   fill: none;
-  stroke: var(--dna-accent-green);
+  stroke: var(--semantic-positive);
   stroke-width: 2;
 }
 
@@ -3940,17 +3941,17 @@
   font-style: normal;
   font-size: 11px;
   font-weight: 700;
-  color: #0b120e;
+  color: var(--occ-mint-ink, #0b120e);
   white-space: nowrap;
   overflow: hidden;
 }
 
-.occ .dna-op-wdl i.is-win { background: var(--dna-accent-green); }
-.occ .dna-op-wdl i.is-mint { background: var(--dna-accent-mint); }
-.occ .dna-op-wdl i.is-amber { background: var(--dna-accent-amber); }
-.occ .dna-op-wdl i.is-blunder { background: var(--dna-accent-warn, #f5b82e); color: #0b120e; }
-.occ .dna-op-wdl i.is-draw { background: #94a3b8; }
-.occ .dna-op-wdl i.is-loss { background: var(--dna-accent-coral); color: #fff; }
+.occ .dna-op-wdl i.is-win { background: var(--semantic-positive-bg); color: var(--semantic-positive-fg); }
+.occ .dna-op-wdl i.is-mint { background: var(--semantic-brilliant-bg); color: var(--semantic-brilliant-fg); }
+.occ .dna-op-wdl i.is-amber { background: var(--dna-accent-amber); color: var(--occ-mint-ink, #0b120e); }
+.occ .dna-op-wdl i.is-blunder { background: var(--semantic-blunder-bg); color: var(--semantic-blunder-fg); }
+.occ .dna-op-wdl i.is-draw { background: var(--occ-muted); color: var(--occ-bg); }
+.occ .dna-op-wdl i.is-loss { background: var(--semantic-danger-bg); color: var(--semantic-danger-fg); }
 
 .occ .dna-split-legend {
   display: flex;
@@ -3974,12 +3975,12 @@
   height: 8px;
   border-radius: var(--occ-radius-pill, 999px);
 }
-.occ .dot.is-win { background: var(--dna-accent-green); }
-.occ .dot.is-mint { background: var(--dna-accent-mint); }
+.occ .dot.is-win { background: var(--semantic-positive-bg); }
+.occ .dot.is-mint { background: var(--semantic-brilliant-bg); }
 .occ .dot.is-amber { background: var(--dna-accent-amber); }
-.occ .dot.is-blunder { background: var(--dna-accent-warn, #f5b82e); }
-.occ .dot.is-draw { background: #94a3b8; }
-.occ .dot.is-loss { background: var(--dna-accent-coral); }
+.occ .dot.is-blunder { background: var(--semantic-blunder-bg); }
+.occ .dot.is-draw { background: var(--occ-muted); }
+.occ .dot.is-loss { background: var(--semantic-danger-bg); }
 
 .occ .dna-openings-table {
   display: flex;
@@ -4057,8 +4058,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.occ .dna-op-eval.is-pos { color: var(--dna-accent-green); }
-.occ .dna-op-eval.is-neg { color: var(--dna-accent-coral); }
+.occ .dna-op-eval.is-pos { color: var(--semantic-positive); }
+.occ .dna-op-eval.is-neg { color: var(--semantic-danger); }
 
 .occ .dna-op-book {
   display: flex;
@@ -4148,10 +4149,10 @@
   border-radius: var(--occ-radius-sm, 5px);
 }
 
-.occ .dna-b-tile.is-spotless { background: var(--dna-accent-green); }
-.occ .dna-b-tile.is-clean { background: var(--dna-accent-mint); }
-.occ .dna-b-tile.is-blunder { background: var(--dna-accent-warn, #f5b82e); }
-.occ .dna-b-tile.is-thrown { background: var(--dna-accent-coral); }
+.occ .dna-b-tile.is-spotless { background: var(--semantic-positive-bg); }
+.occ .dna-b-tile.is-clean { background: var(--semantic-brilliant-bg); }
+.occ .dna-b-tile.is-blunder { background: var(--semantic-blunder-bg); }
+.occ .dna-b-tile.is-thrown { background: var(--semantic-danger-bg); }
 
 .occ .dna-phase-grid {
   display: grid;
@@ -4186,7 +4187,7 @@
 
 .occ .dna-phase-fill {
   width: 100%;
-  background: linear-gradient(180deg, #f7c748 0%, #e5a51d 100%);
+  background: var(--dna-accent-amber);
   border-radius: var(--occ-radius-sm, 6px) var(--occ-radius-sm, 6px) 0 0;
 }
 
@@ -4214,8 +4215,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.occ .dna-phase-delta.up { color: #4ade80; }
-.occ .dna-phase-delta.down { color: #f87171; }
+.occ .dna-phase-delta.up { color: var(--semantic-positive); }
+.occ .dna-phase-delta.down { color: var(--semantic-danger); }
 
 .occ .dna-two-col-grid {
   display: grid;
@@ -4248,9 +4249,9 @@
   justify-content: flex-end;
 }
 
-.occ .dna-threshold-box .is-win { background: var(--dna-accent-green); }
-.occ .dna-threshold-box .is-draw { background: #94a3b8; }
-.occ .dna-threshold-box .is-loss { background: var(--dna-accent-coral); }
+.occ .dna-threshold-box .is-win { background: var(--semantic-positive-bg); }
+.occ .dna-threshold-box .is-draw { background: var(--occ-muted); }
+.occ .dna-threshold-box .is-loss { background: var(--semantic-danger-bg); }
 .occ .dna-threshold-box .is-empty-bar { height: 100%; background: transparent; }
 
 .occ .dna-mini-grid {
@@ -4345,13 +4346,13 @@
 .occ .dna-mini-drop-track i {
   display: block;
   height: 100%;
-  background: var(--dna-accent-coral);
+  background: var(--semantic-danger-bg);
 }
 
 .occ .dna-mini-drop-val {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--dna-accent-coral);
+  color: var(--semantic-danger);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4372,8 +4373,8 @@
   letter-spacing: .04em;
 }
 
-.occ .dna-mini-badge.is-win { background: rgba(34, 197, 94, .18); color: #4ade80; }
-.occ .dna-mini-badge.is-loss { background: rgba(239, 107, 107, .18); color: #f87171; }
+.occ .dna-mini-badge.is-win { background: var(--semantic-positive-surface); color: var(--semantic-positive); }
+.occ .dna-mini-badge.is-loss { background: var(--semantic-danger-surface); color: var(--semantic-danger); }
 .occ .dna-mini-badge.is-draw { background: var(--dna-track); color: var(--occ-muted); }
 
 .occ .dna-mini-opp {
@@ -4422,14 +4423,14 @@
   width: 100%;
   height: 4px;
   border-radius: var(--occ-radius-pill, 999px);
-  background: rgba(239, 107, 107, .35);
+  background: var(--semantic-danger-border);
   overflow: hidden;
 }
 
 .occ .dna-tactics-tab-mini i {
   display: block;
   height: 100%;
-  background: var(--dna-accent-green);
+  background: var(--semantic-positive-bg);
 }
 
 .occ .dna-tactics-pager-wrap {
@@ -4782,7 +4783,7 @@
 }
 
 .occ .ri-principle-score.is-pos { color: var(--occ-mint); }
-.occ .ri-principle-score.is-neg { color: var(--occ-error, #f87171); }
+.occ .ri-principle-score.is-neg { color: var(--occ-error, var(--semantic-danger)); }
 .occ .ri-principle-score.is-zero { color: var(--occ-muted); }
 
 .occ .ri-principle-dots {
@@ -4798,7 +4799,7 @@
 }
 
 .occ .ri-principle-dots i.is-pos { background: var(--occ-mint); }
-.occ .ri-principle-dots i.is-neg { background: var(--occ-error, #f87171); }
+.occ .ri-principle-dots i.is-neg { background: var(--occ-error, var(--semantic-danger)); }
 
 /* Where you stand peer bars */
 .occ .ri-stand-list {
@@ -4843,7 +4844,7 @@
 
 .occ .ri-stand-bar.is-good { background: var(--occ-mint); }
 .occ .ri-stand-bar.is-neutral { background: var(--occ-muted); opacity: 0.55; }
-.occ .ri-stand-bar.is-warn { background: var(--occ-error, #f87171); }
+.occ .ri-stand-bar.is-warn { background: var(--occ-error, var(--semantic-danger)); }
 
 .occ .ri-stand-dot {
   position: absolute;
@@ -4865,7 +4866,7 @@
 
 .occ .ri-stand-verdict.is-good { color: var(--occ-mint); }
 .occ .ri-stand-verdict.is-neutral { color: var(--occ-muted); }
-.occ .ri-stand-verdict.is-warn { color: var(--occ-error, #f87171); }
+.occ .ri-stand-verdict.is-warn { color: var(--occ-error, var(--semantic-danger)); }
 
 /* Coach Review 5 Pillars */
 .occ .ri-coach-stamps {
@@ -4903,7 +4904,7 @@
   background: var(--occ-mint-tint);
 }
 .occ .ri-stamp.is-good strong { color: var(--occ-mint); }
-.occ .ri-stamp.is-warn strong { color: var(--occ-error, #f87171); }
+.occ .ri-stamp.is-warn strong { color: var(--occ-error, var(--semantic-danger)); }
 .occ .ri-stamp.is-neutral strong { color: var(--occ-text); }
 
 .occ .ri-stamp-center {
@@ -4943,7 +4944,7 @@
 }
 
 .occ .ri-pillar-delta.is-pos { color: var(--occ-mint); }
-.occ .ri-pillar-delta.is-neg { color: var(--occ-error, #f87171); }
+.occ .ri-pillar-delta.is-neg { color: var(--occ-error, var(--semantic-danger)); }
 .occ .ri-pillar-dash { color: var(--occ-muted); }
 
 /* Accuracy & Time SVG Charts */
@@ -4978,10 +4979,10 @@
 .occ .ri-line-secondary { fill: none; stroke: var(--occ-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.72; }
 .occ .ri-blunder-marker { cursor: pointer; }
 .occ .ri-blunder-halo { fill: rgba(248, 113, 113, 0.25); }
-.occ .ri-blunder-dot { fill: var(--occ-error, #f87171); stroke: var(--occ-tile); stroke-width: 1.2; }
+.occ .ri-blunder-dot { fill: var(--occ-error, var(--semantic-danger)); stroke: var(--occ-tile); stroke-width: 1.2; }
 .occ .ri-chart-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
 .occ .ri-blunder-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--occ-muted); }
-.occ .ri-blunder-legend i { width: 7px; height: 7px; border-radius: var(--occ-radius-pill, 999px); background: var(--occ-error, #f87171); }
+.occ .ri-blunder-legend i { width: 7px; height: 7px; border-radius: var(--occ-radius-pill, 999px); background: var(--occ-error, var(--semantic-danger)); }
 .occ .ri-bar-primary { fill: var(--occ-mint); opacity: 0.65; cursor: pointer; }
 .occ .ri-bar-primary.is-peak { opacity: 1; }
 .occ .ri-bar-secondary { fill: var(--occ-muted); opacity: 0.55; cursor: pointer; }
@@ -5099,8 +5100,8 @@
 .occ .listudy-coach-col { display: flex; flex-direction: column; gap: 12px; }
 .occ .listudy-line-pgn { margin: 0; padding: 8px 11px; border-radius: var(--occ-radius-control, 8px); background: var(--occ-tile-2); border: 1px solid var(--occ-line); font-family: var(--font-mono, monospace); font-size: 12.5px; color: var(--occ-muted); }
 .occ .listudy-status-heading { margin: 0; font-size: 20px; }
-.occ .listudy-status-heading.is-correct { color: var(--occ-mint); }
-.occ .listudy-status-heading.is-wrong { color: var(--occ-error, #f87171); }
+.occ .listudy-status-heading.is-correct { color: var(--semantic-positive); }
+.occ .listudy-status-heading.is-wrong { color: var(--semantic-danger); }
 .occ .listudy-move-comment { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--occ-text); }
 .occ .listudy-interval-note { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--occ-mint); }
 .occ .listudy-drill-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
@@ -5214,18 +5215,18 @@
 
 .occ .cm-board .cm-chessboard .arrow-threat {
   opacity: 0.8;
-  filter: drop-shadow(0 2px 6px rgba(255, 117, 112, 0.35));
+  filter: drop-shadow(0 2px 6px var(--semantic-danger-border));
 }
 
 .occ .cm-board .cm-chessboard .arrow-threat .arrow-line {
-  stroke: #FF7570;
+  stroke: var(--semantic-danger-bg);
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 1;
 }
 
 .occ .cm-board .cm-chessboard .arrow-threat .arrow-head {
-  fill: #FF7570;
+  fill: var(--semantic-danger-bg);
   fill-rule: nonzero;
   opacity: 1;
 }
@@ -5283,22 +5284,6 @@
 /* Light-theme polish for crisp elevation & contrast */
 [data-ui-tone="light"] .occ .cm-board .cm-chessboard {
   box-shadow: 0 0 0 1px var(--occ-line-strong), 0 10px 26px rgba(15, 23, 42, 0.12);
-}
-
-[data-ui-tone="light"] .occ .shield-v2-prompt.is-good {
-  background: rgba(16, 185, 129, 0.1);
-}
-
-[data-ui-tone="light"] .occ .shield-v2-prompt.is-good .shield-v2-prompt-label {
-  color: #059669;
-}
-
-[data-ui-tone="light"] .occ .shield-v2-prompt.is-bad {
-  background: rgba(220, 38, 38, 0.08);
-}
-
-[data-ui-tone="light"] .occ .shield-v2-prompt.is-bad .shield-v2-prompt-label {
-  color: #dc2626;
 }
 
 /* =========================================================================
@@ -5387,17 +5372,18 @@ body,
 }
 
 /* Unified PGN viewer move-quality-icon badges across all 11 Chess.com classifications */
-.occ .move-quality.brilliant { color: var(--clr-brilliant); }
-.occ .move-quality.great { color: var(--clr-great); }
-.occ .move-quality.only-move { color: var(--clr-only-move); }
-.occ .move-quality.best { color: var(--clr-best); }
-.occ .move-quality.excellent { color: var(--clr-excellent); }
-.occ .move-quality.good { color: var(--clr-good); }
-.occ .move-quality.book { color: var(--clr-book); }
-.occ .move-quality.inaccuracy { color: var(--clr-inaccuracy); }
-.occ .move-quality.mistake { color: var(--clr-mistake); }
-.occ .move-quality.miss { color: var(--clr-miss); }
-.occ .move-quality.blunder { color: var(--clr-blunder); }
+.occ .move-quality.brilliant { color: var(--semantic-brilliant-text); }
+.occ .move-quality.great { color: var(--semantic-great-text); }
+.occ .move-quality.only-move { color: var(--semantic-excellent-text); }
+.occ .move-quality.best { color: var(--semantic-best-text); }
+.occ .move-quality.excellent { color: var(--semantic-excellent-text); }
+.occ .move-quality.good { color: var(--semantic-good-text); }
+.occ .move-quality.book { color: var(--semantic-book-text); }
+.occ .move-quality.forced { color: var(--semantic-forced-text); }
+.occ .move-quality.inaccuracy { color: var(--semantic-inaccuracy-text); }
+.occ .move-quality.mistake { color: var(--semantic-mistake-text); }
+.occ .move-quality.miss { color: var(--semantic-miss-text); }
+.occ .move-quality.blunder { color: var(--semantic-blunder-text); }
 
 .occ .move-quality.brilliant .move-quality-icon { background: var(--clr-brilliant); color: var(--clr-brilliant-ink); }
 .occ .move-quality.great .move-quality-icon { background: var(--clr-great); color: var(--clr-great-ink); }
@@ -5406,6 +5392,7 @@ body,
 .occ .move-quality.excellent .move-quality-icon { background: var(--clr-excellent); color: var(--clr-excellent-ink); }
 .occ .move-quality.good .move-quality-icon { background: var(--clr-good); color: var(--clr-good-ink); }
 .occ .move-quality.book .move-quality-icon { background: var(--clr-book); color: var(--clr-book-ink); }
+.occ .move-quality.forced .move-quality-icon { background: var(--clr-forced); color: var(--clr-forced-ink); }
 .occ .move-quality.inaccuracy .move-quality-icon { background: var(--clr-inaccuracy); color: var(--clr-inaccuracy-ink); }
 .occ .move-quality.mistake .move-quality-icon { background: var(--clr-mistake); color: var(--clr-mistake-ink); }
 .occ .move-quality.miss .move-quality-icon { background: var(--clr-miss); color: var(--clr-miss-ink); }
@@ -5615,11 +5602,11 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   transform: translateX(-50%);
   z-index: 80;
   padding: 5px 12px;
-  border: 1px solid rgba(255, 117, 112, 0.35);
+  border: 1px solid var(--semantic-danger-border);
   border-radius: var(--occ-radius-pill, 999px);
   background: rgba(14, 15, 17, 0.9);
   backdrop-filter: blur(12px);
-  color: #FF7570;
+  color: var(--semantic-danger);
   font-size: 11.5px;
   font-weight: 600;
   pointer-events: none;
@@ -5934,11 +5921,11 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-puzzle-coach.is-solved {
-  border-color: rgba(126, 227, 176, 0.4);
+  border-color: var(--semantic-positive-border);
 }
 
 .occ .dash-puzzle-coach.is-wrong {
-  border-color: rgba(202, 52, 49, 0.45);
+  border-color: var(--semantic-danger-border);
 }
 
 .occ .dash-puzzle-coach-kicker {
@@ -5953,11 +5940,11 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-puzzle-coach.is-solved .dash-puzzle-coach-kicker {
-  color: var(--occ-mint);
+  color: var(--semantic-positive);
 }
 
 .occ .dash-puzzle-coach.is-wrong .dash-puzzle-coach-kicker {
-  color: var(--clr-miss, #ff7769);
+  color: var(--semantic-danger);
 }
 
 .occ .dash-puzzle-coach-headline {
@@ -6089,8 +6076,8 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   color: var(--occ-muted);
 }
 
-.occ .dash-pillar-delta.is-pos { color: var(--occ-mint); }
-.occ .dash-pillar-delta.is-neg { color: var(--clr-miss, #ff7769); }
+.occ .dash-pillar-delta.is-pos { color: var(--semantic-positive); }
+.occ .dash-pillar-delta.is-neg { color: var(--semantic-danger); }
 
 .occ .dash-phase-block {
   margin-top: 16px;
@@ -6214,7 +6201,7 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-trend-head strong.is-pos { color: var(--occ-mint); }
-.occ .dash-trend-head strong.is-neg { color: var(--clr-miss, #ff7769); }
+.occ .dash-trend-head strong.is-neg { color: var(--clr-miss); }
 
 .occ .dash-trend-svg {
   width: 100%;
@@ -6240,7 +6227,7 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-trend-dot.has-blunder {
-  fill: var(--clr-blunder, #ca3431);
+  fill: var(--clr-blunder);
 }
 
 .occ .dash-empty-inline {
@@ -6392,8 +6379,8 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
   background: var(--occ-muted);
 }
 
-.occ .dash-result-dot.is-win { background: var(--occ-mint); }
-.occ .dash-result-dot.is-loss { background: var(--clr-blunder, #ca3431); }
+.occ .dash-result-dot.is-win { background: var(--semantic-positive-bg); }
+.occ .dash-result-dot.is-loss { background: var(--semantic-danger-bg); }
 
 .occ .dash-recent-main {
   min-width: 0;
@@ -6432,7 +6419,7 @@ html[data-viewport-mode="mobile"] body[data-bg-pill-active="true"] .occ-pwa-tip 
 }
 
 .occ .dash-recent-acc.is-good {
-  color: var(--occ-mint);
+  color: var(--semantic-positive);
 }
 
 /* Simplified Mobile Dashboard */

@@ -564,8 +564,8 @@ function applyHybridPhaseDecision(probs, {
     }
   }
 
+  if (isForcedSingle) return 'forced';
   if (isEcoBook) return 'book';
-  if (isForcedSingle) return 'best';
   if (isV2Brilliant) return 'brilliant';
   if (deliveredMate && !['best', 'great', 'brilliant'].includes(CLASSES[bestIdx])) return 'best';
   return CLASSES[bestIdx];
@@ -747,7 +747,11 @@ function classifyGameHybrid(records, helpers, {
     const alts = Array.isArray(before.alternatives) ? before.alternatives : [];
     const bestUci = before.bestMoveUci || alts[0]?.bestMoveUci || '';
     const bestPv = (Array.isArray(before.pv) && before.pv.length ? before.pv : alts[0]?.pv) || [];
-    const isForcedSingle = legalMoves === 1 ? 1 : 0;
+    const isForcedSingle = (legalMoves === 1
+      || v2.type === 'forced'
+      || rec.forcedMoveDerived === true
+      || rec.engineBefore?.forcedMoveDerived === true
+      || before?.forcedMoveDerived === true) ? 1 : 0;
     const isTop1 = (rec.uci === bestUci || isForcedSingle === 1) ? 1 : 0;
     const isTop2 = (!isTop1 && alts[1] && alts[1].bestMoveUci === rec.uci) ? 1 : 0;
     const isTop3 = (!isTop1 && !isTop2 && alts[2] && alts[2].bestMoveUci === rec.uci) ? 1 : 0;
@@ -955,7 +959,7 @@ function classifyGameHybrid(records, helpers, {
     const cls = {
       ...meta.v2,
       type,
-      baseType: meta.v2.baseType || type,
+      baseType: type === 'forced' ? 'forced' : (meta.v2.baseType || type),
       ...(openingInfo ? { openingName: openingInfo.name, eco: openingInfo.eco } : {}),
       profile: useFastMode ? 'chesscom-fast' : 'chesscom-hybrid',
       hybridMode: mode,

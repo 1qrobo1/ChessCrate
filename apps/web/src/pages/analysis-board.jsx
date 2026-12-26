@@ -1404,12 +1404,18 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                       )}
                     </div>
                     <p className="ab-verdict-sub">
-                      {activeClassifiedMove.classification.bestMoveSan && activeClassifiedMove.classification.bestMoveSan !== activeClassifiedMove.san
-                        ? `Best move was ${activeClassifiedMove.classification.bestMoveSan}`
-                        : 'Matches the top engine choice'}
-                      {qualitySummaryLabel(activeClassifiedMove.classification)
-                        ? ` · ${qualitySummaryLabel(activeClassifiedMove.classification)}`
-                        : ''}
+                      {activeClassifiedMove.classification.type === 'forced' ? (
+                        `${activeClassifiedMove.classification.san || activeClassifiedMove.san} was your only legal move. Forced moves don't affect accuracy, Game Rating, or Game Quality.`
+                      ) : (
+                        <>
+                          {activeClassifiedMove.classification.bestMoveSan && activeClassifiedMove.classification.bestMoveSan !== activeClassifiedMove.san
+                            ? `Best move was ${activeClassifiedMove.classification.bestMoveSan}`
+                            : 'Matches the top engine choice'}
+                          {qualitySummaryLabel(activeClassifiedMove.classification)
+                            ? ` · ${qualitySummaryLabel(activeClassifiedMove.classification)}`
+                            : ''}
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>

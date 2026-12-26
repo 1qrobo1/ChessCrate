@@ -54,28 +54,6 @@ html[data-ui-style],
   --shadow-sm: var(--occ-control-shadow, none);
   --shadow-md: var(--occ-card-shadow, none);
   --shadow-lg: var(--occ-card-shadow, none);
-  --clr-brilliant: #26C2A3;
-  --clr-brilliant-ink: #000000;
-  --clr-great: #5C8BB0;
-  --clr-great-ink: #000000;
-  --clr-only-move: #5B9BD5;
-  --clr-only-move-ink: #000000;
-  --clr-best: #81B64C;
-  --clr-best-ink: #000000;
-  --clr-excellent: #96BC4B;
-  --clr-excellent-ink: #000000;
-  --clr-good: #96AF8B;
-  --clr-good-ink: #000000;
-  --clr-book: #A88865;
-  --clr-book-ink: #000000;
-  --clr-inaccuracy: #F7C631;
-  --clr-inaccuracy-ink: #000000;
-  --clr-mistake: #E6912C;
-  --clr-mistake-ink: #000000;
-  --clr-miss: #FF7769;
-  --clr-miss-ink: #000000;
-  --clr-blunder: #CA3431;
-  --clr-blunder-ink: #FFFFFF;
 }
 
 /* =========================================================================
@@ -788,7 +766,7 @@ html[data-ui-style="frutiger-aero"],
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --dna-accent-amber: #075985;
-  --dna-accent-green: #065f46;
+  --dna-accent-green: var(--semantic-best-text);
   --glass-tint-rgb: 255, 255, 255;
   --glass-glow-a: rgba(56, 189, 248, 0.28);
   --glass-glow-b: rgba(52, 211, 153, 0.22);
@@ -1357,19 +1335,6 @@ html[data-ui-tone="light"],
 [data-ui-tone="light"] .occ .dna-baseline-rule { background: rgba(15, 23, 42, .45); }
 [data-ui-tone="light"] .occ .dna-heat-cell.lvl-0 { background: color-mix(in srgb, var(--occ-text) 8%, var(--occ-tile)); }
 
-[data-ui-tone="light"] .occ .dna-elo-delta.up,
-[data-ui-tone="light"] .occ .dna-status-tag.is-strong,
-[data-ui-tone="light"] .occ .dna-mini-badge.is-win {
-  color: #15803d;
-  background: rgba(21, 128, 61, .13);
-}
-[data-ui-tone="light"] .occ .dna-elo-delta.down,
-[data-ui-tone="light"] .occ .dna-status-tag.is-needs-work,
-[data-ui-tone="light"] .occ .dna-mini-badge.is-loss {
-  color: #b91c1c;
-  background: rgba(185, 28, 28, .12);
-}
-
 [data-ui-tone="light"] .occ .occ-kbd {
   background: var(--occ-tile-2);
   color: var(--occ-muted);
@@ -1379,9 +1344,9 @@ html[data-ui-tone="light"],
 [data-ui-tone="light"] .occ .occ-sync-cap-badge,
 html[data-ui-tone="light"] .occ .dash-mobile-streak-chip,
 html[data-viewport-mode="mobile"][data-ui-tone="light"] .occ .dash-mobile-streak-chip {
-  color: #92400e;
-  border-color: rgba(180, 83, 9, 0.42);
-  background: rgba(245, 158, 11, 0.14);
+  color: var(--semantic-caution);
+  border-color: var(--semantic-caution-border);
+  background: var(--semantic-caution-surface);
 }
 
 [data-ui-tone="light"] .occ .settings-subnav-item.is-active,
@@ -2233,9 +2198,9 @@ html[data-viewport-mode="mobile"][data-ui-tone="light"] .occ .dash-mobile-streak
 }
 
 .occ .occ-nav-edit-btn.is-danger:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.14);
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.4);
+  background: var(--semantic-danger-surface);
+  color: var(--semantic-danger);
+  border-color: var(--semantic-danger-border);
 }
 
 .occ .occ-nav-edit-btn:disabled {
@@ -3085,120 +3050,3 @@ html[data-viewport-mode="mobile"][data-nav-shell="sidebar"] .occ.app-shell > .ma
 .occ .settings-shell-mini.is-sidebar .mini-nav { top: 0; bottom: 0; left: 0; width: 26%; }
 .occ .settings-shell-mini.is-dock .mini-nav { bottom: 5px; left: 22%; right: 22%; height: 8px; border-radius: var(--occ-radius-pill, 999px); }
 
-/* =========================================================================
-   LIGHT-THEME CONTRAST: MILANO STUDIO, AQUA GLASS, RISO ZINE, DESSAU GRID
-   Darken semantic badge and status text in these four light themes only so
-   labels stay at WCAG AA (>= 4.5:1) on their tinted surfaces.
-   ========================================================================= */
-html[data-ui-style="frutiger-aero"] .occ,
-html[data-ui-style="risograph-tokyo"] .occ,
-html[data-ui-style="bauhaus-1925"] .occ,
-html[data-ui-style="memphis-84"] .occ {
-  --dna-band-watch-text: #92400e;
-  --dna-band-watch-bg: rgba(180, 83, 9, .14);
-  --dna-band-good-text: #166534;
-  --dna-band-good-bg: rgba(22, 101, 52, .13);
-  --dna-band-bad-text: #b91c1c;
-  --dna-band-bad-bg: rgba(185, 28, 28, .12);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.steady,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.steady,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.steady,
-html[data-ui-style="memphis-84"] .occ .dna-band.steady {
-  color: var(--occ-mint);
-  background: var(--occ-mint-tint);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.watch,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.watch,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.watch,
-html[data-ui-style="memphis-84"] .occ .dna-band.watch {
-  color: var(--dna-band-watch-text);
-  background: var(--dna-band-watch-bg);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.strength,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.strength,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.strength,
-html[data-ui-style="memphis-84"] .occ .dna-band.strength,
-html[data-ui-style="frutiger-aero"] .occ .dna-delta.up,
-html[data-ui-style="risograph-tokyo"] .occ .dna-delta.up,
-html[data-ui-style="bauhaus-1925"] .occ .dna-delta.up,
-html[data-ui-style="memphis-84"] .occ .dna-delta.up,
-html[data-ui-style="frutiger-aero"] .occ .dna-elo-delta.up,
-html[data-ui-style="risograph-tokyo"] .occ .dna-elo-delta.up,
-html[data-ui-style="bauhaus-1925"] .occ .dna-elo-delta.up,
-html[data-ui-style="memphis-84"] .occ .dna-elo-delta.up,
-html[data-ui-style="frutiger-aero"] .occ .dna-status-tag.is-strong,
-html[data-ui-style="risograph-tokyo"] .occ .dna-status-tag.is-strong,
-html[data-ui-style="bauhaus-1925"] .occ .dna-status-tag.is-strong,
-html[data-ui-style="memphis-84"] .occ .dna-status-tag.is-strong {
-  color: var(--dna-band-good-text);
-  background: var(--dna-band-good-bg);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.weakness,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.weakness,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.weakness,
-html[data-ui-style="memphis-84"] .occ .dna-band.weakness,
-html[data-ui-style="frutiger-aero"] .occ .dna-delta.down,
-html[data-ui-style="risograph-tokyo"] .occ .dna-delta.down,
-html[data-ui-style="bauhaus-1925"] .occ .dna-delta.down,
-html[data-ui-style="memphis-84"] .occ .dna-delta.down,
-html[data-ui-style="frutiger-aero"] .occ .dna-elo-delta.down,
-html[data-ui-style="risograph-tokyo"] .occ .dna-elo-delta.down,
-html[data-ui-style="bauhaus-1925"] .occ .dna-elo-delta.down,
-html[data-ui-style="memphis-84"] .occ .dna-elo-delta.down,
-html[data-ui-style="frutiger-aero"] .occ .dna-status-tag.is-needs-work,
-html[data-ui-style="risograph-tokyo"] .occ .dna-status-tag.is-needs-work,
-html[data-ui-style="bauhaus-1925"] .occ .dna-status-tag.is-needs-work,
-html[data-ui-style="memphis-84"] .occ .dna-status-tag.is-needs-work {
-  color: var(--dna-band-bad-text);
-  background: var(--dna-band-bad-bg);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.watch,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.watch,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.watch,
-html[data-ui-style="memphis-84"] .occ .dna-band.watch,
-html[data-ui-style="frutiger-aero"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="risograph-tokyo"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="bauhaus-1925"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="memphis-84"] .occ .dna-status-tag.is-mixed {
-  color: var(--dna-band-watch-text);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-band.weakness,
-html[data-ui-style="risograph-tokyo"] .occ .dna-band.weakness,
-html[data-ui-style="bauhaus-1925"] .occ .dna-band.weakness,
-html[data-ui-style="memphis-84"] .occ .dna-band.weakness {
-  background: var(--dna-band-bad-bg);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="risograph-tokyo"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="bauhaus-1925"] .occ .dna-status-tag.is-mixed,
-html[data-ui-style="memphis-84"] .occ .dna-status-tag.is-mixed {
-  background: var(--dna-band-watch-bg);
-}
-
-html[data-ui-style="frutiger-aero"] .occ .dna-row-open-hint,
-html[data-ui-style="risograph-tokyo"] .occ .dna-row-open-hint,
-html[data-ui-style="bauhaus-1925"] .occ .dna-row-open-hint,
-html[data-ui-style="memphis-84"] .occ .dna-row-open-hint {
-  opacity: 1;
-}
-
-/* Negative trend figures inherit the light-theme bad-ink so they stay >=4.5:1
-   on the white-tinted cards (base value uses a bright dark-theme coral). */
-html[data-ui-style="frutiger-aero"] .occ .dash-pillar-delta.is-neg,
-html[data-ui-style="risograph-tokyo"] .occ .dash-pillar-delta.is-neg,
-html[data-ui-style="bauhaus-1925"] .occ .dash-pillar-delta.is-neg,
-html[data-ui-style="memphis-84"] .occ .dash-pillar-delta.is-neg,
-html[data-ui-style="frutiger-aero"] .occ .dash-trend-head strong.is-neg,
-html[data-ui-style="risograph-tokyo"] .occ .dash-trend-head strong.is-neg,
-html[data-ui-style="bauhaus-1925"] .occ .dash-trend-head strong.is-neg,
-html[data-ui-style="memphis-84"] .occ .dash-trend-head strong.is-neg {
-  color: var(--dna-band-bad-text);
-}

@@ -73,28 +73,6 @@ html {
   --text: #D3C6AA;
   --text-soft: #B8B49E;
   --accent-deep: #5E9770;
-  --clr-brilliant: #26C2A3;
-  --clr-brilliant-ink: #000000;
-  --clr-great: #5C8BB0;
-  --clr-great-ink: #000000;
-  --clr-only-move: #5B9BD5;
-  --clr-only-move-ink: #000000;
-  --clr-best: #81B64C;
-  --clr-best-ink: #000000;
-  --clr-excellent: #96BC4B;
-  --clr-excellent-ink: #000000;
-  --clr-good: #96AF8B;
-  --clr-good-ink: #000000;
-  --clr-book: #A88865;
-  --clr-book-ink: #000000;
-  --clr-inaccuracy: #F7C631;
-  --clr-inaccuracy-ink: #000000;
-  --clr-mistake: #E6912C;
-  --clr-mistake-ink: #000000;
-  --clr-miss: #FF7769;
-  --clr-miss-ink: #000000;
-  --clr-blunder: #CA3431;
-  --clr-blunder-ink: #FFFFFF;
 }
 
 .occ h1, .occ h2, .occ h3.occ-display {

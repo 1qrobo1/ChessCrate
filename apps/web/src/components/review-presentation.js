@@ -12,6 +12,7 @@ export const MOVE_QUALITY_PRESENTATION = {
   excellent: { label: 'Excellent', notation: '✓' },
   good: { label: 'Good', notation: '✓' },
   book: { label: 'Book', notation: 'B' },
+  forced: { label: 'Only Legal Move', notation: '⇥' },
   inaccuracy: { label: 'Inaccuracy', notation: '?!' },
   mistake: { label: 'Mistake', notation: '?' },
   miss: { label: 'Miss', notation: '✗' },
@@ -26,7 +27,16 @@ export const BEST_MOVE_ARROW_TYPES = new Set(['inaccuracy', 'mistake', 'miss', '
 export const KEY_MOMENT_TYPES = new Set(['brilliant', 'great', 'mistake', 'miss', 'blunder']);
 export const RETRYABLE_TYPES = new Set(['blunder', 'mistake', 'miss']);
 // The move list and key-moment cards only mark these; good moves stay clean.
-export const NOTABLE_BADGE_TYPES = new Set(['brilliant', 'great', 'only-move', 'inaccuracy', 'mistake', 'miss', 'blunder']);
+export const NOTABLE_BADGE_TYPES = new Set(['brilliant', 'great', 'only-move', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']);
+
+// Forced ("Only Legal Move") rows are hidden in the review summary when both
+// sides have zero forced plies, and excluded from the "Expand Data" hidden-row
+// counter. Shown as soon as either side has at least one.
+export function shouldShowForcedSummaryRow(sideCounts, blackCounts) {
+  const white = blackCounts === undefined && sideCounts?.w ? sideCounts.w : sideCounts;
+  const black = blackCounts === undefined && sideCounts?.b ? sideCounts.b : blackCounts;
+  return Number(white?.forced || 0) + Number(black?.forced || 0) > 0;
+}
 
 // Shared White-oriented evaluation label ("+1.4" / "M3" / "-M2"; display
 // caps at ±10 pawns). Returns null when there is no engine data — callers
@@ -96,6 +106,7 @@ export function coachBubbleLine(record, openingName) {
     excellent: 'is excellent',
     good: 'is good',
     book: 'is book',
+    forced: 'was your only legal move',
     inaccuracy: 'is an inaccuracy',
     mistake: 'is a mistake',
     miss: 'is a miss',

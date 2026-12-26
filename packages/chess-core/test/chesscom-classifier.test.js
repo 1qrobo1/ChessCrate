@@ -89,7 +89,7 @@ test('chesscom Great rewards sole mate-finds and excludes recaptures, 1-legal-mo
   const mateAfter = { rawCp: 10000, bestMoveUci: '(none)' };
   assert.equal(classifyMoveWithProfile(mateFind, 30, [mateFind], mateBefore, mateAfter, 'chesscom').type, 'great');
 
-  // Forced single legal move (Kg1 is White's only legal move against Rh8+ and Bb7) -> Best, NOT Great.
+  // Forced single legal move (Kg1 is White's only legal move against Rh8+ and Bb7) -> forced, NOT Great.
   const FORCED_BEFORE = '6kr/1b6/8/8/8/6p1/8/7K w - - 0 1';
   const FORCED_AFTER = '6kr/1b6/8/8/8/6p1/8/6K1 b - - 1 1';
   const forcedRecord = { color: 'w', uci: 'h1g1', san: 'Kg1', prevFen: FORCED_BEFORE, fen: FORCED_AFTER, captured: false };
@@ -98,7 +98,7 @@ test('chesscom Great rewards sole mate-finds and excludes recaptures, 1-legal-mo
     bestMoveUci: 'h1g1',
     alternatives: [{ bestMoveUci: 'h1g1', rawCp: 0 }, { bestMoveUci: 'h1h2', rawCp: -400 }]
   };
-  assert.equal(classifyMoveWithProfile(forcedRecord, 30, [forcedRecord], forcedBefore, { rawCp: 0, bestMoveUci: 'h8h2' }, 'chesscom').type, 'best');
+  assert.equal(classifyMoveWithProfile(forcedRecord, 30, [forcedRecord], forcedBefore, { rawCp: 0, bestMoveUci: 'h8h2' }, 'chesscom').type, 'forced');
 
   // Simple recapture -> Best, NOT Great.
   const RECAP_PREV = { color: 'b', uci: 'd5e4', san: 'dxe4', captured: true };
@@ -209,7 +209,7 @@ test('chesscom extended opening book covers Caro-Kann Exchange, Colle, and Englu
   }
 });
 
-test('chesscom transposition book, SEE-aware Miss, mate-window Brilliant restraint, tactical Great capture, and forced/mate Best', () => {
+test('chesscom transposition book, SEE-aware Miss, mate-window Brilliant restraint, tactical Great capture, and forced/mate handling', () => {
   const { shouldRecheckMove } = require('../src/index.js');
 
   // 1. Transposition-aware ECO Book: 1. c4 Nf6 2. d4 e6 3. Nc3 Bb4 transposes to Nimzo-Indian Defence.
@@ -289,7 +289,7 @@ test('chesscom transposition book, SEE-aware Miss, mate-window Brilliant restrai
   );
   assert.equal(tacticCapRes.type, 'great');
 
-  // 5. Forced single legal move stays Best even if cached bestMoveUci is stale or eval wobbles.
+  // 5. Forced single legal move stays forced even if cached bestMoveUci is stale or eval wobbles.
   const FORCED_BEFORE = '6kr/1b6/8/8/8/6p1/8/7K w - - 0 1';
   const FORCED_AFTER = '6kr/1b6/8/8/8/6p1/8/6K1 b - - 1 1';
   const forcedOnly = { color: 'w', uci: 'h1g1', san: 'Kg1', prevFen: FORCED_BEFORE, fen: FORCED_AFTER, captured: false };
@@ -301,7 +301,7 @@ test('chesscom transposition book, SEE-aware Miss, mate-window Brilliant restrai
     { rawCp: -250, bestMoveUci: 'h8h2' },
     'chesscom'
   );
-  assert.equal(forcedRes.type, 'best');
+  assert.equal(forcedRes.type, 'forced');
 
   // 6. shouldRecheckMove covers calibrated chesscom boundaries (0.028, 0.059, 0.12, 0.25).
   assert.equal(shouldRecheckMove({ type: 'good', loss: 0.028, centipawnLoss: 25 }), true);

@@ -1048,13 +1048,13 @@
 
 .occ-eval-big-btn.is-selected,
 .occ-eval-big-btn.is-correct {
-  border-color: var(--occ-mint, #4CC88E);
-  background: var(--occ-mint-tint, rgba(76, 200, 142, 0.15));
+  border-color: var(--semantic-positive-border);
+  background: var(--semantic-positive-surface);
 }
 
 .occ-eval-big-btn.is-wrong {
-  border-color: var(--occ-error, #FF7570);
-  background: rgba(255, 117, 112, 0.12);
+  border-color: var(--semantic-danger-border);
+  background: var(--semantic-danger-surface);
 }
 
 .occ-candidate-eval-list {
@@ -1091,11 +1091,11 @@
 }
 
 .occ-result-banner.is-good {
-  border-color: var(--occ-mint, #4CC88E);
+  border-color: var(--semantic-positive-border);
 }
 
 .occ-result-banner.is-bad {
-  border-color: var(--occ-error, #FF7570);
+  border-color: var(--semantic-danger-border);
 }
 
 .occ-result-banner p {
@@ -1253,7 +1253,7 @@
 }
 
 .occ-storm-stat.is-urgent strong {
-  color: var(--occ-error, #FF7570);
+  color: var(--occ-error, var(--semantic-danger));
 }
 
 /* KPI Grids & Analytical Cards (Time Management, Blunder Fix, Opening Models, Weakness Finder, Endgames) */
@@ -1345,7 +1345,7 @@
 }
 
 .occ-bar-track i.is-danger {
-  background: var(--occ-error, #FF7570);
+  background: var(--occ-error, var(--semantic-danger));
 }
 
 /* Visual Blunder Grid */
@@ -1525,7 +1525,7 @@
 }
 
 .occ-study-objective.is-mate .occ-study-prompt-tag {
-  color: #fbbf24;
+  color: var(--semantic-caution);
 }
 
 /* Expandable piece-group material accordion */
@@ -1773,7 +1773,7 @@
 }
 
 .occ-study-goal-tag.is-mate {
-  color: #fbbf24;
+  color: var(--semantic-caution);
 }
 
 .occ-study-hint-wrap {
@@ -2013,7 +2013,7 @@
 }
 
 .occ-drill-board-frame.is-flash-miss {
-  box-shadow: 0 0 0 2px var(--occ-error, #FF7570);
+  box-shadow: 0 0 0 2px var(--occ-error, var(--semantic-danger));
   border-radius: var(--occ-radius-control, 10px);
 }
 
@@ -2596,7 +2596,7 @@
   font-family: var(--font-mono, 'IBM Plex Mono', monospace);
   font-size: 14px;
   font-weight: 700;
-  color: var(--occ-error, #FF7570);
+  color: var(--occ-error, var(--semantic-danger));
 }
 
 /* Mobile & Tablet Breakpoints */

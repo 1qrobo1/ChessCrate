@@ -220,13 +220,13 @@
 }
 
 .occ .dna-peer-item.is-good .dna-peer-tier {
-  color: #34d399;
-  background: rgba(52, 211, 153, .14);
+  color: var(--semantic-positive);
+  background: var(--semantic-positive-surface);
 }
 
 .occ .dna-peer-item.is-watch .dna-peer-tier {
-  color: var(--dna-accent-amber, #f5b82e);
-  background: rgba(245, 184, 46, .14);
+  color: var(--semantic-caution);
+  background: var(--semantic-caution-surface);
 }
 
 .occ .dna-peer-you {

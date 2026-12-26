@@ -262,8 +262,8 @@ html[data-viewport-mode="mobile"] {
     color: #a78bfa;
   }
   .occ .dash-mobile-quick-card.is-coral .dash-mobile-quick-icon {
-    background: rgba(248, 113, 113, 0.15);
-    color: #f87171;
+    background: var(--semantic-danger-surface);
+    color: var(--semantic-danger);
   }
   .occ .dash-mobile-quick-card strong {
     font-size: 13px;
@@ -1386,16 +1386,18 @@ html[data-viewport-mode="mobile"] {
     color: var(--occ-muted);
     white-space: nowrap;
   }
-  .occ .analysis-mobile-verdict.is-brilliant { color: var(--clr-brilliant); }
-  .occ .analysis-mobile-verdict.is-great { color: var(--clr-excellent); }
-  .occ .analysis-mobile-verdict.is-best,
-  .occ .analysis-mobile-verdict.is-excellent { color: var(--clr-best); }
-  .occ .analysis-mobile-verdict.is-good { color: var(--clr-good); }
-  .occ .analysis-mobile-verdict.is-book { color: var(--clr-book); }
-  .occ .analysis-mobile-verdict.is-inaccuracy { color: var(--clr-inaccuracy); }
-  .occ .analysis-mobile-verdict.is-mistake { color: var(--clr-mistake); }
-  .occ .analysis-mobile-verdict.is-miss { color: var(--clr-miss); }
-  .occ .analysis-mobile-verdict.is-blunder { color: var(--clr-blunder); }
+  .occ .analysis-mobile-verdict.is-brilliant { color: var(--semantic-brilliant-text); }
+  .occ .analysis-mobile-verdict.is-great { color: var(--semantic-great-text); }
+  .occ .analysis-mobile-verdict.is-only-move { color: var(--semantic-excellent-text); }
+  .occ .analysis-mobile-verdict.is-best { color: var(--semantic-best-text); }
+  .occ .analysis-mobile-verdict.is-excellent { color: var(--semantic-excellent-text); }
+  .occ .analysis-mobile-verdict.is-good { color: var(--semantic-good-text); }
+  .occ .analysis-mobile-verdict.is-book { color: var(--semantic-book-text); }
+  .occ .analysis-mobile-verdict.is-forced { color: var(--semantic-forced-text); }
+  .occ .analysis-mobile-verdict.is-inaccuracy { color: var(--semantic-inaccuracy-text); }
+  .occ .analysis-mobile-verdict.is-mistake { color: var(--semantic-mistake-text); }
+  .occ .analysis-mobile-verdict.is-miss { color: var(--semantic-miss-text); }
+  .occ .analysis-mobile-verdict.is-blunder { color: var(--semantic-blunder-text); }
   .occ .analysis-mobile-eval-shift {
     margin-left: auto;
     display: inline-flex;
@@ -1961,15 +1963,15 @@ html[data-viewport-mode="mobile"] {
     color: #f8fafc;
   }
   .occ .puzzle-turn-emblem.is-good {
-    background: var(--occ-mint);
-    color: var(--occ-mint-ink);
+    background: var(--semantic-positive-bg);
+    color: var(--semantic-positive-fg);
     font-size: 14px;
     font-weight: 800;
     text-shadow: none;
   }
   .occ .puzzle-turn-emblem.is-wrong {
-    background: #ef4444;
-    color: #ffffff;
+    background: var(--semantic-blunder-bg);
+    color: var(--semantic-blunder-fg);
     font-size: 15px;
     font-weight: 800;
     text-shadow: none;

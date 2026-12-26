@@ -108,6 +108,7 @@ function formatPawnCount(value) {
 export function missedBrilliantBlockReason(record) {
   if (!record) return null;
   const grade = assignedGradeOf(record);
+  if (grade === 'forced') return 'Only legal move — there was no alternative to choose';
   if (grade === 'book') return 'Book move — opening theory is never graded Brilliant';
   if (BAD_MOVE_TYPES.has(grade)) {
     const san = record.san || 'this move';
@@ -149,6 +150,9 @@ export function whyNotBrilliantLine(record) {
 export function gradeOptionsFor(record) {
   const grade = assignedGradeOf(record);
   const options = [];
+  if (grade === 'forced') {
+    return [{ id: 'explanation-off', label: 'Explanation feels off' }];
+  }
   if (grade === 'brilliant') {
     options.push({ id: 'false-brilliant', label: 'False Brilliant (Desperado / Not a sac)' });
   }
@@ -228,6 +232,7 @@ export function buildClassifierFailurePayload({
   if (!record) return null;
   if (!EXPECTED_GRADE_IDS.includes(expectedGrade)) return null;
   const assignedGrade = assignedGradeOf(record);
+  if (assignedGrade === 'forced' && expectedGrade !== 'explanation-off') return null;
   if (expectedGrade === 'false-brilliant' && assignedGrade !== 'brilliant') return null;
   if (expectedGrade === 'missed-brilliant') {
     if (!(assignedGrade === 'best' || assignedGrade === 'great')) return null;

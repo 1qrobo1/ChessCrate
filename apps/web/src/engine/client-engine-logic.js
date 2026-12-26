@@ -14,6 +14,7 @@ import {
   CLASSIFICATION_THRESHOLDS,
   CLASSIFICATION_PROFILES,
   isBookMove,
+  isForcedMove,
   estimateMaiaMoves,
   selectMaiaBotMove,
   clampElo,
@@ -428,6 +429,7 @@ function isTruePieceSacrifice(record, after) {
 
 function needsFullMultiPvInPass2(record, initialBefore, cls, targetDepth, verificationDepth) {
   if (!cls) return 2;
+  if (cls.type === 'forced' || isForcedMove(record)) return 1;
   if (cls.type === 'brilliant') return 3;
   if (['great', 'only-move'].includes(cls.type)) return 2;
   if (cls?.sharpness?.level === 'razor') return 2;
@@ -443,8 +445,8 @@ function needsFullMultiPvInPass2(record, initialBefore, cls, targetDepth, verifi
 //    Depth-1 alternatives satisfy consistentDepth (>= topLine.depth - 1) while
 //    running ~4x faster than full depth MultiPV=3.
 function stage2MultiPvSpec(record, index, records, before1Pv, after1Pv, cls, searchMultiPv) {
-  if (!cls || cls.type === 'book') return null;
-  if (hasSingleLegalMove(record?.prevFen)) return null;
+  if (!cls || cls.type === 'book' || cls.type === 'forced') return null;
+  if (isForcedMove(record) || hasSingleLegalMove(record?.prevFen)) return null;
   // Real piece sacrifices always get full depth MultiPV=3 for Brilliant / safeAlt checks.
   if (Number(cls.loss || 0) <= 0.09 && isTruePieceSacrifice(record, after1Pv)) {
     return { multiPv: searchMultiPv, depthOffset: 0 };
@@ -476,6 +478,7 @@ function stage2MultiPvSpec(record, index, records, before1Pv, after1Pv, cls, sea
 //    minor boundary checks, and post-error reply confirmations on warm depth-14 Hash
 function pass2DepthForMove(record, after, cls, baseDepth, verificationDepth, boundaryVerifyDepth) {
   if (!cls) return boundaryVerifyDepth;
+  if (cls.type === 'forced' || isForcedMove(record)) return Math.min(boundaryVerifyDepth, baseDepth);
   if (cls.type === 'brilliant') return verificationDepth;
   if (Number(cls.loss || 0) <= 0.09 && isTruePieceSacrifice(record, after)) return verificationDepth;
   if (
@@ -560,6 +563,11 @@ export function applyClientBrilliantCap(records, maxPerGame = CLASSIFICATION_THR
   let brilliantCount = 0;
   for (const record of records) {
     if (record.classification?.type !== 'brilliant') continue;
+    if (record.classification?.baseType === 'forced' || isForcedMove(record)) {
+      record.classification = { ...record.classification, type: 'forced', baseType: 'forced' };
+      if (record.verification) record.verification = { ...record.verification, confirmedType: 'forced' };
+      continue;
+    }
     if (isVerifiedForcedMateBrilliant(record)) continue;
     brilliantCount += 1;
     if (brilliantCount <= maxPerGame) continue;
@@ -595,6 +603,10 @@ export function buildReviewSummaries(records, headers = {}, { profile, classifie
   const timeClass = parseTimeClassFromHeader(headers?.TimeControl);
   return ['w', 'b'].reduce((result, color) => {
     const moves = records.filter((record) => record.color === color && record.classification?.type !== 'book');
+    // Forced ("Only Legal Move") plies count toward the summary but never enter
+    // the ACPL denominator or accuracy, so adding/removing them leaves both
+    // metrics unchanged.
+    const acplMoves = moves.filter((record) => record.classification?.type !== 'forced' && !isForcedMove(record));
     const oppositeColor = color === 'w' ? 'b' : 'w';
     const playerElo = headers?.[color === 'w' ? 'WhiteElo' : 'BlackElo'];
     const opponentElo = headers?.[color === 'w' ? 'BlackElo' : 'WhiteElo'];
@@ -610,8 +622,8 @@ export function buildReviewSummaries(records, headers = {}, { profile, classifie
         ? chesscomEstimateGameRating(accuracy, opponentAccuracy, playerElo, opponentElo, headers?.Result, color, { timeClass })
         : estimateGameRating(accuracy, opponentAccuracy, playerElo, opponentElo),
       performanceRating: performanceRatingFromResult(opponentElo, headers?.Result, color),
-      averageCentipawnLoss: Number(moves.length
-        ? moves.reduce((sum, record) => sum + Number(record.classification?.centipawnLoss || 0), 0) / moves.length
+      averageCentipawnLoss: Number(acplMoves.length
+        ? acplMoves.reduce((sum, record) => sum + Number(record.classification?.centipawnLoss || 0), 0) / acplMoves.length
         : 0).toFixed(1),
       counts: moves.reduce((counts, record) => {
         const type = record.classification?.type;
@@ -629,7 +641,7 @@ export function countEligibleSyzygyPlies(records) {
   for (let i = 0; i < records.length; i += 1) {
     const rec = records[i];
     if (!rec?.prevFen || !rec?.uci) continue;
-    if (rec.classification?.type === 'book') continue;
+    if (rec.classification?.type === 'book' || rec.classification?.type === 'forced' || isForcedMove(rec)) continue;
     if (countPiecesFromFen(rec.prevFen) <= MAX_SYZYGY_PIECES) count += 1;
   }
   return count;
@@ -923,6 +935,7 @@ export async function reviewGameInClient(
         for (let index = 0; index < records.length && multiPvMap.size < minMultiPvPlies; index += 1) {
           const record = records[index];
           if (initialResults[index]?.classification?.type === 'book') continue;
+          if (initialResults[index]?.classification?.type === 'forced' || isForcedMove(record)) continue;
           if (!multiPvMap.has(record.prevFen)) {
             scheduleStage2(record, index, { multiPv: Math.min(2, searchMultiPv), depthOffset: -1 });
           }
@@ -987,6 +1000,7 @@ export async function reviewGameInClient(
 
     const recheckIndexes = isFast ? [] : records.map((_, index) => index).filter((index) => {
       const cls = initialResults[index].classification;
+      if (cls?.type === 'forced' || isForcedMove(records[index])) return false;
       const isSharpTactical = cls?.sharpness?.level === 'razor' && ['inaccuracy', 'mistake', 'best'].includes(cls.type);
       return shouldRecheckMove(cls)
         || isSharpTactical

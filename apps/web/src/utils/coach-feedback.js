@@ -593,6 +593,14 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
       'You sidestepped every trap on the board — now look to stabilize and turn the tables.'
     ]
   },
+  forced: {
+    headlines: [
+      '{san} was your only legal move.'
+    ],
+    followups: [
+      "Forced moves don't affect accuracy, Game Rating, or Game Quality."
+    ]
+  },
   great: {
     headlines: [
       'Great find! {san} is the one standout move that seizes the initiative.',
@@ -2602,6 +2610,22 @@ function generateCoachFeedbackRaw(record, context = {}) {
       themes: m.themes || []
     };
   };
+
+  // 0. Forced / Only Legal Move: deterministic neutral note. Never compared
+  // against an engine alternative and never implies a choice was missed.
+  if (m.type === 'forced') {
+    const san = m.san || record.san || '';
+    const headline = san ? `${san} was your only legal move.` : 'This was your only legal move.';
+    const followup = "Forced moves don't affect accuracy, Game Rating, or Game Quality.";
+    return {
+      motif: 'forced',
+      badge: 'Only Legal Move',
+      headline,
+      followup,
+      summary: `${headline} ${followup}`,
+      themes: m.themes || []
+    };
+  }
 
   // 1. Checkmate delivered (including Smothered, Arabian, Hook, Back-rank, and Queen-support mates)
   if (m.isCheckmate) {

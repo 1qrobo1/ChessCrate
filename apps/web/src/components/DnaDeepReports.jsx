@@ -76,8 +76,8 @@ function DualLineEloChart({ points = [], metricLabel = 'Elo', peerBracket = '120
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${metricLabel} Elo progression`}>
         <defs>
           <linearGradient id={`dualGrad-${metricLabel}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--dna-accent-amber, var(--occ-mint, #8fd6a8))" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="var(--dna-accent-amber, var(--occ-mint, #8fd6a8))" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="var(--dna-accent-amber, var(--occ-mint, var(--semantic-brilliant-bg)))" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--dna-accent-amber, var(--occ-mint, var(--semantic-brilliant-bg)))" stopOpacity="0.01" />
           </linearGradient>
         </defs>
         {ticks.map((t) => (
@@ -175,7 +175,7 @@ function ReportHeroCard({ report, icon: Icon, subtitle, onBack }) {
   );
 }
 
-function DonutRing({ pct = 0, label, color = 'var(--dna-accent-amber, var(--occ-mint, #8fd6a8))' }) {
+function DonutRing({ pct = 0, label, color = 'var(--dna-accent-amber, var(--occ-mint, var(--semantic-brilliant-bg)))' }) {
   const safe = Math.max(0, Math.min(100, Number(pct) || 0));
   const r = 34;
   const circ = 2 * Math.PI * r;
@@ -394,7 +394,7 @@ export function OpeningsReportView({ report, onBack }) {
             </div>
             <div className="dna-weapon-donuts">
               <DonutRing pct={report.weapon.winPct} label="Games won" />
-              <DonutRing pct={report.weapon.sharePct} label="Share of games" color="var(--occ-mint, #8fd6a8)" />
+              <DonutRing pct={report.weapon.sharePct} label="Share of games" color="var(--occ-mint, var(--semantic-brilliant-bg))" />
             </div>
           </div>
           <div className="dna-deep-metrics">
@@ -914,8 +914,8 @@ function MoveTimeChart({ report }) {
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Move time curve across moves 1 to 45">
           <defs>
             <linearGradient id="clockCurveGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--dna-accent-amber, var(--occ-mint, #8fd6a8))" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="var(--dna-accent-amber, var(--occ-mint, #8fd6a8))" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--dna-accent-amber, var(--occ-mint, var(--semantic-brilliant-bg)))" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="var(--dna-accent-amber, var(--occ-mint, var(--semantic-brilliant-bg)))" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 

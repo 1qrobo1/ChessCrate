@@ -10,6 +10,7 @@ const {
   CLASSIFICATION_PROFILES,
   CLASSIFICATION_THRESHOLDS,
   classifyMove,
+  isForcedMove,
   materialBalanceCp,
   classifyMoveWithProfile,
   expectedScore
@@ -134,7 +135,10 @@ function checkDefaultSet(name, expectedCount) {
     const expected = row[9] === 'brilliant'
       ? (BRILLIANT_RECLASSIFIED.get(row[0] + '|' + row[1]) || 'brilliant')
       : MATERIAL_RULE_RECLASSIFIED.get(row[0] + '|' + row[1]) || materialAdjustedExpectation(row, record);
-    if (type !== expected) mismatches.push({ key: row[0], ply: row[1], expected, got: type });
+    // Forced ("Only Legal Move") is the Chess.com precedence tier: a ply with a
+    // single legal move is always forced, superseding stored Best/Only-move/Great labels.
+    const finalExpected = isForcedMove(record) ? 'forced' : expected;
+    if (type !== finalExpected) mismatches.push({ key: row[0], ply: row[1], expected: finalExpected, got: type });
     checked += 1;
   }
   return { checked, mismatches, expectedCount };

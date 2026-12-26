@@ -38,6 +38,7 @@ import { Board, BoardAppearanceControl, BoardSoundControl } from './Board.jsx';
 import { MobilePgnDial } from './ui/MobilePgnDial.jsx';
 import { MoveQualityIcon, moveQualityIcon } from './MoveQualityIcon.jsx';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
+import { MobileEngineRow } from './mobile-engine-summary.js';
 import {
   MOVE_QUALITY_PRESENTATION, NOTABLE_BADGE_TYPES, RETRYABLE_TYPES,
   bookOpeningName, coachBubbleLine, describeEvaluationFor
@@ -1368,7 +1369,7 @@ export function AnalysisWorkspace({ review, library = [], games = [], ratingAcco
     () => (isProgressiveMove && bestArrow && mobileBestSan ? formatTopEngineLine(selectedRecord, mobileBestSan) : ''),
     [isProgressiveMove, bestArrow, selectedRecord, mobileBestSan]
   );
-  const mobileCanShowBest = Boolean(selectedRecord && bestUci(selectedRecord));
+  const mobileCanShowBest = Boolean(selectedRecord && bestUci(selectedRecord)) && selectedType !== 'forced';
   const mobileMatchTitle = `${headers.White || 'White'} vs ${headers.Black || 'Black'}`;
 
   const handleDeckTouchStart = (event) => {
@@ -1681,59 +1682,22 @@ export function AnalysisWorkspace({ review, library = [], games = [], ratingAcco
               <button type="button" className="analysis-tool" data-testid="mobile-last" onClick={() => selectPosition(records.length - 1)} disabled={selectedIndex >= records.length - 1} aria-label="Go to the final position"><SkipForward size={16} /></button>
               <button type="button" className="analysis-tool" data-testid="mobile-flip" onClick={flipBoard} aria-label="Flip board" aria-pressed={orientation === 'b'}><Repeat size={16} /></button>
             </div>
-            {(selectedRecord || nextMistake >= 0) && (
-              <div className="analysis-mobile-engine" data-testid="analysis-mobile-engine">
-                <div className="analysis-mobile-engine-best">
-                  {selectedRecord ? (
-                    isProgressiveMove ? (
-                      bestArrow && mobileBestSan
-                        ? <><span>Best</span><strong>{mobileBestSan}</strong></>
-                        : <span>{mobileThreat?.badge || 'Opponent threat'}</span>
-                    ) : (
-                      mobileBestSan ? <><span>Best</span><strong>{mobileBestSan}</strong></> : <span>{selectedType === 'book' ? 'Book theory' : 'Played move'}</span>
-                    )
-                  ) : (
-                    <span>{keyMoments.length ? `${keyMoments.length} key ${keyMoments.length === 1 ? 'moment' : 'moments'}` : `${records.length} plies`}</span>
-                  )}
-                </div>
-                <div className="analysis-mobile-engine-actions">
-                  {mobileCanShowBest && (
-                    <button
-                      type="button"
-                      className={isProgressiveMove
-                        ? `coach-best-pill is-mobile${bestArrow ? ' is-revealed' : ''}`
-                        : `analysis-mobile-action${bestArrow ? ' is-active' : ''}`}
-                      data-testid="mobile-best-toggle"
-                      aria-pressed={bestArrow}
-                      onClick={() => setBestArrow((value) => !value)}
-                    >
-                      <Target size={13} aria-hidden="true" />
-                      <span>{isProgressiveMove ? (bestArrow ? 'Hide Best' : 'Show Best Move') : 'Best'}</span>
-                    </button>
-                  )}
-                  {selectedRecord && retryable(selectedRecord) && (
-                    <button
-                      type="button"
-                      className="analysis-mobile-action is-primary"
-                      data-testid="mobile-retry"
-                      onClick={() => { setMobileSheetOpen(true); startPractice(selectedRecord); }}
-                    >
-                      <span>Retry</span>
-                    </button>
-                  )}
-                  {nextMistake >= 0 && (
-                    <button
-                      type="button"
-                      className={`analysis-mobile-action${!selectedRecord || !retryable(selectedRecord) ? ' is-primary' : ''}`}
-                      data-testid="mobile-next-mistake"
-                      onClick={() => selectPosition(nextMistake)}
-                    >
-                      <span>Next mistake</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+            <MobileEngineRow
+              selectedRecord={selectedRecord}
+              selectedType={selectedType}
+              isProgressiveMove={isProgressiveMove}
+              bestArrow={bestArrow}
+              mobileBestSan={mobileBestSan}
+              threatBadge={mobileThreat?.badge || ''}
+              canShowBest={mobileCanShowBest}
+              keyMomentsCount={keyMoments.length}
+              recordsCount={records.length}
+              retryableSelected={retryable(selectedRecord)}
+              nextMistake={nextMistake}
+              onToggleBest={() => setBestArrow((value) => !value)}
+              onRetry={() => { setMobileSheetOpen(true); startPractice(selectedRecord); }}
+              onNextMistake={() => selectPosition(nextMistake)}
+            />
           </motion.div>
         </div>
       </section>

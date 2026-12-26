@@ -8,6 +8,7 @@ import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 
 const {
   isBookMove,
+  isForcedMove,
   lichessGameAccuracy,
   lichessMoveAccuracy,
   replayPgn
@@ -149,7 +150,7 @@ const EMPTY_MOTIFS = Object.freeze({ themes: [] });
 export function cachedDetectMoveMotifs(record, context = {}) {
   if (!record?.prevFen || !record?.fen) return EMPTY_MOTIFS;
   const type = record.classification?.type || '';
-  if (type === 'book') return EMPTY_MOTIFS;
+  if (type === 'book' || type === 'forced' || isForcedMove(record)) return EMPTY_MOTIFS;
 
   const records = Array.isArray(context.records) ? context.records : null;
   const index = Number.isInteger(context.index) ? context.index : -1;
@@ -896,6 +897,9 @@ export function searchBestMove(chess, playedUci = null) {
  * falling back to hardcoded filler like 82%.
  */
 export function deriveRecordAccuracy(record) {
+  // Forced ("Only Legal Move") plies are neutral: they never contribute to
+  // accuracy, so inserting/removing them leaves every average unchanged.
+  if (record?.classification?.type === 'forced' || isForcedMove(record)) return null;
   const explicit = Number(record?.classification?.accuracy);
   if (Number.isFinite(explicit)) return clamp(explicit, 0, 100);
 
@@ -946,6 +950,21 @@ function classifyAlgorithmicMove({
   const winAfter = lichessWinPercent(playedMoverCp);
   const winDrop = Math.max(0, Number((winBefore - winAfter).toFixed(1)));
   const accuracy = Number(lichessMoveAccuracy(winDrop).toFixed(1));
+
+  // Forced ("Only Legal Move") plies take precedence over every quality tier,
+  // including book theory: there is nothing to choose.
+  if (record?.classification?.type === 'forced' || isForcedMove(record)) {
+    return {
+      type: 'forced',
+      beforeCp: bestCp,
+      afterCp: playedCp,
+      bestMoveUci: bestUci,
+      centipawnLoss: 0,
+      winDrop: 0,
+      loss: 0,
+      accuracy: 100
+    };
+  }
 
   // Book move detection using @openchesscoach/core's Polyglot ECO theory book
   if (
@@ -1114,6 +1133,35 @@ export function analyzePgnGame(game, { accountUsernames = [] } = {}) {
   for (let ply = 0; ply < rawRecords.length; ply += 1) {
     const rec = rawRecords[ply];
 
+    // Fast-path forced ("Only Legal Move") plies before book theory. A position
+    // with exactly one legal move has nothing to choose, so it is neutral grey.
+    let legalCount = null;
+    try { legalCount = chess.moves().length; } catch (_err) { legalCount = null; }
+    if (legalCount === 1 || isForcedMove(rec)) {
+      const beforeStatic = evaluatePositionStaticCp(chess);
+      try {
+        chess.move(rec.san);
+      } catch (_err) {
+        try { chess.load(rec.fen); } catch (_loadErr) { break; }
+      }
+      const afterStatic = evaluatePositionStaticCp(chess);
+      analyzedRecords.push({
+        ...rec,
+        classification: {
+          type: 'forced',
+          beforeCp: beforeStatic,
+          afterCp: afterStatic,
+          bestMoveUci: rec.uci,
+          centipawnLoss: 0,
+          winDrop: 0,
+          loss: 0,
+          accuracy: 100
+        }
+      });
+      prevOppWasError = false;
+      continue;
+    }
+
     // Fast-path verified ECO opening theory lines (book moves) using static eval
     const isExactBook = ply < 12 && isBookMove(rawRecords, ply, 0, {
       useExtendedBook: true,
@@ -1193,8 +1241,10 @@ export function analyzePgnGame(game, { accountUsernames = [] } = {}) {
   const blackAcc = lichessGameAccuracy(analyzedRecords, 'b');
   const summarizeColor = (color, accuracy) => {
     const moves = analyzedRecords.filter((rec) => rec.color === color && rec.classification?.type !== 'book');
-    const avgCpl = moves.length
-      ? (moves.reduce((sum, rec) => sum + Number(rec.classification?.centipawnLoss || 0), 0) / moves.length).toFixed(1)
+    // Forced ("Only Legal Move") plies stay out of ACPL so they never dilute it.
+    const ratedMoves = moves.filter((rec) => rec.classification?.type !== 'forced' && !isForcedMove(rec));
+    const avgCpl = ratedMoves.length
+      ? (ratedMoves.reduce((sum, rec) => sum + Number(rec.classification?.centipawnLoss || 0), 0) / ratedMoves.length).toFixed(1)
       : '0.0';
     const counts = moves.reduce((acc, rec) => {
       const type = rec.classification?.type;

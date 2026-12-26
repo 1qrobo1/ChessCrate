@@ -1,4 +1,5 @@
 const { Chess } = require('chess.js');
+const { isForcedMove } = require('./forced-moves');
 const { CLASSIFICATION_NAGS, DEFAULT_LINE_WIDTH, toAnnotatedPgn } = require('./pgn');
 const {
   DEFAULT_PROFILE,
@@ -341,15 +342,19 @@ function lichessMoveAccuracy(winPercentLoss, { uncertaintyBonus = true } = {}) {
   return Math.max(0, Math.min(100, score));
 }
 
+
 // Accuracy follows the published Lichess description: https://lichess.org/page/accuracy
 function lichessGameAccuracy(records, color, { excludeBookMoves = false, uncertaintyBonus = true } = {}) {
   if (!Array.isArray(records) || !['w', 'b'].includes(color)) return 100;
+  // Forced plies are removed from the sequence BEFORE the volatility windows so
+  // adding or removing them leaves the accuracy of the remaining moves intact.
   const moves = records.map((record) => ({
     color: record.color,
     book: record.classification?.type === 'book' || record.book === true,
+    forced: isForcedMove(record),
     beforeCp: Number(record.classification?.beforeCp ?? record.beforeCp),
     afterCp: Number(record.classification?.afterCp ?? record.afterCp)
-  })).filter((move) => Number.isFinite(move.beforeCp) && Number.isFinite(move.afterCp));
+  })).filter((move) => !move.forced && Number.isFinite(move.beforeCp) && Number.isFinite(move.afterCp));
   if (!moves.length) return 100;
 
   const winPercents = [lichessWinPercent(0), ...moves.map((move) => lichessWinPercent(move.afterCp))];
@@ -385,7 +390,12 @@ function lichessGameAccuracy(records, color, { excludeBookMoves = false, uncerta
 
 function summarizeCplAccuracy(moves) {
   const scores = moves
-    .filter((move) => move.type !== 'book')
+    .filter((move) => {
+      const type = move.type ?? move.classification?.type;
+      if (type === 'book' || type === 'forced') return false;
+      if (isForcedMove(move)) return false;
+      return true;
+    })
     .map((move) => Number(move.cplAccuracy))
     .filter(Number.isFinite);
   if (!scores.length) return 100;
@@ -460,6 +470,7 @@ function isBookMove(records, index, centipawnLoss, bookConfig = null) {
 // - loss near calibrated chesscom classification boundaries (0.022, 0.045, 0.059, 0.12, 0.25) within ±0.015
 function shouldRecheckMove(classification) {
   const type = classification?.type;
+  if (type === 'forced' || classification?.baseType === 'forced') return false;
   const loss = Number(classification?.loss || 0);
   const centipawnLoss = Number(classification?.centipawnLoss || 0);
   const nearBoundary = loss > 0.01 && [0.022, 0.045, 0.059, 0.12, 0.25].some((boundary) => Math.abs(loss - boundary) <= 0.015);
@@ -1823,12 +1834,10 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   // that unit; the win%-drop profiles ignore it.
   const expectedPointLoss = wintrchessPointLoss(beforePlayerCp, afterPlayerCp);
   const hasRealPosition = Boolean(record.prevFen);
-  let forcedSingleMove = false;
-  if (hasRealPosition && resolved.name === 'chesscom') {
-    try {
-      forcedSingleMove = new Chess(record.prevFen).moves().length === 1;
-    } catch (_error) { /* ignore malformed FEN */ }
-  }
+  // Forced ("Only Legal Move") detection applies to every profile, not only
+  // chesscom: a position with exactly one legal move (or a pipeline-derived
+  // forced ply) is neutral regardless of the grading ladder.
+  const forcedSingleMove = isForcedMove(record, before);
   const top = record.uci === before.bestMoveUci || forcedSingleMove;
   const rawAlternatives = Array.isArray(before.alternatives) ? before.alternatives : [];
   const multiPv = extractMultiPvMetrics(record, before, beforeCp);
@@ -1839,6 +1848,9 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   // and best do not move when the classifier changes.
   if (resolved.errorsOnly) {
     const fallback = classifyMove(record, index, records, before, after);
+    if (forcedSingleMove) {
+      return { ...fallback, type: 'forced', baseType: 'forced', profile: resolved.name, multiPv, sharpness, decidedState: sharpness.decidedState };
+    }
     if (!['inaccuracy', 'mistake', 'blunder'].includes(fallback.baseType)) {
       return { ...fallback, profile: resolved.name, multiPv, sharpness, decidedState: sharpness.decidedState };
     }
@@ -1876,7 +1888,9 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   } else {
     base = profileLabel({ ply: index + 1, centipawnLoss, winDrop: gradedWinDrop, expectedPointLoss: gradedExpectedPointLoss, top }, resolved);
   }
-  if (base !== 'book' && !forcedSingleMove && resolved.errorGuards) {
+  if (forcedSingleMove) {
+    base = 'forced';
+  } else if (base !== 'book' && resolved.errorGuards) {
     if (walkedIntoMate) {
       base = winBefore >= resolved.errorGuards.mateBlunderMinWinPercentBefore ? 'blunder' : 'mistake';
     } else if (base === 'blunder' && (
@@ -1887,7 +1901,7 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
       base = 'mistake';
     }
   }
-  if (base !== 'book' && missEligible({ record, index, records, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: materialLostForGuard })) {
+  if (base !== 'forced' && base !== 'book' && missEligible({ record, index, records, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: materialLostForGuard })) {
     base = 'miss';
   } else if (base === 'best' && greatEligible({
     record, index, records, before, after, beforeCp, afterCp, winBefore, winAfter, top, resolved,
@@ -2078,6 +2092,7 @@ function classifyMove(record, index, records, before, after, profile) {
   const onlyMove = top
     && (centipawnLoss === 0 || onlyMoveNoiseBand)
     && (legalMoveCount === 1 || completeAlternativeSet && alternativeGaps.every((gap) => gap >= CLASSIFICATION_THRESHOLDS.onlyMoveAlternativeGapCp));
+  const forced = isForcedMove(record, before, legalMoveCount);
   // The ladder's Blunder rung normally requires real material loss: the played
   // move must leave the mover at least blunderMaterialLossCp worse off after
   // the opponent's engine-best reply. Trades and recaptures net to zero, so a
@@ -2113,20 +2128,21 @@ function classifyMove(record, index, records, before, after, profile) {
       && (winningSwing || centipawnLoss > CLASSIFICATION_THRESHOLDS.mistakeCentipawnLoss));
   // The pre-Brilliant label is the fallback if a Brilliant claim is rejected by
   // the per-game cap or by two-depth confirmation in the review pipeline.
-  const baseType = book ? 'book'
-    : onlyMove ? 'only-move'
-      : miss ? 'miss'
-        : difficultBest ? 'great'
-          : top ? 'best'
-            : blunder ? 'blunder'
-              : centipawnLoss > CLASSIFICATION_THRESHOLDS.inaccuracyCentipawnLoss ? 'mistake'
-                : centipawnLoss > CLASSIFICATION_THRESHOLDS.goodCentipawnLoss ? 'inaccuracy'
-                  : centipawnLoss > CLASSIFICATION_THRESHOLDS.excellentCentipawnLoss ? 'good'
-                    : 'excellent';
+  const baseType = forced ? 'forced'
+    : book ? 'book'
+      : onlyMove ? 'only-move'
+        : miss ? 'miss'
+          : difficultBest ? 'great'
+            : top ? 'best'
+              : blunder ? 'blunder'
+                : centipawnLoss > CLASSIFICATION_THRESHOLDS.inaccuracyCentipawnLoss ? 'mistake'
+                  : centipawnLoss > CLASSIFICATION_THRESHOLDS.goodCentipawnLoss ? 'inaccuracy'
+                    : centipawnLoss > CLASSIFICATION_THRESHOLDS.excellentCentipawnLoss ? 'good'
+                      : 'excellent';
   // Brilliant: sound, non-obvious material sacrifice in a position that was not
   // already won. The chain still gives book/only-move/miss precedence. The
   // capture sequence is followed through recaptures, not stopped at the reply.
-  const brilliant = !book && !onlyMove && !miss
+  const brilliant = !forced && !book && !onlyMove && !miss
     && brilliantEligible({
       record, index, records, before, after, beforeCp, afterCp, winBefore, winAfter, top, alternatives,
       baseSound: top || centipawnLoss <= BRILLIANT_CONFIG.maxCentipawnLoss
@@ -2259,6 +2275,7 @@ module.exports = {
   wintrchessPointLoss,
   interpolateGameLevel,
   isBookMove,
+  isForcedMove,
   isRapidTimeControl,
   materialBalanceCp,
   materialLostThroughBestReply,

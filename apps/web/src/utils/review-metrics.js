@@ -19,7 +19,12 @@
 //   Middlegame.
 // - Middlegame: everything between the two.
 
+import { isForcedMove } from '@openchesscoach/core';
 import { PHASE_SPLIT, PHASE_GRADE_LEVELS, PHASE_GRADE_ADJUSTMENTS, KEY_MOMENTS } from './review-constants.js';
+
+// Forced ("Only Legal Move") plies are neutral: they never affect grades,
+// key moments, tactics, or averages. They are transparent in phase boundaries.
+const isForcedRecord = (record) => isForcedMove(record);
 
 const moveNumberAt = (records, index) => {
   const moveNumber = Number(records[index]?.moveNumber);
@@ -41,18 +46,25 @@ const isLowMaterial = (fen) => nonPawnMaterial(fen) <= PHASE_SPLIT.endgameMaxNon
 
 function openingEndIndex(records) {
   let end = 0;
-  while (end < records.length
-    && records[end]?.classification?.type === 'book'
-    && moveNumberAt(records, end) <= PHASE_SPLIT.openingMaxMoveNumber) end += 1;
+  while (end < records.length && moveNumberAt(records, end) <= PHASE_SPLIT.openingMaxMoveNumber) {
+    const type = records[end]?.classification?.type;
+    if (type === 'book' || isForcedRecord(records[end])) {
+      end += 1;
+      continue;
+    }
+    break;
+  }
   return end;
 }
 
 function endgameStartIndex(records, openingEnd) {
   // Walk backwards to the last ply whose position still has material above
   // the threshold; the Endgame is everything after it (clamped to start at or
-  // after the Opening ends so the three phases stay contiguous).
+  // after the Opening ends so the three phases stay contiguous). Forced plies
+  // are transparent so inserting/removing them never moves the boundary.
   let lastHigh = -1;
   for (let index = records.length - 1; index >= openingEnd; index -= 1) {
+    if (isForcedRecord(records[index])) continue;
     if (!isLowMaterial(records[index]?.fen)) { lastHigh = index; break; }
   }
   return Math.max(lastHigh + 1, openingEnd);
@@ -79,7 +91,7 @@ export function gradePhaseForSide(records, phase, color) {
   const list = Array.isArray(records) ? records : [];
   const plies = [];
   for (let index = Math.max(0, phase.start); index < phase.end && index < list.length; index += 1) {
-    if (list[index]?.color === color) plies.push(list[index]);
+    if (list[index]?.color === color && !isForcedRecord(list[index])) plies.push(list[index]);
   }
   if (!plies.length) return null;
   const losses = plies
@@ -155,6 +167,7 @@ export function deriveKeyMoments(records) {
   const list = Array.isArray(records) ? records : [];
   const moments = [];
   list.forEach((record, index) => {
+    if (isForcedRecord(record)) return;
     const type = record?.classification?.type || null;
     const rawSwing = Number(record?.classification?.winDrop);
     const swing = Number.isFinite(rawSwing) ? rawSwing : null;
@@ -181,6 +194,7 @@ const ICON_LABELS = Object.freeze({
   excellent: 'Excellent',
   good: 'Good',
   book: 'Book',
+  forced: 'Only Legal Move',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
   miss: 'Miss',
@@ -252,11 +266,12 @@ export function gradeMoveIconFromScore(score, {
 }
 
 function summarizeMoveSlice(plies, explicitAccuracy = null) {
-  if (!Array.isArray(plies) || plies.length === 0) return null;
-  const accValues = plies
+  const activePlies = (Array.isArray(plies) ? plies : []).filter((rec) => !isForcedRecord(rec));
+  if (activePlies.length === 0) return null;
+  const accValues = activePlies
     .map((rec) => Number(rec?.classification?.accuracy))
     .filter(Number.isFinite);
-  const lossValues = plies
+  const lossValues = activePlies
     .map((rec) => Number(rec?.classification?.winDrop))
     .filter(Number.isFinite);
 
@@ -275,22 +290,22 @@ function summarizeMoveSlice(plies, explicitAccuracy = null) {
   }
   if (derivedScore === null) {
     // Fallback strictly from move classification distribution if numeric fields are omitted
-    const classified = plies.filter((rec) => rec?.classification?.type);
+    const classified = activePlies.filter((rec) => rec?.classification?.type);
     if (!classified.length) return null;
     const weights = {
       brilliant: 98, great: 94, 'only-move': 90, best: 91, excellent: 84,
-      good: 76, book: 88, inaccuracy: 61, mistake: 47, miss: 43, blunder: 22
+      good: 76, book: 88, forced: 90, inaccuracy: 61, mistake: 47, miss: 43, blunder: 22
     };
     derivedScore = classified.reduce((sum, rec) => sum + (weights[rec.classification.type] ?? 70), 0) / classified.length;
   }
 
-  const counts = plies.reduce((out, rec) => {
+  const counts = activePlies.reduce((out, rec) => {
     const type = rec?.classification?.type;
     if (type) out[type] = (out[type] || 0) + 1;
     return out;
   }, {});
 
-  const onlyBook = plies.length > 0 && (counts.book || 0) === plies.length;
+  const onlyBook = activePlies.length > 0 && (counts.book || 0) === activePlies.length;
   const graded = gradeMoveIconFromScore(derivedScore, {
     blunders: counts.blunder || 0,
     mistakes: counts.mistake || 0,
@@ -303,7 +318,7 @@ function summarizeMoveSlice(plies, explicitAccuracy = null) {
 
   return {
     ...graded,
-    moveCount: plies.length,
+    moveCount: activePlies.length,
     meanLoss: meanLoss !== null ? round1(meanLoss) : null,
     blunders: counts.blunder || 0,
     mistakes: counts.mistake || 0,
@@ -314,6 +329,7 @@ function summarizeMoveSlice(plies, explicitAccuracy = null) {
 
 export function isTacticalRecord(record) {
   if (!record) return false;
+  if (isForcedRecord(record)) return false;
   const san = String(record.san || '');
   const type = String(record.classification?.type || '');
   if (/[x+#=]/.test(san)) return true;
@@ -365,7 +381,7 @@ export function gradeTacticsForSide(records, color) {
  */
 export function gradeOverallGameForSide(review, records, color) {
   const list = Array.isArray(records) ? records : (Array.isArray(review?.records) ? review.records : []);
-  const own = list.filter((rec) => rec?.color === color);
+  const own = list.filter((rec) => rec?.color === color && !isForcedRecord(rec));
   const explicitAcc = review?.summaries?.[color]?.accuracy;
   if (!own.length && !Number.isFinite(Number(explicitAcc))) return null;
   if (!own.length) {

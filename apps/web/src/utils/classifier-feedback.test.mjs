@@ -101,6 +101,15 @@ test('gating: False Brilliant only on brilliant; Missed Brilliant only on best/g
   const great = bestRecord({ classification: { ...bestRecord().classification, type: 'great' } });
   assert.ok(gradeOptionsFor(great).some((o) => o.id === 'missed-brilliant'));
 
+  // Forced (Only Legal Move) has no alternative to choose: only "Explanation feels off".
+  const forced = bestRecord({ classification: { ...bestRecord().classification, type: 'forced' } });
+  assert.deepEqual(gradeOptionsFor(forced).map((o) => o.id), ['explanation-off']);
+  assert.equal(missedBrilliantBlockReason(forced), 'Only legal move — there was no alternative to choose');
+  assert.match(whyNotBrilliantLine(forced), /only legal move/i);
+  assert.equal(buildClassifierFailurePayload({ record: forced, expectedGrade: 'missed-brilliant' }), null);
+  assert.equal(buildClassifierFailurePayload({ record: forced, expectedGrade: 'wrong-blunder' }), null);
+  assert.ok(buildClassifierFailurePayload({ record: forced, expectedGrade: 'explanation-off' }));
+
   for (const type of ['book', 'inaccuracy', 'mistake', 'miss', 'blunder', 'excellent', 'good', 'only-move']) {
     const record = bestRecord({ classification: { ...bestRecord().classification, type } });
     const ids = gradeOptionsFor(record).map((o) => o.id);

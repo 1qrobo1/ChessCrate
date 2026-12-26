@@ -213,10 +213,11 @@ test('great requires a critical position, a complete alternative set, and a 50cp
   assert.equal(incomplete.type, 'best', 'incomplete alternatives cannot prove great');
 });
 
-test('only-move requires zero loss and a decisive gap (or a single legal reply)', () => {
-  // Single legal reply: Ka2 is the only escape from the Rb1 check.
+test('only-move requires zero loss and a decisive gap; a single legal reply is forced', () => {
+  // Single legal reply: Ka2 is the only escape from the Rb1 check, so the
+  // move is classified as the neutral "forced" (Only Legal Move) tier.
   const forced = classifyCp({ beforePlayer: 0, afterPlayer: 0, uci: 'a1a2', san: 'Ka2', bestMoveUci: 'a1a2', prevFen: ONLY_MOVE_FEN });
-  assert.equal(forced.type, 'only-move');
+  assert.equal(forced.type, 'forced');
   // All alternatives are at least 100cp worse: only-move via the alternatives path.
   const forcedByGap = classifyCp({ beforePlayer: 500, afterPlayer: 500, uci: 'e2e4', san: 'e4', bestMoveUci: 'e2e4',
     alternatives: [{ bestMoveUci: 'd2d4', rawCp: 400 }, { bestMoveUci: 'b1c3', rawCp: 350 }, { bestMoveUci: 'g1f3', rawCp: 300 }] });
@@ -225,10 +226,10 @@ test('only-move requires zero loss and a decisive gap (or a single legal reply)'
   const gap99 = classifyCp({ beforePlayer: 500, afterPlayer: 500, uci: 'e2e4', san: 'e4', bestMoveUci: 'e2e4',
     alternatives: [{ bestMoveUci: 'd2d4', rawCp: 401 }, { bestMoveUci: 'b1c3', rawCp: 350 }, { bestMoveUci: 'g1f3', rawCp: 300 }] });
   assert.equal(gap99.type, 'great');
-  // Non-zero loss disqualifies only-move even with a single legal reply. The
-  // narrow opening-rook hysteresis is exercised by the 7.Rb1 test below.
+  // A single legal reply stays forced even when the eval drops, taking
+  // precedence over error tiers and the narrow hysteresis below.
   const losing = classifyCp({ beforePlayer: 0, afterPlayer: -1, uci: 'a1a2', san: 'Ka2', bestMoveUci: 'a1a2', prevFen: ONLY_MOVE_FEN });
-  assert.equal(losing.type, 'best');
+  assert.equal(losing.type, 'forced');
 });
 
 test('miss and brilliant fire only under their defining conditions', () => {
@@ -250,7 +251,7 @@ test('miss and brilliant fire only under their defining conditions', () => {
     assert.ok([-1000, 0, 50].includes(entry.afterPlayer));
   }
   // Everything else stays inside the full known type set.
-  const allowed = new Set(['book', 'only-move', 'miss', 'brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']);
+  const allowed = new Set(['book', 'only-move', 'forced', 'miss', 'brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']);
   for (const entry of entries) assert.ok(allowed.has(entry.type));
   // Both classes are rechecked: the former vestigial 'miss' entry is now real.
   assert.ok(shouldRecheckMove({ type: 'miss', loss: 0, centipawnLoss: 0 }));

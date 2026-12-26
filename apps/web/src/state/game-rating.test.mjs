@@ -139,8 +139,24 @@ test('game-rating: metric inversion is monotone and clamps to the benchmark rang
   assert.equal(eloForMetricValue('nope', 80), null);
 
   // A value on a pooled plateau maps to the middle of the plateau's Elo span.
-  const plateauValue = SMOOTHED_CURVES.accuracy[3];
-  assert.ok(Math.abs(eloForMetricValue('accuracy', plateauValue) - 1300) < 1e-6);
+  // Locate the first pooled run in the current calibration so this stays
+  // correct as the benchmark data is recalibrated.
+  const accuracyCurve = SMOOTHED_CURVES.accuracy;
+  let plateauStart = -1;
+  let plateauEnd = -1;
+  for (let index = 0; index < accuracyCurve.length - 1; index += 1) {
+    if (Math.abs(accuracyCurve[index + 1] - accuracyCurve[index]) > 1e-9) continue;
+    plateauStart = index;
+    plateauEnd = index + 1;
+    while (
+      plateauEnd + 1 < accuracyCurve.length
+      && Math.abs(accuracyCurve[plateauEnd + 1] - accuracyCurve[plateauStart]) <= 1e-9
+    ) plateauEnd += 1;
+    break;
+  }
+  assert.ok(plateauStart >= 0, 'calibrated accuracy curve should contain a pooled plateau');
+  const expectedPlateauMidpoint = (BENCHMARK_CENTERS[plateauStart] + BENCHMARK_CENTERS[plateauEnd]) / 2;
+  assert.ok(Math.abs(eloForMetricValue('accuracy', accuracyCurve[plateauStart]) - expectedPlateauMidpoint) < 1e-6);
 });
 
 test('game-rating: computeGameRating is monotone across the Elo range and in each metric', () => {

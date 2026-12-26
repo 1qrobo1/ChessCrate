@@ -46,6 +46,19 @@ const OUT_PATH = path.join(WEB_SRC, 'data', 'elo-benchmarks.json');
 const USER_AGENT = 'ChessCrate-PeerBenchmark/2.0 (https://github.com/1qrobo1/ChessCrate)';
 const PUBAPI = 'https://api.chess.com/pub';
 const DEPTH = 14;
+// Forced ("Only Legal Move") plies are excluded from calibration denominators
+// and metrics, matching the review pipeline's classification rules.
+let calibrationCore = null;
+function isForcedCalibrationRecord(record) {
+  if (!record) return false;
+  const type = record.classification?.type || record.classification?.baseType;
+  if (type === 'forced') return true;
+  if (record.forcedMoveDerived || record.engineBefore?.forcedMoveDerived || record.classification?.forcedMoveDerived) return true;
+  if (!calibrationCore) {
+    try { calibrationCore = require(path.join(REPO_ROOT, 'packages', 'chess-core', 'src', 'index.js')); } catch { calibrationCore = null; }
+  }
+  return Boolean(calibrationCore?.isForcedMove?.(record));
+}
 const DEFAULT_BAND_WIDTH = 100;
 const LADDER_MIN = 400;
 const LADDER_MAX = 3600;
@@ -143,7 +156,7 @@ export function parseArgs(argv) {
   const opts = {
     bandWidth: DEFAULT_BAND_WIDTH,
     perBracket: 100,
-    concurrency: Math.max(1, Math.min(15, (os.cpus()?.length || 2) - 1)),
+    concurrency: Math.min(14, Math.max(1, (os.cpus()?.length || 2) - 2)),
     timeClasses: ['rapid'],
     cacheDir: DATA_DIR,
     outPath: OUT_PATH,
@@ -451,15 +464,56 @@ async function fetchPlayerGames(username, months, state) {
   return games;
 }
 
-function readRawTraces(filePath) {
-  return readJsonLines(filePath).filter((entry) => (
+function isRawTraceEntry(entry) {
+  return Boolean(
     entry
     && entry.type === 'game'
     && entry.gameId
     && Array.isArray(entry.sides)
     && entry.sides.length >= 2
     && Array.isArray(entry.trace?.analyses)
-  ));
+  );
+}
+
+function readRawTraces(filePath) {
+  return readJsonLines(filePath).filter(isRawTraceEntry);
+}
+
+// Stream valid raw trace entries straight from disk so the rescore path never
+// holds the whole (hundreds of MB) trace corpus in memory. Yields one entry at
+// a time with byte progress; backpressure comes from the caller's loop.
+async function* streamRawTraces(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const totalBytes = fs.statSync(filePath).size;
+  if (!totalBytes) return;
+  const stream = fs.createReadStream(filePath, { encoding: 'utf8', highWaterMark: 256 * 1024 });
+  let buffered = '';
+  let bytesRead = 0;
+  const parseLine = (line) => {
+    if (!line.trim()) return null;
+    let entry;
+    try { entry = JSON.parse(line); } catch { return null; }
+    return isRawTraceEntry(entry) ? entry : null;
+  };
+  try {
+    for await (const chunk of stream) {
+      bytesRead += Buffer.byteLength(chunk);
+      buffered += chunk;
+      let newlineIndex;
+      while ((newlineIndex = buffered.indexOf('\n')) >= 0) {
+        const line = buffered.slice(0, newlineIndex);
+        buffered = buffered.slice(newlineIndex + 1);
+        const entry = parseLine(line);
+        if (entry) yield { entry, bytesRead, totalBytes };
+      }
+    }
+    if (buffered.trim()) {
+      const entry = parseLine(buffered);
+      if (entry) yield { entry, bytesRead, totalBytes };
+    }
+  } finally {
+    stream.destroy();
+  }
 }
 
 function rebuildAcceptedCounts(state, games, bands) {
@@ -538,7 +592,7 @@ async function collectGames(opts) {
   }
   const rosterCache = await loadRosterCache(cacheDir);
   const rosterStream = buildRosterStreams(rosterCache);
-  const maxOverflowSides = Math.ceil(opts.perBracket * 1.15);
+  const maxOverflowSides = Math.ceil(opts.perBracket * 2 * 1.25);
   const accepted = { games: 0, thisRun: 0 };
   let emptyStreak = 0;
   const bracketSummary = () => bands
@@ -595,7 +649,7 @@ async function collectGames(opts) {
         const counts = state.playerBracketCounts[userKeySide] || {};
         if ((counts[item.bracketKey] || 0) >= 3) { allowed = false; break; }
         const bracketSides = state.brackets[item.bracketKey]?.sides || 0;
-        if (bracketSides >= maxOverflowSides) { allowed = false; break; }
+        if ((state.brackets[item.bracketKey]?.games || 0) >= opts.perBracket && bracketSides >= maxOverflowSides) { allowed = false; break; }
       }
       if (!allowed) continue;
 
@@ -879,7 +933,9 @@ function buildSideRecord(game, review, color, deps, bands = DEFAULT_BANDS) {
   const counts = summary.counts || {};
   const records = Array.isArray(review.records) ? review.records : [];
   const ownRecords = records.filter((record) => record.color === color);
-  const nonBookMoves = ownRecords.filter((record) => record?.classification?.type !== 'book').length;
+  const nonBookMoves = ownRecords.filter((record) => (
+    record?.classification?.type !== 'book' && !isForcedCalibrationRecord(record)
+  )).length;
   const blunders = Number(counts.blunder) || 0;
   const mistakes = Number(counts.mistake) || 0;
   const inaccuracies = Number(counts.inaccuracy) || 0;
@@ -995,6 +1051,32 @@ async function runWorkerMain() {
     };
     start();
   }
+}
+
+// Rescore-only worker: replays cached Stockfish analyses through the live
+// review pipeline. It never spawns Stockfish; a missing trace analysis throws
+// from `rescoreTraceEntry` and fails the run.
+async function runRescoreWorkerMain() {
+  const deps = await getWorkerDeps();
+  const bands = resolveBands({ bandWidth: workerData?.bandWidth || DEFAULT_BAND_WIDTH });
+  parentPort.on('message', async (message) => {
+    if (!message || message.type === 'shutdown') {
+      process.exit(0);
+    }
+    if (message.type !== 'rescore') return;
+    try {
+      const sides = await rescoreTraceEntry(message.entry, deps, bands);
+      parentPort.postMessage({ type: 'rescore-result', id: message.id, sides });
+    } catch (error) {
+      parentPort.postMessage({
+        type: 'rescore-error',
+        id: message.id,
+        gameId: message.entry?.gameId || message.entry?.game?.id || null,
+        error: error?.message || String(error)
+      });
+    }
+  });
+  parentPort.postMessage({ type: 'ready' });
 }
 
 function readJsonLines(filePath) {
@@ -1343,18 +1425,209 @@ function writeBenchmarks(sides, opts) {
   return result;
 }
 
+function createRescoreWorkerPool(workerCount, bandWidth) {
+  const workers = [];
+  const idle = [];
+  const waiters = [];
+  const readyPromises = [];
+  let closing = false;
+  let failed = null;
+
+  const fail = (error) => {
+    if (failed) return;
+    failed = error;
+    while (waiters.length) waiters.shift().reject(error);
+    for (const worker of workers) {
+      const task = worker.current;
+      worker.current = null;
+      if (task) task.reject(error);
+      try { worker.postMessage({ type: 'shutdown' }); } catch { /* noop */ }
+      setTimeout(() => { try { worker.terminate(); } catch { /* noop */ } }, 250).unref?.();
+    }
+  };
+  const release = (worker) => {
+    if (failed || closing) return;
+    const waiter = waiters.shift();
+    if (waiter) waiter.resolve(worker);
+    else idle.push(worker);
+  };
+
+  for (let i = 0; i < workerCount; i += 1) {
+    const worker = new Worker(new URL(import.meta.url), {
+      workerData: { role: 'rescore', bandWidth }
+    });
+    worker.current = null;
+    workers.push(worker);
+    let readyResolve;
+    let readyReject;
+    readyPromises.push(new Promise((resolve, reject) => {
+      readyResolve = resolve;
+      readyReject = reject;
+    }));
+    worker.on('message', (message) => {
+      if (!message) return;
+      if (message.type === 'ready') {
+        readyResolve();
+        release(worker);
+        return;
+      }
+      if (message.type === 'rescore-result' || message.type === 'rescore-error') {
+        const task = worker.current;
+        worker.current = null;
+        if (!task) return;
+        if (message.type === 'rescore-result') {
+          task.resolve(message.sides || []);
+        } else {
+          const prefix = message.gameId ? `Rescore failed for ${message.gameId}: ` : '';
+          task.reject(new Error(`${prefix}${message.error || 'rescore worker failed'}`));
+        }
+        release(worker);
+      }
+    });
+    worker.on('error', (error) => {
+      readyReject(error);
+      fail(error);
+    });
+    worker.on('exit', (code) => {
+      if (!closing && (code !== 0 || worker.current)) {
+        const error = new Error(`Rescore worker exited unexpectedly (code ${code})`);
+        readyReject(error);
+        fail(error);
+      }
+    });
+  }
+
+  return {
+    async ready() {
+      await Promise.all(readyPromises);
+      if (failed) throw failed;
+    },
+    run(id, entry) {
+      if (failed) return Promise.reject(failed);
+      return new Promise((resolve, reject) => {
+        const dispatch = (worker) => {
+          if (failed) {
+            reject(failed);
+            return;
+          }
+          worker.current = { resolve, reject };
+          worker.postMessage({ type: 'rescore', id, entry });
+        };
+        if (idle.length) dispatch(idle.pop());
+        else waiters.push({ resolve: dispatch, reject });
+      });
+    },
+    async close() {
+      closing = true;
+      for (const worker of workers) {
+        try { worker.postMessage({ type: 'shutdown' }); } catch { /* noop */ }
+      }
+      await Promise.all(workers.map((worker) => new Promise((resolve) => {
+        if (worker.threadId === -1) {
+          resolve();
+          return;
+        }
+        let timer = null;
+        const finish = () => {
+          if (timer) clearTimeout(timer);
+          resolve();
+        };
+        worker.once('exit', finish);
+        timer = setTimeout(() => {
+          try { worker.terminate(); } catch { /* noop */ }
+          finish();
+        }, 1000);
+      })));
+    }
+  };
+}
+
 export async function loadBenchmarkSides(opts) {
   const tracesPath = path.join(opts.cacheDir, 'raw-traces.jsonl');
-  const traces = readRawTraces(tracesPath);
-  if (!opts.rescore) return traces.flatMap((entry) => entry.sides || []);
-  const deps = await getWorkerDeps();
   const bands = resolveBands(opts);
-  const sides = [];
-  for (const entry of traces) {
-    const rescored = await rescoreTraceEntry(entry, deps, bands);
-    sides.push(...rescored);
+  if (!opts.rescore) {
+    const sides = [];
+    for await (const { entry } of streamRawTraces(tracesPath)) {
+      if (Array.isArray(entry.sides)) sides.push(...entry.sides);
+    }
+    return sides;
   }
-  return sides;
+
+  const deps = await getWorkerDeps();
+  const workerCount = Math.max(1, Math.min(64, Math.floor(Number(opts.concurrency) || 1)));
+  const pool = createRescoreWorkerPool(workerCount, opts.bandWidth || DEFAULT_BAND_WIDTH);
+  const sides = [];
+  const pending = new Map();
+  const tasks = new Set();
+  let nextFlush = 0;
+  let read = 0;
+  let completed = 0;
+  let lastBytesRead = 0;
+  let totalBytes = 0;
+  const startedAt = Date.now();
+  let lastLogAt = startedAt;
+  let lastLogCompleted = 0;
+
+  const formatDuration = (ms) => {
+    const seconds = Math.max(0, ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    if (minutes > 0) return `${minutes}m ${(seconds - minutes * 60).toFixed(1)}s`;
+    return `${seconds.toFixed(1)}s`;
+  };
+  const logProgress = (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastLogAt < 2000) return;
+    const elapsedMs = now - startedAt;
+    const recentMs = now - lastLogAt;
+    const rate = recentMs > 0
+      ? (completed - lastLogCompleted) / (recentMs / 1000)
+      : (elapsedMs > 0 ? completed / (elapsedMs / 1000) : 0);
+    const pct = totalBytes > 0 ? Math.min(100, (lastBytesRead / totalBytes) * 100) : 0;
+    console.log(`[rescore] progress ${completed}/${read} traces | ${sides.length} sides | stream ${pct.toFixed(1)}% | elapsed ${formatDuration(elapsedMs)} | ${rate.toFixed(2)} traces/s`);
+    lastLogAt = now;
+    lastLogCompleted = completed;
+  };
+  const flushReady = () => {
+    while (pending.has(nextFlush)) {
+      const rescored = pending.get(nextFlush);
+      pending.delete(nextFlush);
+      nextFlush += 1;
+      if (Array.isArray(rescored)) sides.push(...rescored);
+    }
+  };
+
+  const iterator = streamRawTraces(tracesPath)[Symbol.asyncIterator]();
+  try {
+    await pool.ready();
+    while (true) {
+      // Bounded memory: wait for a free worker slot before reading the next
+      // trace line from disk, so at most `workerCount` entries are in flight.
+      while (tasks.size >= workerCount) await Promise.race(tasks);
+      const next = await iterator.next();
+      if (next.done) break;
+      const { entry, bytesRead, totalBytes: fileBytes } = next.value;
+      lastBytesRead = bytesRead;
+      totalBytes = fileBytes;
+      const index = read;
+      read += 1;
+      const task = pool.run(index, entry).then((rescored) => {
+        pending.set(index, rescored);
+        completed += 1;
+        flushReady();
+        logProgress();
+      });
+      tasks.add(task);
+      task.catch(() => {}).finally(() => tasks.delete(task));
+    }
+    while (tasks.size) await Promise.race(tasks);
+    flushReady();
+    logProgress(true);
+    console.log(`[rescore] finished: ${completed} traces, ${sides.length} sides in ${formatDuration(Date.now() - startedAt)} (workers=${workerCount})`);
+    return sides;
+  } finally {
+    await pool.close().catch(() => {});
+    await iterator.return?.().catch?.(() => {});
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1396,6 +1669,11 @@ if (isMainThread && invokedPath === path.resolve(fileURLToPath(import.meta.url))
   });
 } else if (!isMainThread && workerData?.role === 'analyze') {
   runWorkerMain().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+} else if (!isMainThread && workerData?.role === 'rescore') {
+  runRescoreWorkerMain().catch((error) => {
     console.error(error);
     process.exit(1);
   });

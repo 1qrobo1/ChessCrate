@@ -1,3 +1,4 @@
+const { isForcedMove } = require('../forced-moves');
 const ratingParams = require('./rating_params.json');
 
 function clamp(v, lo, hi) {
@@ -68,12 +69,14 @@ function extractPlyInfo(record) {
     || record?.classification?.label === 'book'
     || record?.classification?.isBook === true
   );
+  const isForced = isForcedMove(record);
   return {
     color: record.color,
     beforeCp,
     afterCp,
     isTop,
-    isBook
+    isBook,
+    isForced
   };
 }
 
@@ -122,7 +125,10 @@ function computeGameAccuracy(records, color, options = {}) {
   const plies = [];
   for (const rec of records) {
     const info = extractPlyInfo(rec);
-    if (info) plies.push(info);
+    // Forced ("Only Legal Move") plies are removed from the sequence before
+    // the volatility series is built, so adding or removing them leaves the
+    // accuracy of the remaining moves unchanged.
+    if (info && !info.isForced) plies.push(info);
   }
   if (!plies.length) return 100;
 

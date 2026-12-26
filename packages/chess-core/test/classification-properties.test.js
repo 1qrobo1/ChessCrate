@@ -25,7 +25,7 @@ const CASES = 2000;
 const MASTER_SEED = 20261026;
 
 const KNOWN_TYPES = new Set([
-  'book', 'only-move', 'miss', 'brilliant', 'great', 'best',
+  'book', 'only-move', 'forced', 'miss', 'brilliant', 'great', 'best',
   'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'
 ]);
 

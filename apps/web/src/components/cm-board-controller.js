@@ -21,6 +21,7 @@ import { PromotionDialog, PROMOTION_DIALOG_RESULT_TYPE } from 'cm-chessboard/src
 import { Accessibility } from 'cm-chessboard/src/extensions/accessibility/Accessibility.js';
 import { ensureBoardSpritesMounted } from './cm-board-sprites.js';
 import { buildMarkerOverlayKey, countFenPieces, positionPart, shouldResizeBoard } from './board-sync.js';
+import { semanticColor } from '../state/semantic-colors.js';
 
 export { buildMarkerOverlayKey, COLOR, INPUT_EVENT_TYPE, MARKER_TYPE, PROMOTION_DIALOG_RESULT_TYPE };
 
@@ -50,6 +51,8 @@ export const BOARD_MARKER_TYPES = Object.freeze({
     excellent: Object.freeze({ class: 'marker-review-excellent', slice: 'markerSquare' }),
     good: Object.freeze({ class: 'marker-review-good', slice: 'markerSquare' }),
     book: Object.freeze({ class: 'marker-review-book', slice: 'markerSquare' }),
+    forced: Object.freeze({ class: 'marker-review-forced', slice: 'markerSquare' }),
+    'only-move': Object.freeze({ class: 'marker-review-only-move', slice: 'markerSquare' }),
     inaccuracy: Object.freeze({ class: 'marker-review-inaccuracy', slice: 'markerSquare' }),
     mistake: Object.freeze({ class: 'marker-review-mistake', slice: 'markerSquare' }),
     miss: Object.freeze({ class: 'marker-review-miss', slice: 'markerSquare' }),
@@ -76,15 +79,16 @@ function injectCheckGlowDefs(svg, checkGlowId) {
   grad.setAttribute('cx', '50%');
   grad.setAttribute('cy', '50%');
   grad.setAttribute('r', '52%');
-  for (const [offset, color, opacity] of [
-    ['0%', '#ef4444', '0.92'],
-    ['45%', '#dc2626', '0.68'],
-    ['80%', '#b91c1c', '0.24'],
-    ['100%', '#991b1b', '0']
+  const checkColor = `var(--semantic-blunder-bg, ${semanticColor('blunder', 'forest-club', 'bg')})`;
+  for (const [offset, opacity] of [
+    ['0%', '0.92'],
+    ['45%', '0.68'],
+    ['80%', '0.24'],
+    ['100%', '0']
   ]) {
     const stop = document.createElementNS(svgNs, 'stop');
     stop.setAttribute('offset', offset);
-    stop.setAttribute('stop-color', color);
+    stop.setAttribute('stop-color', checkColor);
     stop.setAttribute('stop-opacity', opacity);
     grad.appendChild(stop);
   }

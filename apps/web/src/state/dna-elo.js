@@ -4,12 +4,14 @@
 // rating baseline, plus builds the Last-30 streak strip, 12-week Activity
 // heatmap, Rating curve, and Tactics collection from saved games/reviews.
 
+import { isForcedMove } from '@openchesscoach/core';
 import { buildDnaReport, buildDnaReportAsync } from './dna.js';
 import { fallbackDimensionScore } from './dna-dimension-fallback.js';
 import { buildAnalyzedGameDataset, buildAnalyzedGameDatasetAsync, cachedDetectMoveMotifs } from './dna-game-analyzer.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
+import { poolAdjacentViolators } from './game-rating.js';
 
 export { fallbackDimensionScore };
 
@@ -288,34 +290,69 @@ function sanitizeEstimateValue(metricKey, value) {
   return value;
 }
 
+const ESTIMATE_CURVE_EPSILON = 1e-9;
+
+// Monotone (weighted isotonic) benchmark curves for every calibrated metric,
+// aligned with each metric's usable bracket centers. Inverting these curves
+// keeps metric -> Elo monotone even at extreme values, where a Gaussian
+// likelihood over brackets with different standard deviations can invert.
+const ESTIMATE_CURVES = (() => {
+  const curves = {};
+  for (const [metricKey, meta] of Object.entries(BENCHMARK_METRICS)) {
+    const points = [];
+    for (const bracket of BENCHMARK_BRACKETS) {
+      const stats = bracket[metricKey];
+      if (!stats || !Number.isFinite(Number(stats.mean))) continue;
+      const center = bracketCenter(bracket);
+      if (center === null) continue;
+      const weight = Math.max(1, Number(stats.n) || Number(bracket.n) || 1);
+      points.push({ center, mean: Number(stats.mean), weight });
+    }
+    if (!points.length) continue;
+    const higherIsBetter = meta.direction !== 'lower';
+    curves[metricKey] = {
+      centers: points.map((point) => point.center),
+      values: poolAdjacentViolators(points.map((point) => point.mean), points.map((point) => point.weight), higherIsBetter),
+      higherIsBetter
+    };
+  }
+  return curves;
+})();
+
+function metricEloForValue(metricKey, value) {
+  const curve = ESTIMATE_CURVES[metricKey];
+  const target = Number(value);
+  if (!curve || !Number.isFinite(target)) return null;
+  const { centers, values, higherIsBetter } = curve;
+  const count = Math.min(centers.length, values.length);
+  if (!count) return null;
+  const sign = higherIsBetter ? 1 : -1;
+  // Oriented so that larger always means "better" (non-decreasing).
+  const oriented = [];
+  for (let index = 0; index < count; index += 1) oriented.push(sign * values[index]);
+  const y = sign * target;
+  if (y <= oriented[0]) return centers[0];
+  if (y >= oriented[count - 1]) return centers[count - 1];
+  let left = 0;
+  while (left < count && oriented[left] < y - ESTIMATE_CURVE_EPSILON) left += 1;
+  if (left >= count) return centers[count - 1];
+  if (Math.abs(oriented[left] - y) <= ESTIMATE_CURVE_EPSILON) {
+    // Plateau (pooled brackets share one value): return the plateau midpoint.
+    let right = left;
+    while (right + 1 < count && Math.abs(oriented[right + 1] - oriented[left]) <= ESTIMATE_CURVE_EPSILON) right += 1;
+    return (centers[left] + centers[right]) / 2;
+  }
+  const lower = Math.max(0, left - 1);
+  const span = oriented[left] - oriented[lower];
+  const ratio = span > ESTIMATE_CURVE_EPSILON ? (y - oriented[lower]) / span : 0;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  return centers[lower] + clamped * (centers[left] - centers[lower]);
+}
+
 function estimateEloFromSingleMetric(metricKey, value) {
-  const meta = BENCHMARK_METRICS[metricKey];
-  if (!meta) return null;
-  const entries = [];
-  let maxLog = -Infinity;
-  for (const bracket of BENCHMARK_BRACKETS) {
-    const stats = bracket[metricKey];
-    if (!stats || !Number.isFinite(Number(stats.mean))) continue;
-    const n = Number(stats.n) || 0;
-    if (n <= 0) continue;
-    const std = Math.max(Number(stats.std) || 0, metricStdFloor(metricKey));
-    const z = clamp((value - Number(stats.mean)) / std, -3.5, 3.5);
-    const logL = -0.5 * z * z;
-    entries.push({ center: bracketCenter(bracket), logL, n });
-    if (logL > maxLog) maxLog = logL;
-  }
-  if (!entries.length || !Number.isFinite(maxLog)) return null;
-  let sum = 0;
-  let weighted = 0;
-  for (const entry of entries) {
-    const weight = Math.exp(entry.logL - maxLog) * Math.sqrt(Math.max(1, entry.n));
-    if (!Number.isFinite(weight)) continue;
-    sum += weight;
-    weighted += weight * entry.center;
-  }
-  if (!Number.isFinite(sum) || sum <= 0 || !Number.isFinite(weighted)) return null;
-  const elo = weighted / sum;
-  if (!Number.isFinite(elo)) return null;
+  if (!BENCHMARK_METRICS[metricKey]) return null;
+  const elo = metricEloForValue(metricKey, value);
+  if (elo === null) return null;
   return clamp(Math.round(elo / 5) * 5, 400, 2900);
 }
 
@@ -326,49 +363,27 @@ function estimateEloFromScore(metricKey, score) {
 }
 
 /**
- * Estimates an empirical Chess.com Elo from playing metrics using a weighted
- * Gaussian likelihood over the calibrated brackets. Returns null when no
- * usable metric is supplied and never returns NaN.
+ * Estimates an empirical Chess.com Elo from playing metrics by inverting the
+ * monotone benchmark curve for each available metric and taking the weighted
+ * mean of those Elos. Returns null when no usable metric is supplied and
+ * never returns NaN.
  */
 export function estimateEloFromMetrics(metrics) {
   if (!metrics || typeof metrics !== 'object') return null;
-  const usable = [];
+  let weightedSum = 0;
+  let weightTotal = 0;
   for (const [metricKey, weight] of ESTIMATE_METRIC_WEIGHTS) {
     const raw = metrics[metricKey];
     if (raw === null || raw === undefined || raw === '') continue;
     const value = sanitizeEstimateValue(metricKey, Number(raw));
     if (value === null) continue;
-    usable.push({ metricKey, weight, value });
+    const elo = metricEloForValue(metricKey, value);
+    if (elo === null) continue;
+    weightedSum += elo * weight;
+    weightTotal += weight;
   }
-  if (!usable.length) return null;
-  const entries = [];
-  let maxLog = -Infinity;
-  for (const bracket of BENCHMARK_BRACKETS) {
-    let logL = 0;
-    let weightUsed = 0;
-    for (const { metricKey, weight, value } of usable) {
-      const stats = bracket[metricKey];
-      if (!stats || !Number.isFinite(Number(stats.mean))) continue;
-      const std = Math.max(Number(stats.std) || 0, metricStdFloor(metricKey));
-      const z = clamp((value - Number(stats.mean)) / std, -3.5, 3.5);
-      logL += weight * (-0.5 * z * z);
-      weightUsed += weight;
-    }
-    if (weightUsed <= 0) continue;
-    entries.push({ center: bracketCenter(bracket), logL, n: Number(bracket.n) || 0 });
-    if (logL > maxLog) maxLog = logL;
-  }
-  if (!entries.length || !Number.isFinite(maxLog)) return null;
-  let sum = 0;
-  let weighted = 0;
-  for (const entry of entries) {
-    const weight = Math.exp(entry.logL - maxLog) * Math.sqrt(Math.max(1, entry.n));
-    if (!Number.isFinite(weight)) continue;
-    sum += weight;
-    weighted += weight * entry.center;
-  }
-  if (!Number.isFinite(sum) || sum <= 0 || !Number.isFinite(weighted)) return null;
-  const elo = weighted / sum;
+  if (!(weightTotal > 0)) return null;
+  const elo = weightedSum / weightTotal;
   if (!Number.isFinite(elo)) return null;
   return clamp(Math.round(elo / 5) * 5, 400, 2900);
 }
@@ -415,7 +430,14 @@ function summarizeProfileMetrics(items = []) {
       acplCount += 1;
     }
     const records = Array.isArray(item?.review?.records) ? item.review.records : [];
-    const own = records.filter((record) => record && record.color === color && record.classification && typeof record.classification.type === 'string');
+    const own = records.filter((record) => (
+      record
+      && record.color === color
+      && record.classification
+      && typeof record.classification.type === 'string'
+      && record.classification.type !== 'forced'
+      && !isForcedMove(record)
+    ));
     if (!own.length) continue;
     totals.errorGames += 1;
     for (const record of own) {
@@ -790,6 +812,7 @@ export function buildTacticsCollection(library = []) {
       const rec = records[index];
       if (!rec?.prevFen || !rec?.fen) continue;
       const type = rec?.classification?.type || '';
+      if (type === 'book' || type === 'forced' || isForcedMove(rec)) continue;
       const sanStr = String(rec.san || '');
       const beforeCpAbs = Math.abs(Number(rec.classification?.beforeCp || 0));
       const afterCpAbs = Math.abs(Number(rec.classification?.afterCp || 0));
@@ -937,6 +960,7 @@ export async function buildTacticsCollectionAsync(library = [], {
       const rec = records[index];
       if (!rec?.prevFen || !rec?.fen) continue;
       const type = rec?.classification?.type || '';
+      if (type === 'book' || type === 'forced' || isForcedMove(rec)) continue;
       const sanStr = String(rec.san || '');
       const beforeCpAbs = Math.abs(Number(rec.classification?.beforeCp || 0));
       const afterCpAbs = Math.abs(Number(rec.classification?.afterCp || 0));

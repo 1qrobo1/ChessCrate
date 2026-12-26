@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { expectedScore } from '@openchesscoach/core';
+import { expectedScore, isForcedMove } from '@openchesscoach/core';
 import { buildGameClassificationSummary } from '../utils/review-metrics.js';
 
 const GOOD_TYPES = new Set(['book', 'best', 'brilliant', 'great', 'only-move', 'excellent', 'good']);
@@ -112,8 +112,15 @@ function boardInfoFromFen(fen, color) {
   }
 }
 
+function isForcedRecord(record) {
+  return record?.classification?.type === 'forced' || isForcedMove(record);
+}
+
 function avgAccuracy(records) {
-  const vals = records.map((r) => Number(r?.classification?.accuracy)).filter(Number.isFinite);
+  const vals = records
+    .filter((r) => !isForcedRecord(r))
+    .map((r) => Number(r?.classification?.accuracy))
+    .filter(Number.isFinite);
   if (!vals.length) return null;
   return round1(vals.reduce((s, v) => s + v, 0) / vals.length);
 }
@@ -136,7 +143,7 @@ function stampFromAccuracy(acc, blunders) {
 }
 
 function scoreSideForGame(records, color, clocks, tc) {
-  const own = records.filter((r) => r.color === color);
+  const own = records.filter((r) => r.color === color && !isForcedRecord(r));
   const opening = own.filter((r, idx) => phaseOfRecord(r, r.ply ?? idx * 2) === 'opening');
   const middlegame = own.filter((r, idx) => phaseOfRecord(r, r.ply ?? idx * 2) === 'middlegame');
   const tacticsMoves = own.filter((r) => /[x+#]/.test(String(r.san || '')) || ['brilliant', 'great', 'miss'].includes(r.classification?.type));
@@ -155,6 +162,7 @@ function scoreSideForGame(records, color, clocks, tc) {
   let reachedWinning = false;
   let keptWinning = true;
   for (const r of records) {
+    if (isForcedRecord(r)) continue;
     const cp = Number(r?.classification?.beforeCp ?? 0) * sign;
     const afterCp = Number(r?.classification?.afterCp ?? 0) * sign;
     if (cp >= 250) reachedWinning = true;
@@ -205,7 +213,7 @@ export function buildGameInsights(review, focusColor = 'w') {
   const headers = review?.headers || {};
   const color = focusColor === 'b' ? 'b' : 'w';
   const sign = color === 'w' ? 1 : -1;
-  const own = records.filter((r) => r.color === color);
+  const own = records.filter((r) => r.color === color && !isForcedRecord(r));
 
   const playerElo = Number(color === 'w' ? headers.WhiteElo : headers.BlackElo) || 1300;
   const peer = peerBracketLabel(playerElo);
@@ -213,7 +221,7 @@ export function buildGameInsights(review, focusColor = 'w') {
   const tc = parseTimeControl(headers.TimeControl);
 
   // 1. Overall win-chance / control index across the game for focusColor
-  const winChances = records.map((r) => {
+  const winChances = records.filter((r) => !isForcedRecord(r)).map((r) => {
     const cp = Number(r?.engineAfter?.rawCp ?? r?.classification?.afterCp);
     if (!Number.isFinite(cp)) return 0.5;
     const whiteWin = expectedScore(cp, 'w');
@@ -362,6 +370,7 @@ export function buildGameInsights(review, focusColor = 'w') {
   // 6. Accuracy per move (grouped by full move number for dual-line chart)
   const moveMap = new Map();
   records.forEach((rec, ply) => {
+    if (isForcedRecord(rec)) return;
     const moveNum = Number(rec.moveNumber) || Math.floor(ply / 2) + 1;
     if (!moveMap.has(moveNum)) {
       moveMap.set(moveNum, { move: moveNum, wAcc: null, bAcc: null, wBlunder: false, bBlunder: false, wPly: null, bPly: null });

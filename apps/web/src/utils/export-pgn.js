@@ -8,6 +8,7 @@ const CLASSIFICATION_LABELS = Object.freeze({
   brilliant: 'Brilliant',
   great: 'Great',
   'only-move': 'Only move',
+  forced: 'Only Legal Move',
   best: 'Best',
   excellent: 'Excellent',
   good: 'Good',

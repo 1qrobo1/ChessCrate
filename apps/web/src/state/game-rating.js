@@ -78,6 +78,7 @@
 // breakdown such as "0 blunders · 1 mistake · 2 inaccuracies"; `null` only
 // when `classificationCounts` is not an object.
 
+import { isForcedMove } from '@openchesscoach/core';
 import eloBenchmarks from '../data/elo-benchmarks.json' with { type: 'json' };
 
 export const GAME_RATING_MIN = 100;
@@ -606,7 +607,13 @@ export function buildSideGameSummary(review, color, options = {}) {
   if (color !== 'w' && color !== 'b') return null;
   const records = Array.isArray(review.records) ? review.records : [];
   const sideRecords = records.filter((record) => record && record.color === color);
-  const nonBook = sideRecords.filter((record) => record?.classification?.type !== 'book');
+  // Forced ("Only Legal Move") plies are excluded from every rated metric:
+  // accuracy, ACPL, classification counts, non-book move count, and Game Quality.
+  const nonBook = sideRecords.filter((record) => (
+    record?.classification?.type !== 'book'
+    && record?.classification?.type !== 'forced'
+    && !isForcedMove(record)
+  ));
   const classificationCounts = {};
   for (const record of nonBook) {
     const type = record?.classification?.type;

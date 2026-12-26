@@ -36,7 +36,7 @@ import { ReviewInsightsPanel } from './ReviewInsightsPanel.jsx';
 import { ReviewPracticeSession } from './ReviewPractice.jsx';
 import { AiExplainButton } from './AiExplainButton.jsx';
 import { buildKeyMomentAiPrompt, isAiExplainAvailable } from './ai-explain-utils.js';
-import { describeEvaluation, KEY_MOMENT_TYPES, MOVE_QUALITY_PRESENTATION, RETRYABLE_TYPES } from './review-presentation.js';
+import { describeEvaluation, KEY_MOMENT_TYPES, MOVE_QUALITY_PRESENTATION, RETRYABLE_TYPES, shouldShowForcedSummaryRow } from './review-presentation.js';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
 import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
@@ -309,7 +309,7 @@ function CoachAvatar() {
 // classifier currently produces book/only-move/great/best/excellent/good/
 // inaccuracy/mistake/blunder; brilliant and miss remain supported types (with
 // zero counts) until the classifier produces them.
-const SUMMARY_CLASSIFICATIONS = ['brilliant', 'great', 'only-move', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+const SUMMARY_CLASSIFICATIONS = ['brilliant', 'great', 'only-move', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 // SUMMARY ACCURACY SOURCE — THE single place to switch the summary screen to
 // a different accuracy formula later (for example chess-core's documented
 // accuracy module). It must only READ the review's current per-side accuracy
@@ -482,7 +482,13 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
     out[record.color][type] = (out[record.color][type] || 0) + 1;
     return out;
   }, { w: {}, b: {} });
-  const zeroRowCount = SUMMARY_CLASSIFICATIONS.filter((type) => !(sideCounts.w[type] || 0) && !(sideCounts.b[type] || 0)).length;
+  // Forced ("Only Legal Move") is hidden entirely when both sides have zero;
+  // when hidden it is also excluded from the "Expand Data (N hidden)" count.
+  const showForcedRow = shouldShowForcedSummaryRow(sideCounts.w, sideCounts.b);
+  const visibleClassifications = showForcedRow
+    ? SUMMARY_CLASSIFICATIONS
+    : SUMMARY_CLASSIFICATIONS.filter((type) => type !== 'forced');
+  const zeroRowCount = visibleClassifications.filter((type) => !(sideCounts.w[type] || 0) && !(sideCounts.b[type] || 0)).length;
   const players = [
     { color: 'w', name: headers.White || 'White', rating: headers.WhiteElo, accuracy: summaryAccuracy(review, 'w'), summary: gameSummaries.w, overallGrade: classifications.overall.grades.w },
     { color: 'b', name: headers.Black || 'Black', rating: headers.BlackElo, accuracy: summaryAccuracy(review, 'b'), summary: gameSummaries.b, overallGrade: classifications.overall.grades.b }
@@ -525,7 +531,7 @@ function ReviewReportRail({ review, records, selectedIndex = -1, onSelect, showP
       </div>)}
     </div>
     <div className={`review-summary-counts${!showAllCategories && zeroRowCount > 0 ? ' is-zero-collapsed' : ''}`} data-testid="review-summary-counts" role="table" aria-label="Move classifications per side">
-      {SUMMARY_CLASSIFICATIONS.map((type) => {
+      {visibleClassifications.map((type) => {
         const presentation = MOVE_QUALITY_PRESENTATION[type];
         const whiteCount = sideCounts.w[type] || 0;
         const blackCount = sideCounts.b[type] || 0;

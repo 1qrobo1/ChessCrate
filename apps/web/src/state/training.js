@@ -6,6 +6,7 @@ export const BLUNDER_FIX_ACCEPTED_TYPES = Object.freeze(['good', 'excellent', 'b
 
 export function isBlunderFixAccepted(classification) {
   const type = typeof classification === 'string' ? classification : classification?.type;
+  if (type === 'forced') return false;
   return BLUNDER_FIX_ACCEPTED_TYPES.includes(type);
 }
 
@@ -30,6 +31,8 @@ export function trainingCandidates(library, mode = 'critical', options = {}) {
     const ownedColor = playerOnly ? playerColorForItem(item) : null;
     return (item.review?.records || [])
       .filter((record) => !ownedColor || record.color === ownedColor)
+      // Forced ("Only Legal Move") plies never become drills.
+      .filter((record) => record.classification?.type !== 'forced' && !core.isForcedMove(record))
       .filter((record) => mode === 'conversion'
         ? Number(record.classification?.beforeCp || 0) * (record.color === 'w' ? 1 : -1) > 150 && ['inaccuracy', 'miss'].includes(record.classification?.type)
         : mode === 'tactics'

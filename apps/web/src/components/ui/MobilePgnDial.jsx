@@ -18,6 +18,7 @@ const QUALITY_LABELS = {
   good: 'Good',
   book: 'Book move',
   'only-move': 'Only move',
+  forced: 'Only Legal Move',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
   miss: 'Miss',

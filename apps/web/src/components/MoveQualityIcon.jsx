@@ -46,6 +46,11 @@ const MARKS = {
       <path d="M13.1 6.4 19.4 12l-6.3 5.6" />
     </>
   ),
+  // Forced ("Only Legal Move"): a single arrow running into a stop bar —
+  // there was no choice to make. Drawn as one path so it stays crisp at 11px.
+  forced: () => (
+    <path d="M3.8 12h12.2M10.6 6.5 16.2 12l-5.6 5.5M19.6 5.4v13.2" />
+  ),
   best: () => (
     <path
       d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1.1 6.1-5.5-2.9-5.5 2.9 1.1-6.1-4.4-4.3 6.1-.9z"

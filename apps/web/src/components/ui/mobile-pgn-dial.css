@@ -143,17 +143,18 @@
   background: var(--muted-foreground, #8b9490);
 }
 
-.occ-mobile-pgn-dial-dot.is-brilliant { background: var(--clr-brilliant, #22d3ee); }
-.occ-mobile-pgn-dial-dot.is-great { background: var(--clr-great, #3b82f6); }
-.occ-mobile-pgn-dial-dot.is-best { background: var(--clr-best, #4cc88e); }
-.occ-mobile-pgn-dial-dot.is-excellent { background: var(--clr-excellent, #34d399); }
-.occ-mobile-pgn-dial-dot.is-good { background: var(--clr-good, #a3e635); }
-.occ-mobile-pgn-dial-dot.is-book { background: var(--clr-book, #b48ead); }
-.occ-mobile-pgn-dial-dot.is-only-move { background: var(--clr-only-move, #7dd3fc); }
-.occ-mobile-pgn-dial-dot.is-inaccuracy { background: var(--clr-inaccuracy, #facc15); }
-.occ-mobile-pgn-dial-dot.is-mistake { background: var(--clr-mistake, #fb923c); }
-.occ-mobile-pgn-dial-dot.is-miss { background: var(--clr-miss, #f97316); }
-.occ-mobile-pgn-dial-dot.is-blunder { background: var(--clr-blunder, #ef4444); }
+.occ-mobile-pgn-dial-dot.is-brilliant { background: var(--clr-brilliant, var(--semantic-brilliant-bg)); }
+.occ-mobile-pgn-dial-dot.is-great { background: var(--clr-great, var(--semantic-great-bg)); }
+.occ-mobile-pgn-dial-dot.is-best { background: var(--clr-best, var(--semantic-best-bg)); }
+.occ-mobile-pgn-dial-dot.is-excellent { background: var(--clr-excellent, var(--semantic-excellent-bg)); }
+.occ-mobile-pgn-dial-dot.is-good { background: var(--clr-good, var(--semantic-good-bg)); }
+.occ-mobile-pgn-dial-dot.is-book { background: var(--clr-book, var(--semantic-book-bg)); }
+.occ-mobile-pgn-dial-dot.is-only-move { background: var(--clr-only-move, var(--semantic-excellent-bg)); }
+.occ-mobile-pgn-dial-dot.is-forced { background: var(--clr-forced, var(--semantic-forced-bg)); }
+.occ-mobile-pgn-dial-dot.is-inaccuracy { background: var(--clr-inaccuracy, var(--semantic-inaccuracy-bg)); }
+.occ-mobile-pgn-dial-dot.is-mistake { background: var(--clr-mistake, var(--semantic-mistake-bg)); }
+.occ-mobile-pgn-dial-dot.is-miss { background: var(--clr-miss, var(--semantic-miss-bg)); }
+.occ-mobile-pgn-dial-dot.is-blunder { background: var(--clr-blunder, var(--semantic-blunder-bg)); }
 
 .occ-mobile-pgn-dial.is-settling .occ-mobile-pgn-dial-chip.is-active .occ-mobile-pgn-dial-dot {
   animation: occ-pgn-dial-dot-settle 110ms cubic-bezier(0.22, 1, 0.36, 1) both;

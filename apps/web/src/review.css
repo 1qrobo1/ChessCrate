@@ -576,9 +576,9 @@
 }
 .occ .review-game-quality-pill {
   padding: 3px 9px;
-  border-color: transparent;
-  color: #ffffff;
-  background: #4b5563;
+  border-color: var(--occ-line-strong);
+  color: var(--occ-text);
+  background: var(--occ-tile-2);
   font-size: 11px;
   font-weight: 650;
   letter-spacing: .01em;
@@ -589,12 +589,12 @@
   background: var(--occ-tile);
   border-color: var(--occ-line-strong);
 }
-.occ .review-game-quality-pill[data-tone="elite"] { background: #7a5b00; }
-.occ .review-game-quality-pill[data-tone="strong"] { background: #1c6b43; }
-.occ .review-game-quality-pill[data-tone="solid"] { background: #2c5f7a; }
-.occ .review-game-quality-pill[data-tone="mixed"] { background: #8a5510; }
-.occ .review-game-quality-pill[data-tone="poor"] { background: #9a3a1c; }
-.occ .review-game-quality-pill[data-tone="severe"] { background: #8c1c1c; }
+.occ .review-game-quality-pill[data-tone="elite"] { background: var(--semantic-great-bg); color: var(--semantic-great-fg); }
+.occ .review-game-quality-pill[data-tone="strong"] { background: var(--semantic-best-bg); color: var(--semantic-best-fg); }
+.occ .review-game-quality-pill[data-tone="solid"] { background: var(--semantic-excellent-bg); color: var(--semantic-excellent-fg); }
+.occ .review-game-quality-pill[data-tone="mixed"] { background: var(--semantic-warning-bg); color: var(--semantic-warning-fg); }
+.occ .review-game-quality-pill[data-tone="poor"] { background: var(--semantic-miss-bg); color: var(--semantic-miss-fg); }
+.occ .review-game-quality-pill[data-tone="severe"] { background: var(--semantic-blunder-bg); color: var(--semantic-blunder-fg); }
 .occ .review-game-metric-empty {
   color: var(--occ-muted);
   font-size: 13px;
@@ -689,38 +689,40 @@
   margin: 0;
   border: 0;
   border-radius: 50%;
-  color: var(--clr-good-ink, #000000);
+  color: var(--clr-good-ink);
   background: var(--clr-good);
   line-height: 1;
 }
 .occ .quality-notation svg { display: block; flex-shrink: 0; }
 .occ .summary-count-label .quality-notation { width: 20px; height: 20px; }
-.occ .quality-notation.brilliant { color: var(--clr-brilliant-ink, #000000); background: var(--clr-brilliant); }
-.occ .quality-notation.great { color: var(--clr-great-ink, #000000); background: var(--clr-great); }
-.occ .quality-notation.only-move { color: var(--clr-only-move-ink, #000000); background: var(--clr-only-move); }
-.occ .quality-notation.best { color: var(--clr-best-ink, #000000); background: var(--clr-best); }
-.occ .quality-notation.excellent { color: var(--clr-excellent-ink, #000000); background: var(--clr-excellent); }
-.occ .quality-notation.good { color: var(--clr-good-ink, #000000); background: var(--clr-good); }
-.occ .quality-notation.book { color: var(--clr-book-ink, #000000); background: var(--clr-book); }
-.occ .quality-notation.inaccuracy { color: var(--clr-inaccuracy-ink, #000000); background: var(--clr-inaccuracy); }
-.occ .quality-notation.mistake { color: var(--clr-mistake-ink, #000000); background: var(--clr-mistake); }
-.occ .quality-notation.miss { color: var(--clr-miss-ink, #000000); background: var(--clr-miss); }
-.occ .quality-notation.blunder { color: var(--clr-blunder-ink, #FFFFFF); background: var(--clr-blunder); }
-.occ .classification-badge { color: var(--clr-good-ink, #000000); }
+.occ .quality-notation.brilliant { color: var(--clr-brilliant-ink); background: var(--clr-brilliant); }
+.occ .quality-notation.great { color: var(--clr-great-ink); background: var(--clr-great); }
+.occ .quality-notation.only-move { color: var(--clr-only-move-ink); background: var(--clr-only-move); }
+.occ .quality-notation.best { color: var(--clr-best-ink); background: var(--clr-best); }
+.occ .quality-notation.excellent { color: var(--clr-excellent-ink); background: var(--clr-excellent); }
+.occ .quality-notation.good { color: var(--clr-good-ink); background: var(--clr-good); }
+.occ .quality-notation.book { color: var(--clr-book-ink); background: var(--clr-book); }
+.occ .quality-notation.forced { color: var(--clr-forced-ink); background: var(--clr-forced); }
+.occ .quality-notation.inaccuracy { color: var(--clr-inaccuracy-ink); background: var(--clr-inaccuracy); }
+.occ .quality-notation.mistake { color: var(--clr-mistake-ink); background: var(--clr-mistake); }
+.occ .quality-notation.miss { color: var(--clr-miss-ink); background: var(--clr-miss); }
+.occ .quality-notation.blunder { color: var(--clr-blunder-ink); background: var(--clr-blunder); }
+.occ .classification-badge { color: var(--clr-good-ink); }
 .occ .classification-badge svg { filter: none; }
 .occ .stage-board .classification-badge { font-size: 11px; font-weight: 700; letter-spacing: -.05em; }
 .occ .classification-badge.coach-badge { font-size: 9px; letter-spacing: -.03em; }
-.occ .classification-badge.brilliant { color: var(--clr-brilliant-ink, #000000); background: var(--clr-brilliant); }
-.occ .classification-badge.great { color: var(--clr-great-ink, #000000); background: var(--clr-great); }
-.occ .classification-badge.only-move { color: var(--clr-only-move-ink, #000000); background: var(--clr-only-move); }
-.occ .classification-badge.best { color: var(--clr-best-ink, #000000); background: var(--clr-best); }
-.occ .classification-badge.excellent { color: var(--clr-excellent-ink, #000000); background: var(--clr-excellent); }
-.occ .classification-badge.good { color: var(--clr-good-ink, #000000); background: var(--clr-good); }
-.occ .classification-badge.book { color: var(--clr-book-ink, #000000); background: var(--clr-book); }
-.occ .classification-badge.inaccuracy { color: var(--clr-inaccuracy-ink, #000000); background: var(--clr-inaccuracy); }
-.occ .classification-badge.mistake { color: var(--clr-mistake-ink, #000000); background: var(--clr-mistake); }
-.occ .classification-badge.miss { color: var(--clr-miss-ink, #000000); background: var(--clr-miss); }
-.occ .classification-badge.blunder { color: var(--clr-blunder-ink, #FFFFFF); background: var(--clr-blunder); }
+.occ .classification-badge.brilliant { color: var(--clr-brilliant-ink); background: var(--clr-brilliant); }
+.occ .classification-badge.great { color: var(--clr-great-ink); background: var(--clr-great); }
+.occ .classification-badge.only-move { color: var(--clr-only-move-ink); background: var(--clr-only-move); }
+.occ .classification-badge.best { color: var(--clr-best-ink); background: var(--clr-best); }
+.occ .classification-badge.excellent { color: var(--clr-excellent-ink); background: var(--clr-excellent); }
+.occ .classification-badge.good { color: var(--clr-good-ink); background: var(--clr-good); }
+.occ .classification-badge.book { color: var(--clr-book-ink); background: var(--clr-book); }
+.occ .classification-badge.forced { color: var(--clr-forced-ink); background: var(--clr-forced); }
+.occ .classification-badge.inaccuracy { color: var(--clr-inaccuracy-ink); background: var(--clr-inaccuracy); }
+.occ .classification-badge.mistake { color: var(--clr-mistake-ink); background: var(--clr-mistake); }
+.occ .classification-badge.miss { color: var(--clr-miss-ink); background: var(--clr-miss); }
+.occ .classification-badge.blunder { color: var(--clr-blunder-ink); background: var(--clr-blunder); }
 
 /* ------------------------------------------- 16:9 landscape (compact mode)
    Short desktop viewports (a 16:9 window at 1440x810 or 1920x1080) cannot fit
@@ -1426,6 +1428,7 @@
 .occ .review-summary-screen .eval-graph-dot.excellent { fill: var(--clr-excellent); }
 .occ .review-summary-screen .eval-graph-dot.good { fill: var(--clr-good); }
 .occ .review-summary-screen .eval-graph-dot.book { fill: var(--clr-book); }
+.occ .review-summary-screen .eval-graph-dot.forced { fill: var(--clr-forced); }
 .occ .review-summary-screen .eval-graph-dot.inaccuracy { fill: var(--clr-inaccuracy); }
 .occ .review-summary-screen .eval-graph-dot.brilliant { fill: var(--clr-brilliant); }
 .occ .review-summary-screen .eval-graph-dot.great { fill: var(--clr-great); }
@@ -1587,17 +1590,18 @@
   background: none;
   --summary-quality: var(--summary-ink);
 }
-.occ .review-summary-screen .summary-count-row[data-type="brilliant"] { --summary-quality: var(--clr-brilliant); }
-.occ .review-summary-screen .summary-count-row[data-type="great"] { --summary-quality: var(--clr-great); }
-.occ .review-summary-screen .summary-count-row[data-type="best"] { --summary-quality: var(--clr-best); }
-.occ .review-summary-screen .summary-count-row[data-type="only-move"] { --summary-quality: var(--clr-only-move); }
-.occ .review-summary-screen .summary-count-row[data-type="excellent"] { --summary-quality: var(--clr-excellent); }
-.occ .review-summary-screen .summary-count-row[data-type="good"] { --summary-quality: var(--clr-good); }
-.occ .review-summary-screen .summary-count-row[data-type="book"] { --summary-quality: var(--clr-book); }
-.occ .review-summary-screen .summary-count-row[data-type="inaccuracy"] { --summary-quality: var(--clr-inaccuracy); }
-.occ .review-summary-screen .summary-count-row[data-type="mistake"] { --summary-quality: var(--clr-mistake); }
-.occ .review-summary-screen .summary-count-row[data-type="miss"] { --summary-quality: var(--clr-miss); }
-.occ .review-summary-screen .summary-count-row[data-type="blunder"] { --summary-quality: var(--clr-blunder); }
+.occ .review-summary-screen .summary-count-row[data-type="brilliant"] { --summary-quality: var(--semantic-brilliant-text); }
+.occ .review-summary-screen .summary-count-row[data-type="great"] { --summary-quality: var(--semantic-great-text); }
+.occ .review-summary-screen .summary-count-row[data-type="best"] { --summary-quality: var(--semantic-best-text); }
+.occ .review-summary-screen .summary-count-row[data-type="only-move"] { --summary-quality: var(--semantic-excellent-text); }
+.occ .review-summary-screen .summary-count-row[data-type="excellent"] { --summary-quality: var(--semantic-excellent-text); }
+.occ .review-summary-screen .summary-count-row[data-type="good"] { --summary-quality: var(--semantic-good-text); }
+.occ .review-summary-screen .summary-count-row[data-type="book"] { --summary-quality: var(--semantic-book-text); }
+.occ .review-summary-screen .summary-count-row[data-type="forced"] { --summary-quality: var(--semantic-forced-text); }
+.occ .review-summary-screen .summary-count-row[data-type="inaccuracy"] { --summary-quality: var(--semantic-inaccuracy-text); }
+.occ .review-summary-screen .summary-count-row[data-type="mistake"] { --summary-quality: var(--semantic-mistake-text); }
+.occ .review-summary-screen .summary-count-row[data-type="miss"] { --summary-quality: var(--semantic-miss-text); }
+.occ .review-summary-screen .summary-count-row[data-type="blunder"] { --summary-quality: var(--semantic-blunder-text); }
 .occ .review-summary-screen .summary-count {
   justify-self: end;
   width: 100%;
@@ -2042,10 +2046,6 @@
    and its two actions fit a 900px-tall desktop window without a scrollbar. */
 .occ .review-aside .review-report-tab .review-summary-side .eval-graph { height: 120px; }
 .occ .review-aside .review-report-tab .summary-count-row { min-height: 23px; }
-
-/* Counts double as labels; Recipe A --clr-blunder (#F88B8B) clears 6.8:1 on
-   the report card surface, matching the badge icon color consistently. */
-.occ .review-summary-screen .summary-count-row[data-type="blunder"] { --summary-quality: var(--clr-blunder); }
 
 /* Practice mode keeps its board visible on phones. The regular summary hides
    the board column on mobile, but practice needs the position to solve. */

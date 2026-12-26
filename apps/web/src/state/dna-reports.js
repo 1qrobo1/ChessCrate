@@ -4,7 +4,7 @@
 // and the player's Elo profile.
 
 import { Chess } from 'chess.js';
-import { identifyOpening } from '@openchesscoach/core';
+import { identifyOpening, isForcedMove } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
@@ -13,6 +13,8 @@ import { cachedDetectMoveMotifs, deriveRecordAccuracy } from './dna-game-analyze
 
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
 const GOOD_TYPES = new Set(['brilliant', 'great', 'best', 'excellent', 'good', 'only-move', 'book']);
+// Forced ("Only Legal Move") plies are neutral and excluded from DNA averages.
+const isForcedRecord = (rec) => rec?.classification?.type === 'forced' || isForcedMove(rec);
 const PIECE_NAMES = Object.freeze({ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn', k: 'King' });
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 });
 const MAX_TACTICS_GAMES = 60;
@@ -338,7 +340,7 @@ function processOpeningsGame(state, item, gameIdx) {
     const color = resolvePlayerColor(item);
     const sign = color === 'w' ? 1 : -1;
     const records = item.review.records.filter(Boolean);
-    const ownOpening = records.filter((rec, idx) => rec.color === color && idx < 20);
+    const ownOpening = records.filter((rec, idx) => rec.color === color && idx < 20 && !isForcedRecord(rec));
     if (!ownOpening.length) return;
 
     const moveAccs = ownOpening.map((r) => deriveRecordAccuracy(r)).filter(Number.isFinite);
@@ -450,7 +452,7 @@ function finalizeOpeningsReport(state) {
   } : null;
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
-    const own = item.review.records.filter((r, i) => r && r.color === color && i < 20);
+    const own = item.review.records.filter((r, i) => r && r.color === color && i < 20 && !isForcedRecord(r));
     if (!own.length) return null;
     const errs = own.filter((r) => ERROR_TYPES.has(r.classification?.type)).length;
     return clamp(95 - (errs / own.length) * 100 * 3.2, 20, 96);
@@ -594,7 +596,7 @@ function processBlundersGame(state, item, gameIdx) {
 
   for (let i = 0; i < records.length; i += 1) {
     const rec = records[i];
-    if (rec.color !== color) continue;
+    if (rec.color !== color || isForcedRecord(rec)) continue;
     const type = rec.classification?.type || '';
     const isBlunder = type === 'blunder';
     const isBigMistake = type === 'blunder' || type === 'miss' || type === 'mistake';
@@ -868,7 +870,7 @@ function processTacticsGame(state, item, gameIdx) {
     const rec = records[i];
     if (!rec || !isLikelyValidFen(rec.prevFen) || !isLikelyValidFen(rec.fen)) continue;
     const type = rec.classification?.type || '';
-    if (type === 'book') continue;
+    if (type === 'book' || isForcedRecord(rec)) continue;
     const isPlayerMove = rec.color === color;
     const sanStr = String(rec.san || '');
     const isForcing = sanStr.includes('x') || sanStr.includes('+') || sanStr.includes('#') || sanStr.includes('=');
@@ -1020,7 +1022,7 @@ function finalizeTacticsReport(state) {
 
   const trendPoints = buildTrendSeries(sorted, baselineElo, pillar?.elo ?? null, (item, color) => {
     const own = item.review.records.filter((r) => {
-      if (!r || r.color !== color) return false;
+      if (!r || r.color !== color || isForcedRecord(r)) return false;
       const beforeCp = Number(r.classification?.beforeCp);
       const type = r.classification?.type || '';
       return /[x+#]/.test(String(r.san || ''))
@@ -1208,7 +1210,7 @@ function processConversionGame(state, item, gameIdx) {
         else entryCounts.equal += 1;
       }
 
-      if (rec.color === color) {
+      if (rec.color === color && !isForcedRecord(rec)) {
         if (phase === 'endgame') {
           const recAcc = deriveRecordAccuracy(rec);
           if (recAcc !== null) endgameAccs.push(recAcc);
@@ -1328,7 +1330,7 @@ function finalizeConversionReport(state) {
     );
     if (maxAdv >= 250 && outcome) return outcome === 'win' ? 88 : outcome === 'draw' ? 56 : 26;
     const ownEg = safeRecs
-      .filter((r, idx) => r.color === color && phaseForRecord(r, idx) === 'endgame')
+      .filter((r, idx) => r.color === color && !isForcedRecord(r) && phaseForRecord(r, idx) === 'endgame')
       .map((r) => deriveRecordAccuracy(r))
       .filter(Number.isFinite);
     if (ownEg.length) return clamp(ownEg.reduce((s, v) => s + v, 0) / ownEg.length, 20, 96);
@@ -1493,7 +1495,7 @@ function processClockGame(state, item) {
       if (plyColor !== color) continue;
       const moveNum = Number(rec?.moveNumber) || Math.floor(i / 2) + 1;
       const bucket = moveNum >= 1 && moveNum <= 45 ? moveBuckets[moveNum - 1] : null;
-      const acc = rec ? deriveRecordAccuracy(rec) : null;
+      const acc = rec && !isForcedRecord(rec) ? deriveRecordAccuracy(rec) : null;
       if (bucket && acc !== null) {
         bucket.accSum += acc;
         bucket.accCount += 1;

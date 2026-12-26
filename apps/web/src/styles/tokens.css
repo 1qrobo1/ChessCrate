@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenChessCoach — Canonical Design Token Contract (Single Source of Truth)
+   OpenChessCoach â€” Canonical Design Token Contract (Single Source of Truth)
    Imported FIRST in apps/web/src/main.jsx before all other stylesheets.
    Theme presets in ui-styles.css override only semantic theme tokens inside
    their scoped [data-ui-style="..."] selectors.
@@ -8,7 +8,7 @@
 :root {
   color-scheme: dark;
 
-  /* ── Typography ─────────────────────────────────────────────────────────── */
+  /* â”€â”€ Typography â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, "Cascadia Mono", monospace;
@@ -20,7 +20,7 @@
   --text-title: 20px;
   --text-xl: 24px;
 
-  /* ── Spacing Scale (8px base, 4px half-step) ────────────────────────────── */
+  /* â”€â”€ Spacing Scale (8px base, 4px half-step) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -28,7 +28,7 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* ── Canonical shadcn Semantic Color Tokens (Obsidian Default) ──────────── */
+  /* â”€â”€ Canonical shadcn Semantic Color Tokens (Obsidian Default) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --background: #090A0B;
   --foreground: #FFFFFF;
   --card: #111214;
@@ -49,7 +49,7 @@
   --input: #363A42;
   --ring: #7EE3B0;
 
-  /* ── Canonical shadcn Radius Scale ──────────────────────────────────────── */
+  /* â”€â”€ Canonical shadcn Radius Scale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --radius: 12px;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -57,7 +57,7 @@
   --radius-board: 10px;
   --radius-pill: 9999px;
 
-  /* ── --occ-* Compatibility Aliases (point at canonical shadcn vars) ─────── */
+  /* â”€â”€ --occ-* Compatibility Aliases (point at canonical shadcn vars) â”€â”€â”€â”€â”€â”€â”€ */
   --occ-bg: var(--background);
   --occ-surface: var(--card);
   --occ-surface-2: var(--secondary);
@@ -70,7 +70,7 @@
   --occ-danger: var(--destructive);
   --occ-highlight: #F285B5;
 
-  /* ── Canonical Layout & Page Shell Tokens ───────────────────────────────── */
+  /* â”€â”€ Canonical Layout & Page Shell Tokens â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --occ-page-max: 1280px;
   --occ-page-max-wide: 1380px;
   --occ-page-pad-x: clamp(16px, 2.2vw, 28px);
@@ -80,12 +80,12 @@
   --occ-mobile-nav-clearance: 88px;
   --occ-bar-height: 80px;
 
-  /* ── Canonical Unified Chessboard Geometry ──────────────────────────────── */
+  /* â”€â”€ Canonical Unified Chessboard Geometry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   /* Fits 100% above the 900px desktop fold on every board route */
   --occ-board-size-desktop: min(540px, calc(100dvh - 216px));
   --occ-board-size-mobile: min(100%, calc(100vw - 24px));
 
-  /* ── Canonical Radii (aliases derived from the shadcn radius scale) ─────── */
+  /* â”€â”€ Canonical Radii (aliases derived from the shadcn radius scale) â”€â”€â”€â”€â”€â”€â”€ */
   --occ-radius-board: 10px;
   --occ-radius-sheet: 24px;
   --occ-radius-card: var(--radius-lg);
@@ -94,17 +94,17 @@
   --occ-radius-sm: 6px;
   --occ-radius-xs: 4px;
 
-  /* ── Canonical Interactive Control Heights ──────────────────────────────── */
+  /* â”€â”€ Canonical Interactive Control Heights â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --occ-control-h: 36px;
   --occ-control-h-mobile: 44px;
 
-  /* ── Motion Curves ──────────────────────────────────────────────────────── */
+  /* â”€â”€ Motion Curves â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --occ-ease-out: cubic-bezier(.23, 1, .32, 1);
   --occ-ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --occ-ease-spring: cubic-bezier(0.22, 1.4, 0.36, 1);
   --occ-spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* ── Backwards-Compatible Semantic Aliases (derived from canonical tokens) ─ */
+  /* â”€â”€ Backwards-Compatible Semantic Aliases (derived from canonical tokens) â”€ */
   --occ-bg-deep: var(--occ-bg);
   --occ-tile: var(--occ-surface);
   --occ-tile-2: var(--occ-surface-2);
@@ -146,7 +146,7 @@
   --occ-content-max: 1280px;
   --occ-page-gutter: clamp(22px, 4vw, 52px);
 
-  /* ── Legacy Variable Bridges ────────────────────────────────────────────── */
+  /* â”€â”€ Legacy Variable Bridges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --bg-inset: var(--occ-bg);
   --bg-deep: var(--occ-bg);
   --bg-app: var(--occ-bg);
@@ -174,27 +174,423 @@
   --clr-danger: var(--occ-danger);
   --clr-danger-text: var(--occ-danger);
 
-  /* ── Move-Quality Classification Palette (WCAG AA+ glyph inks) ──────────── */
-  --clr-brilliant: #26C2A3;
-  --clr-brilliant-ink: #000000;
-  --clr-great: #5C8BB0;
-  --clr-great-ink: #000000;
-  --clr-only-move: #5B9BD5;
-  --clr-only-move-ink: #000000;
-  --clr-best: #81B64C;
-  --clr-best-ink: #000000;
-  --clr-excellent: #96BC4B;
-  --clr-excellent-ink: #000000;
-  --clr-good: #96AF8B;
-  --clr-good-ink: #000000;
-  --clr-book: #A88865;
-  --clr-book-ink: #000000;
-  --clr-inaccuracy: #F7C631;
-  --clr-inaccuracy-ink: #000000;
-  --clr-mistake: #E6912C;
-  --clr-mistake-ink: #000000;
-  --clr-miss: #FF7769;
-  --clr-miss-ink: #000000;
-  --clr-blunder: #CA3431;
-  --clr-blunder-ink: #FFFFFF;
+  /* -- Semantic Color-to-Meaning Palette (single source of truth) ------------
+     Every tier exposes:
+       --semantic-<tier>-bg       badge/pill fill / graphic fill
+       --semantic-<tier>-fg       ink on the badge fill (>=4.5:1 vs -bg)
+       --semantic-<tier>-text     text on card/canvas surfaces (>=4.5:1)
+       --semantic-<tier>-surface  tinted card/banner background
+       --semantic-<tier>-border   hairline border for -surface
+     Default = forest-club (dark). frutiger-aero (light) overrides below.
+     Meaning: brilliant=cyan/teal, great=royal blue, best=emerald,
+     excellent=fresh green, good=sage green, book=warm tan,
+     inaccuracy=yellow/gold, mistake=orange, miss=coral-red, blunder=red. */
+  --semantic-brilliant-bg: #22D3EE;
+  --semantic-brilliant-fg: #042F2E;
+  --semantic-brilliant-text: #67E8F9;
+  --semantic-brilliant-surface: rgba(34, 211, 238, 0.14);
+  --semantic-brilliant-border: rgba(34, 211, 238, 0.45);
+  --semantic-great-bg: #2563EB;
+  --semantic-great-fg: #FFFFFF;
+  --semantic-great-text: #93C5FD;
+  --semantic-great-surface: rgba(59, 130, 246, 0.16);
+  --semantic-great-border: rgba(96, 165, 250, 0.48);
+  --semantic-best-bg: #10B981;
+  --semantic-best-fg: #022C22;
+  --semantic-best-text: #6EE7B7;
+  --semantic-best-surface: rgba(16, 185, 129, 0.15);
+  --semantic-best-border: rgba(52, 211, 153, 0.45);
+  --semantic-excellent-bg: #22C55E;
+  --semantic-excellent-fg: #052E16;
+  --semantic-excellent-text: #86EFAC;
+  --semantic-excellent-surface: rgba(34, 197, 94, 0.14);
+  --semantic-excellent-border: rgba(74, 222, 128, 0.42);
+  --semantic-good-bg: #8FBF6A;
+  --semantic-good-fg: #10210A;
+  --semantic-good-text: #A7D28F;
+  --semantic-good-surface: rgba(143, 191, 106, 0.14);
+  --semantic-good-border: rgba(143, 191, 106, 0.42);
+  --semantic-book-bg: #B08968;
+  --semantic-book-fg: #1F1208;
+  --semantic-book-text: #D6B79A;
+  --semantic-book-surface: rgba(176, 137, 104, 0.16);
+  --semantic-book-border: rgba(176, 137, 104, 0.44);
+  --semantic-inaccuracy-bg: #FACC15;
+  --semantic-inaccuracy-fg: #1A1400;
+  --semantic-inaccuracy-text: #FDE047;
+  --semantic-inaccuracy-surface: rgba(250, 204, 21, 0.14);
+  --semantic-inaccuracy-border: rgba(250, 204, 21, 0.44);
+  --semantic-mistake-bg: #F97316;
+  --semantic-mistake-fg: #1F0E00;
+  --semantic-mistake-text: #FDBA74;
+  --semantic-mistake-surface: rgba(249, 115, 22, 0.15);
+  --semantic-mistake-border: rgba(249, 115, 22, 0.45);
+  --semantic-miss-bg: #FB7185;
+  --semantic-miss-fg: #2A0606;
+  --semantic-miss-text: #FDA4AF;
+  --semantic-miss-surface: rgba(251, 113, 133, 0.15);
+  --semantic-miss-border: rgba(251, 113, 133, 0.45);
+  --semantic-blunder-bg: #DC2626;
+  --semantic-blunder-fg: #FFFFFF;
+  --semantic-blunder-text: #FCA5A5;
+  --semantic-blunder-surface: rgba(220, 38, 38, 0.18);
+  --semantic-blunder-border: rgba(248, 113, 113, 0.5);
+  --semantic-forced-bg: #94A3B8;
+  --semantic-forced-fg: #0F172A;
+  --semantic-forced-text: #CBD5E1;
+  --semantic-forced-surface: rgba(148, 163, 184, 0.14);
+  --semantic-forced-border: rgba(148, 163, 184, 0.42);
+
+  /* Status aliases (positive=green, elite=dark blue, caution=yellow/amber,
+     warning/mixed=orange, danger/weakness/bad=red). */
+  --semantic-positive: var(--semantic-best-text);
+  --semantic-positive-bg: var(--semantic-best-bg);
+  --semantic-positive-fg: var(--semantic-best-fg);
+  --semantic-positive-surface: var(--semantic-best-surface);
+  --semantic-positive-border: var(--semantic-best-border);
+  --semantic-elite: var(--semantic-great-text);
+  --semantic-elite-bg: var(--semantic-great-bg);
+  --semantic-elite-fg: var(--semantic-great-fg);
+  --semantic-elite-surface: var(--semantic-great-surface);
+  --semantic-elite-border: var(--semantic-great-border);
+  --semantic-caution: var(--semantic-inaccuracy-text);
+  --semantic-caution-bg: var(--semantic-inaccuracy-bg);
+  --semantic-caution-fg: var(--semantic-inaccuracy-fg);
+  --semantic-caution-surface: var(--semantic-inaccuracy-surface);
+  --semantic-caution-border: var(--semantic-inaccuracy-border);
+  --semantic-warning: var(--semantic-mistake-text);
+  --semantic-warning-bg: var(--semantic-mistake-bg);
+  --semantic-warning-fg: var(--semantic-mistake-fg);
+  --semantic-warning-surface: var(--semantic-mistake-surface);
+  --semantic-warning-border: var(--semantic-mistake-border);
+  --semantic-mixed: var(--semantic-warning);
+  --semantic-mixed-bg: var(--semantic-warning-bg);
+  --semantic-mixed-fg: var(--semantic-warning-fg);
+  --semantic-mixed-surface: var(--semantic-warning-surface);
+  --semantic-mixed-border: var(--semantic-warning-border);
+  --semantic-danger: var(--semantic-blunder-text);
+  --semantic-danger-bg: var(--semantic-blunder-bg);
+  --semantic-danger-fg: var(--semantic-blunder-fg);
+  --semantic-danger-surface: var(--semantic-blunder-surface);
+  --semantic-danger-border: var(--semantic-blunder-border);
+  --semantic-weakness: var(--semantic-danger);
+  --semantic-weakness-bg: var(--semantic-danger-bg);
+  --semantic-weakness-fg: var(--semantic-danger-fg);
+  --semantic-weakness-surface: var(--semantic-danger-surface);
+  --semantic-weakness-border: var(--semantic-danger-border);
+  --semantic-bad: var(--semantic-danger);
+  --semantic-bad-bg: var(--semantic-danger-bg);
+  --semantic-bad-fg: var(--semantic-danger-fg);
+  --semantic-bad-surface: var(--semantic-danger-surface);
+  --semantic-bad-border: var(--semantic-danger-border);
+
+  /* Legacy --clr-* bridge consumed by existing move-quality components. */
+  --clr-brilliant: var(--semantic-brilliant-bg);
+  --clr-brilliant-ink: var(--semantic-brilliant-fg);
+  --clr-great: var(--semantic-great-bg);
+  --clr-great-ink: var(--semantic-great-fg);
+  --clr-only-move: var(--semantic-excellent-bg);
+  --clr-only-move-ink: var(--semantic-excellent-fg);
+  --clr-best: var(--semantic-best-bg);
+  --clr-best-ink: var(--semantic-best-fg);
+  --clr-excellent: var(--semantic-excellent-bg);
+  --clr-excellent-ink: var(--semantic-excellent-fg);
+  --clr-good: var(--semantic-good-bg);
+  --clr-good-ink: var(--semantic-good-fg);
+  --clr-book: var(--semantic-book-bg);
+  --clr-book-ink: var(--semantic-book-fg);
+  --clr-inaccuracy: var(--semantic-inaccuracy-bg);
+  --clr-inaccuracy-ink: var(--semantic-inaccuracy-fg);
+  --clr-mistake: var(--semantic-mistake-bg);
+  --clr-mistake-ink: var(--semantic-mistake-fg);
+  --clr-miss: var(--semantic-miss-bg);
+  --clr-miss-ink: var(--semantic-miss-fg);
+  --clr-blunder: var(--semantic-blunder-bg);
+  --clr-blunder-ink: var(--semantic-blunder-fg);
+  --clr-forced: var(--semantic-forced-bg);
+  --clr-forced-ink: var(--semantic-forced-fg);
+  --clr-danger: var(--semantic-danger-bg);
+  --clr-danger-text: var(--semantic-danger-text);
+
+  /* DNA bands/deltas derive from the same semantic tiers. */
+  --dna-band-watch-text: var(--semantic-caution);
+  --dna-band-watch-bg: var(--semantic-caution-surface);
+  --dna-band-good-text: var(--semantic-positive);
+  --dna-band-good-bg: var(--semantic-positive-surface);
+  --dna-band-bad-text: var(--semantic-danger);
+  --dna-band-bad-bg: var(--semantic-danger-surface);
+}
+
+/* ── forest-club (dark) — explicit override matching the :root default ──── */
+:root[data-theme="forest-club"],
+html[data-theme="forest-club"],
+html[data-ui-style="forest-club"],
+html[data-ui-tone="dark"],
+[data-theme="forest-club"] .occ,
+[data-ui-style="forest-club"] .occ,
+[data-ui-tone="dark"] .occ {
+  --semantic-brilliant-bg: #22D3EE;
+  --semantic-brilliant-fg: #042F2E;
+  --semantic-brilliant-text: #67E8F9;
+  --semantic-brilliant-surface: rgba(34, 211, 238, 0.14);
+  --semantic-brilliant-border: rgba(34, 211, 238, 0.45);
+  --semantic-great-bg: #2563EB;
+  --semantic-great-fg: #FFFFFF;
+  --semantic-great-text: #93C5FD;
+  --semantic-great-surface: rgba(59, 130, 246, 0.16);
+  --semantic-great-border: rgba(96, 165, 250, 0.48);
+  --semantic-best-bg: #10B981;
+  --semantic-best-fg: #022C22;
+  --semantic-best-text: #6EE7B7;
+  --semantic-best-surface: rgba(16, 185, 129, 0.15);
+  --semantic-best-border: rgba(52, 211, 153, 0.45);
+  --semantic-excellent-bg: #22C55E;
+  --semantic-excellent-fg: #052E16;
+  --semantic-excellent-text: #86EFAC;
+  --semantic-excellent-surface: rgba(34, 197, 94, 0.14);
+  --semantic-excellent-border: rgba(74, 222, 128, 0.42);
+  --semantic-good-bg: #8FBF6A;
+  --semantic-good-fg: #10210A;
+  --semantic-good-text: #A7D28F;
+  --semantic-good-surface: rgba(143, 191, 106, 0.14);
+  --semantic-good-border: rgba(143, 191, 106, 0.42);
+  --semantic-book-bg: #B08968;
+  --semantic-book-fg: #1F1208;
+  --semantic-book-text: #D6B79A;
+  --semantic-book-surface: rgba(176, 137, 104, 0.16);
+  --semantic-book-border: rgba(176, 137, 104, 0.44);
+  --semantic-inaccuracy-bg: #FACC15;
+  --semantic-inaccuracy-fg: #1A1400;
+  --semantic-inaccuracy-text: #FDE047;
+  --semantic-inaccuracy-surface: rgba(250, 204, 21, 0.14);
+  --semantic-inaccuracy-border: rgba(250, 204, 21, 0.44);
+  --semantic-mistake-bg: #F97316;
+  --semantic-mistake-fg: #1F0E00;
+  --semantic-mistake-text: #FDBA74;
+  --semantic-mistake-surface: rgba(249, 115, 22, 0.15);
+  --semantic-mistake-border: rgba(249, 115, 22, 0.45);
+  --semantic-miss-bg: #FB7185;
+  --semantic-miss-fg: #2A0606;
+  --semantic-miss-text: #FDA4AF;
+  --semantic-miss-surface: rgba(251, 113, 133, 0.15);
+  --semantic-miss-border: rgba(251, 113, 133, 0.45);
+  --semantic-blunder-bg: #DC2626;
+  --semantic-blunder-fg: #FFFFFF;
+  --semantic-blunder-text: #FCA5A5;
+  --semantic-blunder-surface: rgba(220, 38, 38, 0.18);
+  --semantic-blunder-border: rgba(248, 113, 113, 0.5);
+  --semantic-forced-bg: #94A3B8;
+  --semantic-forced-fg: #0F172A;
+  --semantic-forced-text: #CBD5E1;
+  --semantic-forced-surface: rgba(148, 163, 184, 0.14);
+  --semantic-forced-border: rgba(148, 163, 184, 0.42);
+  --semantic-positive: var(--semantic-best-text);
+  --semantic-positive-bg: var(--semantic-best-bg);
+  --semantic-positive-fg: var(--semantic-best-fg);
+  --semantic-positive-surface: var(--semantic-best-surface);
+  --semantic-positive-border: var(--semantic-best-border);
+  --semantic-elite: var(--semantic-great-text);
+  --semantic-elite-bg: var(--semantic-great-bg);
+  --semantic-elite-fg: var(--semantic-great-fg);
+  --semantic-elite-surface: var(--semantic-great-surface);
+  --semantic-elite-border: var(--semantic-great-border);
+  --semantic-caution: var(--semantic-inaccuracy-text);
+  --semantic-caution-bg: var(--semantic-inaccuracy-bg);
+  --semantic-caution-fg: var(--semantic-inaccuracy-fg);
+  --semantic-caution-surface: var(--semantic-inaccuracy-surface);
+  --semantic-caution-border: var(--semantic-inaccuracy-border);
+  --semantic-warning: var(--semantic-mistake-text);
+  --semantic-warning-bg: var(--semantic-mistake-bg);
+  --semantic-warning-fg: var(--semantic-mistake-fg);
+  --semantic-warning-surface: var(--semantic-mistake-surface);
+  --semantic-warning-border: var(--semantic-mistake-border);
+  --semantic-mixed: var(--semantic-warning);
+  --semantic-mixed-bg: var(--semantic-warning-bg);
+  --semantic-mixed-fg: var(--semantic-warning-fg);
+  --semantic-mixed-surface: var(--semantic-warning-surface);
+  --semantic-mixed-border: var(--semantic-warning-border);
+  --semantic-danger: var(--semantic-blunder-text);
+  --semantic-danger-bg: var(--semantic-blunder-bg);
+  --semantic-danger-fg: var(--semantic-blunder-fg);
+  --semantic-danger-surface: var(--semantic-blunder-surface);
+  --semantic-danger-border: var(--semantic-blunder-border);
+  --semantic-weakness: var(--semantic-danger);
+  --semantic-weakness-bg: var(--semantic-danger-bg);
+  --semantic-weakness-fg: var(--semantic-danger-fg);
+  --semantic-weakness-surface: var(--semantic-danger-surface);
+  --semantic-weakness-border: var(--semantic-danger-border);
+  --semantic-bad: var(--semantic-danger);
+  --semantic-bad-bg: var(--semantic-danger-bg);
+  --semantic-bad-fg: var(--semantic-danger-fg);
+  --semantic-bad-surface: var(--semantic-danger-surface);
+  --semantic-bad-border: var(--semantic-danger-border);
+  --clr-brilliant: var(--semantic-brilliant-bg);
+  --clr-brilliant-ink: var(--semantic-brilliant-fg);
+  --clr-great: var(--semantic-great-bg);
+  --clr-great-ink: var(--semantic-great-fg);
+  --clr-only-move: var(--semantic-excellent-bg);
+  --clr-only-move-ink: var(--semantic-excellent-fg);
+  --clr-best: var(--semantic-best-bg);
+  --clr-best-ink: var(--semantic-best-fg);
+  --clr-excellent: var(--semantic-excellent-bg);
+  --clr-excellent-ink: var(--semantic-excellent-fg);
+  --clr-good: var(--semantic-good-bg);
+  --clr-good-ink: var(--semantic-good-fg);
+  --clr-book: var(--semantic-book-bg);
+  --clr-book-ink: var(--semantic-book-fg);
+  --clr-inaccuracy: var(--semantic-inaccuracy-bg);
+  --clr-inaccuracy-ink: var(--semantic-inaccuracy-fg);
+  --clr-mistake: var(--semantic-mistake-bg);
+  --clr-mistake-ink: var(--semantic-mistake-fg);
+  --clr-miss: var(--semantic-miss-bg);
+  --clr-miss-ink: var(--semantic-miss-fg);
+  --clr-blunder: var(--semantic-blunder-bg);
+  --clr-blunder-ink: var(--semantic-blunder-fg);
+  --clr-forced: var(--semantic-forced-bg);
+  --clr-forced-ink: var(--semantic-forced-fg);
+  --clr-danger: var(--semantic-danger-bg);
+  --clr-danger-text: var(--semantic-danger-text);
+  --dna-band-watch-text: var(--semantic-caution);
+  --dna-band-watch-bg: var(--semantic-caution-surface);
+  --dna-band-good-text: var(--semantic-positive);
+  --dna-band-good-bg: var(--semantic-positive-surface);
+  --dna-band-bad-text: var(--semantic-danger);
+  --dna-band-bad-bg: var(--semantic-danger-surface);
+}
+
+/* ── frutiger-aero (light) — darker text tokens for AA on white/light cards ─ */
+:root[data-theme="frutiger-aero"],
+html[data-theme="frutiger-aero"],
+html[data-ui-style="frutiger-aero"],
+html[data-ui-tone="light"],
+[data-theme="frutiger-aero"] .occ,
+[data-ui-style="frutiger-aero"] .occ,
+[data-ui-tone="light"] .occ {
+  --semantic-brilliant-bg: #22D3EE;
+  --semantic-brilliant-fg: #042F2E;
+  --semantic-brilliant-text: #0E7490;
+  --semantic-brilliant-surface: rgba(14, 116, 144, 0.10);
+  --semantic-brilliant-border: rgba(14, 116, 144, 0.40);
+  --semantic-great-bg: #2563EB;
+  --semantic-great-fg: #FFFFFF;
+  --semantic-great-text: #1D4ED8;
+  --semantic-great-surface: rgba(29, 78, 216, 0.10);
+  --semantic-great-border: rgba(29, 78, 216, 0.40);
+  --semantic-best-bg: #10B981;
+  --semantic-best-fg: #022C22;
+  --semantic-best-text: #047857;
+  --semantic-best-surface: rgba(4, 120, 87, 0.10);
+  --semantic-best-border: rgba(4, 120, 87, 0.38);
+  --semantic-excellent-bg: #22C55E;
+  --semantic-excellent-fg: #052E16;
+  --semantic-excellent-text: #15803D;
+  --semantic-excellent-surface: rgba(21, 128, 61, 0.10);
+  --semantic-excellent-border: rgba(21, 128, 61, 0.38);
+  --semantic-good-bg: #8FBF6A;
+  --semantic-good-fg: #10210A;
+  --semantic-good-text: #4D7C0F;
+  --semantic-good-surface: rgba(77, 124, 15, 0.10);
+  --semantic-good-border: rgba(77, 124, 15, 0.35);
+  --semantic-book-bg: #B08968;
+  --semantic-book-fg: #1F1208;
+  --semantic-book-text: #7C4A1E;
+  --semantic-book-surface: rgba(124, 74, 30, 0.10);
+  --semantic-book-border: rgba(124, 74, 30, 0.35);
+  --semantic-inaccuracy-bg: #FACC15;
+  --semantic-inaccuracy-fg: #1A1400;
+  --semantic-inaccuracy-text: #854D0E;
+  --semantic-inaccuracy-surface: rgba(250, 204, 21, 0.18);
+  --semantic-inaccuracy-border: rgba(161, 98, 7, 0.45);
+  --semantic-mistake-bg: #F97316;
+  --semantic-mistake-fg: #1F0E00;
+  --semantic-mistake-text: #C2410C;
+  --semantic-mistake-surface: rgba(234, 88, 12, 0.10);
+  --semantic-mistake-border: rgba(194, 65, 12, 0.40);
+  --semantic-miss-bg: #FB7185;
+  --semantic-miss-fg: #2A0606;
+  --semantic-miss-text: #BE123C;
+  --semantic-miss-surface: rgba(190, 18, 60, 0.09);
+  --semantic-miss-border: rgba(190, 18, 60, 0.38);
+  --semantic-blunder-bg: #DC2626;
+  --semantic-blunder-fg: #FFFFFF;
+  --semantic-blunder-text: #B91C1C;
+  --semantic-blunder-surface: rgba(185, 28, 28, 0.09);
+  --semantic-blunder-border: rgba(185, 28, 28, 0.40);
+  --semantic-forced-bg: #64748B;
+  --semantic-forced-fg: #FFFFFF;
+  --semantic-forced-text: #475569;
+  --semantic-forced-surface: rgba(100, 116, 139, 0.10);
+  --semantic-forced-border: rgba(100, 116, 139, 0.38);
+  --semantic-positive: var(--semantic-best-text);
+  --semantic-positive-bg: var(--semantic-best-bg);
+  --semantic-positive-fg: var(--semantic-best-fg);
+  --semantic-positive-surface: var(--semantic-best-surface);
+  --semantic-positive-border: var(--semantic-best-border);
+  --semantic-elite: var(--semantic-great-text);
+  --semantic-elite-bg: var(--semantic-great-bg);
+  --semantic-elite-fg: var(--semantic-great-fg);
+  --semantic-elite-surface: var(--semantic-great-surface);
+  --semantic-elite-border: var(--semantic-great-border);
+  --semantic-caution: var(--semantic-inaccuracy-text);
+  --semantic-caution-bg: var(--semantic-inaccuracy-bg);
+  --semantic-caution-fg: var(--semantic-inaccuracy-fg);
+  --semantic-caution-surface: var(--semantic-inaccuracy-surface);
+  --semantic-caution-border: var(--semantic-inaccuracy-border);
+  --semantic-warning: var(--semantic-mistake-text);
+  --semantic-warning-bg: var(--semantic-mistake-bg);
+  --semantic-warning-fg: var(--semantic-mistake-fg);
+  --semantic-warning-surface: var(--semantic-mistake-surface);
+  --semantic-warning-border: var(--semantic-mistake-border);
+  --semantic-mixed: var(--semantic-warning);
+  --semantic-mixed-bg: var(--semantic-warning-bg);
+  --semantic-mixed-fg: var(--semantic-warning-fg);
+  --semantic-mixed-surface: var(--semantic-warning-surface);
+  --semantic-mixed-border: var(--semantic-warning-border);
+  --semantic-danger: var(--semantic-blunder-text);
+  --semantic-danger-bg: var(--semantic-blunder-bg);
+  --semantic-danger-fg: var(--semantic-blunder-fg);
+  --semantic-danger-surface: var(--semantic-blunder-surface);
+  --semantic-danger-border: var(--semantic-blunder-border);
+  --semantic-weakness: var(--semantic-danger);
+  --semantic-weakness-bg: var(--semantic-danger-bg);
+  --semantic-weakness-fg: var(--semantic-danger-fg);
+  --semantic-weakness-surface: var(--semantic-danger-surface);
+  --semantic-weakness-border: var(--semantic-danger-border);
+  --semantic-bad: var(--semantic-danger);
+  --semantic-bad-bg: var(--semantic-danger-bg);
+  --semantic-bad-fg: var(--semantic-danger-fg);
+  --semantic-bad-surface: var(--semantic-danger-surface);
+  --semantic-bad-border: var(--semantic-danger-border);
+  --clr-brilliant: var(--semantic-brilliant-bg);
+  --clr-brilliant-ink: var(--semantic-brilliant-fg);
+  --clr-great: var(--semantic-great-bg);
+  --clr-great-ink: var(--semantic-great-fg);
+  --clr-only-move: var(--semantic-excellent-bg);
+  --clr-only-move-ink: var(--semantic-excellent-fg);
+  --clr-best: var(--semantic-best-bg);
+  --clr-best-ink: var(--semantic-best-fg);
+  --clr-excellent: var(--semantic-excellent-bg);
+  --clr-excellent-ink: var(--semantic-excellent-fg);
+  --clr-good: var(--semantic-good-bg);
+  --clr-good-ink: var(--semantic-good-fg);
+  --clr-book: var(--semantic-book-bg);
+  --clr-book-ink: var(--semantic-book-fg);
+  --clr-inaccuracy: var(--semantic-inaccuracy-bg);
+  --clr-inaccuracy-ink: var(--semantic-inaccuracy-fg);
+  --clr-mistake: var(--semantic-mistake-bg);
+  --clr-mistake-ink: var(--semantic-mistake-fg);
+  --clr-miss: var(--semantic-miss-bg);
+  --clr-miss-ink: var(--semantic-miss-fg);
+  --clr-blunder: var(--semantic-blunder-bg);
+  --clr-blunder-ink: var(--semantic-blunder-fg);
+  --clr-forced: var(--semantic-forced-bg);
+  --clr-forced-ink: var(--semantic-forced-fg);
+  --clr-danger: var(--semantic-danger-bg);
+  --clr-danger-text: var(--semantic-danger-text);
+  --dna-band-watch-text: var(--semantic-caution);
+  --dna-band-watch-bg: var(--semantic-caution-surface);
+  --dna-band-good-text: var(--semantic-positive);
+  --dna-band-good-bg: var(--semantic-positive-surface);
+  --dna-band-bad-text: var(--semantic-danger);
+  --dna-band-bad-bg: var(--semantic-danger-surface);
 }
