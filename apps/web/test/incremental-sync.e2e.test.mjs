@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 import { gameFromPgn } from '../src/state/game-library.js';
 import { ACCOUNTS, seedGames, seedLibrary } from './game-review-fixtures.mjs';
 import { resolveChromiumExecutable } from './chromium-executable.mjs';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -397,7 +398,7 @@ test('incremental sync requests only the delta cursor, adds only new games, and 
   page.setDefaultTimeout(30_000);
   const consoleErrors = [];
   const pageErrors = [];
-  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   await page.goto(baseUrl.replace(/\/$/, '') + '/review', { waitUntil: 'domcontentloaded' });
@@ -577,7 +578,7 @@ test('analysis export PGN, send to game review, library listing, and removal sur
   page.setDefaultTimeout(30_000);
   const consoleErrors = [];
   const pageErrors = [];
-  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   const openAnalysis = async () => {
@@ -847,7 +848,7 @@ test('three themes at desktop and mobile keep icons crisp, layout clean, and boa
       let consoleErrors = [];
       let pageErrors = [];
       let externalImageRequests = [];
-      page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+      page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
       page.on('pageerror', (error) => pageErrors.push(error.message));
       page.on('request', (request) => {
         if (request.resourceType() !== 'image') return;

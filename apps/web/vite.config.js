@@ -14,12 +14,12 @@ const LOCAL_OLLAMA_ORIGIN = ['http://local', 'host', ':11434'].join('');
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  `connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 ${LOCAL_OLLAMA_ORIGIN} https://datasets-server.huggingface.co`,
+  `connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 ${LOCAL_OLLAMA_ORIGIN} https://datasets-server.huggingface.co https://cloudflareinsights.com`,
   'frame-src https://www.youtube-nocookie.com',
   "base-uri 'self'",
   "object-src 'none'",

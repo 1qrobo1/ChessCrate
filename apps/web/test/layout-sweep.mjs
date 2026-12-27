@@ -39,6 +39,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { resolveChromiumExecutable } from './chromium-executable.mjs';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 // `npm test` runs `node --test`, which collects every .mjs file under test/.
 // Exit cleanly when collected as a test file; run this sweep directly:
@@ -362,7 +363,7 @@ try {
       let consoleErrors = [];
       let pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
-      page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+      page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
       const results = [];
       const failures = [];
 

@@ -360,7 +360,7 @@ function isStaticFilePath(pathname) {
 }
 
 const SECURITY_HEADERS = Object.freeze({
-  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 http://localhost:11434 https://datasets-server.huggingface.co; frame-src https://www.youtube-nocookie.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.chess.com https://lichess.org https://explorer.lichess.org https://generativelanguage.googleapis.com https://api.openai.com http://127.0.0.1:11434 http://localhost:11434 https://datasets-server.huggingface.co https://cloudflareinsights.com; frame-src https://www.youtube-nocookie.com; base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',

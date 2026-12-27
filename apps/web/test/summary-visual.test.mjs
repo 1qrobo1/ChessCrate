@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { summaryFixture } from './summary-fixture.mjs';
 import { comparePng } from './png-compare.mjs';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 const HAS_CHROMIUM = (() => {
   try { return existsSync(chromium.executablePath()); } catch (_error) { return false; }
@@ -82,7 +83,7 @@ for (const viewport of VIEWPORTS) {
     const issues = [];
     page.on('pageerror', (error) => issues.push(`pageerror: ${error.message}`));
     page.on('console', (message) => {
-      if (message.type() === 'error') issues.push(`console: ${message.text()}`);
+      if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) issues.push(`console: ${message.text()}`);
     });
     try {
       await openSummary(page);

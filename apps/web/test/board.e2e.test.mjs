@@ -6,6 +6,7 @@ import nodeTest, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 const HAS_CHROMIUM = (() => {
   try { return existsSync(chromium.executablePath()); } catch (_error) { return false; }
@@ -47,7 +48,7 @@ async function openBoard(t, params = {}, contextOptions = {}) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) errors.push(message.text());
   });
   const url = new URL('test/board-harness.html', baseUrl);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);

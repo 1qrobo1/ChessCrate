@@ -9,6 +9,7 @@ import {
   ACCOUNTS, IMPORT_GAME_PGN, PASTE_MULTI, SETTINGS, benchGames, reviewPayload,
   seedGames, seedLibrary
 } from './game-review-fixtures.mjs';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 const HAS_CHROMIUM = (() => {
   try { return existsSync(chromium.executablePath()); } catch (_error) { return false; }
@@ -99,6 +100,7 @@ async function openApp(t, { viewport = { width: 1440, height: 900 }, healthMode,
   const issues = [];
   page.on('pageerror', (error) => issues.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
+    if (message.type() === 'error' && isCloudflareRumConsoleNoise(message.text(), page.url())) return;
     const text = `${message.type()}: ${message.text()}`;
     if ((message.type() === 'error' || message.type() === 'warning') && !allowedConsole.some((pattern) => pattern.test(text))) issues.push(text);
   });

@@ -6,6 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox } from 'playwright';
 import { resolveChromiumExecutable } from '../../test/chromium-executable.mjs';
+import { isCloudflareRumConsoleNoise } from '../../test/console-noise.mjs';
 import { assertRealisticDataset, generateRealisticDataset } from './realistic-dataset.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -87,7 +88,11 @@ async function runBrowserScale(browserName, games) {
         const text = msg.text();
         // Ignore Firefox worker-shutdown noise from full-page navigations that
         // tear down a still-initializing Stockfish prewarm worker mid-boot.
-        if (!/favicon|net::ERR_FAILED|Failed to load resource.*404|chrome:\/\/juggler\/content\/content\/WorkerMain\.js|worker is shutting down.*stockfish-19-lite|stockfish-19-lite.*worker is shutting down/i.test(text)) {
+        // Also ignore the Cloudflare RUM CORS rejection that only occurs on
+        // ported loopback origins (see test/console-noise.mjs).
+        const knownNoise = isCloudflareRumConsoleNoise(text, page.url())
+          || /favicon|net::ERR_FAILED|Failed to load resource.*404|chrome:\/\/juggler\/content\/content\/WorkerMain\.js|worker is shutting down.*stockfish-19-lite|stockfish-19-lite.*worker is shutting down/i.test(text);
+        if (!knownNoise) {
           consoleErrors.push(text);
         }
       }

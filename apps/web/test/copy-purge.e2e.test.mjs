@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import { UI_STYLES } from '../src/state/ui-styles.js';
 import { ACCOUNTS, seedGames, seedLibrary } from './game-review-fixtures.mjs';
 import { resolveChromiumExecutable } from './chromium-executable.mjs';
+import { isCloudflareRumConsoleNoise } from './console-noise.mjs';
 
 const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -230,7 +231,7 @@ test('every route renders purged copy inside a single shared layout archetype at
     page.setDefaultTimeout(30_000);
     let consoleErrors = [];
     let pageErrors = [];
-    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     for (const route of ROUTES) {
@@ -535,7 +536,7 @@ test('first-run /dashboard opens with no wizard or tour, Quick Start above the f
     page.setDefaultTimeout(30_000);
     const consoleErrors = [];
     const pageErrors = [];
-    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     const check = async (label) => {
@@ -684,7 +685,7 @@ test('Blunder Shield uses plain chess verdicts, clean header spacing, footer att
     page.setDefaultTimeout(30_000);
     const consoleErrors = [];
     const pageErrors = [];
-    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto(baseUrl.replace(/\/$/, '') + '/puzzles?mode=shield', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="training-session-shield"]');
@@ -822,7 +823,7 @@ test('endgame drills and conversion trainer keep source attribution out of title
     page.setDefaultTimeout(30_000);
     const consoleErrors = [];
     const pageErrors = [];
-    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('console', (message) => { if (message.type() === 'error' && !isCloudflareRumConsoleNoise(message.text(), page.url())) consoleErrors.push(message.text()); });
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     for (const [tab, selector] of [['drills', '.occ-endgame-drill-panel'], ['conversion', '.occ-conversion-panel']]) {
