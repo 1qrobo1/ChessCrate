@@ -23,6 +23,7 @@ import {
 import { BAND_LABELS } from '../state/dna.js';
 import { readAISettings } from '../state/library.js';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
+import { useAdaptiveCramped } from '../components/ui/adaptive-disclosure.jsx';
 import { BentoCard,
   EmptyState,
   FilterBar,
@@ -379,6 +380,9 @@ function formatPeerOutcome(key, tier) {
 
 export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress = EMPTY_PROGRESS, accountSync = null, connectedProfile = null, aiSettings = null, hydrating = false, onOpenGame, onNavigate, onLoadDemoGames = null }) {
   const resolvedAi = aiSettings ?? readAISettings();
+  const adaptiveCramped = useAdaptiveCramped('hub');
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  useEffect(() => { setBreakdownOpen(false); }, [adaptiveCramped]);
   const [demoBusy, setDemoBusy] = useState(false);
   const [activeReport, setActiveReport] = useState('overview');
   const [timeControl, setTimeControl] = useState('all');
@@ -722,7 +726,13 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
         </div>
 
         {profile.peerComparisons.length > 0 && (
-          <div className="dna-peer-compare" data-testid="dna-peer-compare">
+          <div
+            className="dna-peer-compare"
+            id="dna-region-peer"
+            data-adaptive-region="dna-peer"
+            hidden={adaptiveCramped && !breakdownOpen}
+            data-testid="dna-peer-compare"
+          >
             <div className="dna-peer-head">
               <strong>How you compare</strong>
               <span>Against rated {profile.peerElo} Elo peers</span>
@@ -753,9 +763,32 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
         )}
       </BentoCard>
 
+      {adaptiveCramped && (
+        <div className="occ-adaptive-disclosure-bar" data-testid="dna-adaptive-bar">
+          <button
+            type="button"
+            className="occ-adaptive-toggle"
+            data-adaptive-toggle="dna-breakdown"
+            aria-expanded={breakdownOpen}
+            aria-controls={[
+              ...(profile?.peerComparisons?.length > 0 ? ['dna-region-peer'] : []),
+              'dna-region-last30',
+              'dna-region-activity',
+              'dna-region-tactics'
+            ].join(' ')}
+            onClick={() => setBreakdownOpen((v) => !v)}
+          >
+            {breakdownOpen ? 'Show less' : 'Show full breakdown'}
+          </button>
+        </div>
+      )}
+
       {/* Panel 2: Your last 30 games (Flat RailSection) */}
       <RailSection
         divided
+        id="dna-region-last30"
+        adaptiveRegion="dna-last30"
+        hidden={adaptiveCramped && !breakdownOpen}
         className="dna-last30"
         title="Your last 30 games"
         meta={
@@ -857,6 +890,9 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
         </BentoCard>
 
         <BentoCard
+          id="dna-region-activity"
+          adaptiveRegion="dna-activity"
+          hidden={adaptiveCramped && !breakdownOpen}
           className="dna-activity-card"
           title="Activity"
           meta={
@@ -1013,6 +1049,9 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
       {/* Panel 5: Tactics collection (Flat RailSection so thumbnail boards never sit inside a card) */}
       <RailSection
         divided
+        id="dna-region-tactics"
+        adaptiveRegion="dna-tactics"
+        hidden={adaptiveCramped && !breakdownOpen}
         className="dna-tactics-card"
         testId="dna-tactics-collection"
         title="Tactics collection"

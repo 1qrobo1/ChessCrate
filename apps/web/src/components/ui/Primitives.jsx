@@ -301,11 +301,17 @@ export function Card({
   className = '',
   testId = undefined,
   ariaLabel = undefined,
+  id = undefined,
+  hidden = false,
+  adaptiveRegion = undefined,
   children
 }) {
   const hasHeader = Boolean(eyebrow || title || subtitle || meta || action);
   return (
     <section
+      id={id}
+      hidden={hidden || undefined}
+      data-adaptive-region={adaptiveRegion}
       className={`occ-card occ-bento-card${compact ? ' is-compact' : ''}${className ? ` ${className}` : ''}`}
       data-testid={testId}
       aria-labelledby={titleId}
@@ -514,12 +520,18 @@ export function RailSection({
   className = '',
   testId = undefined,
   ariaLabel = undefined,
+  id = undefined,
+  hidden = false,
+  adaptiveRegion = undefined,
   children
 }) {
   const hasHeader = Boolean(eyebrow || title || meta || action);
   const TitleTag = titleAs === 'h1' ? 'h1' : 'h2';
   return (
     <section
+      id={id}
+      hidden={hidden || undefined}
+      data-adaptive-region={adaptiveRegion}
       className={`occ-rail-section${divided ? ' is-divided' : ''}${compact ? ' is-compact' : ''}${className ? ` ${className}` : ''}`}
       data-testid={testId}
       aria-labelledby={titleId}

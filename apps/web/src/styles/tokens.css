@@ -103,6 +103,17 @@
   --occ-control-h: 36px;
   --occ-control-h-mobile: 44px;
 
+  /* ── Adaptive layout (container-query layer) ────────────────────── */
+  --occ-adaptive-board-min: 320px;
+  --occ-adaptive-tight-height: 740px;
+  --occ-adaptive-hub-cramped: 1200px;
+  --occ-adaptive-stack-width: 940px;
+  --occ-adaptive-prose-max: 70ch;
+  --occ-adaptive-top-chrome: 34px;
+  --occ-adaptive-toggle-h: 36px;
+  --occ-adaptive-toggle-gap: 10px;
+  --occ-adaptive-collapse-dur: 180ms;
+
   /* â”€â”€ Motion Curves â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   --occ-ease-out: cubic-bezier(.23, 1, .32, 1);
   --occ-ease-drawer: cubic-bezier(.32, .72, 0, 1);

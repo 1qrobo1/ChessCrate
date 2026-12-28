@@ -14,6 +14,7 @@ import { MoveQualityIcon } from '../components/MoveQualityIcon.jsx';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
 import { isAiExplainAvailable } from '../components/ai-explain-utils.js';
 import { BentoCard, EmptyState, HubPageLayout, MetricTile } from '../components/ui/Primitives.jsx';
+import { useAdaptiveCramped } from '../components/ui/adaptive-disclosure.jsx';
 import { BrandLogo } from '../components/BrandLogo.jsx';
 import { buildNextBestStep } from './dashboard-next-step.js';
 import '../components/hubs/hubs.css';
@@ -259,6 +260,10 @@ export function DashboardPage({
   quickImportFocusNonce = 0,
   isMobileViewport = false, onOpenSearch, onOpenSettings
 }) {
+  const adaptiveCramped = useAdaptiveCramped('hub');
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  useEffect(() => { setBreakdownOpen(false); }, [adaptiveCramped]);
+
   const view = ratingView || {
     state: 'estimated',
     rating: progress.rating,
@@ -708,6 +713,21 @@ export function DashboardPage({
         </div>
       </div>
 
+      {adaptiveCramped && (
+        <div className="occ-adaptive-disclosure-bar" data-testid="dash-adaptive-bar">
+          <button
+            type="button"
+            className="occ-adaptive-toggle"
+            data-adaptive-toggle="dashboard-breakdown"
+            aria-expanded={breakdownOpen}
+            aria-controls="dash-phase-breakdown dash-telemetry-col"
+            onClick={() => setBreakdownOpen((v) => !v)}
+          >
+            {breakdownOpen ? 'Show less' : 'Show full breakdown'}
+          </button>
+        </div>
+      )}
+
       {/* Row 3: Statistics-Heavy Desktop Cockpit */}
       <div className="dash-grid dash-grid-analytics" data-testid="dash-analytics-cockpit">
         {/* Left: 5-Pillar Chess DNA + Algorithmic Phase Accuracy */}
@@ -763,7 +783,13 @@ export function DashboardPage({
             ))}
           </div>
 
-          <div className="dash-phase-block" data-testid="dash-phase-accuracy">
+          <div
+            className="dash-phase-block"
+            id="dash-phase-breakdown"
+            data-adaptive-region="dashboard-phase"
+            hidden={adaptiveCramped && !breakdownOpen}
+            data-testid="dash-phase-accuracy"
+          >
             <span className="dash-sub-label">Phase &amp; tactics classification</span>
             <div className="dash-phase-grid">
               {Object.entries(phaseAccuracy).map(([key, phase]) => (
@@ -796,6 +822,9 @@ export function DashboardPage({
 
         {/* Right: Move Quality Distribution + Accuracy Trend + Recent Reviewed Games */}
         <BentoCard
+          id="dash-telemetry-col"
+          adaptiveRegion="dashboard-telemetry"
+          hidden={adaptiveCramped && !breakdownOpen}
           className="dash-card dash-telemetry-col"
           eyebrow="Move Quality & Accuracy"
           title={moveQuality.totalMoves > 0 ? `${moveQuality.totalMoves} classified moves` : 'Move quality'}

@@ -139,6 +139,39 @@ When fixing a bug or making a targeted UI edit, treat the following as hard cons
 3. **NEVER stack two navigation axes on one screen** — never show both desktop nav and `MobileBottomNav`, and never mount a top bar alongside a sidebar/rail/dock.
 4. **NEVER leave the mobile bottom tab bar visible during active board sessions** (Review, Puzzles, Sparring, Analysis); always honor full-screen focus with a minimal Back exit.
 
+---
+
+## 7. Page Archetypes & Adaptive Scaling
+
+Every route belongs to one of three archetypes. The adaptive layer (`apps/web/src/styles/adaptive-layout.css`, imported after `desktop-utilization.css`) reads CSS container queries against the sidebar-shell workspace (`container-name: occ-workspace` on `main.main`), so each page responds to the space it actually has rather than to the viewport alone. All adaptive rules are scoped to `html:not([data-viewport-mode="mobile"])`; mobile layouts and bottom navigation are untouched, and no disclosure toggles are rendered on mobile.
+
+| Archetype | Routes | Workspace container |
+| --- | --- | --- |
+| **Board Stage** | `/review` (summary + active ply), `/analysis`, `/puzzles`, `/play`, `/openings`, `/endgames` | `container-type: size` — board sizes from both workspace width and height |
+| **Priority-Tiered Hub** | `/dashboard`, `/dna` | `container-type: inline-size` — scrolling page, cramped below `1200px` workspace width |
+| **Adaptive Workbench** | `/library`, `/blunders` (`/audit`), `/clock`, `/coach`, `/study`, `/settings` | `container-type: inline-size` — dense rows fold metadata below `940px` workspace width |
+
+### Board Stage contract
+- **One hero board.** The board never drops below `--occ-adaptive-board-min` (`320px`) on desktop workspaces, and never clips its footer controls (sound, appearance) — frames grow around the board instead of clipping it.
+- **Orientation flip on narrow/tall splits.** Below `--occ-adaptive-stack-width` (`940px` workspace width, e.g. `960×1040` and `1100×680`), the board stacks above the helper rail and sizes from `cqw`/`cqh` minus chrome.
+- **Short-viewport sizing.** On short workspaces (height `<= --occ-adaptive-tight-height` (`740px`), e.g. `1366×720`), the board is sized from workspace height (`cqh`) minus top chrome and transport controls so transport controls stay on screen.
+- **`/analysis` progressive disclosure.** The board, eval bar, top PV and transport controls always stay unobstructed. Secondary modules (engine settings, extra engine lines, classifier/move details) collapse into accessible one-click toggles (`aria-expanded` + `aria-controls`) when the workspace is short (`<= 740px`) or narrow (`<= 1000px`); they are expanded by default on roomy desktops (`1920×1080`, `2560×1080`, `1536×864`).
+- **`/review` tight-height fallback.** Only when the side-by-side workspace is short (`<= 740px`) does the summary rail scroll internally; tab headers and **Start Review** / **Practice** stay pinned and reachable. On roomy desktops all 11 summary rows remain visible without an inner scroll.
+
+### Priority-Tiered Hub contract
+- **Tier 1 — always visible:** headline KPIs, Daily Tactic, primary Review CTA, and the core DNA summary (gauge, stats, pillars).
+- **Tier 2 — compacted on tight workspaces:** plan/task lists, secondary stat cards.
+- **Tier 3 — auto-collapsed when cramped:** Dashboard phase breakdown and move-quality telemetry; DNA peer comparison, last-30 strip, activity heatmap and tactics collection. Collapsed behind an explicit, keyboard-accessible `Show full breakdown` / `Show less` toggle; expanded by default when the workspace is roomy. Functionality is never deleted — one click expands and reflows without horizontal overflow.
+
+### Adaptive Workbench contract
+- **Rows fold, never truncate.** Below `940px` workspace width, dense rows (`/library` game rows, `/audit` blunder queue) let titles wrap, fold metadata into compact sub-lines, and wrap action buttons to their own row.
+- **Prose measure.** On ultrawide monitors long-form prose caps at `--occ-adaptive-prose-max` (`70ch`) while tables and grids use the full width.
+
+### Disclosure contract (shared)
+- Toggles are real `<button>` elements with `data-adaptive-toggle`, `aria-expanded`, and `aria-controls` pointing at the ids of every region they reveal; regions carry `data-adaptive-region` and the `hidden` attribute.
+- Tokens live in `styles/tokens.css` (`--occ-adaptive-*`); `apps/web/scripts/visual/layout-utilization-audit.mjs` (run via `npm run test:layout-utilization`) audits zero overflow, board floor, overlap, disclosure behavior and weird-viewport captures across 7 viewports and both themes.
+
+
 ### Surgical Fix Scope
 5. **NEVER redesign neighboring screens** when asked to fix one component or bug.
 6. **NEVER rename existing routes, state keys, CSS tokens, or shell IDs** unless explicitly requested.

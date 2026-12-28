@@ -1,0 +1,410 @@
+/* adaptive-layout.css
+ *
+ * Page-by-page adaptive scaling layer built on CSS container queries against
+ * the sidebar-shell main workspace (`occ-workspace`). It complements the
+ * committed desktop-utilization.css layer: desktop-utilization owns the roomy
+ * 1080p/1440p experience, this file handles odd viewports (short laptop,
+ * split/tall, narrow desktop, ultrawide) without touching mobile.
+ *
+ * Every rule is scoped with html:not([data-viewport-mode="mobile"]) and the
+ * sidebar shell, so mobile layouts and bottom nav are never affected.
+ * Tokens live in styles/tokens.css (--occ-adaptive-*).
+ */
+
+/* ── 1. Disclosure primitives (rendered only when cramped) ───────────────── */
+html:not([data-viewport-mode="mobile"]) [data-adaptive-region][hidden] {
+  display: none !important;
+}
+
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-adaptive-disclosure-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--occ-adaptive-toggle-gap);
+  margin: 0 0 12px;
+  min-width: 0;
+}
+
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-adaptive-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--occ-adaptive-toggle-h);
+  padding: 0 14px;
+  border: 1px solid var(--occ-line-strong, var(--occ-line));
+  border-radius: var(--occ-radius-control, 8px);
+  background: var(--occ-tile-2, var(--surface-2));
+  color: var(--occ-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast, 120ms) var(--occ-ease-out),
+    background-color var(--dur-fast, 120ms) var(--occ-ease-out),
+    color var(--dur-fast, 120ms) var(--occ-ease-out);
+}
+
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-adaptive-toggle:hover {
+  border-color: var(--occ-accent, var(--occ-mint));
+}
+
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-adaptive-toggle:focus-visible {
+  outline: 2px solid var(--occ-accent, var(--occ-mint));
+  outline-offset: 2px;
+}
+
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-adaptive-toggle[aria-expanded="true"] {
+  border-color: var(--occ-accent, var(--occ-mint));
+  background: var(--occ-mint-tint, color-mix(in srgb, var(--occ-mint) 14%, transparent));
+}
+
+/* ── 2. Container setup on the sidebar-shell workspace ───────────────────── */
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell > .main.main {
+  container-name: occ-workspace;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+/* Board stages measure the viewport-height workspace (banner sits inside). */
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell > .main.main:has(.page.occ-layout-board),
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell > .main.main:has(.review-summary-screen),
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell > .main.main:has(.review-screen.analysis-screen) {
+  container-type: size;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * 3. BOARD STAGES
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 3a. /review summary: compact metric row so rating + quality never
+ *        overlap each other inside the 20px compact rows (<=950px tall). ── */
+@container occ-workspace (min-width: 940px) and (max-height: 950px) {
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metrics-row {
+    height: 20px !important;
+    row-gap: 0;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metric-cell {
+    height: 20px !important;
+    min-height: 0 !important;
+    align-items: center;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body .review-game-metric-trigger {
+    min-height: 0 !important;
+    height: 20px;
+    max-height: 20px;
+    padding: 0 8px !important;
+    flex-wrap: nowrap;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}
+
+/* ── 3b. /review summary: short side-by-side desktop (<=740px tall, e.g.
+ *        1366x720). Board is sized from the workspace height minus chrome;
+ *        the rail keeps pinned tabs/actions and scrolls its own body. ───── */
+@container occ-workspace (min-width: 940px) and (max-height: 740px) {
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen.review-screen,
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen {
+    --occ-review-rail: clamp(360px, 32cqw, 460px);
+    --occ-review-board: min(calc(100cqh - var(--occ-adaptive-top-chrome) - 92px), 660px);
+    display: block;
+    height: calc(100cqh - var(--occ-adaptive-top-chrome));
+    max-height: calc(100cqh - var(--occ-adaptive-top-chrome));
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary {
+    height: 100%;
+    min-height: 0;
+    padding: 8px clamp(20px, 2vw, 32px) 10px;
+    justify-content: flex-start;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-grid {
+    height: 100%;
+    align-items: stretch;
+    gap: 20px;
+    grid-template-columns: var(--occ-review-board) var(--occ-review-rail);
+    justify-content: center;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-main {
+    align-self: start;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-side {
+    width: var(--occ-review-rail);
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-side .review-side-tabs {
+    flex: none;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body > .review-summary-key-moments.is-tabbed {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-actions {
+    flex: none;
+  }
+}
+
+/* ── 3c. Stacked board stages for split / narrow workspaces (<=939px:
+ *        960x1040 and 1100x680). Board sits above the rail, sized to never
+ *        drop below the 320px floor or clip the 9x9 board controls. ─────── */
+@container occ-workspace (max-width: 939px) {
+  /* /review summary */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen.review-screen,
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen {
+    --occ-review-rail: min(100%, 640px);
+    --occ-review-board: min(calc(100cqw - 48px), calc(100cqh - var(--occ-adaptive-top-chrome) - 150px), 760px);
+    display: block;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary {
+    height: auto;
+    min-height: 0;
+    padding: 12px 20px 20px;
+    justify-content: flex-start;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    height: auto;
+    width: 100%;
+    gap: 16px;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-side {
+    width: var(--occ-review-rail);
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    align-self: start;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-summary-screen .review-summary-tab-body > .review-summary-key-moments.is-tabbed {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* /review active ply */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-screen.analysis-screen {
+    --occ-review-rail: min(100%, 640px);
+    --occ-review-board: min(calc(100cqw - 82px), calc(100cqh - var(--occ-adaptive-top-chrome) - 200px), 720px);
+    --analysis-board-size: var(--occ-review-board);
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-screen.analysis-screen .analysis-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    height: auto;
+    width: 100%;
+    max-width: none;
+    padding: 12px 20px 20px;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-screen.analysis-screen .analysis-main {
+    justify-content: center;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .review-screen.analysis-screen .analysis-panel {
+    width: var(--occ-review-rail);
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    align-self: start;
+    overflow: visible;
+  }
+
+  /* /analysis board: the ab-screen owns the horizontal inset in stacked mode
+   * so the board column is not double-padded past the viewport edge. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .ab-screen,
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) .ab-screen {
+    --ab-board-size: min(calc(100cqw - 66px), calc(100cqh - var(--occ-adaptive-top-chrome) - 230px), 720px);
+    --board-size: var(--ab-board-size);
+    min-height: 0;
+    padding: 12px 20px 20px;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .ab-screen .ab-layout,
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) .ab-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 16px;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .ab-screen .ab-board-column {
+    justify-self: center;
+  }
+
+  /* The <=980px tablet rule widens the board host to the column; keep the host
+   * locked to the computed board size so it stays square and inside the pane. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) .ab-board-host {
+    width: var(--ab-board-size);
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin-inline: 0;
+  }
+
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .ab-screen .ab-panel {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    align-self: start;
+  }
+
+  /* /analysis disclosure bar sits at the top of the panel scroll area. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .ab-screen .ab-panel-scroll > .occ-adaptive-disclosure-bar {
+    margin-bottom: 4px;
+  }
+
+  /* /puzzles: same unclip as the wide-desktop rule, extended to stacked panes
+   * so the board footer sound/appearance controls are never cut off. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell:not(.review-app) .page.puzzle-page .occ-board-frame:has(> .board-wrap > .board-footer-bar) {
+    aspect-ratio: auto;
+    height: auto;
+    overflow: visible;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell:not(.review-app) .page.puzzle-page .occ-board-frame:has(> .board-wrap > .board-footer-bar) > .board-wrap {
+    overflow: visible;
+  }
+}
+
+/* ── 3d. /analysis ultrawide (2560): let the stage use the monitor instead
+ *        of leaving a 30% dead gutter at the page cap. ───────────────────── */
+@container occ-workspace (min-width: 1900px) {
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) {
+    max-width: min(2240px, 100%);
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) .ab-screen {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout-board:has(.ab-screen) .ab-layout {
+    max-width: none;
+  }
+
+  /* Long-form prose stays readable while tables/grids breathe. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .page.occ-layout :is(
+    .occ-layout-head p,
+    .occ-layout-subtitle,
+    .occ-page-intro,
+    .dna-report-v2 p,
+    .dna-report p,
+    .settings-description
+  ) {
+    max-width: var(--occ-adaptive-prose-max);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * 4. PRIORITY-TIERED HUBS (/dashboard, /dna) + dense workbench rows
+ * ══════════════════════════════════════════════════════════════════════════ */
+@container occ-workspace (max-width: 939px) {
+  /* /library rows: title wraps instead of truncating, metadata folds under,
+   * actions wrap to a full-width row. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row,
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row.library-game-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 16px;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row > div:first-child {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row span {
+    white-space: normal;
+    line-height: 1.45;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .library-row .library-row-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* /audit (blunders) queue items: copy wraps, status chip stays visible. */
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-blunder-queue-item {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 6px;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-blunder-queue-copy {
+    flex: 1 1 200px;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-blunder-queue-copy strong {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    line-height: 1.3;
+  }
+  html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .occ-blunder-queue-copy small {
+    white-space: normal;
+    line-height: 1.4;
+  }
+}
+
+/* Cramped hubs: when the telemetry / activity panels are collapsed, the
+ * remaining Tier-1/Tier-2 cards take the full row instead of leaving a hole. */
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .dash-grid-analytics:has(> .dash-telemetry-col[hidden]) .dash-dna-col {
+  grid-column: span 12;
+}
+html:not([data-viewport-mode="mobile"])[data-nav-shell="sidebar"] .occ.app-shell .dna-middle-grid:has(> .dna-activity-card[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}

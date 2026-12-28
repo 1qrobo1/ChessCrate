@@ -113,6 +113,7 @@ import './apple-redesign.css';
 import './routes/route-split.css';
 import './pages/hub-fixes.css';
 import './desktop-utilization.css';
+import './styles/adaptive-layout.css';
 
 // Run before React reads training progress for the first time: older builds
 // stored Report-card drills inside the puzzle-training store. The migration is

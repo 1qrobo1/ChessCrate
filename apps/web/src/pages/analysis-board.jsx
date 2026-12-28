@@ -40,6 +40,7 @@ import { playMoveFeedback } from '../utils/audio.js';
 import { formatPawns, pawnUnit } from '../utils/player-copy.js';
 import { useSheetSwipeDismiss } from '../utils/sheet-gesture.js';
 import { BoardFrame, BoardPageLayout, EmptyState, RailSection } from '../components/ui/Primitives.jsx';
+import { useAdaptiveCramped, useAdaptiveMobile } from '../components/ui/adaptive-disclosure.jsx';
 import './analysis-board.css';
 
 const DEPTH_OPTIONS = [14, 18, 22];
@@ -119,6 +120,16 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
   const location = useLocation();
   const routerNavigate = useNavigate();
   const aiSettings = useMemo(() => readAISettings(), []);
+  const mobileMode = useAdaptiveMobile();
+  const adaptiveCramped = useAdaptiveCramped('analysis');
+  const [adaptiveSettingsOpen, setAdaptiveSettingsOpen] = useState(false);
+  const [adaptiveMoreLinesOpen, setAdaptiveMoreLinesOpen] = useState(false);
+  const [adaptiveDetailsOpen, setAdaptiveDetailsOpen] = useState(false);
+  useEffect(() => {
+    setAdaptiveSettingsOpen(false);
+    setAdaptiveMoreLinesOpen(false);
+    setAdaptiveDetailsOpen(false);
+  }, [adaptiveCramped]);
   const [startFen, setStartFen] = useState(START_FEN);
   const [positionLabel, setPositionLabel] = useState(variant === 'sandbox' ? 'Sandbox' : 'Analysis');
   const [moves, setMoves] = useState([]);
@@ -1192,7 +1203,12 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
               </div>
             </div>
 
-            <div className="ab-controls-row">
+            <div
+              className="ab-controls-row"
+              id="ab-region-settings"
+              data-adaptive-region={mobileMode ? undefined : 'analysis-settings'}
+              hidden={adaptiveCramped && !adaptiveSettingsOpen}
+            >
               <label className="ab-select-field">
                 <span>Depth</span>
                 <select
@@ -1221,6 +1237,42 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
           </header>
 
           <div className="ab-panel-scroll">
+            {adaptiveCramped && !mobileMode && (
+              <div className="occ-adaptive-disclosure-bar" data-testid="ab-adaptive-bar">
+                <button
+                  type="button"
+                  className="occ-adaptive-toggle"
+                  data-adaptive-toggle="analysis-settings"
+                  aria-expanded={adaptiveSettingsOpen}
+                  aria-controls="ab-region-settings"
+                  onClick={() => setAdaptiveSettingsOpen((v) => !v)}
+                >
+                  {adaptiveSettingsOpen ? 'Hide engine settings' : 'Engine settings'}
+                </button>
+                {topLines.filter((line) => line.rank > 1 && line.rank <= 3).length > 0 && (
+                  <button
+                    type="button"
+                    className="occ-adaptive-toggle"
+                    data-adaptive-toggle="analysis-more-lines"
+                    aria-expanded={adaptiveMoreLinesOpen}
+                    aria-controls={topLines.filter((line) => line.rank > 1 && line.rank <= 3).map((line) => `ab-region-line-${line.rank}`).join(' ')}
+                    onClick={() => setAdaptiveMoreLinesOpen((v) => !v)}
+                  >
+                    {adaptiveMoreLinesOpen ? 'Hide extra lines' : 'More engine lines'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="occ-adaptive-toggle"
+                  data-adaptive-toggle="analysis-details"
+                  aria-expanded={adaptiveDetailsOpen}
+                  aria-controls="ab-mobile-panel-classifier ab-mobile-panel-moves"
+                  onClick={() => setAdaptiveDetailsOpen((v) => !v)}
+                >
+                  {adaptiveDetailsOpen ? 'Hide classifier & moves' : 'Classifier & move details'}
+                </button>
+              </div>
+            )}
             <div className="ab-tabpanel ab-tabpanel-analysis" id="ab-mobile-panel-analysis" role="tabpanel" aria-labelledby="ab-mobile-tab-analysis">
             {/* TOP 3 ENGINE LINES */}
             <section className="ab-section ab-section-lines" data-testid="analysis-top-lines" aria-label="Top 3 engine lines">
@@ -1280,6 +1332,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                     return (
                       <div
                         key={`${line.rank}-${line.bestMoveUci}`}
+                        id={line.rank > 1 && line.rank <= 3 ? `ab-region-line-${line.rank}` : undefined}
+                        data-adaptive-region={!mobileMode && line.rank > 1 && line.rank <= 3 ? 'analysis-more-lines' : undefined}
+                        hidden={adaptiveCramped && !adaptiveMoreLinesOpen && line.rank > 1}
                         className={`ab-line-row${isLineLocked ? ' is-preview-active' : ''}`}
                         role="listitem"
                         data-testid={`ab-engine-line-${line.rank}`}
@@ -1354,7 +1409,12 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
             </section>
             </div>
 
-            <div className="ab-tabpanel ab-tabpanel-classifier" id="ab-mobile-panel-classifier" role="tabpanel" aria-labelledby="ab-mobile-tab-classifier">
+            <div
+              className="ab-tabpanel ab-tabpanel-classifier"
+              id="ab-mobile-panel-classifier" role="tabpanel" aria-labelledby="ab-mobile-tab-classifier"
+              data-adaptive-region={mobileMode ? undefined : 'analysis-details'}
+              hidden={adaptiveCramped && !adaptiveDetailsOpen}
+            >
             {/* LIVE MOVE CLASSIFIER VERDICT */}
             <section className="ab-section ab-section-classifier" data-testid="analysis-move-classifier" aria-label="Move classifier">
               <div className="ab-section-head">
@@ -1423,7 +1483,12 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
             </section>
             </div>
 
-            <div className="ab-tabpanel ab-tabpanel-moves" id="ab-mobile-panel-moves" role="tabpanel" aria-labelledby="ab-mobile-tab-moves">
+            <div
+              className="ab-tabpanel ab-tabpanel-moves"
+              id="ab-mobile-panel-moves" role="tabpanel" aria-labelledby="ab-mobile-tab-moves"
+              data-adaptive-region={mobileMode ? undefined : 'analysis-details'}
+              hidden={adaptiveCramped && !adaptiveDetailsOpen}
+            >
               {/* CLASSIFIED MOVE LIST */}
               <div className="ab-moves-wrap">
                 <div className="ab-moves-head">
