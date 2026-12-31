@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CLASSIFICATION_PROFILES } from '@openchesscoach/core';
 import {
   buildDnaReport,
   DNA_CONFIG,
   CHESSCOM_EDGES,
   CHESSCOM_BOOK
 } from './dna.js';
+import { fallbackDimensionScore } from './dna-dimension-fallback.js';
 
 function record({
   ply = 0,
@@ -203,7 +205,8 @@ test('bands are documented in one config object', () => {
   assert.equal(DNA_CONFIG.conversion.endgameMaxPieces, 10);
   assert.deepEqual(DNA_CONFIG.clock.errorGap, { strength: 0.05, steady: 0.12, watch: 0.22 });
   assert.deepEqual(DNA_CONFIG.tactics.successShare, { strength: 0.75, steady: 0.60, watch: 0.45 });
-  assert.deepEqual(CHESSCOM_EDGES, { inaccuracy: 4, mistake: 6, blunder: 14 });
+  assert.deepEqual(CHESSCOM_EDGES, CLASSIFICATION_PROFILES.chesscom.edges);
+  assert.deepEqual(CHESSCOM_EDGES, { inaccuracy: 5.9, mistake: 12, blunder: 25 });
   assert.deepEqual(CHESSCOM_BOOK, { maxPly: 10, maxCentipawnLoss: 20 });
 });
 
@@ -233,7 +236,9 @@ function clockGame({ id, date = '2026.01.01', comments = 10 }) {
 function profileLibrary() {
   const profileRecords = tenMoves({ blunders: 2 }).map((entry) => ({
     ...entry,
-    classification: { ...entry.classification, profile: 'chesscom' }
+    classification: entry.classification.type === 'blunder'
+      ? { ...entry.classification, winDrop: 26, profile: 'chesscom' }
+      : { ...entry.classification, profile: 'chesscom' }
   }));
   const profileGames = Array.from({ length: 5 }, (_, index) => game({
     id: `profile-${index + 1}`,
@@ -404,4 +409,44 @@ test('P1-1 regression: forced plies are excluded from Chess.com profile DNA samp
     const baseline = plainReport.dimensions.find((entry) => entry.id === dimension.id);
     assert.equal(dimension.sample.moves, baseline.sample.moves, `${dimension.id} sample must ignore forced plies`);
   }
+});
+
+test('Chess.com DNA profile uses PROFILES.chesscom (5.9/12/25) ladder boundaries', () => {
+  const boundaryRecords = [
+    record({ ply: 0, type: 'good', winDrop: 5.0, centipawnLoss: 30, profile: 'chesscom' }), // below 5.9 -> not an error
+    record({ ply: 1, type: 'inaccuracy', winDrop: 6.0, centipawnLoss: 40, profile: 'chesscom' }), // >= 5.9 -> inaccuracy
+    record({ ply: 2, type: 'mistake', winDrop: 20.0, centipawnLoss: 120, profile: 'chesscom' }), // >= 12, < 25 -> mistake (was blunder under old 4/6/14!)
+    record({ ply: 3, type: 'blunder', winDrop: 25.0, centipawnLoss: 250, profile: 'chesscom' }), // >= 25 -> blunder
+    ...Array.from({ length: 6 }, (_, i) => record({ ply: 4 + i, type: 'best', winDrop: 0, profile: 'chesscom' }))
+  ];
+  const games = Array.from({ length: 5 }, (_, idx) => game({
+    id: `edge-${idx}`,
+    date: `2026.05.0${idx + 1}`,
+    records: boundaryRecords,
+    profile: 'chesscom'
+  }));
+  const report = buildDnaReport(games, {});
+  assert.equal(report.labelSource, 'chesscom-profile');
+  const blunders = byId(report, 'blunders');
+  // Exactly 1 blunder per game (winDrop 25), not 2 (winDrop 20 is a mistake now).
+  assert.equal(blunders.sample.moves, 50);
+  assert.match(blunders.detail, /^5 blunders in 50 moves/);
+  const opening = byId(report, 'opening');
+  // Exactly 3 opening errors per game (winDrop 6, 20, 25); winDrop 5.0 is below 5.9.
+  assert.match(opening.detail, /^15 errors in 50 opening moves/);
+});
+
+test('fallbackDimensionScore excludes forced moves consistently with dna.js', () => {
+  const normal = [
+    record({ ply: 0, color: 'w', type: 'best' }),
+    record({ ply: 2, color: 'w', type: 'blunder', winDrop: 30, centipawnLoss: 300 })
+  ];
+  const withForced = [
+    ...normal,
+    record({ ply: 4, color: 'w', type: 'forced', winDrop: 50, centipawnLoss: 0 })
+  ];
+  const base = fallbackDimensionScore('blunders', [game({ id: 'f1', records: normal })]);
+  const forced = fallbackDimensionScore('blunders', [game({ id: 'f2', records: withForced })]);
+  assert.equal(forced.moves, base.moves);
+  assert.equal(forced.score, base.score);
 });

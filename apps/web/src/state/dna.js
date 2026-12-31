@@ -13,7 +13,7 @@
 //
 // A report uses profile games only when at least five such games and forty
 // moves are available; otherwise it uses games reviewed without that profile.
-import { isForcedMove } from '@openchesscoach/core';
+import { CLASSIFICATION_PROFILES, isForcedMove } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
 import { yieldToEventLoop } from '../utils/event-loop-yield.js';
@@ -60,8 +60,11 @@ export const DNA_CONFIG = Object.freeze({
 });
 
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
-const CHESSCOM_EDGES = Object.freeze({ inaccuracy: 4, mistake: 6, blunder: 14 });
-const CHESSCOM_BOOK = Object.freeze({ maxPly: 10, maxCentipawnLoss: 20 });
+const CHESSCOM_EDGES = CLASSIFICATION_PROFILES.chesscom.edges;
+const CHESSCOM_BOOK = Object.freeze({
+  maxPly: CLASSIFICATION_PROFILES.chesscom.book.maxPly,
+  maxCentipawnLoss: CLASSIFICATION_PROFILES.chesscom.book.maxCentipawnLoss
+});
 const BAND_LABELS = Object.freeze({
   strength: 'Strength',
   steady: 'Steady',
@@ -543,7 +546,7 @@ function detailFor(definition, metric) {
 
 function sourceCaveat(labelSource) {
   return labelSource === 'chesscom-profile'
-    ? 'Labels come only from games reviewed with the Chess.com profile, recomputed with its 4/6/14 win%-drop ladder. No stored labels from other games are mixed in.'
+    ? `Labels come only from games reviewed with the Chess.com profile, recomputed with its ${CHESSCOM_EDGES.inaccuracy}/${CHESSCOM_EDGES.mistake}/${CHESSCOM_EDGES.blunder} win%-drop ladder. No stored labels from other games are mixed in.`
     : 'Labels come only from stored classifications in games reviewed without the Chess.com profile. Profile-labelled games are excluded rather than averaged in.';
 }
 

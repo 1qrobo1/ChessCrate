@@ -5,7 +5,7 @@ import { Chess } from 'chess.js';
 
 // High-signal curated move-by-move ideas keyed by space-separated SAN prefix.
 // Exact prefix match gives deep theoretical insight; position analyzer fills in deeper moves.
-const CURATED_MOVE_NOTES = new Map([
+export const CURATED_MOVE_NOTES = new Map([
   // --- Sicilian Defense core & major branches ---
   ['e4', { headline: 'Stake out central space', explanation: 'Opens diagonals for the queen and light-squared bishop while contesting d5 and f5.' }],
   ['e4 c5', { headline: 'Sicilian Defense: fight asymmetrically', explanation: 'Black prevents White from building an ideal d4+e4 center and trades a flank c-pawn for White’s central d-pawn whenever d4 arrives.' }],
@@ -104,7 +104,7 @@ const CURATED_MOVE_NOTES = new Map([
   ['e4 c6 d4 d5', { headline: 'Challenge e4 with pawn support', explanation: 'If White plays exd5, Black recaptures with the c-pawn and enjoys an open light-squared bishop.' }],
   ['e4 c6 d4 d5 e5', { headline: 'Advance Caro-Kann', explanation: 'Seizes space on the kingside; Black immediately gets the c8 bishop outside the pawn chain with ...Bf5.' }],
   ['e4 c6 d4 d5 e5 Bf5', { headline: 'Free the light-squared bishop', explanation: 'Develops the problem bishop before playing ...e6, securing a harmonious pawn structure.' }],
-  ['e4 c6 d4 d5 Nc3 dxe4 4. Nxe4', { headline: 'Classical Caro-Kann', explanation: 'Black typically answers 4...Bf5 to gain tempo on the knight and solve the c8 bishop.' }],
+  ['e4 c6 d4 d5 Nc3 dxe4 Nxe4', { headline: 'Classical Caro-Kann', explanation: 'Black typically answers 4...Bf5 to gain tempo on the knight and solve the c8 bishop.' }],
   ['e4 c6 d4 d5 exd5 cxd5', { headline: 'Exchange Caro-Kann', explanation: 'Creates a Carlsbad pawn structure where White often plays c3/Bd3 and Black aims for ...b5-...b4 minority play.' }],
 
   // --- Ruy Lopez & Italian ---

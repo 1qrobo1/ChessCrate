@@ -395,7 +395,7 @@ function calculationDimension({ games, evidence }) {
   const pressureMoves = sum(games, 'pressureMoves');
   const pressureAccuracy = mean(sum(games, 'pressureAccuracySum'), sum(games, 'pressureAccuracyCount'));
   const relaxedAccuracy = mean(sum(games, 'relaxedAccuracySum'), sum(games, 'relaxedAccuracyCount'));
-  const pressureDelta = pressureAccuracy !== null && pressureAccuracy !== null && relaxedAccuracy !== null
+  const pressureDelta = pressureAccuracy !== null && relaxedAccuracy !== null
     ? pressureAccuracy - relaxedAccuracy
     : null;
 

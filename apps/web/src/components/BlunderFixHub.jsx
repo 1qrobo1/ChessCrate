@@ -37,8 +37,10 @@ import {
   blunderRepeatIntervalLabel,
   classifyBlunderFixMove,
   isBlunderFixAccepted,
+  makeBlunderPuzzleKey,
   readBlunderRepeat,
   recordBlunderRepeat,
+  resolveBlunderRepeatEntry,
   saveBlunderRepeat
 } from '../state/training.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
@@ -86,7 +88,8 @@ function normalizeStarterBlunders() {
     winDrop: finiteNumber(blunder.classification?.winDrop),
     centipawnLoss: finiteNumber(blunder.classification?.gapCp),
     beforeCp: finiteNumber(blunder.classification?.beforeCp),
-    afterCp: finiteNumber(blunder.classification?.afterCp)
+    afterCp: finiteNumber(blunder.classification?.afterCp),
+    themes: Array.isArray(blunder.themes) ? blunder.themes : []
   }));
 }
 
@@ -134,9 +137,11 @@ function handoffToGridItem(handoff) {
   const move = Number(handoff.moveNumber);
   const bestUci = String(handoff.bestMoveUci || '').toLowerCase();
   const bestSan = String(handoff.bestMoveSan || '');
+  const canonicalKey = makeBlunderPuzzleKey(handoff.fen, handoff.playedUci);
+  const key = canonicalKey || `review-handoff-${stamp}`;
   return {
-    id: `review-handoff-${stamp}`,
-    puzzleKey: `review-handoff-${stamp}`,
+    id: key,
+    puzzleKey: key,
     title: handoff.title || handoff.source || 'Saved review',
     source: handoff.opening || handoff.title || 'Saved review',
     platform: 'review',
@@ -154,7 +159,9 @@ function handoffToGridItem(handoff) {
     winDrop: finiteNumber(handoff.evalDrop),
     centipawnLoss: finiteNumber(handoff.centipawnLoss),
     beforeCp: finiteNumber(handoff.beforeCp),
-    afterCp: finiteNumber(handoff.afterCp)
+    afterCp: finiteNumber(handoff.afterCp),
+    themes: Array.isArray(handoff.themes) ? handoff.themes : [],
+    motifs: Array.isArray(handoff.motifs) ? handoff.motifs : []
   };
 }
 
@@ -165,7 +172,7 @@ function themeAliases(theme) {
 }
 
 function queueStatusFor(item, repeatMap, now) {
-  const entry = repeatMap?.[item.puzzleKey || item.id];
+  const entry = resolveBlunderRepeatEntry(repeatMap, item);
   if (!entry) return { label: 'New', className: 'is-new' };
   if (Number(entry.dueAt || 0) <= now) return { label: 'Due now', className: 'is-due' };
   if (Number(entry.box || 0) >= 3) return { label: 'Mastered', className: 'is-mastered' };
@@ -259,7 +266,9 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
     if (!themeFilter) return merged;
     const needles = themeAliases(themeFilter);
     const matched = merged.filter((item) => {
-      const haystack = `${item.type || ''} ${item.title || ''} ${item.source || ''}`.toLowerCase();
+      const motifsText = Array.isArray(item.motifs) ? item.motifs.join(' ') : '';
+      const themesText = Array.isArray(item.themes) ? item.themes.join(' ') : '';
+      const haystack = `${item.type || ''} ${item.title || ''} ${item.source || ''} ${motifsText} ${themesText}`.toLowerCase();
       return needles.some((needle) => haystack.includes(needle));
     });
     return matched.length ? matched : merged;
@@ -277,7 +286,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
   const queueItems = useMemo(() => {
     const now = Date.now();
     const rank = (item) => {
-      const entry = repeatMap?.[item.puzzleKey || item.id];
+      const entry = resolveBlunderRepeatEntry(repeatMap, item);
       if (!entry) return 0;
       if (Number(entry.dueAt || 0) <= now) return 1;
       if (Number(entry.box || 0) >= 3) return 3;
@@ -367,11 +376,18 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
     });
   };
 
+  const isItemFixed = (item) => {
+    if (!item) return false;
+    if (fixedMap[item.id] || (item.puzzleKey && fixedMap[item.puzzleKey])) return true;
+    const entry = resolveBlunderRepeatEntry(repeatMap, item);
+    return Boolean(entry && (Number(entry.box || 0) >= 1 || entry.lastOutcome === 'solved' || entry.lastOutcome === 'retry-solved'));
+  };
+
   const recordRepeatOutcome = (item, solved) => {
     if (!item) return;
     const key = item.puzzleKey || item.id;
     setRepeatMap((current) => {
-      const next = recordBlunderRepeat(current, key, solved, { firstTry: solved });
+      const next = recordBlunderRepeat(current, key, solved, { firstTry: solved, legacyKey: item.legacyPuzzleKey });
       saveBlunderRepeat(next);
       return next;
     });
@@ -426,9 +442,11 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                 const probe = new Chess(sample.fenBefore);
                 const uci = before.bestMoveUci;
                 const bestObj = probe.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+                const playedUci = `${sample.move.from}${sample.move.to}${sample.move.promotion || ''}`;
+                const puzzleKey = makeBlunderPuzzleKey(sample.fenBefore, playedUci) || `${game.id || game.url || sample.ply}-${sample.fenBefore}`;
                 discovered.push({
-                  id: `${game.id || game.url || sample.ply}-${sample.fenBefore}`,
-                  puzzleKey: `${sample.fenBefore}|${sample.move.from}${sample.move.to}`,
+                  id: puzzleKey,
+                  puzzleKey,
                   title: `${game.white || 'White'} vs ${game.black || 'Black'}`,
                   source: `${platform === 'lichess' ? 'Lichess' : 'Chess.com'} · ${trimmed}`,
                   platform,
@@ -437,7 +455,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                   color: userColor,
                   moveNumber: Math.ceil(sample.ply / 2),
                   playedSan: sample.move.san,
-                  playedUci: `${sample.move.from}${sample.move.to}${sample.move.promotion || ''}`,
+                  playedUci,
                   bestSan: bestObj?.san || uci,
                   bestUci: uci,
                   answerUci: uci,
@@ -504,21 +522,25 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
         setAttemptMsg(`Fixed! ${move.san} is ${classified.type} and avoids the ${activeItem.playedSan} blunder (engine top: ${activeItem.bestSan}).`);
       } else {
         playPuzzleResultFeedback(false);
+        setFixedMap((previous) => {
+          if (!previous[activeItem.id]) return previous;
+          const next = { ...previous };
+          delete next[activeItem.id];
+          return next;
+        });
         recordRepeatOutcome(activeItem, false);
         setAttemptMsg(`Not quite — ${move.san} is rated ${classified?.type || 'inaccurate'}. Find a good or better move for ${activeItem.color === 'w' ? 'White' : 'Black'}.`);
         setBoardRev((value) => value + 1);
       }
     } catch (_error) {
-      playPuzzleResultFeedback(false);
-      recordRepeatOutcome(activeItem, false);
-      setAttemptMsg(`Not quite — ${move.san} does not fix the blunder cleanly. Find ${activeItem.color === 'w' ? 'White' : 'Black'}’s strongest move.`);
+      setAttemptMsg(`Could not verify ${move.san} right now — the engine hit a temporary error. Your progress was not changed; please try again.`);
       setBoardRev((value) => value + 1);
     } finally {
       setCheckingMove(false);
     }
   };
 
-  const fixedCount = gridItems.filter((item) => fixedMap[item.id]).length;
+  const fixedCount = gridItems.filter((item) => isItemFixed(item)).length;
   const go = (path) => navigateToPath(path, onNavigate);
   const sourceKeyForItem = (item) => {
     if (!item) return '';
@@ -617,9 +639,9 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                   key={`${activeItem.id}-${boardRev}`}
                   fen={activeItem.fen}
                   orientation={activeItem.color}
-                  interactive={!fixedMap[activeItem.id] && !checkingMove}
+                  interactive={!isItemFixed(activeItem) && !checkingMove}
                   onMove={handleFixMove}
-                  bestMove={fixedMap[activeItem.id] ? activeItem.bestUci : undefined}
+                  bestMove={isItemFixed(activeItem) ? activeItem.bestUci : undefined}
                 />
               </BoardFrame>
             }
@@ -634,11 +656,11 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                 </p>
                 {attemptMsg && (
                   <div
-                    className={`occ-tp-callout${fixedMap[activeItem.id] ? ' is-mint' : ' is-warn'}`}
+                    className={`occ-tp-callout${isItemFixed(activeItem) ? ' is-mint' : ' is-warn'}`}
                     role="status"
                     data-testid="blunder-fix-feedback"
                   >
-                    {fixedMap[activeItem.id] && <CheckCircle2 size={16} aria-hidden="true" />}
+                    {isItemFixed(activeItem) && <CheckCircle2 size={16} aria-hidden="true" />}
                     <span>{attemptMsg}</span>
                   </div>
                 )}
@@ -651,7 +673,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                   >
                     <Lightbulb size={14} aria-hidden="true" /> Show clue
                   </button>
-                  {(fixedMap[activeItem.id] || attemptMsg) && (
+                  {(isItemFixed(activeItem) || attemptMsg) && (
                     <ExplainMoreButton
                       compact
                       testId="explain-more-blunder-audit"
@@ -940,7 +962,7 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                     const cpLoss = blunderCpLoss(item);
                     const winDrop = finiteNumber(item.winDrop);
                     const source = blunderSourceBadge(item);
-                    const isFixed = Boolean(fixedMap[item.id]);
+                    const isFixed = isItemFixed(item);
                     const isActive = activeItem?.id === item.id;
                     return (
                       <article

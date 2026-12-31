@@ -69,7 +69,7 @@ function themeMatchesOfflineRow(themes, requestedTheme) {
     return lower.some((t) => t.includes('quiet') || t.includes('zugzwang') || t.includes('defensive'));
   }
   if (target === 'fork') {
-    return lower.some((t) => t.includes('fork') || t.includes('pin') || t.includes('discovered') || t.includes('trapped') || t.includes('sacrifice'));
+    return lower.some((t) => t.includes('fork'));
   }
   return lower.some((t) => t === target || t.includes(target));
 }

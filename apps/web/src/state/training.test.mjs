@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import {
-  blunderRepeatIntervalLabel, blunderRepeatSummary, normalizePublicWoodpeckerPuzzles,
-  orderBlunderRepeatCandidates, recordBlunderRepeat, trainingCandidates, uniqueUnservedWoodpeckerPositions
+  blunderRepeatIntervalLabel, blunderRepeatSummary, makeBlunderPuzzleKey,
+  normalizePublicWoodpeckerPuzzles, orderBlunderRepeatCandidates,
+  recordBlunderRepeat, resolveBlunderRepeatEntry, trainingCandidates,
+  uniqueUnservedWoodpeckerPositions
 } from './training.js';
+import { readFileSync } from 'node:fs';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -67,7 +70,8 @@ test('candidates carry the source metadata, puzzle key, and answer move', () => 
   assert.equal(candidate.source, 'My game');
   assert.equal(candidate.sourceId, 7);
   assert.equal(candidate.sourceKey, 'key-7');
-  assert.equal(candidate.puzzleKey, '7-3');
+  assert.equal(candidate.puzzleKey, `${START_FEN}|e2e4`);
+  assert.equal(candidate.legacyPuzzleKey, '7-3');
   assert.equal(candidate.answerUci, 'd2d4');
 });
 
@@ -229,4 +233,41 @@ test('P3-4 regression: due filter returns nothing when only scheduled repeats ex
     orderBlunderRepeatCandidates(withFresh, store, { filter: 'due', now: t0 + 1000 }).map((c) => c.puzzleKey),
     ['1-6']
   );
+});
+
+test('makeBlunderPuzzleKey unifies keys without cross-game collisions and preserves legacy SRS fallback', () => {
+  const keyA = makeBlunderPuzzleKey(START_FEN, 'E2E4');
+  const keyB = makeBlunderPuzzleKey(START_FEN, 'e2e4');
+  assert.equal(keyA, `${START_FEN}|e2e4`);
+  assert.equal(keyA, keyB);
+  assert.equal(makeBlunderPuzzleKey('', 'e2e4'), '');
+  assert.equal(makeBlunderPuzzleKey(START_FEN, ''), '');
+
+  const t0 = 1_700_000_000_000;
+  const legacyStore = recordBlunderRepeat({}, '7-3', true, { firstTry: true, now: t0 });
+  const candidate = trainingCandidates([libraryItem([record(3, { classification: { type: 'blunder', bestMoveUci: 'd2d4' } })], { id: 7 })])[0];
+  assert.equal(resolveBlunderRepeatEntry(legacyStore, candidate)?.box, 1);
+
+  const summary = blunderRepeatSummary([candidate], legacyStore, t0 + 1000);
+  assert.equal(summary.fresh, 0);
+  assert.equal(summary.scheduled, 1);
+
+  // Recording under the new unified key migrates box/attempts from the legacy entry.
+  const migrated = recordBlunderRepeat(legacyStore, candidate.puzzleKey, true, {
+    firstTry: true,
+    now: t0 + 2000,
+    legacyKey: candidate.legacyPuzzleKey
+  });
+  assert.equal(migrated[candidate.puzzleKey].box, 2);
+  assert.equal(migrated[candidate.puzzleKey].attempts, 2);
+
+  // BlunderFixHub catch block must never reset Leitner progress on transient engine errors.
+  const hubSrc = readFileSync(new URL('../components/BlunderFixHub.jsx', import.meta.url), 'utf8');
+  const catchMatch = hubSrc.match(/\}\s*catch\s*\([^)]*\)\s*\{([\s\S]*?)\}\s*finally/);
+  assert.ok(catchMatch, 'expected handleFixMove catch/finally block in BlunderFixHub.jsx');
+  assert.doesNotMatch(catchMatch[1], /recordRepeatOutcome/);
+
+  // ReviewPractice must use makeBlunderPuzzleKey instead of cross-game ply/side collisions.
+  const practiceSrc = readFileSync(new URL('../components/ReviewPractice.jsx', import.meta.url), 'utf8');
+  assert.match(practiceSrc, /makeBlunderPuzzleKey\(/);
 });

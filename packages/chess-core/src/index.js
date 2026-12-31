@@ -2315,6 +2315,7 @@ module.exports = {
   PIECE_VALUES,
   lichessGameAccuracy,
   lichessMoveAccuracy,
+  lichessWinPercent,
   moveAccuracy,
   normalizeSan,
   normalizeScoreToWhite,

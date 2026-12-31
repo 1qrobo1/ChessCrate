@@ -355,7 +355,11 @@ export function computeDashboardAnalytics({
       : puzzlesSolved;
   const puzzleSolveRate = totalAttempts > 0 ? round1((Math.min(totalCorrect, totalAttempts) / totalAttempts) * 100) : null;
 
-  // Trend series: oldest -> newest for up to 12 reviewed games with accuracy
+  // Sort reviewed games newest-first so both recentGames and the 12-game trend
+  // window reflect true chronological order regardless of input array order.
+  reviewedRows.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  // Trend series: oldest -> newest for up to 12 most recent reviewed games with accuracy
   const trendEligible = reviewedRows
     .filter((row) => row.accuracy !== null)
     .slice(0, 12)

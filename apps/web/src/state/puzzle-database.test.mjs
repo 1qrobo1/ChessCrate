@@ -65,6 +65,21 @@ test('offline queries do not relabel unrelated rows when a theme has no match', 
   assert.equal(result.puzzles.length, 0);
 });
 
+test('fork theme filter strictly excludes pin, discovered, trapped, and sacrifice puzzles', () => {
+  const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const rows = [
+    ['p-pin', fen, 'e2e4 e7e5', 1500, ['pin']],
+    ['p-disc', fen, 'e2e4 e7e5', 1500, ['discoveredAttack']],
+    ['p-trap', fen, 'e2e4 e7e5', 1500, ['trappedPiece']],
+    ['p-sac', fen, 'e2e4 e7e5', 1500, ['sacrifice']],
+    ['p-fork', fen, 'e2e4 e7e5', 1500, ['fork', 'short']]
+  ];
+  const result = queryOfflinePuzzleRows(rows, { count: 10, theme: 'fork' });
+  assert.equal(result.totalMatching, 1);
+  assert.equal(result.puzzles.length, 1);
+  assert.equal(result.puzzles[0].puzzle.id, 'p-fork');
+});
+
 test('saved puzzle pools accept Lichess CC0 starters and fixtures but reject legacy synthetic keys', () => {
   const cc0Starters = [
     STARTER_WOODPECKER_SET[0],

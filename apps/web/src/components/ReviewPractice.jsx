@@ -6,6 +6,7 @@ import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { MOVE_QUALITY_PRESENTATION, RETRYABLE_TYPES } from './review-presentation.js';
 import { readAISettings } from '../state/library.js';
+import { makeBlunderPuzzleKey } from '../state/training.js';
 import {
   buildAnalysisPath,
   buildOpeningCheckPath,
@@ -140,19 +141,22 @@ export function ReviewPracticeSession({
       const isMate = chess.isCheckmate();
       const isBest = Boolean(isMate || (best.uci && playedUci === best.uci));
 
+      const legacyPuzzleKey = `review-practice-${activeMistake._plyIndex}-${side}`;
+      const puzzleKey = makeBlunderPuzzleKey(activeFen, activeMistake?.uci) || legacyPuzzleKey;
+
       if (isBest) {
         setStatus('correct');
         setFeedback(`Well played! ${mv.san} is the strongest continuation here.`);
         setShowBest(true);
         setSolvedCount((c) => c + 1);
-        onAttempt?.({ puzzleKey: `review-practice-${activeMistake._plyIndex}-${side}` }, true, 0, 'review-practice');
+        onAttempt?.({ puzzleKey, legacyPuzzleKey }, true, 0, 'review-practice');
         return true;
       }
 
       setStatus('wrong');
       setFeedback(`${mv.san} misses the best continuation. Try another move or reveal the best line.`);
       setBoardResetKey((k) => k + 1);
-      onAttempt?.({ puzzleKey: `review-practice-${activeMistake._plyIndex}-${side}` }, false, 0, 'review-practice');
+      onAttempt?.({ puzzleKey, legacyPuzzleKey }, false, 0, 'review-practice');
       return false;
     } catch {
       return false;

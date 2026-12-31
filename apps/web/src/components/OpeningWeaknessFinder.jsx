@@ -9,6 +9,7 @@ import { fetchRecentProviderGames } from '../state/background-review-queue.js';
 import { DEMO_PROFILE_USERNAME, createOnboardingDemoGames } from '../data/demo-game.js';
 import { START_FEN } from '../state/library.js';
 import { dedupeLocalGames } from '../utils/local-games-dedupe.js';
+import { normalizeEcoFenKey } from '../utils/opening-model-matches.js';
 import { BentoCard, EmptyState, FilterBar, MetricTile } from './ui/Primitives.jsx';
 import { PlatformIcon } from './ui/PlatformIcon.jsx';
 import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
@@ -28,7 +29,8 @@ function openingFenForRow(row) {
     const exact = ECO_CATALOG.find((entry) => String(entry?.[0] || '').toUpperCase() === code);
     const entry = exact || ECO_CATALOG.find((item) => String(item?.[0] || '').toUpperCase().startsWith(code));
     if (entry?.[3]) {
-      try { return new Chess(entry[3]).fen(); } catch (_error) { /* fall through */ }
+      const normalized = normalizeEcoFenKey(entry[3]);
+      if (normalized) return normalized;
     }
   }
   if (row?.samplePgn) {

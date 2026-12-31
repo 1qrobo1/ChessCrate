@@ -4,10 +4,15 @@
 // offline calibration script can score single sides without importing the
 // benchmark data that `dna-elo.js` loads.
 
+import { isForcedMove } from '@openchesscoach/core';
 import { parseClockComments } from '../utils/chess.js';
 import { toBoardColor } from '../utils/featured-side.js';
 
 const ERROR_TYPES = new Set(['inaccuracy', 'mistake', 'blunder', 'miss']);
+
+function isForcedRecord(record) {
+  return record?.classification?.type === 'forced' || isForcedMove(record);
+}
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -70,7 +75,7 @@ export function fallbackDimensionScore(dimensionId, reviewedItems) {
   for (const item of reviewedItems) {
     const color = resolvePlayerColor(item);
     const records = Array.isArray(item?.review?.records) ? item.review.records.filter(Boolean) : [];
-    const own = records.filter((rec) => rec.color === color);
+    const own = records.filter((rec) => rec.color === color && !isForcedRecord(rec));
     if (!own.length) continue;
 
     const headers = item?.review?.headers || {};

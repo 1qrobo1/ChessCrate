@@ -1,6 +1,9 @@
 import { Chess } from 'chess.js';
 import { resolveBestMoveSan } from './blunder-heatmap.js';
 import { featuredColorOf, toBoardColor } from './featured-side.js';
+import { makeBlunderPuzzleKey } from '../state/training.js';
+import { cachedDetectMoveMotifs } from '../state/dna-game-analyzer.js';
+import { ENDGAME_MATERIAL_DB } from '../data/endgame-material-db.js';
 
 export const EVAL_SYMBOLS = Object.freeze([
   { symbol: '+-', label: 'White is winning', short: 'White winning', minCp: 220, band: '+2.2 or more' },
@@ -234,8 +237,8 @@ export function classifyTimeControlBucket(tcHeader = '') {
   const inc = Number(match[2] || 0);
   const estimated = base + inc * 40;
   if (estimated < 180) return 'bullet';
-  if (estimated < 480) return 'blitz';
-  if (estimated < 1500) return 'rapid';
+  if (estimated < 600) return 'blitz';
+  if (estimated < 1800) return 'rapid';
   return 'classical';
 }
 
@@ -645,9 +648,11 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
       // move is the move that was played (an evaluation swing, not a fixable
       // blunder).
       if (String(rec.classification.bestMoveUci).toLowerCase() === String(rec.uci || '').toLowerCase()) continue;
-      const key = `${rec.prevFen}|${rec.uci}`;
-      if (seen.has(key)) continue;
+      const key = makeBlunderPuzzleKey(rec.prevFen, rec.uci);
+      if (!key || seen.has(key)) continue;
       seen.add(key);
+      const motifResult = cachedDetectMoveMotifs(rec, { lite: true });
+      const motifs = Array.isArray(motifResult?.themes) ? motifResult.themes : [];
 
       entries.push({
         id: key,
@@ -668,6 +673,8 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
         bestUci: rec.classification.bestMoveUci,
         answerUci: rec.classification.bestMoveUci,
         type,
+        motifs,
+        themes: motifs,
         evalDrop: Number(rec.classification.winDrop || 0),
         centipawnLoss: rec.classification.centipawnLoss,
         beforeCp: rec.classification.beforeCp,
@@ -685,7 +692,7 @@ export function extractBlunderGridEntries(library = [], { username = '' } = {}) 
 /**
  * Compute detailed per-endgame-type statistics across solved drills and bank items.
  */
-export function computeEndgameTypeStats(bank = [], solvedMap = {}, conversionBank = []) {
+export function computeEndgameTypeStats(bank = [], solvedMap = {}, conversionBank = [], materialDb = ENDGAME_MATERIAL_DB) {
   const types = [
     { id: 'pawn', label: 'Pawn & Opposition', description: 'Key squares, opposition, breakthroughs, and races' },
     { id: 'rook', label: 'Rook Endgames', description: 'Lucena bridges, cutoffs, 7th-rank activity, and skewers' },
@@ -694,15 +701,36 @@ export function computeEndgameTypeStats(bank = [], solvedMap = {}, conversionBan
     { id: 'conversion', label: 'Conversion Technique', description: 'Simplifying material edges cleanly without counterplay' }
   ];
   const safeBank = Array.isArray(bank) ? bank : [];
+  const safeMaterialDb = Array.isArray(materialDb) ? materialDb : [];
   const conversionItems = Array.isArray(conversionBank) && conversionBank.length
     ? conversionBank
     : safeBank.filter((item) => item?.category === 'conversion');
 
+  const dedupeByKey = (list) => {
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      if (!item) continue;
+      const key = item.puzzleKey || item.id;
+      if (key) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      out.push(item);
+    }
+    return out;
+  };
+
   return types.map((type) => {
-    const items = type.id === 'conversion'
+    const baseItems = type.id === 'conversion'
       ? conversionItems
       : safeBank.filter((item) => (item?.category || 'conversion') === type.id);
-    const solved = items.filter((item) => Boolean(solvedMap?.[item.puzzleKey])).length;
+    const dbItems = safeMaterialDb.filter((item) => (item?.category || 'conversion') === type.id);
+    const items = dedupeByKey([...baseItems, ...dbItems]);
+    const solved = items.filter((item) => {
+      const key = item?.puzzleKey || item?.id;
+      return Boolean(key && solvedMap?.[key]);
+    }).length;
     const total = items.length;
     const avgRating = total
       ? Math.round(items.reduce((sum, item) => sum + Number(item.rating || 1350), 0) / total)

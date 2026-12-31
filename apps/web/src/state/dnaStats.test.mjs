@@ -6,8 +6,15 @@ import {
   playerRecords, timePressureReport
 } from './dnaStats.js';
 
-function reviewItem({ id = 1, title = 'Game', username, white = 'Ann', black = 'Bob', records = [], summaries = {}, pgn = '' }) {
-  return { id, title, username, review: { records, summaries, pgn, headers: { White: white, Black: black } } };
+function reviewItem({ id = 1, title = 'Game', username, white = 'Ann', black = 'Bob', records = [], summaries = {}, pgn = '', date = '', createdAt } = {}) {
+  const headers = { White: white, Black: black, ...(date ? { Date: date } : {}) };
+  return {
+    id,
+    title,
+    username,
+    ...(createdAt !== undefined ? { createdAt } : {}),
+    review: { records, summaries, pgn, headers }
+  };
 }
 
 function record(ply, { type = 'excellent', color = 'w' } = {}) {
@@ -42,7 +49,7 @@ test('clockToSeconds parses M:SS and H:MM:SS stamps and rejects malformed ones',
   assert.equal(clockToSeconds('1:2:3:4'), null);
 });
 
-test('timePressureReport counts mistakes under the threshold only for clocked games', () => {
+test('timePressureReport counts mistakes under the threshold only when clocks align with records', () => {
   const lowClockPgn = '1. e4 {[%clk 0:00:29]} e5 {[%clk 0:00:29]} 2. Qh5 {[%clk 0:00:20]} Nc6 {[%clk 0:05:00]}';
   const games = [
     reviewItem({
@@ -51,9 +58,10 @@ test('timePressureReport counts mistakes under the threshold only for clocked ga
       white: 'Ann',
       pgn: lowClockPgn,
       records: [
-        record(0, { type: 'blunder' }), // 29s left: counts
-        record(2, { type: 'mistake' }), // 20s left: counts
-        { ...record(99, { type: 'blunder' }) } // ply 99 has no clock stamp: ignored
+        record(0, { type: 'blunder', color: 'w' }), // 29s left: counts
+        record(1, { type: 'best', color: 'b' }),
+        record(2, { type: 'mistake', color: 'w' }), // 20s left: counts
+        record(3, { type: 'best', color: 'b' })
       ]
     }),
     reviewItem({ id: 2, username: 'ann', white: 'Ann', pgn: '1. d4 d5', records: [record(0, { type: 'blunder' })] })
@@ -65,6 +73,29 @@ test('timePressureReport counts mistakes under the threshold only for clocked ga
   assert.equal(report.timedMoves, 2);
   assert.equal(report.mistakes, 2);
   assert.ok(TIME_PRESSURE_SECONDS === 30);
+});
+
+test('timePressureReport ignores games with mismatched clock and record counts', () => {
+  const partialPgn = '1. e4 {[%clk 0:00:29]} e5 {[%clk 0:00:29]} 2. Qh5 {[%clk 0:00:20]}';
+  const games = [
+    reviewItem({
+      id: 1,
+      username: 'ann',
+      white: 'Ann',
+      pgn: partialPgn,
+      records: [
+        record(0, { type: 'blunder', color: 'w' }),
+        record(1, { type: 'best', color: 'b' }),
+        record(2, { type: 'mistake', color: 'w' }),
+        record(3, { type: 'best', color: 'b' })
+      ]
+    })
+  ];
+  const report = timePressureReport(identifiedPlayerGames(games));
+  assert.equal(report.anyClocks, false);
+  assert.equal(report.clockGames, 0);
+  assert.equal(report.timedMoves, 0);
+  assert.equal(report.mistakes, 0);
 });
 
 test('timePressureReport reports no clocks when no game carries clock data', () => {
@@ -100,15 +131,30 @@ test('mistakeTypeCounts counts the mistake family in canonical order', () => {
   assert.deepEqual(MISTAKE_TYPES, ['blunder', 'mistake', 'miss', 'inaccuracy']);
 });
 
-test('openingMistakeStats counts opening-phase errors per game and position', () => {
+test('accuracyTrend sorts chronologically by game date instead of lexicographical id', () => {
+  const dated = identifiedPlayerGames([
+    reviewItem({ id: 'a-newest-id', title: 'Oldest', date: '2026.01.01', username: 'ann', white: 'Ann', summaries: { w: { accuracy: 50 } } }),
+    reviewItem({ id: 'z-oldest-id', title: 'Newest', date: '2026.04.01', username: 'ann', white: 'Ann', summaries: { w: { accuracy: 88 } } }),
+    reviewItem({ id: 'm-mid-id', title: 'Third', date: '2026.03.01', username: 'ann', white: 'Ann', summaries: { w: { accuracy: 82 } } }),
+    reviewItem({ id: 'b-second-id', title: 'Second', date: '2026.02.01', username: 'ann', white: 'Ann', summaries: { w: { accuracy: 54 } } })
+  ]);
+  const datedTrend = accuracyTrend(dated);
+  assert.deepEqual(datedTrend.samples.map((s) => s.title), ['Oldest', 'Second', 'Third', 'Newest']);
+  assert.equal(datedTrend.latest, 88);
+  assert.equal(datedTrend.trend, 'improving');
+});
+
+test('openingMistakeStats counts only player opening-phase errors and ignores opponent blunders', () => {
   const games = identifiedPlayerGames([
-    reviewItem({ id: 1, username: 'ann', white: 'Ann', records: [record(6, { type: 'blunder' }), record(20, { type: 'mistake' })] }),
-    reviewItem({ id: 2, username: 'ann', white: 'Ann', records: [record(8, { type: 'inaccuracy' })] }),
-    reviewItem({ id: 3, username: 'ann', white: 'Ann', records: [record(12, { type: 'blunder' })] }),
-    reviewItem({ id: 4, username: 'ann', white: 'Ann', records: [record(4, { type: 'excellent' })] })
+    reviewItem({ id: 1, username: 'ann', white: 'Ann', records: [record(6, { type: 'blunder', color: 'w' }), record(20, { type: 'mistake', color: 'w' })] }),
+    reviewItem({ id: 2, username: 'ann', white: 'Ann', records: [record(8, { type: 'inaccuracy', color: 'w' })] }),
+    reviewItem({ id: 3, username: 'ann', white: 'Ann', records: [record(12, { type: 'blunder', color: 'w' })] }),
+    reviewItem({ id: 4, username: 'ann', white: 'Ann', records: [record(4, { type: 'excellent', color: 'w' })] }),
+    // Opponent blunder in the opening must NOT count against Ann.
+    reviewItem({ id: 5, username: 'ann', white: 'Ann', records: [record(5, { type: 'blunder', color: 'b' })] })
   ]);
   const stats = openingMistakeStats(games);
-  assert.equal(stats.games, 4);
+  assert.equal(stats.games, 5);
   assert.equal(stats.gamesWithOpeningError, 2);
   assert.equal(stats.positions, 2);
 });

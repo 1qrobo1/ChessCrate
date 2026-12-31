@@ -15,7 +15,7 @@ import { CURATED_OPENING_MODELS } from '../data/advanced-drills-bank.js';
 import { rankOpeningModels } from '../utils/drill-engines.js';
 import { STORAGE_KEYS } from '../config/app-constants.js';
 import { START_FEN } from '../state/library.js';
-import { fenPositionKey, findLocalOpeningMatchesAsync } from '../utils/opening-model-matches.js';
+import { fenPositionKey, findLocalOpeningMatchesAsync, normalizeEcoFenKey } from '../utils/opening-model-matches.js';
 import { analysisPositionPath, navigateToPath, readSearchParam } from './drill-handoffs.js';
 import './hubs/hubs.css';
 
@@ -55,13 +55,7 @@ function writeLocalMatchCache(key, rows) {
 }
 
 function normalizeFen(value) {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  try {
-    return new Chess(raw).fen();
-  } catch (_error) {
-    return '';
-  }
+  return normalizeEcoFenKey(value);
 }
 
 function ecoCatalogFen(eco) {

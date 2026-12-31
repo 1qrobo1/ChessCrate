@@ -12,13 +12,9 @@ const {
   isForcedMove,
   lichessGameAccuracy,
   lichessMoveAccuracy,
+  lichessWinPercent,
   replayPgn
 } = core;
-
-const WIN_COEFFICIENT = 0.00368208;
-function lichessWinPercent(centipawns) {
-  return 100 / (1 + Math.exp(-WIN_COEFFICIENT * centipawns));
-}
 
 // ---------------------------------------------------------------------------
 // Deterministic Client-Side Chess Game Analyzer for Chess DNA

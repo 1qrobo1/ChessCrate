@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   fenPositionKey,
   findLocalOpeningMatchesAsync,
-  findLocalOpeningMatchesSync
+  findLocalOpeningMatchesSync,
+  normalizeEcoFenKey
 } from './opening-model-matches.js';
+import core from '@openchesscoach/core';
 import { normalizeGameKey } from '../state/library.js';
 
 function makeFixture(count, plies = 30) {
@@ -126,4 +128,19 @@ test('opening models: async scan honors AbortSignal and returns null', async () 
     onProgress: () => mid.abort()
   });
   assert.equal(await pending, null);
+});
+
+test('normalizeEcoFenKey expands 3-field eco-catalog.json entries to real positions instead of START_FEN', () => {
+  const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const sicilian = core.ECO_CATALOG.find((entry) => entry[0] === 'B20' && entry[2] === 'e4 c5');
+  assert.ok(sicilian && sicilian[3], 'expected B20 Sicilian entry in ECO_CATALOG');
+  assert.equal(sicilian[3].split(' ').length, 3, 'eco-catalog stores 3-field FEN key');
+
+  const normalized = normalizeEcoFenKey(sicilian[3]);
+  assert.ok(normalized, 'normalized FEN must be non-empty');
+  assert.notEqual(normalized, START_FEN, 'must not fall back to START_FEN');
+  assert.equal(normalized, 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1');
+
+  assert.equal(normalizeEcoFenKey(''), '');
+  assert.equal(normalizeEcoFenKey('not a fen'), '');
 });

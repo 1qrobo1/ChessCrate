@@ -135,3 +135,31 @@ test('resolveUserColorForItem identifies connected black handle cleanly', () => 
   const color = resolveUserColorForItem({ review: { headers: { White: 'Other', Black: '1QSchool1' } } }, handles);
   assert.equal(color, 'b');
 });
+
+test('computeDashboardAnalytics sorts reviewed games chronologically before slicing recent-12 accuracyTrend', () => {
+  // 15 games intentionally scrambled in array order
+  const order = [3, 14, 1, 9, 15, 7, 2, 12, 5, 11, 8, 4, 13, 6, 10];
+  const library = order.map((day) => ({
+    id: `day-${day}`,
+    title: `Game ${day}`,
+    createdAt: Date.UTC(2026, 4, day),
+    review: {
+      headers: { White: '1qschool1', Black: 'Rival', Result: '1-0' },
+      summaries: { w: { accuracy: 60 + day }, b: { accuracy: 70 } },
+      records: [makeRecord({ ply: 0, moveNumber: 1, color: 'w', type: 'best', accuracy: 60 + day })]
+    }
+  }));
+  const stats = computeDashboardAnalytics({
+    library,
+    accountSync: { accounts: [{ username: '1qschool1' }] }
+  });
+  // Must select days 4..15 (the 12 newest) ordered oldest -> newest
+  assert.deepEqual(
+    stats.accuracyTrend.map((pt) => pt.id),
+    [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((d) => `day-${d}`)
+  );
+  assert.deepEqual(
+    stats.recentGames.map((g) => g.id),
+    [15, 14, 13, 12, 11, 10].map((d) => `day-${d}`)
+  );
+});

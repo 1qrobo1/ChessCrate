@@ -25,6 +25,27 @@ function playerColorForItem(item) {
   return null;
 }
 
+export function makeBlunderPuzzleKey(prevFen, uci) {
+  const fen = String(prevFen || '').trim();
+  const move = String(uci || '').trim().toLowerCase();
+  if (!fen || !move) return '';
+  return `${fen}|${move}`;
+}
+
+export function resolveBlunderRepeatEntry(repeatMap, itemOrKey, legacyKey = '') {
+  if (!repeatMap || typeof repeatMap !== 'object') return null;
+  if (typeof itemOrKey === 'string') {
+    if (itemOrKey && repeatMap[itemOrKey]) return repeatMap[itemOrKey];
+    if (legacyKey && repeatMap[legacyKey]) return repeatMap[legacyKey];
+    return null;
+  }
+  const key = itemOrKey?.puzzleKey || itemOrKey?.id || '';
+  if (key && repeatMap[key]) return repeatMap[key];
+  const alt = legacyKey || itemOrKey?.legacyPuzzleKey || '';
+  if (alt && repeatMap[alt]) return repeatMap[alt];
+  return null;
+}
+
 export function trainingCandidates(library, mode = 'critical', options = {}) {
   const playerOnly = Boolean(options?.playerOnly);
   return (Array.isArray(library) ? library : []).flatMap((item) => {
@@ -38,14 +59,19 @@ export function trainingCandidates(library, mode = 'critical', options = {}) {
         : mode === 'tactics'
           ? record.classification?.type !== 'book' && record.uci !== (record.classification?.bestMoveUci || record.engineBefore?.bestMoveUci) && hasForcingBestMove(record)
           : ['blunder', 'mistake', 'miss'].includes(record.classification?.type))
-      .map((record) => ({
-        ...record,
-        source: item.title,
-        sourceId: item.id,
-        sourceKey: item.sourceKey,
-        answerUci: record.classification?.bestMoveUci || record.bestMoveUci || record.engineBefore?.bestMoveUci,
-        puzzleKey: `${item.id}-${record.ply}`
-      }));
+      .map((record) => {
+        const legacyPuzzleKey = `${item.id}-${record.ply}`;
+        const puzzleKey = makeBlunderPuzzleKey(record.prevFen, record.uci) || legacyPuzzleKey;
+        return {
+          ...record,
+          source: item.title,
+          sourceId: item.id,
+          sourceKey: item.sourceKey,
+          answerUci: record.classification?.bestMoveUci || record.bestMoveUci || record.engineBefore?.bestMoveUci,
+          puzzleKey,
+          legacyPuzzleKey
+        };
+      });
   });
 }
 
@@ -89,10 +115,10 @@ export function blunderRepeatIntervalLabel(ms) {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-export function recordBlunderRepeat(store, puzzleKey, solved, { firstTry = true, now = Date.now() } = {}) {
+export function recordBlunderRepeat(store, puzzleKey, solved, { firstTry = true, now = Date.now(), legacyKey = '' } = {}) {
   const current = store && typeof store === 'object' ? store : {};
   if (!puzzleKey) return current;
-  const previous = current[puzzleKey] || {};
+  const previous = current[puzzleKey] || (legacyKey ? current[legacyKey] : null) || {};
   const prevBox = Number.isInteger(previous.box) && previous.box >= 0 ? Math.min(previous.box, BLUNDER_REPEAT_MAX_BOX) : 0;
   let nextBox;
   let dueAt;
@@ -129,7 +155,7 @@ export function blunderRepeatSummary(candidates, repeatMap = {}, now = Date.now(
   let missed = 0;
   let nextDueAt = null;
   for (const candidate of list) {
-    const entry = repeatMap?.[candidate?.puzzleKey];
+    const entry = resolveBlunderRepeatEntry(repeatMap, candidate);
     if (!entry || !Number.isFinite(Number(entry.dueAt))) {
       fresh += 1;
       continue;
@@ -151,7 +177,7 @@ export function orderBlunderRepeatCandidates(candidates, repeatMap = {}, { filte
   const fresh = [];
   const scheduled = [];
   for (const candidate of list) {
-    const entry = repeatMap?.[candidate?.puzzleKey];
+    const entry = resolveBlunderRepeatEntry(repeatMap, candidate);
     if (!entry || !Number.isFinite(Number(entry.dueAt))) {
       fresh.push(candidate);
     } else if (Number(entry.dueAt) <= now) {

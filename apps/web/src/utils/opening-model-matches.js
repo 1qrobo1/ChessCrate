@@ -8,6 +8,30 @@ export function fenPositionKey(fen) {
   return String(fen || '').trim().split(/\s+/).slice(0, 4).join(' ');
 }
 
+/**
+ * Normalizes a 3-, 4-, 5-, or 6-field FEN string (such as the 3-field keys
+ * stored in eco-catalog.json) into a validated 6-field FEN accepted by chess.js.
+ * Returns '' when the input cannot be parsed as a legal FEN.
+ */
+export function normalizeEcoFenKey(rawKey) {
+  const cleaned = String(rawKey || '').trim();
+  if (!cleaned) return '';
+  const parts = cleaned.split(/\s+/);
+  let candidate = cleaned;
+  if (parts.length === 3) {
+    candidate = `${parts[0]} ${parts[1]} ${parts[2]} - 0 1`;
+  } else if (parts.length === 4) {
+    candidate = `${parts[0]} ${parts[1]} ${parts[2]} ${parts[3]} 0 1`;
+  } else if (parts.length === 5) {
+    candidate = `${parts[0]} ${parts[1]} ${parts[2]} ${parts[3]} ${parts[4]} 1`;
+  }
+  try {
+    return new Chess(candidate).fen();
+  } catch (_error) {
+    return '';
+  }
+}
+
 // Maps each reviewed library entry to its stored move records so local model
 // matching reads FENs directly instead of replaying every PGN with chess.js.
 export function buildReviewRecordsLookup(library = []) {

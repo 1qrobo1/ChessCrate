@@ -28,6 +28,7 @@ import {
   THINKING_PROCESS_BANK
 } from '../data/advanced-drills-bank.js';
 import { ENDGAME_TRAINER_BANK } from '../data/endgame-bank.js';
+import { ENDGAME_MATERIAL_DB } from '../data/endgame-material-db.js';
 
 test('classical eval symbol mapping and scoring cover all 7 tiers', () => {
   assert.equal(EVAL_SYMBOLS.length, 7);
@@ -80,8 +81,11 @@ test('pickWeightedOpeningMove samples proportionally to elite game counts', () =
 
 test('analyzeTimeManagement parses Lichess & Chess.com clock PGNs accurately', () => {
   assert.equal(classifyTimeControlBucket('60+0'), 'bullet');
+  assert.equal(classifyTimeControlBucket('180+0'), 'blitz');
   assert.equal(classifyTimeControlBucket('300+0'), 'blitz');
+  assert.equal(classifyTimeControlBucket('480+0'), 'blitz');
   assert.equal(classifyTimeControlBucket('600+0'), 'rapid');
+  assert.equal(classifyTimeControlBucket('1500+0'), 'rapid');
   assert.equal(classifyTimeControlBucket('1800+0'), 'classical');
 
   const report = analyzeTimeManagement(SAMPLE_TIMED_GAMES, { username: 'ClubPlayer', timeControl: 'all', limit: 25 });
@@ -134,12 +138,22 @@ test('extractBlunderGridEntries extracts blunders from reviewed games', () => {
   assert.equal(grid[0].bestSan, 'Bb5');
 });
 
-test('computeEndgameTypeStats summarizes all 5 endgame categories', () => {
-  const stats = computeEndgameTypeStats(ENDGAME_TRAINER_BANK, { [ENDGAME_TRAINER_BANK[0].puzzleKey]: true });
+test('computeEndgameTypeStats summarizes all 5 endgame categories including ENDGAME_MATERIAL_DB', () => {
+  const dbSample = ENDGAME_MATERIAL_DB[0];
+  const stats = computeEndgameTypeStats(ENDGAME_TRAINER_BANK, {
+    [ENDGAME_TRAINER_BANK[0].puzzleKey]: true,
+    [dbSample.id]: true
+  });
   assert.equal(stats.length, 5);
   const pawn = stats.find((s) => s.id === 'pawn');
-  assert.ok(pawn.total >= 5);
+  const rook = stats.find((s) => s.id === 'rook');
+  const totalAcrossCategories = stats.reduce((sum, s) => sum + s.total, 0);
+  assert.ok(pawn.total > 500, `expected pawn total to include ENDGAME_MATERIAL_DB, got ${pawn.total}`);
+  assert.ok(rook.total > 700, `expected rook total to include ENDGAME_MATERIAL_DB, got ${rook.total}`);
+  assert.ok(totalAcrossCategories >= ENDGAME_MATERIAL_DB.length);
   assert.equal(pawn.solved, 1);
+  const dbCat = stats.find((s) => s.id === dbSample.category);
+  assert.ok(dbCat.solved >= 1);
 });
 
 test('every FEN, PGN, and solution move in advanced-drills-bank is 100% legal in chess.js', () => {
