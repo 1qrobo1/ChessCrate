@@ -151,3 +151,36 @@ test('adversarial edge cases: same-color bishops, rim outpost, in-check prophyla
   assert.ok(shield.summaryNotes.includes('Weakens the pawn shield around your king.'));
 });
 
+test('comparePositions splits draw subtypes cleanly without mislabeling non-repetitions as drawByRepetition', () => {
+  // Stalemate draw
+  const stalemate = evalMove('7k/5Q2/8/6K1/8/8/8/8 w - - 0 60', 'Kg6', { type: 'good' });
+  assert.equal(stalemate.signals.drawByStalemate, true);
+  assert.equal(stalemate.signals.drawByRepetition, false);
+  assert.equal(stalemate.signals.drawByInsufficientMaterial, false);
+  assert.equal(stalemate.signals.drawByFiftyMove, false);
+  assert.equal(stalemate.signals.drawType, 'stalemate');
+
+  // Insufficient material draw (K vs K after taking last piece)
+  const kVsK = evalMove('8/6k1/8/8/8/8/5p2/6K1 w - - 0 60', 'Kxf2', { type: 'good' });
+  assert.equal(kVsK.signals.drawByInsufficientMaterial, true);
+  assert.equal(kVsK.signals.drawByRepetition, false);
+  assert.equal(kVsK.signals.drawType, 'insufficient-material');
+
+  // Fifty-move draw (halfmove clock at 99, quiet king move -> 100)
+  const fifty = evalMove('4k3/8/8/8/8/8/4R3/4K3 w - - 99 80', 'Kd2', { type: 'good' });
+  assert.equal(fifty.signals.drawByFiftyMove, true);
+  assert.equal(fifty.signals.drawByRepetition, false);
+  assert.equal(fifty.signals.drawType, 'fifty-move');
+
+  // True threefold repetition built via move history
+  const chess = new Chess();
+  const seq = ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1'];
+  for (const san of seq) chess.move(san);
+  const beforeRep = new Chess(chess.fen());
+  const repMove = chess.move('Ng8');
+  assert.equal(chess.isThreefoldRepetition(), true);
+  const repEval = comparePositions({ chessBefore: beforeRep, chessAfter: chess, move: repMove, type: 'good' });
+  assert.equal(repEval.signals.drawByRepetition, true);
+  assert.equal(repEval.signals.drawType, 'repetition');
+});
+

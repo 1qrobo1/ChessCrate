@@ -1,6 +1,17 @@
 import { Chess } from 'chess.js';
 import { PIECE_NAMES, sanForUci } from './chess.js';
-import { LICHESS_TACTIC_THEMES, detectCapturingDefender, detectExtendedTactics } from './tactics.js';
+import {
+  LICHESS_TACTIC_THEMES,
+  attackedSquaresFrom,
+  detectCapturingDefender,
+  detectDeflection,
+  detectExtendedTactics,
+  detectIntermezzo,
+  detectOverloading,
+  detectTrappedPiece,
+  findKingSquare,
+  getAttackers
+} from './tactics.js';
 import { sanitizeFeedbackClaims } from './grounded-commentary.js';
 import { buildPositionalNote, comparePositions } from './position-evaluator.js';
 
@@ -1424,6 +1435,48 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
   },
   drawByRepetition: {
     headlines: [
+      '{san} claims a draw by threefold repetition.',
+      'Threefold repetition after {san} — the game ends in a draw.',
+      '{san} repeats the position a third time to seal the draw.'
+    ],
+    followups: [
+      'Review the earlier turning points to see where either side had the best practical chance to push for more.',
+      'Holding a repetition draw cleanly against tough resistance is a valuable tournament skill.'
+    ]
+  },
+  drawByStalemate: {
+    headlines: [
+      '{san} ends the game in a stalemate draw — no legal moves remain.',
+      'Stalemate after {san}: the position is drawn with the king not in check.',
+      '{san} leaves the opponent with zero legal moves, sealing a stalemate draw.'
+    ],
+    followups: [
+      'When defending a tough endgame, stalemate resources can rescue half a point.',
+      'Double-check legal escapes before locking down an opposing king.'
+    ]
+  },
+  drawByInsufficientMaterial: {
+    headlines: [
+      '{san} leads to a draw by insufficient material.',
+      'Insufficient mating material remains after {san} — the game is drawn.',
+      '{san} simplifies into a dead draw with not enough pieces left to checkmate.'
+    ],
+    followups: [
+      'With neither side able to force checkmate, the game finishes immediately as a draw.'
+    ]
+  },
+  drawByFiftyMove: {
+    headlines: [
+      '{san} reaches a draw under the fifty-move rule.',
+      'Draw by the fifty-move rule after {san} — no pawn move or capture in fifty moves.',
+      '{san} crosses the fifty-move limit without a pawn move or capture, ending the game drawn.'
+    ],
+    followups: [
+      'Long maneuvering endgames require pawn breaks or captures before the move counter runs out.'
+    ]
+  },
+  drawOther: {
+    headlines: [
       '{san} brings the game to a draw with balanced play.',
       'Position drawn after {san} — neither side can force a breakthrough.',
       '{san} seals a peaceful finish in a level position.'
@@ -1431,6 +1484,69 @@ export const COACH_FEEDBACK_DATASET = Object.freeze({
     followups: [
       'Review the earlier turning points to see where either side had the best practical chance to push for more.',
       'Holding a draw cleanly against tough resistance is a valuable tournament skill.'
+    ]
+  },
+  missedTrappedPiece: {
+    headlines: [
+      '{san} misses the chance to trap the {trapped} with {best}.',
+      'You could have trapped the {trapped} by playing {best} instead of {san}.'
+    ],
+    followups: [
+      'Always check when an enemy piece is running short of safe squares — {best} shut the escape routes.'
+    ]
+  },
+  missedDeflection: {
+    headlines: [
+      '{san} misses a deflection tactic — {best} pulled the {defender} off the {guarded}.',
+      'Instead of {san}, {best} deflected the {defender} away from guarding the {guarded}.'
+    ],
+    followups: [
+      'Look for sole defenders carrying heavy duty; chasing them away wins the piece behind them.'
+    ]
+  },
+  missedOverloading: {
+    headlines: [
+      '{san} misses an overloading idea — {best} stretched the {defender} between {dutyA} and {dutyB}.',
+      'Overload missed: {best} piled too much work onto the {defender} instead of {san}.'
+    ],
+    followups: [
+      'When one piece defends two targets at once, adding pressure to both forces something to drop.'
+    ]
+  },
+  missedIntermezzo: {
+    headlines: [
+      '{san} misses a sharp in-between move — {best} came before recapturing on {recaptureSquare}.',
+      'Check for intermezzos first: {best} hit harder than {san} before taking back on {recaptureSquare}.'
+    ],
+    followups: [
+      'Before any automatic recapture, scan checks and big threats to see if a zwischenzug wins tempo.'
+    ]
+  },
+  allowedTrappedPiece: {
+    headlines: [
+      '{san} lets your {trapped} get trapped after {reply}.',
+      'Danger: {san} runs out of squares for your {trapped} once {reply} lands.'
+    ],
+    followups: [
+      'Keep an escape square open for active pieces — {best} avoided getting boxed in.'
+    ]
+  },
+  allowedDeflection: {
+    headlines: [
+      '{san} allows {reply}, deflecting your {defender} away from the {guarded}.',
+      'Tactical slip: after {san}, {reply} chases your {defender} off its duty guarding the {guarded}.'
+    ],
+    followups: [
+      'Check whether your defenders can be knocked off duty — {best} held everything together.'
+    ]
+  },
+  allowedOverloading: {
+    headlines: [
+      '{san} allows {reply}, overloading your {defender} between {dutyA} and {dutyB}.',
+      'Watch out: after {san}, {reply} leaves your {defender} doing double duty.'
+    ],
+    followups: [
+      'Add backup or simplify the threats — {best} kept your pieces coordinated.'
     ]
   },
   givesCheck: {
@@ -1536,69 +1652,8 @@ function allSquares() {
 
 const ALL_SQUARES = allSquares();
 
-// Exact board geometry attack map from a single square on `chess`.
-function attackedSquaresFrom(chess, sq, piece) {
-  const coords = coordsOf(sq);
-  if (!coords || !piece) return [];
-  const [f, r] = coords;
-  const results = [];
-  if (piece.type === 'p') {
-    const dir = piece.color === 'w' ? 1 : -1;
-    for (const df of [-1, 1]) {
-      const target = squareAt(f + df, r + dir);
-      if (target) results.push(target);
-    }
-    return results;
-  }
-  if (piece.type === 'n') {
-    for (const [df, dr] of KNIGHT_DELTAS) {
-      const target = squareAt(f + df, r + dr);
-      if (target) results.push(target);
-    }
-    return results;
-  }
-  if (piece.type === 'k') {
-    for (const [df, dr] of KING_DELTAS) {
-      const target = squareAt(f + df, r + dr);
-      if (target) results.push(target);
-    }
-    return results;
-  }
-  const rays = piece.type === 'b' ? BISHOP_RAYS : piece.type === 'r' ? ROOK_RAYS : QUEEN_RAYS;
-  for (const [df, dr] of rays) {
-    let nf = f + df;
-    let nr = r + dr;
-    while (nf >= 0 && nf <= 7 && nr >= 0 && nr <= 7) {
-      const target = squareAt(nf, nr);
-      results.push(target);
-      if (chess.get(target)) break;
-      nf += df;
-      nr += dr;
-    }
-  }
-  return results;
-}
-
-function getAttackers(chess, targetSq, byColor) {
-  const attackers = [];
-  for (const sq of ALL_SQUARES) {
-    const piece = chess.get(sq);
-    if (!piece || piece.color !== byColor) continue;
-    const targets = attackedSquaresFrom(chess, sq, piece);
-    if (targets.includes(targetSq)) {
-      attackers.push({ square: sq, piece });
-    }
-  }
-  return attackers;
-}
-
-function findKingSquare(chess, color) {
-  for (const sq of ALL_SQUARES) {
-    const p = chess.get(sq);
-    if (p && p.color === color && p.type === 'k') return sq;
-  }
-  return null;
-}
+// Shared board-geometry helpers (attackedSquaresFrom, getAttackers,
+// findKingSquare) are imported from ./tactics.js to avoid duplication.
 
 function nonPawnMaterialPoints(chess, color = null) {
   let total = 0;
@@ -2415,6 +2470,10 @@ export function detectMoveMotifs(record, context = {}) {
   let missedRemovingDefender = null;
   let missedBackRank = null;
   let missedFreePiece = null;
+  let missedTrappedPiece = null;
+  let missedDeflection = null;
+  let missedOverloading = null;
+  let missedIntermezzo = null;
   if (!sameAsBest && bestUci && record.prevFen && chessBefore) {
     const bestPlay = tryPlayUci(record.prevFen, bestUci);
     if (bestPlay) {
@@ -2423,6 +2482,12 @@ export function detectMoveMotifs(record, context = {}) {
       missedDiscovered = detectDiscoveredOnMove(chessBefore, bestPlay.chess, bestPlay.move);
       missedRemovingDefender = detectCapturingDefender(chessBefore, bestPlay.chess, bestPlay.move);
       missedBackRank = detectBackRankPattern(bestPlay.chess, bestPlay.move, bestPlay.chess.isCheckmate());
+      if (!lite) {
+        missedTrappedPiece = detectTrappedPiece(chessBefore, bestPlay.chess, bestPlay.move);
+        missedDeflection = detectDeflection(bestPlay.chess, bestPlay.move);
+        missedOverloading = detectOverloading(chessBefore, bestPlay.chess, bestPlay.move);
+        missedIntermezzo = detectIntermezzo(chessBefore, bestPlay.chess, bestPlay.move, prevRec, beforeCp);
+      }
       if (bestPlay.move.captured) {
         const enemyColor = color === 'w' ? 'b' : 'w';
         const defenders = getAttackers(chessBefore, bestPlay.move.to, enemyColor);
@@ -2433,16 +2498,24 @@ export function detectMoveMotifs(record, context = {}) {
     }
   }
 
-  // Analyze opponent's refutation move for allowed tactics (fork, skewer, pin, discovered, back-rank)
+  // Analyze opponent's refutation move for allowed tactics (fork, skewer, pin, discovered, back-rank, trapped, deflection, overloading)
   let allowedFork = null;
   let allowedPinOrSkewer = null;
   let allowedDiscovered = null;
   let allowedBackRank = null;
+  let allowedTrappedPiece = null;
+  let allowedDeflection = null;
+  let allowedOverloading = null;
   if (replyPlay && chessAfter) {
     allowedFork = detectForkOnMove(replyPlay.chess, replyPlay.move);
     allowedPinOrSkewer = detectPinOrSkewerOnMove(replyPlay.chess, replyPlay.move);
     allowedDiscovered = detectDiscoveredOnMove(chessAfter, replyPlay.chess, replyPlay.move);
     allowedBackRank = detectBackRankPattern(replyPlay.chess, replyPlay.move, replyPlay.chess.isCheckmate());
+    if (!lite) {
+      allowedTrappedPiece = detectTrappedPiece(chessAfter, replyPlay.chess, replyPlay.move);
+      allowedDeflection = detectDeflection(replyPlay.chess, replyPlay.move);
+      allowedOverloading = detectOverloading(chessAfter, replyPlay.chess, replyPlay.move);
+    }
   }
 
   const isCastling = Boolean(move && (move.flags.includes('k') || move.flags.includes('q') || /^O-O/.test(String(record.san || ''))));
@@ -2531,10 +2604,18 @@ export function detectMoveMotifs(record, context = {}) {
     missedRemovingDefender,
     missedBackRank,
     missedFreePiece,
+    missedTrappedPiece,
+    missedDeflection,
+    missedOverloading,
+    missedIntermezzo,
     allowedFork,
     allowedPinOrSkewer,
     allowedDiscovered,
     allowedBackRank,
+    allowedTrappedPiece,
+    allowedDeflection,
+    allowedOverloading,
+    syzygy: extractSyzygyInfo(record),
     isCastling,
     isPromotion,
     isRookSeventh,
@@ -2546,6 +2627,21 @@ export function detectMoveMotifs(record, context = {}) {
     ...extended,
     themes
   };
+}
+
+function extractSyzygyInfo(record) {
+  const raw = record?.classification?.syzygy || record?.syzygy || null;
+  if (!raw || typeof raw !== 'object') return null;
+  const wdlBefore = raw.wdlBefore ? String(raw.wdlBefore).toUpperCase() : null;
+  const wdlAfter = raw.wdlAfter ? String(raw.wdlAfter).toUpperCase() : null;
+  const uniquePreserving = Boolean(raw.uniquePreserving);
+  const reason = raw.reason ? String(raw.reason).trim() : '';
+  if (!wdlBefore && !wdlAfter && !uniquePreserving && !reason) return null;
+  const WDL_RANK = { LOSS: -1, DRAW: 0, WIN: 1 };
+  const hasBoth = wdlBefore in WDL_RANK && wdlAfter in WDL_RANK;
+  const isDrop = hasBoth && WDL_RANK[wdlAfter] < WDL_RANK[wdlBefore];
+  const isDrawHold = hasBoth && wdlBefore === 'DRAW' && wdlAfter === 'DRAW';
+  return { wdlBefore, wdlAfter, uniquePreserving, reason, isDrop, isDrawHold };
 }
 
 function selectForkBucket(fork) {
@@ -2625,6 +2721,38 @@ function generateCoachFeedbackRaw(record, context = {}) {
       summary: `${headline} ${followup}`,
       themes: m.themes || []
     };
+  }
+
+  // 0b. Syzygy 7-piece tablebase theoretical WDL transitions override heuristics.
+  if (m.syzygy) {
+    const { wdlBefore, wdlAfter, uniquePreserving, isDrop, isDrawHold } = m.syzygy;
+    if (isDrop) {
+      const transition = `${wdlBefore} -> ${wdlAfter}`;
+      const bestClause = m.bestSan ? ` ${m.bestSan} preserved the theoretical ${wdlBefore.toLowerCase()}.` : '';
+      return build(
+        'syzygy-wdl-drop',
+        'Tablebase flip',
+        `{san} drops a Syzygy tablebase ${wdlBefore} to a ${wdlAfter} (${transition}).`,
+        `Tablebases prove the exact game-theoretic result changed here.${bestClause}`,
+        { wdlBefore, wdlAfter }
+      );
+    }
+    if (uniquePreserving && wdlBefore) {
+      return build(
+        'syzygy-only-save',
+        'Only TB move',
+        `{san} is the only Syzygy tablebase move preserving the ${wdlBefore}.`,
+        `Every other legal move drops a tablebase tier — precise endgame conversion.`
+      );
+    }
+    if (isDrawHold && isPositive) {
+      return build(
+        'syzygy-draw-hold',
+        'Tablebase draw',
+        `{san} holds the theoretical Syzygy tablebase draw.`,
+        `With exact tablebase play, neither side can force a win from here.`
+      );
+    }
   }
 
   // 1. Checkmate delivered (including Smothered, Arabian, Hook, Back-rank, and Queen-support mates)
@@ -3116,6 +3244,77 @@ function generateCoachFeedbackRaw(record, context = {}) {
       }
     );
   }
+  if (isError && m.allowedTrappedPiece && m.replySan) {
+    return build(
+      'allowed-trapped-piece',
+      'Allows trap',
+      pick(COACH_FEEDBACK_DATASET.allowedTrappedPiece.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.allowedTrappedPiece.followups, seed2),
+      { trapped: m.allowedTrappedPiece.trapped }
+    );
+  }
+  if (isError && m.allowedDeflection && m.replySan) {
+    return build(
+      'allowed-deflection',
+      'Allows deflection',
+      pick(COACH_FEEDBACK_DATASET.allowedDeflection.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.allowedDeflection.followups, seed2),
+      { defender: m.allowedDeflection.defender, guarded: m.allowedDeflection.guarded }
+    );
+  }
+  if (isError && m.allowedOverloading && m.replySan) {
+    return build(
+      'allowed-overloading',
+      'Allows overload',
+      pick(COACH_FEEDBACK_DATASET.allowedOverloading.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.allowedOverloading.followups, seed2),
+      {
+        defender: m.allowedOverloading.defender,
+        dutyA: m.allowedOverloading.dutyA,
+        dutyB: m.allowedOverloading.dutyB
+      }
+    );
+  }
+  if (isError && m.missedTrappedPiece && m.bestSan) {
+    return build(
+      'missed-trapped-piece',
+      'Missed trap',
+      pick(COACH_FEEDBACK_DATASET.missedTrappedPiece.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.missedTrappedPiece.followups, seed2),
+      { trapped: m.missedTrappedPiece.trapped }
+    );
+  }
+  if (isError && m.missedDeflection && m.bestSan) {
+    return build(
+      'missed-deflection',
+      'Missed deflection',
+      pick(COACH_FEEDBACK_DATASET.missedDeflection.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.missedDeflection.followups, seed2),
+      { defender: m.missedDeflection.defender, guarded: m.missedDeflection.guarded }
+    );
+  }
+  if (isError && m.missedOverloading && m.bestSan) {
+    return build(
+      'missed-overloading',
+      'Missed overload',
+      pick(COACH_FEEDBACK_DATASET.missedOverloading.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.missedOverloading.followups, seed2),
+      {
+        defender: m.missedOverloading.defender,
+        dutyA: m.missedOverloading.dutyA,
+        dutyB: m.missedOverloading.dutyB
+      }
+    );
+  }
+  if (isError && m.missedIntermezzo && m.bestSan) {
+    return build(
+      'missed-intermezzo',
+      'Missed intermezzo',
+      pick(COACH_FEEDBACK_DATASET.missedIntermezzo.headlines, seed),
+      pick(COACH_FEEDBACK_DATASET.missedIntermezzo.followups, seed2),
+      { recaptureSquare: m.missedIntermezzo.recaptureSquare }
+    );
+  }
   if (['mistake', 'miss', 'blunder'].includes(m.type) && m.hungMovedPiece) {
     return build(
       'hanging-piece',
@@ -3420,12 +3619,44 @@ function generateCoachFeedbackRaw(record, context = {}) {
   }
 
   if (isPositive) {
+    if (ps.drawByStalemate) {
+      return build(
+        'draw-stalemate',
+        'Stalemate',
+        pick(COACH_FEEDBACK_DATASET.drawByStalemate.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawByStalemate.followups, seed2)
+      );
+    }
+    if (ps.drawByInsufficientMaterial) {
+      return build(
+        'draw-insufficient-material',
+        'Draw',
+        pick(COACH_FEEDBACK_DATASET.drawByInsufficientMaterial.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawByInsufficientMaterial.followups, seed2)
+      );
+    }
+    if (ps.drawByFiftyMove) {
+      return build(
+        'draw-fifty-move',
+        '50-move draw',
+        pick(COACH_FEEDBACK_DATASET.drawByFiftyMove.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawByFiftyMove.followups, seed2)
+      );
+    }
     if (ps.drawByRepetition) {
+      return build(
+        'draw-repetition',
+        'Repetition draw',
+        pick(COACH_FEEDBACK_DATASET.drawByRepetition.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawByRepetition.followups, seed2)
+      );
+    }
+    if (ps.drawOther) {
       return build(
         'draw',
         'Draw',
-        pick(COACH_FEEDBACK_DATASET.drawByRepetition.headlines, seed),
-        pick(COACH_FEEDBACK_DATASET.drawByRepetition.followups, seed2)
+        pick(COACH_FEEDBACK_DATASET.drawOther.headlines, seed),
+        pick(COACH_FEEDBACK_DATASET.drawOther.followups, seed2)
       );
     }
     if (ps.createsPassedPawn) {

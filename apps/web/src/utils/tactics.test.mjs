@@ -11,6 +11,7 @@ import {
   detectDesperado,
   detectEnPassant,
   detectExchangeSacrifice,
+  detectExtendedTactics,
   detectGreekGift,
   detectHookMate,
   detectInterference,
@@ -205,4 +206,40 @@ test('detects underpromotion and en passant', () => {
   const ep = detectEnPassant(epMove);
   assert.ok(ep);
   assert.equal(ep.square, 'd6');
+});
+
+test('negative checks: Greek Gift requires g5/h5 access, Attraction rejects unrelated captures, TrappedPiece handles check safely', () => {
+  // Knight on a1 and queen on c1 cannot reach g5/h5 -> NOT a Greek Gift!
+  const { chessBefore: ggB, chessAfter: ggA, move: ggM } = play(
+    'rnbq1rk1/ppp2ppp/4p3/3p4/3P4/3B4/PPP2PPP/N1Q2RK1 w - - 0 7',
+    'Bxh7+'
+  );
+  assert.equal(detectGreekGift(ggB, ggA, ggM, 180), null);
+
+  // Attraction rejects generic sacrifice followed only by an unrelated capture elsewhere
+  const { chessAfter: attA, move: attM } = play('4k3/4p3/8/8/8/8/4R3/4K3 w - - 0 1', 'Re7');
+  // Fake queen-capture reply where White has no exploiting follow-up on `e7`
+  const unrelatedPos = new Chess('r3k3/4q3/8/8/8/8/8/R3K3 w - - 0 1');
+  assert.equal(
+    detectAttraction(attA, attM, { chess: unrelatedPos, move: { to: 'e7', piece: 'q' } }, 150),
+    null
+  );
+
+  // Check state: White plays Re5+ checking Ke8 and directly attacking Ra5,
+  // but Ra5 still has safe pseudo-escape squares (e.g. a4/a3/a2) so it is NOT trapped.
+  const { chessBefore: chkB, chessAfter: chkA, move: chkM } = play(
+    '4k3/8/8/r7/8/8/4R3/4K3 w - - 0 1',
+    'Re5+'
+  );
+  assert.equal(chkA.isCheck(), true);
+  assert.equal(detectTrappedPiece(chkB, chkA, chkM), null);
+});
+
+test('detectExtendedTactics lite mode runs core motifs and skips heavy detectors', () => {
+  const { chessBefore, chessAfter, move } = play('rnbq1rk1/ppp2ppp/4p3/3p4/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 7', 'Bxh7+');
+  const liteRes = detectExtendedTactics({ chessBefore, chessAfter, move, afterCp: 180, lite: true });
+  assert.equal(liteRes.greekGift, null);
+  assert.equal(liteRes.trappedPiece, null);
+  assert.equal(liteRes.smotheredMate, null);
+  assert.equal(liteRes.interference, null);
 });

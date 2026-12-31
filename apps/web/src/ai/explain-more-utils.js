@@ -2,7 +2,101 @@
 // Node unit tests can verify availability, context normalisation, prompts,
 // and analysis handoffs without a browser.
 
+import { Chess } from 'chess.js';
 import { isAiExplainAvailable } from '../components/ai-explain-utils.js';
+import { computeBoardFacts } from '../utils/grounded-commentary.js';
+import { PIECE_LABELS, PIECE_VALUES, getAttackers } from '../utils/tactics.js';
+
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function deriveRecentMoves(pgn, maxPlies = 8) {
+  const text = String(pgn || '').trim();
+  if (!text) return '';
+  const body = text
+    .replace(/^\[[^\]]*\]\s*$/gm, ' ')
+    .replace(/\{[^}]*\}/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(1-0|0-1|1\/2-1\/2)\b|\*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!body) return '';
+  const tokens = body.split(' ').filter((tok) => tok && !/^\d+\.+$/.test(tok));
+  return tokens.slice(-maxPlies).join(' ');
+}
+
+function deriveBoardSummary(fen) {
+  if (!fen) return null;
+  const facts = computeBoardFacts(fen);
+  if (!facts) return null;
+  let chess;
+  try { chess = new Chess(fen); } catch (_error) { return null; }
+  const parts = String(facts.fen || fen).split(/\s+/);
+  const castling = parts[2] || '-';
+  const enPassant = parts[3] || '-';
+  const hangingPieces = [];
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell || cell.type === 'k') continue;
+      const enemy = cell.color === 'w' ? 'b' : 'w';
+      const attackers = getAttackers(chess, cell.square, enemy);
+      if (!attackers.length) continue;
+      const defenders = getAttackers(chess, cell.square, cell.color);
+      const pieceVal = PIECE_VALUES[cell.type] || 0;
+      const minAttacker = attackers.reduce(
+        (best, att) => ((PIECE_VALUES[att.piece.type] || 99) < (PIECE_VALUES[best.piece.type] || 99) ? att : best),
+        attackers[0]
+      );
+      const minAttVal = PIECE_VALUES[minAttacker.piece.type] || 0;
+      const undefended = defenders.length === 0;
+      const lesserThreat = minAttVal < pieceVal;
+      if (undefended || lesserThreat) {
+        hangingPieces.push({
+          color: cell.color === 'w' ? 'White' : 'Black',
+          piece: PIECE_LABELS[cell.type] || cell.type,
+          square: cell.square,
+          reason: undefended ? 'undefended' : `attacked by ${PIECE_LABELS[minAttacker.piece.type] || minAttacker.piece.type}`
+        });
+      }
+    }
+  }
+  const drawSubtype = facts.isStalemate
+    ? 'stalemate'
+    : (typeof chess.isThreefoldRepetition === 'function' && chess.isThreefoldRepetition())
+      ? 'repetition'
+      : (typeof chess.isInsufficientMaterial === 'function' && chess.isInsufficientMaterial())
+        ? 'insufficient-material'
+        : (typeof chess.isDrawByFiftyMoves === 'function' && chess.isDrawByFiftyMoves())
+          ? 'fifty-move'
+          : (facts.isDraw ? 'draw' : null);
+  return {
+    legalMoveCount: facts.legalMovesCount,
+    checks: facts.checks,
+    captures: facts.captures,
+    inCheck: facts.inCheck,
+    isCheckmate: facts.isCheckmate,
+    isStalemate: facts.isStalemate,
+    isDraw: facts.isDraw,
+    drawSubtype,
+    castling,
+    enPassant,
+    material: facts.material,
+    hangingPieces: hangingPieces.slice(0, 8)
+  };
+}
+
+function normalizeSyzygy(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const wdlBefore = raw.wdlBefore ? clean(raw.wdlBefore, 12).toUpperCase() : null;
+  const wdlAfter = raw.wdlAfter ? clean(raw.wdlAfter, 12).toUpperCase() : null;
+  const uniquePreserving = Boolean(raw.uniquePreserving);
+  const reason = clean(raw.reason, 140);
+  if (!wdlBefore && !wdlAfter && !uniquePreserving && !reason) return null;
+  return { wdlBefore, wdlAfter, uniquePreserving, reason };
+}
 
 function clean(value, max = 300) {
   return String(value ?? '').trim().slice(0, max);
@@ -164,6 +258,24 @@ export function normalizeExplainContext(input = {}) {
   const orientation = source.orientation === 'b' ? 'b' : 'w';
   const plyValue = source.ply ?? source.selectedPly ?? source.plyIndex;
   const ply = Number.isInteger(Number(plyValue)) && Number(plyValue) >= -1 ? Math.round(Number(plyValue)) : null;
+  const pgn = clean(source.pgn || (record && source.includePgn ? review.pgn : ''), 20000);
+  const classification = clean(source.classification || (record && record.classification && record.classification.type) || '', 32);
+  const evalBefore = finiteOrNull(source.evalBefore ?? (record && record.classification && record.classification.beforeCp) ?? (record && record.engineBefore && record.engineBefore.rawCp));
+  const evalAfter = finiteOrNull(source.evalAfter ?? (record && record.classification && record.classification.afterCp) ?? (record && record.engineAfter && record.engineAfter.rawCp));
+  const mateBefore = finiteOrNull(source.mateBefore ?? (record && record.engineBefore && record.engineBefore.mate));
+  const mateAfter = finiteOrNull(source.mateAfter ?? (record && record.engineAfter && record.engineAfter.mate));
+  const winDrop = finiteOrNull(source.winDrop ?? (record && record.classification && record.classification.winDrop));
+  const syzygy = normalizeSyzygy(source.syzygy || (record && record.classification && record.classification.syzygy) || (record && record.syzygy));
+  const rawMotifs = source.motifs || source.themes || (record && (record.motifs || record.themes)) || [];
+  const motifs = Array.isArray(rawMotifs)
+    ? [...new Set(rawMotifs.map((m) => clean(m, 40)).filter(Boolean))].slice(0, 10)
+    : [];
+  const clockRaw = source.clock ?? (record && (record.clock ?? record.clk));
+  const clock = clockRaw !== null && clockRaw !== undefined && String(clockRaw).trim() !== ''
+    ? clean(clockRaw, 24)
+    : null;
+  const recentMoves = clean(source.recentMoves, 200) || deriveRecentMoves(pgn || (review && review.pgn) || '');
+  const boardFacts = deriveBoardSummary(fen);
   return {
     fen,
     playedMove,
@@ -183,9 +295,20 @@ export function normalizeExplainContext(input = {}) {
       TimeControl: clean(headers.TimeControl, 24)
     },
     title,
-    pgn: clean(source.pgn || (record && source.includePgn ? review.pgn : ''), 20000),
+    pgn,
     ply,
-    orientation
+    orientation,
+    classification,
+    evalBefore,
+    evalAfter,
+    mateBefore,
+    mateAfter,
+    winDrop,
+    syzygy,
+    motifs,
+    clock,
+    recentMoves,
+    boardFacts
   };
 }
 
@@ -262,10 +385,41 @@ export function buildExplainFollowUpPrompt(contextInput = {}) {
     const stats = formatOpeningStats(context.opening);
     parts.push(`Opening: ${context.opening.name}${stats ? ` (${stats})` : ''}.`);
   }
-  if (context.playedMove) parts.push(`Move played: ${context.playedMove}.`);
+  if (context.playedMove) parts.push(`Move played: ${context.playedMove}${context.classification ? ` (${context.classification})` : ''}.`);
   if (context.bestMove) parts.push(`Best move: ${context.bestMove}.`);
+  if (context.evalBefore !== null || context.evalAfter !== null || context.mateBefore !== null || context.mateAfter !== null) {
+    const fmtEval = (cp, mate) => (mate !== null ? `M${mate}` : cp !== null ? `${cp >= 0 ? '+' : ''}${(cp / 100).toFixed(2)}` : '?');
+    parts.push(`Eval: ${fmtEval(context.evalBefore, context.mateBefore)} -> ${fmtEval(context.evalAfter, context.mateAfter)}${context.winDrop !== null ? ` (winDrop ${context.winDrop.toFixed(1)}%)` : ''}.`);
+  } else if (context.winDrop !== null) {
+    parts.push(`Win-chance drop: ${context.winDrop.toFixed(1)}%.`);
+  }
   if (context.engineLine) parts.push(`Stockfish 19 line${context.engineDepth ? ` at depth ${context.engineDepth}` : ''}: ${context.engineLine}.`);
   if (context.threat) parts.push(`Opponent threat: ${context.threat}.`);
+  if (context.syzygy) {
+    const tb = context.syzygy;
+    const tbText = tb.wdlBefore && tb.wdlAfter
+      ? `${tb.wdlBefore} -> ${tb.wdlAfter}`
+      : (tb.reason || (tb.uniquePreserving ? 'unique preserving move' : 'tablebase-verified'));
+    parts.push(`Syzygy TB: ${tbText}.`);
+  }
+  if (context.motifs.length) parts.push(`Motifs: ${context.motifs.join(', ')}.`);
+  if (context.clock) parts.push(`Clock: ${context.clock}.`);
+  if (context.recentMoves) parts.push(`Recent moves: ${context.recentMoves}.`);
+  if (context.boardFacts) {
+    const bf = context.boardFacts;
+    const flags = [
+      `legal moves: ${bf.legalMoveCount}`,
+      `castling: ${bf.castling}`,
+      bf.enPassant !== '-' ? `ep: ${bf.enPassant}` : '',
+      bf.inCheck ? 'in check' : '',
+      bf.isCheckmate ? 'checkmate' : '',
+      bf.drawSubtype ? `draw: ${bf.drawSubtype}` : ''
+    ].filter(Boolean);
+    parts.push(`Board facts (${flags.join(', ')}).`);
+    if (bf.hangingPieces.length) {
+      parts.push(`Hanging/threatened pieces: ${bf.hangingPieces.map((p) => `${p.color} ${p.piece}@${p.square} (${p.reason})`).join(', ')}.`);
+    }
+  }
   if (context.fen) parts.push(`Position (FEN): ${context.fen}.`);
   parts.push('Explain the key ideas in simple chess terms and give one practical next step.');
   return parts.join(' ');

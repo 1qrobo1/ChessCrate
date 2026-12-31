@@ -191,3 +191,47 @@ test('ExplainMoreButton source enforces hidden-when-disabled, uses the shared Sh
   const banned = /IndexedDB|localStorage|WASM|WebAssembly|hydrated|streamed|onboarding|intermission|coral threat|worker pool/i;
   assert.doesNotMatch(source, banned);
 });
+
+test('normalizeExplainContext and buildExplainFollowUpPrompt inject structured board, eval, motif, Syzygy, and hanging facts', () => {
+  const hangingFen = '6k1/5ppp/8/2p5/3Q4/8/5PPP/4R1K1 w - - 0 1';
+  const input = {
+    record: {
+      moveNumber: 18,
+      color: 'w',
+      san: 'Qd4',
+      uci: 'd1d4',
+      prevFen: hangingFen,
+      clock: '0:42',
+      themes: ['hangingPiece', 'backRankMate'],
+      classification: {
+        type: 'blunder',
+        beforeCp: 520,
+        afterCp: -210,
+        winDrop: 31.5,
+        bestMove: 'Re8#',
+        syzygy: { wdlBefore: 'WIN', wdlAfter: 'LOSS' }
+      },
+      engineBefore: { depth: 18, pvSan: ['Re8#'] }
+    },
+    pgn: '[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Nc6 *'
+  };
+  const ctx = normalizeExplainContext(input);
+  assert.equal(ctx.classification, 'blunder');
+  assert.equal(ctx.evalBefore, 520);
+  assert.equal(ctx.evalAfter, -210);
+  assert.equal(ctx.winDrop, 31.5);
+  assert.deepEqual(ctx.syzygy, { wdlBefore: 'WIN', wdlAfter: 'LOSS', uniquePreserving: false, reason: '' });
+  assert.deepEqual(ctx.motifs, ['hangingPiece', 'backRankMate']);
+  assert.equal(ctx.clock, '0:42');
+  assert.ok(ctx.boardFacts.legalMoveCount > 0);
+  assert.ok(ctx.boardFacts.hangingPieces.some((p) => p.square === 'd4' && p.piece === 'queen'));
+
+  const prompt = buildExplainFollowUpPrompt(input);
+  assert.match(prompt, /Eval: \+5\.20 -> -2\.10 \(winDrop 31\.5%\)/);
+  assert.match(prompt, /Syzygy TB: WIN -> LOSS/);
+  assert.match(prompt, /Motifs: hangingPiece, backRankMate/);
+  assert.match(prompt, /Clock: 0:42/);
+  assert.match(prompt, /Recent moves: e4 e5 Nf3 Nc6\./);
+  assert.match(prompt, /Hanging\/threatened pieces:.*White queen@d4/);
+  assert.match(prompt, /castling:/);
+});

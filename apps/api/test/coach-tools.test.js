@@ -4,7 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   OPENAI_TOOL_SCHEMAS,
+  buildHintBoardContext,
   executeCoachTool,
+  findHangingPieces,
   runToolCallingCoach,
   validateCoachEndpointUrl,
   validateFen
@@ -238,4 +240,70 @@ test('runToolCallingCoach falls back gracefully with pre-grounded Stockfish evid
   assert.match(out.reply, /Rd8#/);
   assert.equal(out.toolCalls.some((t) => t.name === 'stockfish_analyze_position' && t.ok), true);
   assert.equal(out.toolCalls.some((t) => t.name === 'inspect_position_tactics' && t.ok), true);
+});
+
+test('inspect_position_tactics and findHangingPieces detect lesser-attacker threats and draw/castling flags', async () => {
+  // White queen on d4 is DEFENDED by a pawn on e3, yet attacked by a lesser Black pawn on c5
+  const fen = '4k3/8/8/2p5/3Q4/4P3/8/4K3 w - - 0 20';
+  const result = await executeCoachTool('inspect_position_tactics', { fen });
+  assert.equal(result.ok, true);
+  assert.equal(result.castling, '-');
+  assert.equal(result.enPassant, '-');
+  assert.equal(result.drawSubtype, null);
+  const queenThreat = result.hangingPieces.find((p) => p.square === 'd4' && p.piece === 'queen');
+  assert.ok(queenThreat, 'Expected defended queen attacked by pawn to be flagged');
+  assert.equal(queenThreat.reason, 'lesser-attacker');
+  assert.equal(queenThreat.attackedBy, 'pawn@c5');
+
+  const hintCtx = buildHintBoardContext(fen);
+  assert.equal(hintCtx.sideToMove, 'White');
+  assert.equal(hintCtx.material.white, 10);
+  assert.equal(hintCtx.material.black, 1);
+  assert.equal(hintCtx.material.balanceForWhite, 9);
+  assert.ok(hintCtx.legalMoveCount > 0);
+  assert.ok(hintCtx.hangingPieces.some((p) => p.square === 'd4'));
+  assert.ok(Array.isArray(findHangingPieces(validateFen(fen).chess)));
+});
+
+test('inspect_reviewed_game exposes structured pv, alternatives, mate, depth, tacticalThreat, themes, syzygy, and clock', async () => {
+  const review = {
+    headers: { White: 'Ann', Black: 'Bob', Result: '1-0' },
+    summaries: { w: { accuracy: 82 }, b: { accuracy: 70 } },
+    records: [
+      {
+        moveNumber: 32,
+        color: 'b',
+        san: 'Kf6',
+        uci: 'e6f6',
+        clock: '0:19',
+        themes: ['backRankMate'],
+        tacticalThreat: { message: 'Allows mate in 2.' },
+        engineBefore: { depth: 18, mate: -2, pvSan: ['Kd6', 'Kf4'], alternatives: [{ rank: 1, score: '0.00', rawCp: 0, pv: 'e6d6' }] },
+        engineAfter: { depth: 18, mate: -1 },
+        classification: {
+          type: 'blunder',
+          winDrop: 50,
+          beforeCp: 0,
+          afterCp: -9900,
+          bestMove: 'Kd6',
+          syzygy: { wdlBefore: 'DRAW', wdlAfter: 'LOSS' }
+        },
+        prevFen: '8/8/4k3/8/8/4K3/4P3/8 b - - 0 32',
+        fen: '8/8/5k2/8/8/4K3/4P3/8 w - - 1 33'
+      }
+    ]
+  };
+  const result = await executeCoachTool('inspect_reviewed_game', { filter: 'critical' }, { review });
+  assert.equal(result.ok, true);
+  assert.equal(result.matches.length, 1);
+  const m = result.matches[0];
+  assert.deepEqual(m.pv, ['Kd6', 'Kf4']);
+  assert.equal(m.alternatives.length, 1);
+  assert.equal(m.mateBefore, -2);
+  assert.equal(m.mateAfter, -1);
+  assert.equal(m.depth, 18);
+  assert.deepEqual(m.tacticalThreat, { message: 'Allows mate in 2.' });
+  assert.deepEqual(m.themes, ['backRankMate']);
+  assert.deepEqual(m.syzygy, { wdlBefore: 'DRAW', wdlAfter: 'LOSS' });
+  assert.equal(m.clock, '0:19');
 });

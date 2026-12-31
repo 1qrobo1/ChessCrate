@@ -528,3 +528,41 @@ test('coach feedback handles malformed records, missing SAN, mate-to-stalemate, 
   );
   assert.doesNotMatch(sameColorFb.summary, /bishop pair/i);
 });
+
+test('surfaces Syzygy tablebase WDL flips, unique saves, and draw holds deterministically', () => {
+  const fen = '8/8/8/4k3/4P3/4K3/8/8 w - - 0 50';
+  const dropRec = recordFromMove(fen, 'Kd3', {
+    classification: {
+      type: 'blunder',
+      bestMove: 'Kf3',
+      bestMoveUci: 'e3f3',
+      syzygy: { wdlBefore: 'WIN', wdlAfter: 'DRAW' }
+    }
+  });
+  const dropFb = generateCoachFeedback(dropRec);
+  assert.equal(dropFb.motif, 'syzygy-wdl-drop');
+  assert.equal(dropFb.badge, 'Tablebase flip');
+  assert.match(dropFb.headline, /WIN to a DRAW/);
+  assert.match(dropFb.followup, /Kf3/);
+
+  const uniqueRec = recordFromMove(fen, 'Kf3', {
+    classification: {
+      type: 'great',
+      syzygy: { wdlBefore: 'WIN', wdlAfter: 'WIN', uniquePreserving: true }
+    }
+  });
+  const uniqueFb = generateCoachFeedback(uniqueRec);
+  assert.equal(uniqueFb.motif, 'syzygy-only-save');
+  assert.equal(uniqueFb.badge, 'Only TB move');
+  assert.match(uniqueFb.headline, /only Syzygy tablebase move preserving the WIN/i);
+
+  const drawRec = recordFromMove(fen, 'Ke2', {
+    classification: {
+      type: 'best',
+      syzygy: { wdlBefore: 'DRAW', wdlAfter: 'DRAW' }
+    }
+  });
+  const drawFb = generateCoachFeedback(drawRec);
+  assert.equal(drawFb.motif, 'syzygy-draw-hold');
+  assert.match(drawFb.headline, /Syzygy tablebase draw/i);
+});

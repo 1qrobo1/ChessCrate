@@ -411,6 +411,37 @@ export function buildEvalDrillHints(position = {}) {
   return describePreSubmissionChecks(position?.fen, { playerColor: position?.playerColor || null });
 }
 
+function hasAnyOutpost(facts, side = null) {
+  if (!facts || !Array.isArray(facts.pieces)) return false;
+  const sides = side ? [side] : ['w', 'b'];
+  const pawnsByColor = { w: [], b: [] };
+  for (const piece of facts.pieces) {
+    if (piece.type === 'p') {
+      pawnsByColor[piece.color].push({ f: fileIndex(piece.square[0]), r: Number(piece.square[1]) });
+    }
+  }
+  for (const color of sides) {
+    const enemy = oppositeColor(color);
+    for (const piece of facts.pieces) {
+      if (piece.color !== color || piece.type !== 'n') continue;
+      const f = fileIndex(piece.square[0]);
+      const r = Number(piece.square[1]);
+      const inTerritory = color === 'w' ? (r >= 4 && r <= 6) : (r >= 3 && r <= 5);
+      if (!inTerritory) continue;
+      const pawnSupportRank = color === 'w' ? r - 1 : r + 1;
+      const defendedByPawn = pawnsByColor[color].some(
+        (p) => Math.abs(p.f - f) === 1 && p.r === pawnSupportRank
+      );
+      if (!defendedByPawn) continue;
+      const kickableByEnemyPawn = pawnsByColor[enemy].some((ep) => (
+        Math.abs(ep.f - f) === 1 && (color === 'w' ? ep.r > r : ep.r < r)
+      ));
+      if (!kickableByEnemyPawn) return true;
+    }
+  }
+  return false;
+}
+
 // Rewrite unverified positional claims in free-form feedback so every emitted
 // sentence matches the real board position(s). Returns the cleaned text.
 export function sanitizeFeedbackClaims(text, { fenBefore = '', fenAfter = '', move = null } = {}) {
@@ -419,10 +450,12 @@ export function sanitizeFeedbackClaims(text, { fenBefore = '', fenAfter = '', mo
   const after = fenAfter ? computeBoardFacts(fenAfter) : (fenBefore ? computeBoardFacts(fenBefore) : null);
   value = value.replace(/\bmating nets?\b/gi, (match) => (match.toLowerCase().endsWith('s') ? 'forced mates' : 'forced mate'));
 
+  const moverColor = move?.color === 'w' || move?.color === 'b' ? move.color : null;
+
   if (after && /\bbishop pair\b/i.test(value)) {
     value = value.replace(/\b(?:the\s+)?bishop pair\b/gi, (match, offset, full) => {
       const windowText = full.slice(Math.max(0, offset - 28), offset + match.length + 24);
-      const credited = describeCreditedSide(windowText, move?.color);
+      const credited = describeCreditedSide(windowText, moverColor);
       if (credited && after.bishopPair[credited]) return match;
       if (!credited && after.bishopPair.w !== after.bishopPair.b) return match;
       return 'active bishops';
@@ -430,7 +463,6 @@ export function sanitizeFeedbackClaims(text, { fenBefore = '', fenAfter = '', mo
   }
 
   if (after && /\bpassed pawns?\b/i.test(value)) {
-    const moverColor = move?.color === 'w' || move?.color === 'b' ? move.color : null;
     const movedSquarePassed = Boolean(
       move?.piece === 'p' && moverColor && move?.to && after.passedPawns[moverColor]?.includes(move.to)
     );
@@ -448,6 +480,55 @@ export function sanitizeFeedbackClaims(text, { fenBefore = '', fenAfter = '', mo
         return /s$/i.test(match) ? 'pawns' : 'pawn';
       });
     }
+  }
+
+  if (after && /\bisolated pawns?\b/i.test(value)) {
+    value = value.replace(/\bisolated pawns?\b/gi, (match, offset, full) => {
+      const windowText = full.slice(Math.max(0, offset - 28), offset + match.length + 24);
+      const credited = describeCreditedSide(windowText, moverColor);
+      if (credited && (after.isolatedPawns[credited] || []).length > 0) return match;
+      if (!credited && (after.isolatedPawns.w.length > 0 || after.isolatedPawns.b.length > 0)) return match;
+      return /s$/i.test(match) ? 'pawns' : 'pawn';
+    });
+  }
+
+  if (after && /\bdoubled pawns?\b/i.test(value)) {
+    value = value.replace(/\bdoubled pawns?\b/gi, (match, offset, full) => {
+      const windowText = full.slice(Math.max(0, offset - 28), offset + match.length + 24);
+      const credited = describeCreditedSide(windowText, moverColor);
+      if (credited && (after.doubledPawns[credited] || []).length > 0) return match;
+      if (!credited && (after.doubledPawns.w.length > 0 || after.doubledPawns.b.length > 0)) return match;
+      return /s$/i.test(match) ? 'pawns' : 'pawn';
+    });
+  }
+
+  if (after && /\bopen ([a-h]-)?files?\b/i.test(value)) {
+    value = value.replace(/\bopen (?:([a-h])-)?files?\b/gi, (match, fileLetter) => {
+      if (fileLetter) {
+        return after.openFiles.includes(fileLetter.toLowerCase()) ? match : `${fileLetter}-file`;
+      }
+      return after.openFiles.length > 0 ? match : (/s$/i.test(match) ? 'files' : 'file');
+    });
+  }
+
+  if (after && /\boutposts?\b/i.test(value)) {
+    value = value.replace(/\b(?:knight\s+)?outposts?\b/gi, (match, offset, full) => {
+      const windowText = full.slice(Math.max(0, offset - 28), offset + match.length + 24);
+      const credited = describeCreditedSide(windowText, moverColor);
+      if (hasAnyOutpost(after, credited)) return match;
+      return /s$/i.test(match) ? 'active squares' : 'active square';
+    });
+  }
+
+  if (after && /\b(king shield|pawn shelter)\b/i.test(value)) {
+    value = value.replace(/\b(solid|intact|strong|safe)\s+(king shield|pawn shelter)\b/gi, (match, _adj, noun, offset, full) => {
+      const windowText = full.slice(Math.max(0, offset - 28), offset + match.length + 24);
+      const credited = describeCreditedSide(windowText, moverColor);
+      const side = credited || moverColor || after.turn;
+      const shield = after.king?.[side]?.pawnShield ?? 0;
+      if (shield >= 2) return match;
+      return noun;
+    });
   }
 
   return value.replace(/\s+/g, ' ').trim();

@@ -19,6 +19,143 @@ const FEN_IN_TEXT_RE = /\b([rnbqkpRNBQKP1-8]{1,8}(?:\/[rnbqkpRNBQKP1-8]{1,8}){7}
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 });
 const PIECE_NAMES = Object.freeze({ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' });
 
+function getSquareAttackers(chess, targetSq, byColor) {
+  const board = chess.board();
+  const out = [];
+  const FILES = 'abcdefgh';
+  const targetF = FILES.indexOf(targetSq[0]);
+  const targetR = Number(targetSq[1]) - 1;
+  if (targetF < 0 || targetR < 0 || targetR > 7) return out;
+  const pieceAt = (f, r) => (f >= 0 && f <= 7 && r >= 0 && r <= 7 ? board[7 - r][f] : null);
+  const pushIf = (f, r, pred) => {
+    const p = pieceAt(f, r);
+    if (p && p.color === byColor && pred(p.type)) {
+      out.push({ square: `${FILES[f]}${r + 1}`, type: p.type, value: PIECE_VALUES[p.type] || 0 });
+    }
+  };
+  // Pawns attacking targetSq
+  const pawnFromR = byColor === 'w' ? targetR - 1 : targetR + 1;
+  pushIf(targetF - 1, pawnFromR, (t) => t === 'p');
+  pushIf(targetF + 1, pawnFromR, (t) => t === 'p');
+  // Knights
+  for (const [df, dr] of [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]]) {
+    pushIf(targetF + df, targetR + dr, (t) => t === 'n');
+  }
+  // King
+  for (let df = -1; df <= 1; df += 1) {
+    for (let dr = -1; dr <= 1; dr += 1) {
+      if (df === 0 && dr === 0) continue;
+      pushIf(targetF + df, targetR + dr, (t) => t === 'k');
+    }
+  }
+  // Diagonal sliders (b, q)
+  for (const [df, dr] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    let f = targetF + df;
+    let r = targetR + dr;
+    while (f >= 0 && f <= 7 && r >= 0 && r <= 7) {
+      const p = pieceAt(f, r);
+      if (p) {
+        if (p.color === byColor && (p.type === 'b' || p.type === 'q')) {
+          out.push({ square: `${FILES[f]}${r + 1}`, type: p.type, value: PIECE_VALUES[p.type] || 0 });
+        }
+        break;
+      }
+      f += df;
+      r += dr;
+    }
+  }
+  // Orthogonal sliders (r, q)
+  for (const [df, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    let f = targetF + df;
+    let r = targetR + dr;
+    while (f >= 0 && f <= 7 && r >= 0 && r <= 7) {
+      const p = pieceAt(f, r);
+      if (p) {
+        if (p.color === byColor && (p.type === 'r' || p.type === 'q')) {
+          out.push({ square: `${FILES[f]}${r + 1}`, type: p.type, value: PIECE_VALUES[p.type] || 0 });
+        }
+        break;
+      }
+      f += df;
+      r += dr;
+    }
+  }
+  return out;
+}
+
+function findHangingPieces(chess) {
+  const hangingPieces = [];
+  for (const row of chess.board()) {
+    for (const piece of row) {
+      if (!piece || piece.type === 'k') continue;
+      const enemy = piece.color === 'w' ? 'b' : 'w';
+      const attackers = getSquareAttackers(chess, piece.square, enemy);
+      if (!attackers.length) continue;
+      const defenders = getSquareAttackers(chess, piece.square, piece.color);
+      const pieceVal = PIECE_VALUES[piece.type] || 0;
+      const minAttacker = attackers.reduce((a, b) => (b.value < a.value ? b : a), attackers[0]);
+      const undefended = defenders.length === 0;
+      const lesserThreat = piece.type !== 'p' && minAttacker.value < pieceVal;
+      if (undefended || lesserThreat) {
+        hangingPieces.push({
+          color: piece.color === 'w' ? 'White' : 'Black',
+          piece: PIECE_NAMES[piece.type],
+          square: piece.square,
+          reason: undefended ? 'undefended' : 'lesser-attacker',
+          attackedBy: `${PIECE_NAMES[minAttacker.type]}@${minAttacker.square}`,
+          attackerCount: attackers.length,
+          defenderCount: defenders.length
+        });
+      }
+    }
+  }
+  return hangingPieces;
+}
+
+function detectDrawSubtype(chess) {
+  if (chess.isStalemate()) return 'stalemate';
+  if (typeof chess.isThreefoldRepetition === 'function' && chess.isThreefoldRepetition()) return 'repetition';
+  if (typeof chess.isInsufficientMaterial === 'function' && chess.isInsufficientMaterial()) return 'insufficient-material';
+  if (typeof chess.isDrawByFiftyMoves === 'function' && chess.isDrawByFiftyMoves()) return 'fifty-move';
+  return chess.isDraw() ? 'draw' : null;
+}
+
+function buildHintBoardContext(chessOrFen) {
+  const chess = typeof chessOrFen === 'string' ? new Chess(chessOrFen) : chessOrFen;
+  const fen = chess.fen();
+  const parts = fen.split(/\s+/);
+  let whiteMat = 0;
+  let blackMat = 0;
+  for (const row of chess.board()) {
+    for (const piece of row) {
+      if (!piece || piece.type === 'k') continue;
+      if (piece.color === 'w') whiteMat += PIECE_VALUES[piece.type] || 0;
+      else blackMat += PIECE_VALUES[piece.type] || 0;
+    }
+  }
+  const legalVerbose = chess.moves({ verbose: true });
+  return {
+    fen,
+    sideToMove: chess.turn() === 'w' ? 'White' : 'Black',
+    inCheck: chess.inCheck(),
+    isCheckmate: chess.isCheckmate(),
+    isStalemate: chess.isStalemate(),
+    isDraw: chess.isDraw(),
+    drawSubtype: detectDrawSubtype(chess),
+    castling: parts[2] || '-',
+    enPassant: parts[3] || '-',
+    material: {
+      white: whiteMat,
+      black: blackMat,
+      balanceForWhite: whiteMat - blackMat
+    },
+    hangingPieces: findHangingPieces(chess).slice(0, 8),
+    legalMoveCount: legalVerbose.length,
+    checksCount: legalVerbose.filter((m) => m.san.includes('+') || m.san.includes('#')).length,
+    capturesCount: legalVerbose.filter((m) => Boolean(m.captured)).length
+  };
+}
+
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -495,7 +632,6 @@ async function executeCoachTool(name, rawArgs, context = {}) {
     const pieces = { white: [], black: [] };
     let whiteMat = 0;
     let blackMat = 0;
-    const hangingPieces = [];
 
     for (const row of chess.board()) {
       for (const piece of row) {
@@ -508,21 +644,11 @@ async function executeCoachTool(name, rawArgs, context = {}) {
           pieces.black.push(label);
           blackMat += PIECE_VALUES[piece.type] || 0;
         }
-        if (piece.type !== 'k' && typeof chess.isAttacked === 'function') {
-          const enemy = piece.color === 'w' ? 'b' : 'w';
-          const attacked = chess.isAttacked(piece.square, enemy);
-          const defended = chess.isAttacked(piece.square, piece.color);
-          if (attacked && !defended) {
-            hangingPieces.push({
-              color: piece.color === 'w' ? 'White' : 'Black',
-              piece: PIECE_NAMES[piece.type],
-              square: piece.square
-            });
-          }
-        }
       }
     }
 
+    const hangingPieces = findHangingPieces(chess);
+    const fenParts = chess.fen().split(/\s+/);
     const legalVerbose = chess.moves({ verbose: true });
     const checks = legalVerbose.filter((m) => m.san.includes('+') || m.san.includes('#')).map((m) => m.san);
     const captures = legalVerbose.filter((m) => Boolean(m.captured)).map((m) => m.san);
@@ -536,6 +662,12 @@ async function executeCoachTool(name, rawArgs, context = {}) {
       isCheckmate: chess.isCheckmate(),
       isStalemate: chess.isStalemate(),
       isDraw: chess.isDraw(),
+      isThreefoldRepetition: typeof chess.isThreefoldRepetition === 'function' ? chess.isThreefoldRepetition() : false,
+      isInsufficientMaterial: typeof chess.isInsufficientMaterial === 'function' ? chess.isInsufficientMaterial() : false,
+      isDrawByFiftyMoves: typeof chess.isDrawByFiftyMoves === 'function' ? chess.isDrawByFiftyMoves() : false,
+      drawSubtype: detectDrawSubtype(chess),
+      castling: fenParts[2] || '-',
+      enPassant: fenParts[3] || '-',
       material: {
         white: whiteMat,
         black: blackMat,
@@ -588,20 +720,48 @@ async function executeCoachTool(name, rawArgs, context = {}) {
       }
     }
 
-    const matches = filtered.slice(0, limit).map((rec) => ({
-      move: `${rec.moveNumber}${rec.color === 'w' ? '.' : '...'} ${rec.san}`,
-      moveNumber: rec.moveNumber,
-      color: rec.color,
-      san: rec.san,
-      uci: rec.uci || null,
-      classification: rec.classification?.type || null,
-      bestMove: rec.classification?.bestMove || rec.classification?.bestMoveUci || null,
-      winDrop: rec.classification?.winDrop ?? null,
-      beforeCp: rec.classification?.beforeCp ?? null,
-      afterCp: rec.classification?.afterCp ?? null,
-      prevFen: rec.prevFen || null,
-      fen: rec.fen || null
-    }));
+    const matches = filtered.slice(0, limit).map((rec) => {
+      const pvRaw = rec.engineBefore?.pvSan || rec.engineBefore?.pv || rec.bestLine || null;
+      const pv = Array.isArray(pvRaw)
+        ? pvRaw.slice(0, 8)
+        : (typeof pvRaw === 'string' && pvRaw.trim() ? pvRaw.trim().split(/\s+/).slice(0, 8) : []);
+      const alternatives = Array.isArray(rec.engineBefore?.alternatives)
+        ? rec.engineBefore.alternatives.slice(0, 3).map((alt) => ({
+            rank: alt.rank ?? null,
+            score: alt.score ?? null,
+            rawCp: alt.rawCp ?? null,
+            mate: alt.mate ?? null,
+            bestMoveUci: alt.bestMoveUci || null,
+            pv: typeof alt.pv === 'string' ? alt.pv.split(/\s+/).slice(0, 6) : (Array.isArray(alt.pv) ? alt.pv.slice(0, 6) : [])
+          }))
+        : [];
+      const motifs = Array.isArray(rec.motifs)
+        ? rec.motifs.slice(0, 8)
+        : (Array.isArray(rec.themes) ? rec.themes.slice(0, 8) : []);
+      return {
+        move: `${rec.moveNumber}${rec.color === 'w' ? '.' : '...'} ${rec.san}`,
+        moveNumber: rec.moveNumber,
+        color: rec.color,
+        san: rec.san,
+        uci: rec.uci || null,
+        classification: rec.classification?.type || null,
+        bestMove: rec.classification?.bestMove || rec.classification?.bestMoveUci || null,
+        winDrop: rec.classification?.winDrop ?? null,
+        beforeCp: rec.classification?.beforeCp ?? null,
+        afterCp: rec.classification?.afterCp ?? null,
+        mateBefore: rec.engineBefore?.mate ?? null,
+        mateAfter: rec.engineAfter?.mate ?? null,
+        depth: rec.engineBefore?.depth ?? rec.engineAfter?.depth ?? null,
+        pv,
+        alternatives,
+        tacticalThreat: rec.tacticalThreat || rec.threat || null,
+        themes: motifs,
+        syzygy: rec.classification?.syzygy || rec.syzygy || null,
+        clock: rec.clock ?? rec.clk ?? null,
+        prevFen: rec.prevFen || null,
+        fen: rec.fen || null
+      };
+    });
 
     return {
       ok: true,
@@ -951,8 +1111,11 @@ module.exports = {
   OPENAI_TOOL_SCHEMAS,
   TOOL_LABELS,
   TOOL_SPECS,
+  buildHintBoardContext,
   buildPreGroundedEvidence,
+  detectDrawSubtype,
   executeCoachTool,
+  findHangingPieces,
   isBlockedRemoteIp,
   runToolCallingCoach,
   summarizeToolArgs,

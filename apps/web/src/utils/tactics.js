@@ -443,21 +443,82 @@ export function detectAttraction(chessAfter, move, replyPlay = null, afterCp = n
   const isSacrificeOffer = mySupporters.length === 0 || PIECE_VALUES[movedPiece.type] >= 3;
   if (!isSacrificeOffer) return null;
 
-  // Verify mover still stands well (attraction works!) and has a tactical follow-up (check/fork/capture) on the lured piece.
+  // Verify mover still stands well (attraction works!) and has a concrete
+  // tactical follow-up exploiting the lured piece on `move.to` (checkmate,
+  // winning capture of the lured piece, fork/skewer/discovered attack involving
+  // `move.to`, or a safe forcing check on the lured king that creates a threat).
   if (afterCp !== null && afterCp < 80) return null;
-  let hasFollowup = false;
+  let hasExploitingFollowup = false;
   try {
     const followups = replyPlay.chess.moves({ verbose: true });
     for (const cand of followups) {
-      if (cand.san.includes('+') || cand.san.includes('#') || (cand.captured && PIECE_VALUES[cand.captured] >= 3)) {
-        hasFollowup = true;
+      if (cand.san.includes('#')) {
+        hasExploitingFollowup = true;
         break;
+      }
+      // Direct profitable capture of the lured piece on `move.to`.
+      if (cand.to === move.to && cand.captured) {
+        const attackerVal = PIECE_VALUES[cand.piece] || 1;
+        const luredVal = PIECE_VALUES[reply.piece] || 1;
+        const defended = getAttackers(replyPlay.chess, move.to, enemyColor).length > 0;
+        if (!defended || attackerVal <= luredVal) {
+          hasExploitingFollowup = true;
+          break;
+        }
+      }
+      const isCheck = cand.san.includes('+');
+      if (!isCheck && reply.piece === 'k') continue;
+      let sim;
+      try {
+        sim = new Chess(replyPlay.chess.fen());
+        const playedCand = sim.move({ from: cand.from, to: cand.to, promotion: cand.promotion || 'q' });
+        if (!playedCand) continue;
+      } catch (_err) {
+        continue;
+      }
+      const pieceAfter = sim.get(cand.to);
+      if (!pieceAfter) continue;
+      const attacksAfter = attackedSquaresFrom(sim, cand.to, pieceAfter);
+      const hitsLuredSquare = attacksAfter.includes(move.to);
+
+      if (reply.piece === 'k') {
+        // Lured king: require a check directly hitting the king on `move.to`
+        // that either forks a second valuable target, is part of a sound
+        // attacking sequence (safe/supported or defended by another piece), or
+        // opens a discovered check / skewer line.
+        if (!isCheck) continue;
+        const hitsValuableSecond = attacksAfter.some((sq) => {
+          if (sq === move.to) return false;
+          const occ = sim.get(sq);
+          return occ && occ.color === enemyColor && occ.type !== 'p' && occ.type !== 'k';
+        });
+        const enemyReplies = getAttackers(sim, cand.to, enemyColor);
+        const mySupport = getAttackers(sim, cand.to, moverColor);
+        const attackerVal = PIECE_VALUES[cand.piece] || 1;
+        const safeCheck = enemyReplies.length === 0
+          || mySupport.length > 0
+          || Math.min(...enemyReplies.map((a) => PIECE_VALUES[a.piece.type] || 1)) >= attackerVal;
+        if (hitsValuableSecond || (hitsLuredSquare && safeCheck)) {
+          hasExploitingFollowup = true;
+          break;
+        }
+      } else if (reply.piece === 'q') {
+        // Lured queen: require a check that also attacks `move.to` (fork/skewer)
+        // or a lesser-piece attack directly targeting the lured queen.
+        if (isCheck && hitsLuredSquare) {
+          hasExploitingFollowup = true;
+          break;
+        }
+        if (hitsLuredSquare && (PIECE_VALUES[cand.piece] || 1) < PIECE_VALUES.q) {
+          hasExploitingFollowup = true;
+          break;
+        }
       }
     }
   } catch (_error) {
-    hasFollowup = false;
+    hasExploitingFollowup = false;
   }
-  if (!hasFollowup) return null;
+  if (!hasExploitingFollowup) return null;
 
   return {
     kind: 'attraction',
@@ -660,9 +721,10 @@ export function detectXRayAttack(chessAfter, move) {
  */
 export function detectTrappedPiece(chessBefore, chessAfter, move) {
   if (!chessBefore || !chessAfter || !move) return null;
+  if (chessAfter.isCheckmate()) return null;
   const moverColor = move.color;
   const enemyColor = moverColor === 'w' ? 'b' : 'w';
-  if (chessAfter.isCheck()) return null;
+  const inCheck = chessAfter.isCheck();
 
   let enemyMoves = [];
   try {
@@ -703,6 +765,11 @@ export function detectTrappedPiece(chessBefore, chessAfter, move) {
     const blockedRetreat = beforeMovesForPiece.length > afterMovesForPiece.length;
     if (!movedAttacks.has(sq) && !blockedRetreat) continue;
 
+    // When the enemy king is in check, legal moves for `victim` may be empty
+    // solely because of the check. Require direct attack AND verify the piece
+    // also has no safe pseudo-escape square on the board before calling it trapped.
+    if (inCheck && !movedAttacks.has(sq)) continue;
+
     // Evaluate whether ANY legal move of `victim` reaches a safe square (not immediately losing material).
     let hasSafeEscape = false;
     for (const esc of afterMovesForPiece) {
@@ -726,6 +793,28 @@ export function detectTrappedPiece(chessBefore, chessAfter, move) {
       } catch (_error) {
         hasSafeEscape = true;
         break;
+      }
+    }
+
+    if (!hasSafeEscape && inCheck) {
+      // Verify pseudo-escape squares ignoring check so a piece merely unable to
+      // move during check is never falsely flagged as trapped.
+      const pseudoTargets = attackedSquaresFrom(chessAfter, sq, victim);
+      for (const dest of pseudoTargets) {
+        const occ = chessAfter.get(dest);
+        if (occ && occ.color === enemyColor) continue;
+        if (occ && occ.color === moverColor && PIECE_VALUES[occ.type] >= victimVal) {
+          hasSafeEscape = true;
+          break;
+        }
+        const myReplies = getAttackers(chessAfter, dest, moverColor).filter((a) => a.square !== sq);
+        const enemySupport = getAttackers(chessAfter, dest, enemyColor).filter((a) => a.square !== sq);
+        const minReplyVal = myReplies.length ? Math.min(...myReplies.map((a) => PIECE_VALUES[a.piece.type])) : 99;
+        const capBonus = occ && occ.color === moverColor ? PIECE_VALUES[occ.type] : 0;
+        if (myReplies.length === 0 || (enemySupport.length > 0 && minReplyVal >= victimVal - capBonus)) {
+          hasSafeEscape = true;
+          break;
+        }
       }
     }
 
@@ -863,16 +952,51 @@ export function detectGreekGift(chessBefore, chessAfter, move, afterCp = null) {
   if (findKingSquare(chessAfter, enemyColor) !== expectedKingSq) return null;
   if (afterCp !== null && afterCp < 50) return null;
 
-  // Classic Greek gift requires a knight able to jump toward g5/g4 and a queen on the board.
-  const hasQueen = ALL_SQUARES.some((sq) => {
-    const p = chessAfter.get(sq);
-    return p && p.color === move.color && p.type === 'q';
-  });
-  const hasKnight = ALL_SQUARES.some((sq) => {
-    const p = chessAfter.get(sq);
-    return p && p.color === move.color && p.type === 'n';
-  });
-  if (!hasQueen || !hasKnight) return null;
+  // Classic Greek gift requires concrete follow-up access: a friendly knight
+  // able to reach g5 (or g4 for Black) and a friendly queen able to reach h5
+  // (or h4 for Black) — including when the knight vacates its square (e.g.
+  // f3 -> g5 opening the d1-h5 diagonal for the queen).
+  const knightTarget = move.color === 'w' ? 'g5' : 'g4';
+  const queenTarget = move.color === 'w' ? 'h5' : 'h4';
+  const knightTargetOcc = chessAfter.get(knightTarget);
+  const knightSources = (knightTargetOcc && knightTargetOcc.color === move.color && knightTargetOcc.type === 'n')
+    ? [knightTarget]
+    : (knightTargetOcc && knightTargetOcc.color === move.color)
+      ? []
+      : ALL_SQUARES.filter((sq) => {
+          const p = chessAfter.get(sq);
+          return p && p.color === move.color && p.type === 'n' && attackedSquaresFrom(chessAfter, sq, p).includes(knightTarget);
+        });
+  if (!knightSources.length) return null;
+
+  const queenCanReach = (board) => {
+    const occ = board.get(queenTarget);
+    if (occ && occ.color === move.color && occ.type === 'q') return true;
+    if (occ && occ.color === move.color) return false;
+    return ALL_SQUARES.some((sq) => {
+      const p = board.get(sq);
+      return p && p.color === move.color && p.type === 'q' && attackedSquaresFrom(board, sq, p).includes(queenTarget);
+    });
+  };
+
+  let hasQueenAccess = queenCanReach(chessAfter);
+  if (!hasQueenAccess) {
+    for (const kSq of knightSources) {
+      if (kSq === knightTarget) continue;
+      try {
+        const sim = new Chess(chessAfter.fen());
+        sim.remove(kSq);
+        sim.put({ type: 'n', color: move.color }, knightTarget);
+        if (queenCanReach(sim)) {
+          hasQueenAccess = true;
+          break;
+        }
+      } catch (_err) {
+        // Ignore probe failures
+      }
+    }
+  }
+  if (!hasQueenAccess) return null;
 
   return { kind: 'greekGift', square: targetSq };
 }

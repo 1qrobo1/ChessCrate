@@ -36,6 +36,7 @@ const {
 const {
   FEN_IN_TEXT_RE,
   TOOL_LABELS,
+  buildHintBoardContext,
   executeCoachTool,
   runToolCallingCoach,
   summarizeToolResult,
@@ -1300,8 +1301,9 @@ app.post('/api/coach/hint', async (req, res) => {
   if (!fen || fen.length > 120) return res.status(400).json({ error: 'A valid puzzle position is required' });
   const color = req.body?.color === 'b' ? 'Black' : req.body?.color === 'w' ? 'White' : '';
   if (!color) return res.status(400).json({ error: 'Puzzle side to move is required' });
+  let position;
   try {
-    const position = new Chess(fen);
+    position = new Chess(fen);
     if (position.turn() !== req.body.color) return res.status(400).json({ error: 'Puzzle side to move does not match the position' });
   } catch (_error) { return res.status(400).json({ error: 'A valid puzzle position is required' }); }
   const provider = String(req.body?.provider || 'local').toLowerCase();
@@ -1309,7 +1311,8 @@ app.post('/api/coach/hint', async (req, res) => {
   const controller = new AbortController();
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const prompt = `Give one very small chess hint for ${color} to move in this position: ${fen}. You must not state or imply the solution move, move notation, destination square, sequence, or tactical line. The maximum detail allowed is the type of piece to consider. Return only valid JSON exactly like {"piece":"rook"}; piece must be one of pawn, knight, bishop, rook, queen, king, or none. Use none if unsure. Do not include any other text.`;
+    const boardFacts = buildHintBoardContext(position);
+    const prompt = `Give one very small chess hint for ${color} to move in this position: ${fen}. Verified board facts: ${JSON.stringify(boardFacts)}. Use only these facts; do not invent threats or hanging pieces. You must not state or imply the solution move, move notation, destination square, sequence, or tactical line. The maximum detail allowed is the type of piece to consider. Return only valid JSON exactly like {"piece":"rook"}; piece must be one of pawn, knight, bishop, rook, queen, king, or none. Use none if unsure. Do not include any other text.`;
     const raw = await remoteCoachReply(provider, req.body?.config || {}, prompt, null, [], controller.signal);
     if (res.writableEnded) return;
     const json = raw.match(/\{[\s\S]*\}/)?.[0];

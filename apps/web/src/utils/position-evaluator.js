@@ -717,7 +717,36 @@ export function comparePositions({
     && ((beforeCp !== null && beforeCp >= 250) || (Number.isFinite(mateBefore) && mateBefore > 0))
   );
 
-  const drawByRepetition = Boolean(chessAfter.isDraw() && !chessAfter.isStalemate() && !chessAfter.isCheckmate());
+  const isDrawAfter = Boolean(chessAfter.isDraw() && !chessAfter.isCheckmate());
+  const drawByStalemate = Boolean(chessAfter.isStalemate());
+  const drawByRepetition = Boolean(
+    isDrawAfter && typeof chessAfter.isThreefoldRepetition === 'function' && chessAfter.isThreefoldRepetition()
+  );
+  const drawByInsufficientMaterial = Boolean(
+    isDrawAfter && typeof chessAfter.isInsufficientMaterial === 'function' && chessAfter.isInsufficientMaterial()
+  );
+  const drawByFiftyMove = Boolean(
+    isDrawAfter
+    && !drawByStalemate
+    && !drawByRepetition
+    && !drawByInsufficientMaterial
+    && typeof chessAfter.isDrawByFiftyMoves === 'function'
+    && chessAfter.isDrawByFiftyMoves()
+  );
+  const drawOther = Boolean(
+    isDrawAfter && !drawByStalemate && !drawByRepetition && !drawByInsufficientMaterial && !drawByFiftyMove
+  );
+  const drawType = drawByStalemate
+    ? 'stalemate'
+    : drawByRepetition
+      ? 'repetition'
+      : drawByInsufficientMaterial
+        ? 'insufficient-material'
+        : drawByFiftyMove
+          ? 'fifty-move'
+          : drawOther
+            ? 'draw'
+            : null;
   const allowsOutpost = Boolean(
     replyMove
     && replyMove.piece === 'n'
@@ -813,6 +842,11 @@ export function comparePositions({
     convertsMaterialEdge,
     stalemateTrap,
     drawByRepetition,
+    drawByStalemate,
+    drawByInsufficientMaterial,
+    drawByFiftyMove,
+    drawOther,
+    drawType,
     allowsOutpost,
     badBishopTrade,
     blocksOpenFile,
