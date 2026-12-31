@@ -136,6 +136,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-lucena',
     category: 'rook',
+    objective: 'win',
     title: 'The Lucena Position (Building the Bridge)',
     players: 'Classic Technique · Essential Rook Endgame',
     fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',
@@ -146,6 +147,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-philidor',
     category: 'rook',
+    objective: 'draw',
     title: 'Philidor Defense (Third-Rank Draw)',
     players: 'François-André Philidor · 1777',
     fen: '4k3/8/8/3PK3/8/r7/8/4R3 b - - 0 1',
@@ -156,6 +158,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-capablanca-rook',
     category: 'rook',
+    objective: 'win',
     title: 'Capablanca vs Tartakower · Active King',
     players: 'New York 1924 · King Infiltration',
     fen: '5k2/p4p1p/1p4p1/3P4/4K3/8/PP3PPP/2R3r1 w - - 0 36',
@@ -166,6 +169,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-pawn-breakthrough',
     category: 'pawn',
+    objective: 'win',
     title: 'Three vs Three Pawn Breakthrough',
     players: 'Fundamental Pawn Endgame',
     fen: '8/5ppp/8/5PPP/8/8/2k5/6K1 w - - 0 1',
@@ -176,6 +180,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-outside-passer',
     category: 'pawn',
+    objective: 'win',
     title: 'Outside Passed Pawn Decoy',
     players: 'King & Pawn Technique',
     fen: '8/pp2k3/8/P7/1P6/6K1/6PP/8 w - - 0 1',
@@ -186,6 +191,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-good-knight-bad-bishop',
     category: 'minor',
+    objective: 'win',
     title: 'Fischer vs Taimanov · Knight Dominance',
     players: 'Candidates 1971 · Minor Piece Technique',
     fen: '6k1/5p2/4p1p1/3pP3/3N1P2/6P1/7P/3b2K1 w - - 0 42',
@@ -196,6 +202,7 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-queen-passer',
     category: 'queen',
+    objective: 'win',
     title: 'Queen & Passed Pawn Escort',
     players: 'Queen Endgame Mastery',
     fen: '6k1/4P3/5K2/8/8/8/3q4/8 w - - 0 1',
@@ -206,12 +213,13 @@ export const ENDGAME_STUDY_GAMES = Object.freeze([
   {
     id: 'study-conversion-extra-exchange',
     category: 'conversion',
-    title: 'Converting an Extra Rook Cleanly',
+    objective: 'win',
+    title: 'Converting an Extra Exchange Cleanly',
     players: 'Practical Conversion Drill',
-    fen: '3r2k1/5ppp/8/8/3q4/5Q2/5PPP/3R2K1 w - - 0 31',
+    fen: '6k1/4np1p/6p1/2q5/8/5Q1P/5PP1/3R2K1 w - - 0 31',
     orientation: 'w',
     maiaElo: 1600,
-    goal: 'Trade down into a completely winning endgame with zero counterplay.'
+    goal: 'Coordinate your rook and queen to convert the extra exchange with zero counterplay.'
   }
 ]);
 

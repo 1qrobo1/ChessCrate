@@ -6,6 +6,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-key-squares",
     "category": "pawn",
+    "objective": "win",
     "title": "Key Squares & Direct Opposition",
     "players": "Essential Pawn Endgame · Win",
     "level": "Core",
@@ -36,64 +37,69 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-opposition-draw",
     "category": "pawn",
+    "objective": "draw",
     "title": "Defending with Direct Opposition",
     "players": "Essential Pawn Endgame · Draw",
     "level": "Core",
-    "fen": "8/8/4k3/8/4PK2/8/8/8 w - - 0 1",
-    "orientation": "w",
+    "fen": "8/8/4k3/8/4PK2/8/8/8 b - - 0 1",
+    "orientation": "b",
     "maiaElo": 1350,
     "goal": "Black holds the draw by mirroring the White king vertically whenever the pawn advances.",
     "keyPrinciple": "Keep your king directly in front of the pawn and step back straight ahead of it to preserve the opposition.",
     "lineSan": [
-      "Ke3",
-      "Ke5",
-      "Kd3",
-      "Kd6",
-      "Kd4",
-      "Ke6"
+      "Kf6",
+      "e5+",
+      "Ke6",
+      "Ke4",
+      "Ke7",
+      "Kd5",
+      "Kd7"
     ],
     "solution": [
-      "f4e3",
-      "e6e5",
-      "e3d3",
-      "e5d6",
-      "d3d4",
-      "d6e6"
+      "e6f6",
+      "e4e5",
+      "f6e6",
+      "f4e4",
+      "e6e7",
+      "e4d5",
+      "e7d7"
     ]
   },
   {
     "id": "course-eg-rule-of-square",
     "category": "pawn",
+    "objective": "win",
     "title": "The Rule of the Square",
     "players": "Calculating Pawn Races · Win",
     "level": "Core",
-    "fen": "7k/8/8/p7/8/8/6K1/8 w - - 0 1",
+    "fen": "7k/8/8/p7/8/8/5K2/8 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1200,
     "goal": "Step inside the imaginary square from a5 to a1 to catch the passed pawn before it queens.",
     "keyPrinciple": "Draw a square from the pawn to the promotion rank. If the defending king can step inside on its turn, it catches the pawn.",
     "lineSan": [
-      "Kf3",
-      "a4",
       "Ke2",
-      "a3",
+      "a4",
       "Kd2",
+      "a3",
+      "Kc2",
       "a2",
-      "Kc2"
+      "Kb2"
     ],
     "solution": [
-      "g2f3",
+      "f2e2",
       "a5a4",
-      "f3e2",
-      "a4a3",
       "e2d2",
+      "a4a3",
+      "d2c2",
       "a3a2",
-      "d2c2"
+      "c2b2"
     ]
   },
   {
     "id": "course-eg-triangulation",
     "category": "pawn",
+    "objective": "win",
     "title": "Triangulation (Losing a Tempo)",
     "players": "Classic King Maneuver · Win",
     "level": "Intermediate",
@@ -122,36 +128,42 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-trebuchet",
     "category": "pawn",
+    "objective": "win",
     "title": "The Trebuchet (Mutual Zugzwang)",
     "players": "Tactical Pawn Endgame · Win",
     "level": "Intermediate",
-    "fen": "8/8/2kp4/3P4/3K4/8/8/8 b - - 0 1",
-    "orientation": "b",
+    "fen": "8/8/8/3p4/1K1Pk3/8/8/8 w - - 0 1",
+    "orientation": "w",
     "maiaElo": 1650,
-    "goal": "Black must step away from defending d6 after the forced mutual zugzwang check, surrendering the pawn immediately.",
+    "goal": "Step to c5 to place Black in the classic Trebuchet mutual zugzwang—whichever square Black chooses drops the d5 pawn.",
     "keyPrinciple": "In symmetrical blocked-pawn positions where both kings contest the same key squares, forcing the opponent to move first wins.",
     "lineSan": [
-      "Kd7",
-      "Ke4",
-      "Kc7",
+      "Kc5",
       "Kf5",
-      "Kb6",
-      "Ke6",
-      "Kc5"
+      "Kxd5",
+      "Kf6",
+      "Kd6",
+      "Kf7",
+      "Kd7",
+      "Kf6",
+      "d5"
     ],
     "solution": [
-      "c6d7",
-      "d4e4",
-      "d7c7",
+      "b4c5",
       "e4f5",
-      "c7b6",
-      "f5e6",
-      "b6c5"
+      "c5d5",
+      "f5f6",
+      "d5d6",
+      "f6f7",
+      "d6d7",
+      "f7f6",
+      "d4d5"
     ]
   },
   {
     "id": "course-eg-distant-opposition",
     "category": "pawn",
+    "objective": "draw",
     "title": "Distant Opposition",
     "players": "Long-Range King Control · Draw/Win",
     "level": "Advanced",
@@ -178,6 +190,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-protected-passer",
     "category": "pawn",
+    "objective": "win",
     "title": "Protected Passed Pawn",
     "players": "Strategic Conversion · Win",
     "level": "Core",
@@ -208,6 +221,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-rook-pawn-stalemate",
     "category": "pawn",
+    "objective": "draw",
     "title": "Rook Pawn Stalemate Fortress",
     "players": "Classic Drawing Trick · Draw",
     "level": "Core",
@@ -240,97 +254,115 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-lucena-central",
     "category": "rook",
+    "objective": "win",
     "title": "Lucena Position (Central d-Pawn)",
     "players": "Essential Rook Theory · Win",
     "level": "Core",
     "fen": "3K4/3P1k2/8/8/8/8/4r3/2R5 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1650,
-    "goal": "Lift the rook to the 4th rank after checking the king away so it shields checks along the d-file.",
-    "keyPrinciple": "Move your rook to the 4th rank (the bridge), step the king out, and block the vertical checks with your rook.",
+    "goal": "Lift the rook to the 4th rank after checking the king away so it shields vertical checks along the d-file.",
+    "keyPrinciple": "Move your rook to the 4th rank (the bridge), step the king out, and block the vertical checks with Rd4!.",
     "lineSan": [
+      "Rf1+",
+      "Kg7",
+      "Rf4",
+      "Re1",
       "Kc7",
-      "Re7",
-      "Rd1",
-      "Kf6",
-      "Kc8",
-      "Rxd7",
-      "Kxd7"
+      "Rc1+",
+      "Kd6",
+      "Rd1+",
+      "Ke6",
+      "Re1+",
+      "Kd5",
+      "Rd1+",
+      "Rd4"
     ],
     "solution": [
+      "c1f1",
+      "f7g7",
+      "f1f4",
+      "e2e1",
       "d8c7",
-      "e2e7",
+      "e1c1",
+      "c7d6",
       "c1d1",
-      "f7f6",
-      "c7c8",
-      "e7d7",
-      "c8d7"
+      "d6e6",
+      "d1e1",
+      "e6d5",
+      "e1d1",
+      "f4d4"
     ]
   },
   {
     "id": "course-eg-short-side",
     "category": "rook",
+    "objective": "draw",
     "title": "Short-Side Defense (Long-Side Checks)",
     "players": "Essential Rook Theory · Draw",
     "level": "Intermediate",
-    "fen": "4k3/8/8/3PK3/8/8/1r6/6R1 b - - 0 1",
+    "fen": "5k2/8/8/3KP3/8/8/r7/1R6 b - - 0 1",
     "orientation": "b",
     "maiaElo": 1750,
-    "goal": "Keep your king on the short side of the pawn and swing your rook to the long side for unstoppable checking distance.",
+    "goal": "Keep your king on the short side of the pawn (f8) and check actively from the long side (a-file) with full checking distance.",
     "keyPrinciple": "Always put your king on the short side (fewer files from the edge) and your rook on the long side (3+ files away).",
     "lineSan": [
-      "Rb6",
-      "Rg7",
-      "Kd8",
-      "d6",
-      "Rb1"
+      "Ra5+",
+      "Ke6",
+      "Ra6+",
+      "Kf5",
+      "Rh6",
+      "Rb8+",
+      "Kf7"
     ],
     "solution": [
-      "b2b6",
-      "g1g7",
-      "e8d8",
-      "d5d6",
-      "b6b1"
+      "a2a5",
+      "d5e6",
+      "a5a6",
+      "e6f5",
+      "a6h6",
+      "b1b8",
+      "f8f7"
     ]
   },
   {
     "id": "course-eg-vancura",
     "category": "rook",
+    "objective": "draw",
     "title": "The Vancura Position (a-Pawn Draw)",
     "players": "Josef Vancura · 1924",
     "level": "Advanced",
-    "fen": "R7/P4k2/8/8/8/8/r7/1K6 w - - 0 1",
-    "orientation": "w",
+    "fen": "R7/6k1/P7/1K6/8/8/8/5r2 b - - 0 1",
+    "orientation": "b",
     "maiaElo": 1900,
-    "goal": "Attack the rook pawn laterally from the 6th rank to prevent White’s king from escaping perpetual checks.",
+    "goal": "Attack the rook pawn laterally from the 6th rank with ...Rf6! to prevent White’s king from escaping perpetual checks.",
     "keyPrinciple": "Against an a-pawn on the 6th/7th rank, defend sideways with ...Rf6! (or ...Ra6) instead of passive back-rank waiting.",
     "lineSan": [
-      "Kc1",
-      "Kg7",
-      "Kd1",
-      "Ra1+",
-      "Ke2",
-      "Ra2+"
+      "Rf6",
+      "Kb4",
+      "Re6",
+      "Kb5",
+      "Rf6"
     ],
     "solution": [
-      "b1c1",
-      "f7g7",
-      "c1d1",
-      "a2a1",
-      "d1e2",
-      "a1a2"
+      "f1f6",
+      "b5b4",
+      "f6e6",
+      "b4b5",
+      "e6f6"
     ]
   },
   {
     "id": "course-eg-saavedra",
     "category": "rook",
+    "objective": "win",
     "title": "The Saavedra Study (Underpromotion!)",
     "players": "Fernando Saavedra · 1895",
     "level": "Intermediate",
     "fen": "8/8/1KP5/3r4/8/8/8/k7 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1750,
-    "goal": "Stop Black’s stalemate trap by promoting to a ROOK instead of a queen, then threaten Ra4#.",
+    "goal": "Stop Black’s stalemate trap by promoting to a ROOK (c8=R!) instead of a queen, then threaten Ra4#.",
     "keyPrinciple": "Look for tactical stalemate defenses before automatically pushing a pawn into a queen.",
     "lineSan": [
       "c7",
@@ -341,7 +373,9 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
       "Rd4+",
       "Kb3",
       "Rd3+",
-      "Kc2"
+      "Kc2",
+      "Rd4",
+      "c8=R"
     ],
     "solution": [
       "c6c7",
@@ -352,12 +386,15 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
       "d5d4",
       "b4b3",
       "d4d3",
-      "b3c2"
+      "b3c2",
+      "d3d4",
+      "c7c8r"
     ]
   },
   {
     "id": "course-eg-tarrasch-rule",
     "category": "rook",
+    "objective": "win",
     "title": "Tarrasch Rule (Rook Behind the Passer)",
     "players": "Siegbert Tarrasch · Core Principle",
     "level": "Core",
@@ -388,6 +425,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-cutoff-king",
     "category": "rook",
+    "objective": "win",
     "title": "Cutting Off the Enemy King",
     "players": "Practical Rook Technique · Win",
     "level": "Core",
@@ -414,32 +452,36 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-seventh-rank",
     "category": "rook",
+    "objective": "win",
     "title": "Rook on the 7th Rank",
     "players": "Active Rook Domination · Win",
     "level": "Core",
-    "fen": "6k1/R4ppp/8/8/8/5P2/6PP/3r2K1 w - - 0 1",
+    "fen": "2r3k1/R4ppp/8/8/8/5P2/6PP/6K1 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1500,
     "goal": "Trapping the enemy king on the back rank while attacking pawns creates decisive mating nets.",
     "keyPrinciple": "A rook on the 7th rank cuts off the enemy king and targets every unmoved pawn simultaneously.",
     "lineSan": [
       "Kf2",
-      "Rd8",
-      "g4",
+      "Rc2+",
+      "Kg3",
       "g6",
-      "Kg3"
+      "h4",
+      "Kg7"
     ],
     "solution": [
       "g1f2",
-      "d1d8",
-      "g2g4",
+      "c8c2",
+      "f2g3",
       "g7g6",
-      "f2g3"
+      "h2h4",
+      "g8g7"
     ]
   },
   {
     "id": "course-eg-rook-vs-two-pawns",
     "category": "rook",
+    "objective": "draw",
     "title": "Rook vs Two Connected Passed Pawns",
     "players": "Crucial Threshold · Win/Draw",
     "level": "Intermediate",
@@ -470,6 +512,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-f-h-pawns",
     "category": "rook",
+    "objective": "win",
     "title": "Rook with f- & h-Pawns Technique",
     "players": "Classic Conversion · Win",
     "level": "Intermediate",
@@ -500,6 +543,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-wrong-bishop",
     "category": "minor",
+    "objective": "draw",
     "title": "Wrong-Color Rook Pawn Draw",
     "players": "Essential Bishop Theory · Draw",
     "level": "Core",
@@ -526,84 +570,102 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-opposite-bishops-fortress",
     "category": "minor",
+    "objective": "draw",
     "title": "Opposite-Color Bishops Fortress",
     "players": "Classic Drawing Concept · Draw",
     "level": "Core",
-    "fen": "8/8/3k4/2p1p3/4P3/3B4/3b4/4K3 w - - 0 1",
+    "fen": "8/8/3k4/2p1p3/4P3/3B4/8/2K1b3 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1450,
-    "goal": "Blockade the pawns on your bishop’s color to construct an unbreakable fortress even two pawns down.",
+    "goal": "Blockade the pawns on your bishop’s color to construct an unbreakable fortress even down a pawn.",
     "keyPrinciple": "Because bishops never fight each other directly, blockading on your bishop’s square color secures the draw.",
     "lineSan": [
-      "Kxd2",
-      "c4",
-      "Bxc4",
-      "Kc5",
-      "Kc3"
+      "Kc2",
+      "Kc6",
+      "Bc4",
+      "Kd6",
+      "Kd3",
+      "Bb4",
+      "Bd5"
     ],
     "solution": [
-      "e1d2",
-      "c5c4",
+      "c1c2",
+      "d6c6",
       "d3c4",
-      "d6c5",
-      "d2c3"
+      "c6d6",
+      "c2d3",
+      "e1b4",
+      "c4d5"
     ]
   },
   {
     "id": "course-eg-bad-bishop",
     "category": "minor",
+    "objective": "win",
     "title": "Good Bishop vs Bad Bishop",
     "players": "Color-Complex Strategy · Win",
     "level": "Intermediate",
-    "fen": "8/3k1p2/2p1p1p1/1pPpP1P1/pP1P4/P2B4/3K4/5b2 w - - 0 1",
+    "fen": "2b5/3k1p2/2p1p1p1/1pPpP1P1/pP1P4/P2B4/3K4/8 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1750,
     "goal": "Keep the opponent’s pawns glued to the color of their bishop while infiltrating with your king.",
     "keyPrinciple": "A bishop is \"bad\" when its own pawns lock it inside its own square color. Trade off your own bad bishop or fix the enemy’s.",
     "lineSan": [
-      "Bxf1",
-      "Kc7",
-      "Bd3",
-      "Kd7",
-      "Ke3"
+      "Ke3",
+      "Ke7",
+      "Kf4",
+      "Bd7",
+      "Kg4",
+      "Be8"
     ],
     "solution": [
-      "d3f1",
-      "d7c7",
-      "f1d3",
-      "c7d7",
-      "d2e3"
+      "d2e3",
+      "d7e7",
+      "e3f4",
+      "c8d7",
+      "f4g4",
+      "d7e8"
     ]
   },
   {
     "id": "course-eg-bishop-vs-knight-open",
     "category": "minor",
+    "objective": "win",
     "title": "Bishop vs Knight (Pawns on Both Wings)",
     "players": "Classic Imbalance · Win",
     "level": "Intermediate",
-    "fen": "8/p4pkp/1p4p1/8/8/1P4P1/PB3P1P/3n2K1 w - - 0 1",
+    "fen": "8/p4pkp/1p3np1/8/8/1P4P1/PB3P1P/6K1 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1650,
     "goal": "Use the long-range bishop to fight on both flanks simultaneously while the knight struggles to keep pace.",
     "keyPrinciple": "Bishops crush knights in open positions with passed pawns on both sides of the board.",
     "lineSan": [
-      "Bd4+",
-      "Kf8",
-      "Kf1",
-      "Ke7",
-      "Ke2"
+      "f4",
+      "b5",
+      "g4",
+      "h6",
+      "h4",
+      "g5",
+      "fxg5",
+      "hxg5",
+      "hxg5"
     ],
     "solution": [
-      "b2d4",
-      "g7f8",
-      "g1f1",
-      "f8e7",
-      "f1e2"
+      "f2f4",
+      "b6b5",
+      "g3g4",
+      "h7h6",
+      "h2h4",
+      "g6g5",
+      "f4g5",
+      "h6g5",
+      "h4g5"
     ]
   },
   {
     "id": "course-eg-two-bishops-mate",
     "category": "minor",
+    "objective": "mate",
     "title": "Two Bishops Checkmating Net",
     "players": "Essential Checkmating Technique",
     "level": "Intermediate",
@@ -634,6 +696,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-knight-vs-rook-pawn",
     "category": "minor",
+    "objective": "draw",
     "title": "Knight Stopping a Rook Pawn",
     "players": "Defensive Precision · Draw",
     "level": "Intermediate",
@@ -664,6 +727,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-knight-outpost",
     "category": "minor",
+    "objective": "win",
     "title": "Dominant Knight Outpost Endgame",
     "players": "Positional Conversion · Win",
     "level": "Core",
@@ -694,6 +758,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-queen-vs-b-pawn",
     "category": "queen",
+    "objective": "win",
     "title": "Queen vs b-Pawn on 7th (Winning Step)",
     "players": "Essential Queen Theory · Win",
     "level": "Intermediate",
@@ -728,6 +793,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-queen-vs-c-pawn",
     "category": "queen",
+    "objective": "draw",
     "title": "Queen vs c-Pawn on 7th (Stalemate Draw)",
     "players": "Essential Queen Theory · Draw",
     "level": "Advanced",
@@ -756,6 +822,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-queen-vs-f-pawn",
     "category": "queen",
+    "objective": "draw",
     "title": "Queen vs f-Pawn on 7th (Defensive Corner)",
     "players": "Essential Queen Theory · Draw",
     "level": "Advanced",
@@ -788,6 +855,7 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-queen-check-shelter",
     "category": "queen",
+    "objective": "win",
     "title": "Queen Endgame: Escaping Perpetual Checks",
     "players": "Practical Queen Mastery · Win",
     "level": "Intermediate",
@@ -814,66 +882,73 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
   {
     "id": "course-eg-rook-king-mate",
     "category": "conversion",
+    "objective": "mate",
     "title": "Rook & King Checkmate (Box Technique)",
     "players": "Fundamental Mate · Mandatory",
     "level": "Core",
-    "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1",
+    "fen": "5k2/8/4K3/8/8/8/1R6/8 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1100,
     "goal": "Shrink the box around Black’s king rank by rank with your rook, then deliver checkmate with opposition.",
     "keyPrinciple": "Cut off a whole rank or file with the rook, bring your king opposite theirs, and slide the rook up one rank to check.",
     "lineSan": [
-      "Ra4",
-      "Kd5",
-      "Ke2",
-      "Ke5",
-      "Ke3",
-      "Kd5",
-      "Rh4"
+      "Rb8+",
+      "Kg7",
+      "Rd8",
+      "Kg6",
+      "Rg8+",
+      "Kh7",
+      "Kf7",
+      "Kh6",
+      "Rg6+",
+      "Kh7",
+      "Rf6",
+      "Kh8",
+      "Rh6#"
     ],
     "solution": [
-      "a1a4",
-      "e5d5",
-      "e1e2",
-      "d5e5",
-      "e2e3",
-      "e5d5",
-      "a4h4"
+      "b2b8",
+      "f8g7",
+      "b8d8",
+      "g7g6",
+      "d8g8",
+      "g6h7",
+      "e6f7",
+      "h7h6",
+      "g8g6",
+      "h6h7",
+      "g6f6",
+      "h7h8",
+      "f6h6"
     ]
   },
   {
     "id": "course-eg-queen-king-mate",
     "category": "conversion",
+    "objective": "mate",
     "title": "Queen & King Corner Checkmate",
     "players": "Fundamental Mate · Mandatory",
     "level": "Core",
-    "fen": "8/8/8/4k3/8/8/8/Q3K3 w - - 0 1",
+    "fen": "2k5/8/4K3/8/8/8/8/Q7 w - - 0 1",
     "orientation": "w",
     "maiaElo": 1000,
     "goal": "Keep your queen a knight’s jump from Black’s king to herd it to the edge—watch out for stalemate!",
     "keyPrinciple": "Use the knight-jump shadow technique to push the king to the edge, freeze it on the last rank, and bring your king in for mate.",
     "lineSan": [
-      "Qa4",
-      "Kd5",
-      "Ke2",
-      "Ke5",
-      "Ke3",
-      "Kd5",
-      "Qd4+"
+      "Qa7",
+      "Kd8",
+      "Qd7#"
     ],
     "solution": [
-      "a1a4",
-      "e5d5",
-      "e1e2",
-      "d5e5",
-      "e2e3",
-      "e5d5",
-      "a4d4"
+      "a1a7",
+      "c8d8",
+      "a7d7"
     ]
   },
   {
     "id": "course-eg-two-rooks-ladder",
     "category": "conversion",
+    "objective": "mate",
     "title": "Two Rooks Ladder Mate",
     "players": "Fundamental Mate · Mandatory",
     "level": "Core",
@@ -889,7 +964,11 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
       "Kc7",
       "Rh5",
       "Kb7",
-      "Rg6"
+      "Rg6",
+      "Kc7",
+      "Rh7+",
+      "Kd8",
+      "Rg8#"
     ],
     "solution": [
       "b2b5",
@@ -898,12 +977,17 @@ export const EXPANDED_ENDGAME_COURSES = Object.freeze([
       "d6c7",
       "b5h5",
       "c7b7",
-      "a6g6"
+      "a6g6",
+      "b7c7",
+      "h5h7",
+      "c7d8",
+      "g6g8"
     ]
   },
   {
     "id": "course-eg-exchange-up",
     "category": "conversion",
+    "objective": "win",
     "title": "Converting an Exchange Up (Rook vs Minor)",
     "players": "Practical Conversion · Win",
     "level": "Intermediate",

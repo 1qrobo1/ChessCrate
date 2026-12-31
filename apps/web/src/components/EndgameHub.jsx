@@ -16,6 +16,7 @@ import {
   formatStandardEval,
   normalizeEndgameStudy
 } from '../utils/endgame-material.js';
+import { checkSyzygyWdlDrop, pickSyzygyBestDefense } from '../utils/endgame-evaluator.js';
 import { computeEndgameTypeStats } from '../utils/drill-engines.js';
 import { formatSourceAttribution } from '../utils/player-copy.js';
 import { START_FEN } from '../state/library.js';
@@ -116,7 +117,12 @@ export function EndgameHub({
     const coreSet = groupDef ? new Set(groupDef.core) : new Set();
 
     return objectivePool.filter((item) => {
-      if (groupFilter !== 'all' && classifyStudyGroup(item) !== groupFilter) return false;
+      if (groupFilter === 'minor') {
+        const g = classifyStudyGroup(item);
+        if (g !== 'bishop' && g !== 'knight') return false;
+      } else if (groupFilter !== 'all' && classifyStudyGroup(item) !== groupFilter) {
+        return false;
+      }
       if (materialFilter === '__other__') {
         if (coreSet.has(item.materialLabel)) return false;
       } else if (materialFilter !== 'all' && item.materialLabel !== materialFilter) {
@@ -226,6 +232,8 @@ export function EndgameHub({
 
   const handlePlayerMove = async (move, nextFen) => {
     if (thinking || gameOverText) return;
+    const fenBeforeMove = fen;
+    const playedUci = `${move.from}${move.to}${move.promotion || ''}`.toLowerCase();
     setFen(nextFen);
     setMoveHistory((previous) => [...previous, move.san]);
     const chess = new Chess(nextFen);
@@ -242,6 +250,44 @@ export function EndgameHub({
     setThinking(true);
     setStatusNote(`${maiaLevel.label} is thinking…`);
 
+    // Non-blocking Syzygy WDL-drop check for <= 7-piece positions (degrades to null offline).
+    const wdlDropPromise = checkSyzygyWdlDrop({
+      fenBefore: fenBeforeMove,
+      playedUci,
+      signal: controller.signal
+    });
+
+    const formatWithWdlNote = async (baseNote) => {
+      const drop = await wdlDropPromise;
+      if (controller.signal.aborted || !drop) return baseNote;
+      const hint = drop.bestUci ? ` Better was ${drop.bestUci}.` : '';
+      return `${baseNote} · Tablebase alert: ${move.san} dropped ${drop.wdlBefore} → ${drop.wdlAfter}.${hint}`;
+    };
+
+    const pickFallbackMove = async () => {
+      const tbReply = await pickSyzygyBestDefense(nextFen, { signal: controller.signal });
+      if (tbReply?.uci) {
+        try {
+          const playedTb = chess.move({
+            from: tbReply.uci.slice(0, 2),
+            to: tbReply.uci.slice(2, 4),
+            ...(tbReply.uci[4] ? { promotion: tbReply.uci[4] } : {})
+          });
+          if (playedTb) return { played: playedTb, fallbackSource: 'tablebase' };
+        } catch (_err) {
+          // Fall through to local heuristic fallback.
+        }
+      }
+      const legal = chess.moves({ verbose: true });
+      if (!legal.length) return { played: null, fallbackSource: 'none' };
+      const ranked = [...legal].sort((a, b) => {
+        const aScore = (a.san.includes('#') ? 1000 : 0) + (a.san.includes('+') ? 40 : 0) + (a.captured ? 25 : 0) - Math.abs(a.to.charCodeAt(0) - 100.5) - Math.abs(Number(a.to[1]) - 4.5);
+        const bScore = (b.san.includes('#') ? 1000 : 0) + (b.san.includes('+') ? 40 : 0) + (b.captured ? 25 : 0) - Math.abs(b.to.charCodeAt(0) - 100.5) - Math.abs(Number(b.to[1]) - 4.5);
+        return bScore - aScore;
+      });
+      return { played: chess.move(ranked[0]), fallbackSource: 'fallback' };
+    };
+
     try {
       const reply = await requestBotMove(
         { fen: nextFen, personaId: maiaLevel.id, targetElo: maiaLevel.elo },
@@ -253,6 +299,7 @@ export function EndgameHub({
         typeof rawMove === 'string' ? rawMove : (rawMove?.uci || reply?.bestMoveUci || '')
       ).trim();
       let played = null;
+      let fallbackSource = 'maia';
       if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(uci)) {
         try {
           played = chess.move({
@@ -265,8 +312,9 @@ export function EndgameHub({
         }
       }
       if (!played) {
-        const legal = chess.moves({ verbose: true });
-        if (legal.length) played = chess.move(legal[0]);
+        const fallback = await pickFallbackMove();
+        played = fallback.played;
+        fallbackSource = fallback.fallbackSource;
       }
       if (played) {
         setFen(chess.fen());
@@ -276,17 +324,32 @@ export function EndgameHub({
           setGameOverText(end);
           setStatusNote(end);
         } else {
-          setStatusNote(`${maiaLevel.label} played ${played.san}. Your turn.`);
+          const baseNote = fallbackSource === 'tablebase'
+            ? `Tablebase defense replied ${played.san}. Your turn.`
+            : fallbackSource === 'fallback'
+              ? `${maiaLevel.label} was unavailable — played fallback move ${played.san}. Your turn.`
+              : `${maiaLevel.label} played ${played.san}. Your turn.`;
+          const finalNote = await formatWithWdlNote(baseNote);
+          if (!controller.signal.aborted) setStatusNote(finalNote);
         }
       }
     } catch (error) {
       if (error?.name !== 'AbortError') {
-        const legal = chess.moves({ verbose: true });
-        if (legal.length) {
-          const fallbackMove = chess.move(legal[0]);
+        const { played: fallbackMove, fallbackSource } = await pickFallbackMove();
+        if (fallbackMove && !controller.signal.aborted) {
           setFen(chess.fen());
           setMoveHistory((previous) => [...previous, fallbackMove.san]);
-          setStatusNote(`${maiaLevel.label} played ${fallbackMove.san}. Your turn.`);
+          const end = endgameResultLabel(chess);
+          if (end) {
+            setGameOverText(end);
+            setStatusNote(end);
+          } else {
+            const baseNote = fallbackSource === 'tablebase'
+              ? `${maiaLevel.label} offline — tablebase replied ${fallbackMove.san}. Your turn.`
+              : `${maiaLevel.label} offline — played fallback move ${fallbackMove.san}. Your turn.`;
+            const finalNote = await formatWithWdlNote(baseNote);
+            if (!controller.signal.aborted) setStatusNote(finalNote);
+          }
         }
       }
     } finally {
@@ -326,6 +389,7 @@ export function EndgameHub({
       return def ? `${def.label} · Other` : 'Other combinations';
     }
     if (materialFilter !== 'all') return materialFilter;
+    if (groupFilter === 'minor') return 'Minor pieces';
     if (groupFilter !== 'all') {
       return ENDGAME_GROUP_DEFS.find((d) => d.id === groupFilter)?.label || 'Filtered';
     }
@@ -527,7 +591,7 @@ export function EndgameHub({
                         type="button"
                         className="secondary compact"
                         onClick={() => {
-                          setGroupFilter(stat.id === 'minor' ? 'bishop' : stat.id);
+                          setGroupFilter(stat.id === 'minor' ? 'minor' : stat.id);
                           setMaterialFilter('all');
                           setTab('maia');
                         }}

@@ -189,12 +189,30 @@ export function inferEndgameObjective(item) {
   if (['win', 'draw', 'mate', 'hold'].includes(explicit)) {
     return explicit === 'hold' ? 'draw' : explicit;
   }
-  const text = `${item?.players || ''} ${item?.title || ''} ${item?.goal || ''}`.toLowerCase();
-  if (/\b(checkmate|mate|ladder|box technique|mating net)\b/.test(text) && !/\bavoid\b/.test(text)) {
+  const meta = `${item?.players || ''} ${item?.title || ''}`.toLowerCase();
+  const full = `${meta} ${item?.goal || ''}`.toLowerCase();
+
+  // Respect explicit outcome markers in metadata ("· Win", "· Draw", "· Mate").
+  if (/[·|—-]\s*win\b/.test(meta)) return 'win';
+  if (/[·|—-]\s*draw\b/.test(meta)) return 'draw';
+  if (/[·|—-]\s*(?:check)?mate\b/.test(meta)) return 'mate';
+
+  // Strip negated/defensive warnings inside winning descriptions so phrases like
+  // "avoid stalemate", "stop stalemate", "escaping perpetual checks", "shelter from
+  // perpetual checks", or "beats stalemate" do not misclassify winning studies as draws.
+  const scrubbed = full
+    .replace(/\b(?:avoid|stop|prevent|escape|escaping|shelter(?:\s+\w+){0,3}\s+from|beats?|beware(?:\s+of)?|without)\s+(?:a\s+|an\s+|the\s+|black’s\s+|black's\s+|white’s\s+|white's\s+|any\s+)?(?:stalemate|perpetual(?:\s+checks?)?)\b/g, ' ')
+    .replace(/\b(?:avoid|prevent|without)\s+(?:being\s+)?(?:check)?mated?\b/g, ' ');
+
+  if (/\b(checkmate|ladder mate|box technique|corner checkmate|w-maneuver mate)\b/.test(meta)
+    || (/\b(checkmate|mate)\b/.test(meta) && !/\b(draw|stalemate|fortress|hold|avoid|escape|escaping|perpetual)\b/.test(meta))) {
     return 'mate';
   }
-  if (/\b(draw|stalemate|fortress|hold|philidor|vancura|wrong[- ]color|perpetual|short[- ]side)\b/.test(text)) {
+  if (/\b(draw|stalemate|fortress|hold|philidor|vancura|wrong[- ]color|perpetual|short[- ]side)\b/.test(scrubbed)) {
     return 'draw';
+  }
+  if (/\b(checkmate|mate)\b/.test(scrubbed) && !/\bmating net\b/.test(scrubbed)) {
+    return 'mate';
   }
   return 'win';
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Layers, RotateCcw, Shuffle } from 'lucide-react';
 import { Board } from '../Board.jsx';
 import { BoardFrame, BoardWorkspace, RailSection } from '../ui/Primitives.jsx';
@@ -12,6 +13,7 @@ import {
   formatStandardEval,
   normalizeEndgameStudy
 } from '../../utils/endgame-material.js';
+import { buildTechniqueHint, gradeEndgameMove } from '../../utils/endgame-evaluator.js';
 import { buildGroundedCommentary } from '../../utils/grounded-commentary.js';
 import { formatSourceAttribution } from '../../utils/player-copy.js';
 import { playPuzzleResultFeedback } from '../../utils/audio.js';
@@ -24,6 +26,9 @@ function normalizeDrill(item, index, sourceKind = 'cc0') {
     turn: item?.turn || (item?.color === 'b' ? 'b' : 'w'),
     objective: sourceKind === 'material' ? item?.objective : (item?.objective || 'win')
   });
+  const solution = Array.isArray(item?.solution)
+    ? item.solution.map((u) => String(u || '').toLowerCase()).filter(Boolean)
+    : (item?.answerUci ? [String(item.answerUci).toLowerCase()] : []);
   return {
     puzzleKey: item?.puzzleKey || item?.id || `endgame-drill-${index}`,
     sourceKind,
@@ -31,7 +36,8 @@ function normalizeDrill(item, index, sourceKind = 'cc0') {
     category: base.category || 'endgame',
     color: base.turn === 'b' ? 'b' : 'w',
     prevFen: fen,
-    answerUci: String(item?.answerUci || item?.solution?.[0] || '').toLowerCase(),
+    answerUci: String(item?.answerUci || solution[0] || '').toLowerCase(),
+    solution,
     lineSan: Array.isArray(item?.lineSan) ? item.lineSan : [],
     goal: item?.goal || '',
     keyPrinciple: item?.keyPrinciple || '',
@@ -116,10 +122,12 @@ export function EndgameDrills({ progress = {}, onAttempt = null }) {
   const [index, setIndex] = useState(0);
   const [fen, setFen] = useState(() => drills[0]?.prevFen || '');
   const [orientation, setOrientation] = useState(() => (drills[0]?.color === 'b' ? 'b' : 'w'));
+  const [lineStep, setLineStep] = useState(0);
   const [feedback, setFeedback] = useState('idle');
   const [message, setMessage] = useState('');
   const [boardRev, setBoardRev] = useState(0);
   const startedAtRef = useRef(Date.now());
+  const moveSeqRef = useRef(0);
 
   // Keep index valid when filters narrow the pool
   useEffect(() => {
@@ -130,9 +138,11 @@ export function EndgameDrills({ progress = {}, onAttempt = null }) {
   const solvedMap = progress?.solved || {};
 
   useEffect(() => {
+    moveSeqRef.current += 1;
     const next = drills[index] || null;
     setFen(next?.prevFen || '');
     setOrientation(next?.color === 'b' ? 'b' : 'w');
+    setLineStep(0);
     setFeedback('idle');
     setMessage('');
     setBoardRev((value) => value + 1);
@@ -141,8 +151,10 @@ export function EndgameDrills({ progress = {}, onAttempt = null }) {
 
   const resetPosition = () => {
     if (!current) return;
+    moveSeqRef.current += 1;
     setFen(current.prevFen);
     setOrientation(current.color === 'b' ? 'b' : 'w');
+    setLineStep(0);
     setFeedback('idle');
     setMessage('');
     setBoardRev((value) => value + 1);
@@ -160,29 +172,71 @@ export function EndgameDrills({ progress = {}, onAttempt = null }) {
     setIndex(next);
   };
 
-  const handleMove = (move, nextFen) => {
+  const handleMove = async (move, nextFen) => {
     if (!current || feedback !== 'idle') return;
+    const seq = ++moveSeqRef.current;
     const uci = `${move.from}${move.to}${move.promotion || ''}`.toLowerCase();
-    if (uci === current.answerUci) {
+    const fenBefore = fen || current.prevFen;
+    const expectedUci = current.solution?.[lineStep] || current.answerUci;
+
+    const grade = await gradeEndgameMove({
+      fenBefore,
+      playedUci: uci,
+      solutionUci: expectedUci,
+      objective: current.objective
+    });
+    if (seq !== moveSeqRef.current) return;
+
+    if (grade.correct) {
+      // Multi-move line continuation when following the exact main line
+      const replyUci = grade.exactMatch ? current.solution?.[lineStep + 1] : null;
+      if (replyUci && current.solution?.[lineStep + 2]) {
+        try {
+          const chess = new Chess(nextFen);
+          const reply = chess.move({
+            from: replyUci.slice(0, 2),
+            to: replyUci.slice(2, 4),
+            ...(replyUci[4] ? { promotion: replyUci[4] } : {})
+          });
+          if (reply) {
+            playPuzzleResultFeedback(true);
+            setFen(chess.fen());
+            setLineStep(lineStep + 2);
+            setFeedback('idle');
+            setBoardRev((value) => value + 1);
+            setMessage(`Good move: ${move.san}. Opponent played ${reply.san} — continue!`);
+            return;
+          }
+        } catch (_err) {
+          // Complete drill cleanly if reply cannot be played.
+        }
+      }
+
       playPuzzleResultFeedback(true);
       setFen(nextFen);
       setFeedback('correct');
       const commentary = buildGroundedCommentary({
-        fenBefore: current.prevFen,
+        fenBefore,
         fenAfter: nextFen,
         move: { color: move.color, san: move.san, piece: move.piece, captured: move.captured || null, to: move.to, promotion: move.promotion || null },
         playerColor: current.color,
         themes: current.themes
       });
-      const extra = current.keyPrinciple || commentary.detail;
+      const extra = grade.reason || current.keyPrinciple || commentary.detail;
       setMessage(`Correct: ${move.san}. ${extra}`);
       const elapsed = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       onAttempt?.(current, true, elapsed, 'endgames');
       return;
     }
+
     playPuzzleResultFeedback(false);
     setFeedback('wrong');
-    setMessage(`${move.san} is not the recommended move for this objective. Try again or skip.`);
+    const hint = buildTechniqueHint(fenBefore, {
+      objective: current.objective,
+      keyPrinciple: current.keyPrinciple
+    });
+    const detail = grade.reason ? `${grade.reason} ${hint}` : hint;
+    setMessage(`${move.san} is not the recommended move for this objective. ${detail}`);
     setBoardRev((value) => value + 1);
     onAttempt?.(current, false, 0, 'endgames');
   };

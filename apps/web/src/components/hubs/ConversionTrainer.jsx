@@ -6,6 +6,7 @@ import { BoardFrame, BoardWorkspace, RailSection } from '../ui/Primitives.jsx';
 import { STARTER_CONVERSION_SET } from '../../data/endgame-bank.js';
 import { trainingCandidates } from '../../state/training.js';
 import { buildGroundedCommentary } from '../../utils/grounded-commentary.js';
+import { buildTechniqueHint, gradeEndgameMove, pickSyzygyBestDefense } from '../../utils/endgame-evaluator.js';
 import { formatSourceAttribution } from '../../utils/player-copy.js';
 import { playPuzzleResultFeedback } from '../../utils/audio.js';
 
@@ -87,9 +88,11 @@ export function ConversionTrainer({ library = [], onAttempt = null }) {
   const [replySan, setReplySan] = useState('');
   const [boardRev, setBoardRev] = useState(0);
   const startedAtRef = useRef(Date.now());
+  const moveSeqRef = useRef(0);
   const current = candidates[index] || null;
 
   useEffect(() => {
+    moveSeqRef.current += 1;
     const next = candidates[index] || null;
     setFen(next?.prevFen || '');
     setOrientation(next?.color === 'b' ? 'b' : 'w');
@@ -102,6 +105,7 @@ export function ConversionTrainer({ library = [], onAttempt = null }) {
 
   const resetPosition = () => {
     if (!current) return;
+    moveSeqRef.current += 1;
     setFen(current.prevFen);
     setOrientation(current.color === 'b' ? 'b' : 'w');
     setFeedback('idle');
@@ -116,12 +120,22 @@ export function ConversionTrainer({ library = [], onAttempt = null }) {
     setIndex(clamped);
   };
 
-  const handleMove = (move, nextFen) => {
+  const handleMove = async (move, nextFen) => {
     if (!current || feedback !== 'idle') return;
+    const seq = ++moveSeqRef.current;
     const uci = `${move.from}${move.to}${move.promotion || ''}`.toLowerCase();
     const san = String(move.san || '').replace(/[+#?!]+/g, '');
     const expectedSan = String(current.bestSan || '').replace(/[+#?!]+/g, '');
-    const isCorrect = uci === current.answerUci || (expectedSan && san === expectedSan);
+    const exactSanMatch = Boolean(expectedSan && san === expectedSan);
+    const grade = await gradeEndgameMove({
+      fenBefore: current.prevFen,
+      playedUci: uci,
+      solutionUci: current.answerUci,
+      objective: 'win'
+    });
+    if (seq !== moveSeqRef.current) return;
+
+    const isCorrect = grade.correct || (grade.source === 'exact-uci' && exactSanMatch);
     if (isCorrect) {
       playPuzzleResultFeedback(true);
       setFen(nextFen);
@@ -133,22 +147,25 @@ export function ConversionTrainer({ library = [], onAttempt = null }) {
         playerColor: current.color,
         themes: current.themes
       });
-      setMessage(`Correct: ${move.san}. ${commentary.detail}`);
+      const detail = grade.reason || commentary.detail;
+      setMessage(`Correct: ${move.san}. ${detail}`);
       const elapsed = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       onAttempt?.(current, true, elapsed, 'conversion');
       return;
     }
 
     playPuzzleResultFeedback(false);
-    const reply = chooseOpponentReply(nextFen);
+    const syzygyReply = await pickSyzygyBestDefense(nextFen);
+    if (seq !== moveSeqRef.current) return;
+    const reply = syzygyReply || chooseOpponentReply(nextFen);
     setFen(reply?.fen || nextFen);
     setReplySan(reply?.san || '');
     setFeedback('wrong');
-    setMessage(
-      reply?.san
-        ? `${move.san} lets the opponent reply ${reply.san}. Try again or skip.`
-        : `${move.san} does not hold the position. Try again or skip.`
-    );
+    const hint = buildTechniqueHint(current.prevFen, { objective: 'win', keyPrinciple: current.coachNote });
+    const baseMsg = reply?.san
+      ? `${move.san} lets the opponent reply ${reply.san}.`
+      : `${move.san} does not convert the position cleanly.`;
+    setMessage(grade.reason ? `${baseMsg} ${grade.reason} ${hint}` : `${baseMsg} Try again or skip.`);
     onAttempt?.(current, false, 0, 'conversion');
   };
 

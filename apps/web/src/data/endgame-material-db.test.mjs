@@ -164,3 +164,44 @@ test('buildEndgameGroupTree and formatMaterialIcons expose all 6 parent groups c
   assert.equal(formatStandardEval('M2', 'w'), 'M2');
   assert.equal(formatStandardEval('M3', 'b'), '-M3');
 });
+
+test('Sprint 2 truth gate: repaired DB rows have consistent objectives and no move-1 hanging-piece captures', () => {
+  const byId = new Map(ENDGAME_MATERIAL_DB.map((row) => [row.id, row]));
+
+  // eg-pawn-vs-bare-king-02 matches "Outflanking to Win" -> win
+  const p2 = byId.get('eg-pawn-vs-bare-king-02');
+  assert.equal(p2.objective, 'win');
+  assert.ok(p2.promptLabel.includes('win'));
+
+  // eg-pawn-vs-pawn-01 title matches draw objective
+  const pp1 = byId.get('eg-pawn-vs-pawn-01');
+  assert.equal(pp1.objective, 'draw');
+  assert.ok(!/\bwin\b/i.test(pp1.title));
+
+  // eg-bishop-knight-vs-bare-king-01 is forced mate, not +2.4
+  const kbn = byId.get('eg-bishop-knight-vs-bare-king-01');
+  assert.equal(kbn.objective, 'mate');
+  assert.ok(!kbn.evalText.includes('2.4'));
+
+  // No move-1 free piece/pawn capture on fixed defensive draw drills
+  for (const id of ['eg-pawn-vs-bare-king-03', 'eg-bp-vs-k-008', 'eg-bp-vs-k-017']) {
+    const row = byId.get(id);
+    const chess = new Chess(row.fen);
+    const uci = row.solution[0];
+    const mv = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci[4] ? { promotion: uci[4] } : {}) });
+    assert.ok(mv, `Illegal first move in ${id}`);
+    assert.equal(mv.captured || null, null, `${id} move 1 (${mv.san}) must not be a hanging-piece capture`);
+  }
+
+  // Global title vs objective consistency check (no "to Win" labeled draw, no bare-king mate labeled win)
+  for (const row of ENDGAME_MATERIAL_DB) {
+    const t = String(row.title || '').toLowerCase();
+    assert.ok(
+      !(/\bto win\b/.test(t) && row.objective === 'draw'),
+      `Title/objective contradiction in ${row.id}: "${row.title}" vs ${row.objective}`
+    );
+    if (['Queen vs Bare King', 'Rook vs Bare King', '2 Rooks vs Bare King', '2 Bishops vs Bare King', 'Bishop & Knight vs Bare King'].includes(row.materialLabel) && row.turn === 'w') {
+      assert.equal(row.objective, 'mate', `Bare-king mate study ${row.id} must have objective 'mate'`);
+    }
+  }
+});
