@@ -330,6 +330,7 @@ function App() {
   const [puzzleReviews, setPuzzleReviews] = useState(readPuzzleReviews);
   const [puzzleAnalysis, setPuzzleAnalysis] = useState(null);
   const [analysisHandoff, setAnalysisHandoff] = useState(null);
+  const [boardPlan, setBoardPlan] = useState(null);
   const consumedReviewQueryRef = useRef('');
   const accountSync = useAccountSync(trainingProgress);
   const addImportedGames = React.useCallback((incoming) => {
@@ -471,6 +472,28 @@ function App() {
     window.addEventListener('occ:open-analysis', onOpenAnalysis);
     return () => window.removeEventListener('occ:open-analysis', onOpenAnalysis);
   }, [routerNavigate]);
+
+  // Global bridge for coach board-plan highlights: stores arrows/squares so
+  // highlights dispatched from /coach (before navigating to /analysis) render
+  // immediately once the Analysis board mounts.
+  useEffect(() => {
+    const onBoardPlanHighlight = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      const arrows = Array.isArray(detail.arrows) ? detail.arrows.slice(0, 4) : [];
+      const squares = Array.isArray(detail.squares) ? detail.squares.slice(0, 8) : [];
+      const plan = typeof detail.plan === 'string' ? detail.plan : '';
+      const clearPrevious = detail.clearPrevious !== false;
+      setBoardPlan((prev) => ({
+        id: detail.id || Date.now(),
+        arrows: clearPrevious ? arrows : [...(prev?.arrows || []), ...arrows].slice(0, 4),
+        squares: clearPrevious ? squares : [...new Set([...(prev?.squares || []), ...squares])].slice(0, 8),
+        plan: plan || (clearPrevious ? '' : (prev?.plan || ''))
+      }));
+    };
+    window.addEventListener('occ:board-plan-highlight', onBoardPlanHighlight);
+    return () => window.removeEventListener('occ:board-plan-highlight', onBoardPlanHighlight);
+  }, []);
 
   // Global bridge for "Send to Game Review" from opening model games and other
   // pages: the sender dispatches occ:open-review with a PGN, and the shell
@@ -1766,7 +1789,7 @@ function App() {
           <Route path="/intuition-storm" element={<RedirectWithParams to="/puzzles" params={{ mode: 'storm' }} />} />
           <Route path="/maneuvers" element={<LazyManeuversPage />} />
           <Route path="/endgames" element={<LazyEndgameHubPage library={trainingLibrary} progress={trainingProgress} ratingView={accountSync.view} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onOpenSettings={() => navigate('settings', 'coach')} onAttempt={recordTrainingAttempt} onPuzzleComplete={recordPuzzleReview} onAnalysePuzzle={(record) => openPuzzleAnalysis(record, 'puzzles')} onWoodpeckerCycle={(cycle, complete = false) => setTrainingProgress((current) => ({ ...current, woodpeckerCycle: cycle, woodpeckerComplete: complete, woodpeckerCyclesCompleted: complete ? current.woodpeckerCyclesCompleted + 1 : current.woodpeckerCyclesCompleted }))} onReview={() => navigate('review')} />} />
-          <Route path="/sandbox" element={<LazyAnalysisBoardPage handoff={analysisHandoff} variant="sandbox" onSendToReview={sendAnalysisGameToReview} />} />
+          <Route path="/sandbox" element={<LazyAnalysisBoardPage handoff={analysisHandoff} boardPlan={boardPlan} variant="sandbox" onSendToReview={sendAnalysisGameToReview} />} />
           <Route path="/matrix" element={<RedirectWithParams to="/openings" params={{ tab: 'models' }} />} />
 
           {/* Core Workspace Routes */}
@@ -1778,9 +1801,9 @@ function App() {
           <Route path="/shield" element={<RedirectWithParams to="/puzzles" params={{ mode: 'shield' }} />} />
           <Route path="/training" element={<RedirectWithParams to="/audit" params={{ tab: 'queue' }} />} />
           <Route path="/conversion" element={<RedirectWithParams to="/endgames" params={{ tab: 'conversion' }} />} />
-          <Route path="/analysis" element={<LazyAnalysisBoardPage handoff={analysisHandoff} onNavigate={navigate} onSendToReview={sendAnalysisGameToReview} />} />
+          <Route path="/analysis" element={<LazyAnalysisBoardPage handoff={analysisHandoff} boardPlan={boardPlan} onNavigate={navigate} onSendToReview={sendAnalysisGameToReview} />} />
           <Route path="/puzzle-analysis" element={<RedirectWithSearch to="/analysis" />} />
-          <Route path="/coach" element={<LazyCoachPage review={review} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
+          <Route path="/coach" element={<LazyCoachPage review={review} selectedPly={reviewImmersivePly >= 0 ? reviewImmersivePly : null} library={trainingLibrary} games={games} aiSettings={aiSettings} onAIFeatureRequest={requestAIFeature} onEnableLocalCoach={() => setAISettings((current) => ({ ...current, setupComplete: true, enabled: true, features: { ...current.features, coachChat: true } }))} onOpenSettings={() => navigate('settings', 'coach')} onBackToReview={review ? () => navigate('review') : null} />} />
           <Route path="/sparring" element={<LazySparringPage onReviewGame={(gamePgn, meta) => { navigate('review'); runHomeReview(gamePgn, meta); }} onAnalyzeGame={(payload) => { setAnalysisHandoff({ ...payload, id: Date.now() }); navigate('analysis'); }} />} />
           <Route path="/leaderboard" element={<Navigate to="/dna" replace />} />
           <Route path="/dna" element={<LazyDnaPage library={trainingLibrary} games={games} progress={trainingProgress} accountSync={accountSync} connectedProfile={connectedProfile} aiSettings={aiSettings} hydrating={!libraryReady || !gamesHydrated} onOpenGame={openDnaGame} onNavigate={navigate} onLoadDemoGames={handleLoadDemoGames} />} />

@@ -116,7 +116,7 @@ function qualitySummaryLabel(classification) {
   return parts.join(' · ');
 }
 
-export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToReview = null, variant = 'analysis' } = {}) {
+export function AnalysisBoardPage({ handoff = null, boardPlan = null, onNavigate = null, onSendToReview = null, variant = 'analysis' } = {}) {
   const location = useLocation();
   const routerNavigate = useNavigate();
   const aiSettings = useMemo(() => readAISettings(), []);
@@ -157,6 +157,33 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
   // `hoverPreview` updates ephemerally when hovering over any SAN chip in a line.
   const [lockedPreview, setLockedPreview] = useState(null); // { lineRank, stepIndex }
   const [hoverPreview, setHoverPreview] = useState(null);   // { lineRank, stepIndex }
+  const [planOverlay, setPlanOverlay] = useState(() => boardPlan || null);
+  const consumedPlanIdRef = useRef(boardPlan?.id ?? null);
+
+  useEffect(() => {
+    if (!boardPlan?.id || consumedPlanIdRef.current === boardPlan.id) return;
+    consumedPlanIdRef.current = boardPlan.id;
+    setPlanOverlay(boardPlan);
+  }, [boardPlan]);
+
+  useEffect(() => {
+    const onBoardPlanHighlight = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      const arrows = Array.isArray(detail.arrows) ? detail.arrows.slice(0, 4) : [];
+      const squares = Array.isArray(detail.squares) ? detail.squares.slice(0, 8) : [];
+      const plan = typeof detail.plan === 'string' ? detail.plan : '';
+      const clearPrevious = detail.clearPrevious !== false;
+      setPlanOverlay((prev) => ({
+        id: detail.id || Date.now(),
+        arrows: clearPrevious ? arrows : [...(prev?.arrows || []), ...arrows].slice(0, 4),
+        squares: clearPrevious ? squares : [...new Set([...(prev?.squares || []), ...squares])].slice(0, 8),
+        plan: plan || (clearPrevious ? '' : (prev?.plan || ''))
+      }));
+    };
+    window.addEventListener('occ:board-plan-highlight', onBoardPlanHighlight);
+    return () => window.removeEventListener('occ:board-plan-highlight', onBoardPlanHighlight);
+  }, []);
 
   // Load FEN / PGN drawer + mobile workspace tab & settings sheet
   const [loaderOpen, setLoaderOpen] = useState(false);
@@ -417,6 +444,13 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
     };
   }, [isPreviewing, activeMoveFrom, activeMoveTo, activeType]);
 
+  const planArrowToUci = (arrow) => (arrow && arrow.from && arrow.to ? `${arrow.from}${arrow.to}` : null);
+  const planPrimaryArrow = !isPreviewing ? planArrowToUci(planOverlay?.arrows?.[0]) : null;
+  const planSecondaryArrow = !isPreviewing ? planArrowToUci(planOverlay?.arrows?.[1]) : null;
+  const planSquares = !isPreviewing && Array.isArray(planOverlay?.squares) && planOverlay.squares.length
+    ? planOverlay.squares
+    : undefined;
+
   const bestArrowUci = !isPreviewing && showBestArrow && topLines[0]?.bestMoveUci
     ? topLines[0].bestMoveUci
     : null;
@@ -429,6 +463,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
   const handleBoardMove = useCallback((move, nextFen) => {
     setLockedPreview(null);
     setHoverPreview(null);
+    setPlanOverlay(null);
     setMoves((prev) => {
       const applied = applyMoveToHistory({
         moves: prev,
@@ -491,6 +526,7 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
     classifiedCacheRef.current = [];
     setLockedPreview(null);
     setHoverPreview(null);
+    setPlanOverlay(null);
     setEvalByFen({});
     setStartFen(nextStartFen);
     setMoves(nextMoves);
@@ -965,8 +1001,9 @@ export function AnalysisBoardPage({ handoff = null, onNavigate = null, onSendToR
                 interactive={!isPreviewing}
                 onMove={isPreviewing ? undefined : handleBoardMove}
                 timelineMove={boardTimelineMove}
-                bestMove={bestArrowUci}
-                secondaryArrow={secondaryArrowUci}
+                bestMove={planPrimaryArrow || bestArrowUci}
+                secondaryArrow={planSecondaryArrow || secondaryArrowUci}
+                legalTargets={planSquares}
                 reviewFeedback={reviewFeedback}
                 resetKey={boardResetKey}
                 showFooter={false}

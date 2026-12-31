@@ -6,6 +6,34 @@
 // safe actions stay explicit. No network requests and no server API calls are
 // made here. Tests exercise every handler with plain objects.
 
+import { Chess } from 'chess.js';
+import core from '@openchesscoach/core';
+import { PIECE_LABELS, PIECE_VALUES, getAttackers } from '../utils/tactics.js';
+import { computeBoardFacts } from '../utils/grounded-commentary.js';
+import { normalizeEcoFenKey } from '../utils/opening-model-matches.js';
+import { CURATED_MOVE_NOTES } from '../utils/opening-move-annotator.js';
+import { computeEndgameTypeStats } from '../utils/drill-engines.js';
+import { ENDGAME_TRAINER_BANK, STARTER_CONVERSION_SET } from '../data/endgame-bank.js';
+import { EXPANDED_ENDGAME_COURSES } from '../data/expanded-endgames.js';
+import { ENDGAME_MATERIAL_DB } from '../data/endgame-material-db.js';
+import { EXPANDED_LISTUDY_DECKS } from '../data/expanded-openings.js';
+import { buildDnaReport } from '../state/dna.js';
+import { accuracyTrend, identifiedPlayerGames, openingMistakeStats, timePressureReport } from '../state/dnaStats.js';
+import { buildDailyPlan, currentStreak, dueStudyCards } from '../state/dailyPlan.js';
+import { computeDashboardAnalytics } from '../state/dashboard-stats.js';
+import { blunderRepeatSummary, readBlunderRepeat, trainingCandidates } from '../state/training.js';
+import { drillQueue, openingDrillsFromLibrary, readOpeningDrillProgress } from '../state/openingDrills.js';
+import { STARTER_LISTUDY_DECKS, readCustomListudyDecks, readListudyProgress, summarizeDeckSrs } from '../state/listudy-srs.js';
+import { queryOfflinePuzzleDatabase } from '../state/puzzle-database.js';
+
+const {
+  ECO_CATALOG = [],
+  MAX_SYZYGY_PIECES = 7,
+  classifyMove,
+  countPiecesFromFen,
+  probeSyzygyPosition
+} = core;
+
 export const TOOL_KIND = Object.freeze({ read: 'read', action: 'action' });
 
 export const BLOCKED_TOOL_CODE = 'blocked_action';
@@ -73,7 +101,7 @@ const WORKSPACE_ALIASES = Object.freeze({
   mistakes: 'training',
   tactics: 'puzzles',
   endgame: 'endgames',
-  'blunder-fix': 'training',
+  'blunder-fix': 'audit',
   'opening-dna': 'openings',
   'chess-dna': 'dna',
   'style-studio': 'styles',
@@ -92,7 +120,8 @@ const PRACTICE_ROUTES = Object.freeze({
   openings: '/openings',
   'opening-weakness': '/opening-weakness',
   audit: '/audit',
-  sparring: '/sparring'
+  sparring: '/sparring',
+  'blunder-fix': '/audit'
 });
 const PRACTICE_ALIASES = Object.freeze({
   tactics: 'puzzles',
@@ -100,7 +129,7 @@ const PRACTICE_ALIASES = Object.freeze({
   mistakes: 'training',
   blunders: 'training',
   training: 'training',
-  'blunder-fix': 'training',
+  'blunder-fix': 'blunder-fix',
   woodpecker: 'woodpecker',
   'mate-drill': 'mate-drill',
   'quiet-moves': 'quiet-moves',
@@ -144,7 +173,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'get_recent_games',
     kind: TOOL_KIND.read,
-    description: 'List recent saved games, with optional reviewed or result filtering.',
+    description: 'List or search saved games with optional reviewed, result, opponent, opening, ECO, color, time control, and date filtering.',
     parameters: {
       type: 'object',
       properties: {
@@ -153,7 +182,14 @@ const TOOL_DEFINITIONS = [
           type: 'string',
           description: 'Which games to list.',
           enum: ['all', 'reviewed', 'unreviewed', 'won', 'lost', 'draw']
-        }
+        },
+        opponent: { type: 'string', description: 'Opponent username substring to match.', maxLength: 120 },
+        opening: { type: 'string', description: 'Opening name substring to match.', maxLength: 120 },
+        eco: { type: 'string', description: 'ECO code prefix (e.g. "B90", "C5").', maxLength: 12 },
+        color: { type: 'string', description: 'Player color filter.', enum: ['w', 'b'] },
+        timeControl: { type: 'string', description: 'Time control substring (e.g. "blitz", "rapid", "300").', maxLength: 40 },
+        dateFrom: { type: 'string', description: 'Earliest ISO date (YYYY-MM-DD).', maxLength: 32 },
+        dateTo: { type: 'string', description: 'Latest ISO date (YYYY-MM-DD).', maxLength: 32 }
       },
       required: [],
       additionalProperties: false
@@ -162,13 +198,21 @@ const TOOL_DEFINITIONS = [
   {
     name: 'get_game_review',
     kind: TOOL_KIND.read,
-    description: 'Read a saved game review, including accuracy, move labels, key mistakes, and opening.',
+    description: 'Read a saved game review, including accuracy, move labels, key mistakes, and optional per-move inspection (PV, alternatives, evals, threats, motifs, Syzygy, clock).',
     parameters: {
       type: 'object',
       properties: {
         gameId: { type: 'string', description: 'Saved game id, URL, or title.', maxLength: 240 },
         title: { type: 'string', description: 'Saved game title to match.', maxLength: 240 },
-        index: { type: 'integer', description: 'One-based position in the saved review list (latest first).', minimum: 1, maximum: 100 }
+        index: { type: 'integer', description: 'One-based position in the saved review list (latest first).', minimum: 1, maximum: 100 },
+        ply: { type: 'integer', description: 'Optional exact ply index to inspect.', minimum: 0, maximum: 2000 },
+        moveNumber: { type: 'integer', description: 'Optional exact move number to inspect (e.g. 14).', minimum: 1, maximum: 1000 },
+        classificationFilter: {
+          type: 'string',
+          description: 'Filter returned moves by label.',
+          enum: ['all', 'critical', 'blunder', 'mistake', 'miss', 'inaccuracy', 'brilliant', 'great', 'best', 'excellent', 'good', 'book']
+        },
+        includeMovesLimit: { type: 'integer', description: 'Maximum detailed moves to include (1 to 20).', minimum: 1, maximum: 20 }
       },
       required: [],
       additionalProperties: false
@@ -286,6 +330,77 @@ const TOOL_DEFINITIONS = [
         },
         plan: { type: 'string', description: 'Short plain-language plan for the position.', maxLength: 280 },
         clearPrevious: { type: 'boolean', description: 'Replace the current board highlights.' }
+      },
+      required: [],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'inspect_position_tactics',
+    kind: TOOL_KIND.read,
+    description: 'Deterministically inspect a FEN: material balance, hanging & lesser-attacker threats, check/mate/draw subtype, castling/EP flags, legal move count, optional Syzygy TB probe (<=7 pieces), and optional candidateMove classification via client Stockfish.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fen: FEN_PROP,
+        candidateMove: { type: 'string', description: 'Optional SAN or UCI move to test from this FEN.', maxLength: 16 },
+        probeSyzygy: { type: 'boolean', description: 'Probe Syzygy tablebases when piece count <= 7 (default true, safe offline).' }
+      },
+      required: ['fen'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_chess_dna_profile',
+    kind: TOOL_KIND.read,
+    description: 'Get the player’s Chess DNA 5-pillar profile, bands, clock-pressure stats, opening mistake leaders, and accuracy trend.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false }
+  },
+  {
+    name: 'get_daily_plan_summary',
+    kind: TOOL_KIND.read,
+    description: 'Get today’s Daily Plan tasks, streak, and Dashboard summary (W/D/L record, phase accuracy, recent accuracy trend).',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false }
+  },
+  {
+    name: 'get_endgame_progress',
+    kind: TOOL_KIND.read,
+    description: 'Get category mastery and solved counts across ENDGAME_MATERIAL_DB and expanded endgame courses.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false }
+  },
+  {
+    name: 'get_blunder_and_srs_queues',
+    kind: TOOL_KIND.read,
+    description: 'Get unified due-training counts across Blunder Fix Leitner queue, Opening Drills, Listudy SRS decks, and Puzzle progress.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false }
+  },
+  {
+    name: 'search_opening_database',
+    kind: TOOL_KIND.read,
+    description: 'Search the offline 3,865-line ECO opening catalog by opening name, ECO code, or SAN/FEN prefix, returning playable FENs and curated notes.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Opening name, SAN moves, or FEN text to search.', maxLength: 160 },
+        eco: { type: 'string', description: 'Optional ECO code prefix (e.g. "B90", "C50").', maxLength: 12 },
+        limit: { type: 'integer', description: 'Max entries to return (1 to 10).', minimum: 1, maximum: 10 }
+      },
+      required: [],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'query_training_puzzles',
+    kind: TOOL_KIND.read,
+    description: 'Query the offline Lichess CC0 puzzle database by theme and rating range. Solutions are omitted unless includeSolution is true.',
+    parameters: {
+      type: 'object',
+      properties: {
+        theme: { type: 'string', description: 'Tactical theme (e.g. "mix", "fork", "pin", "mate", "endgame").', maxLength: 40 },
+        minRating: { type: 'integer', description: 'Optional minimum rating.', minimum: 400, maximum: 3500 },
+        maxRating: { type: 'integer', description: 'Optional maximum rating.', minimum: 400, maximum: 3500 },
+        limit: { type: 'integer', description: 'Max puzzles to return (1 to 10).', minimum: 1, maximum: 10 },
+        includeSolution: { type: 'boolean', description: 'Include solution moves (default false to avoid spoilers).' }
       },
       required: [],
       additionalProperties: false
@@ -584,11 +699,112 @@ function keyMistakes(records, limit = 5) {
     .slice(0, limit);
 }
 
+function buildBoardFactsForTool(fen) {
+  if (!fen) return null;
+  const facts = computeBoardFacts(fen);
+  if (!facts) return null;
+  let chess;
+  try { chess = new Chess(fen); } catch (_error) { return null; }
+  const parts = String(facts.fen || fen).split(/\s+/);
+  const hangingPieces = [];
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell || cell.type === 'k') continue;
+      const enemy = cell.color === 'w' ? 'b' : 'w';
+      const attackers = getAttackers(chess, cell.square, enemy);
+      if (!attackers.length) continue;
+      const defenders = getAttackers(chess, cell.square, cell.color);
+      const val = PIECE_VALUES[cell.type] || 0;
+      const minAtt = attackers.reduce((a, b) => ((PIECE_VALUES[b.piece.type] || 99) < (PIECE_VALUES[a.piece.type] || 99) ? b : a), attackers[0]);
+      const minAttVal = PIECE_VALUES[minAtt.piece.type] || 0;
+      const undefended = defenders.length === 0;
+      const lesserThreat = cell.type !== 'p' && minAttVal < val;
+      if (undefended || lesserThreat) {
+        hangingPieces.push({
+          color: cell.color === 'w' ? 'White' : 'Black',
+          piece: PIECE_LABELS[cell.type] || cell.type,
+          square: cell.square,
+          reason: undefended ? 'undefended' : 'lesser-attacker',
+          attackedBy: `${PIECE_LABELS[minAtt.piece.type] || minAtt.piece.type}@${minAtt.square}`
+        });
+      }
+    }
+  }
+  const drawSubtype = facts.isStalemate
+    ? 'stalemate'
+    : (typeof chess.isThreefoldRepetition === 'function' && chess.isThreefoldRepetition())
+      ? 'repetition'
+      : (typeof chess.isInsufficientMaterial === 'function' && chess.isInsufficientMaterial())
+        ? 'insufficient-material'
+        : (typeof chess.isDrawByFiftyMoves === 'function' && chess.isDrawByFiftyMoves())
+          ? 'fifty-move'
+          : (facts.isDraw ? 'draw' : null);
+  return {
+    sideToMove: chess.turn() === 'w' ? 'White' : 'Black',
+    inCheck: facts.inCheck,
+    isCheckmate: facts.isCheckmate,
+    isStalemate: facts.isStalemate,
+    isDraw: facts.isDraw,
+    drawSubtype,
+    castling: parts[2] || '-',
+    enPassant: parts[3] || '-',
+    material: facts.material,
+    hangingPieces: hangingPieces.slice(0, 12),
+    legalMoveCount: facts.legalMovesCount,
+    checksCount: facts.checks,
+    capturesCount: facts.captures
+  };
+}
+
+function formatDetailedMove(record, index) {
+  const cls = record && record.classification ? record.classification : {};
+  const pvRaw = (record.engineBefore && (record.engineBefore.pvSan || record.engineBefore.pv)) || record.bestLine || null;
+  const pv = Array.isArray(pvRaw)
+    ? pvRaw.slice(0, 8)
+    : (typeof pvRaw === 'string' && pvRaw.trim() ? pvRaw.trim().split(/\s+/).slice(0, 8) : []);
+  const alternatives = Array.isArray(record.engineBefore && record.engineBefore.alternatives)
+    ? record.engineBefore.alternatives.slice(0, 3).map((alt) => ({
+        rank: alt.rank ?? null,
+        score: alt.score ?? null,
+        rawCp: alt.rawCp ?? null,
+        mate: alt.mate ?? null,
+        bestMoveUci: alt.bestMoveUci || null,
+        pv: typeof alt.pv === 'string' ? alt.pv.split(/\s+/).slice(0, 6) : (Array.isArray(alt.pv) ? alt.pv.slice(0, 6) : [])
+      }))
+    : [];
+  const rawMotifs = record.motifs || record.themes || [];
+  const motifs = Array.isArray(rawMotifs) ? rawMotifs.slice(0, 8) : [];
+  return {
+    ply: Number.isFinite(Number(record.ply)) ? Number(record.ply) : index,
+    moveNumber: Number.isFinite(Number(record.moveNumber)) ? Number(record.moveNumber) : Math.floor(index / 2) + 1,
+    color: record.color === 'b' ? 'b' : 'w',
+    san: cleanText(record.san, 24),
+    uci: cleanText(record.uci, 12) || null,
+    classification: cleanText(cls.type, 32) || null,
+    bestMove: cleanText(cls.bestMove || cls.bestMoveUci || (record.engineBefore && (record.engineBefore.bestMoveSan || record.engineBefore.bestMoveUci)), 40) || null,
+    winDrop: Number.isFinite(Number(cls.winDrop)) ? roundOne(cls.winDrop) : null,
+    evalBefore: Number.isFinite(Number(cls.beforeCp)) ? Number(cls.beforeCp) : (record.engineBefore && Number.isFinite(Number(record.engineBefore.rawCp)) ? Number(record.engineBefore.rawCp) : null),
+    evalAfter: Number.isFinite(Number(cls.afterCp)) ? Number(cls.afterCp) : (record.engineAfter && Number.isFinite(Number(record.engineAfter.rawCp)) ? Number(record.engineAfter.rawCp) : null),
+    mateBefore: record.engineBefore && Number.isFinite(Number(record.engineBefore.mate)) ? Number(record.engineBefore.mate) : null,
+    mateAfter: record.engineAfter && Number.isFinite(Number(record.engineAfter.mate)) ? Number(record.engineAfter.mate) : null,
+    pv,
+    alternatives,
+    tacticalThreat: record.tacticalThreat || record.threat || null,
+    motifs,
+    themes: motifs,
+    syzygy: cls.syzygy || record.syzygy || null,
+    clock: record.clock ?? record.clk ?? null,
+    prevFen: cleanText(record.prevFen, 160) || null,
+    fen: cleanText(record.fen, 160) || null
+  };
+}
+
 function normalizeBoard({ fen = '', playedMove = '', engineLine = '', engineDepth = null, threat = '', opening = '', orientation = 'w', selectedPly = null, pgn = '', header = {} } = {}) {
   const cleanOrientation = orientation === 'b' ? 'b' : 'w';
+  const cleanFen = cleanText(fen, 160);
   return {
-    available: Boolean(cleanText(fen, 160)),
-    fen: cleanText(fen, 160),
+    available: Boolean(cleanFen),
+    fen: cleanFen,
     playedMove: cleanText(playedMove, 120),
     engineLine: cleanText(engineLine, 400),
     engineDepth: Number.isFinite(Number(engineDepth)) ? Number(engineDepth) : null,
@@ -597,7 +813,8 @@ function normalizeBoard({ fen = '', playedMove = '', engineLine = '', engineDept
     orientation: cleanOrientation,
     selectedPly: Number.isFinite(Number(selectedPly)) ? Number(selectedPly) : null,
     pgn: cleanText(pgn, 20000),
-    header: header && typeof header === 'object' ? header : {}
+    header: header && typeof header === 'object' ? header : {},
+    boardFacts: buildBoardFactsForTool(cleanFen)
   };
 }
 
@@ -683,6 +900,13 @@ export function getPlayerOverview(args = {}, context = {}) {
 export function getRecentGames(args = {}, context = {}) {
   const limit = clampInteger(args && args.limit, 5, 1, 20);
   const filter = cleanText(args && args.filter, 24).toLowerCase() || 'all';
+  const opponentQuery = cleanText(args && args.opponent, 120).toLowerCase();
+  const openingQuery = cleanText(args && args.opening, 120).toLowerCase();
+  const ecoQuery = cleanText(args && args.eco, 12).toUpperCase();
+  const colorQuery = cleanText(args && args.color, 4).toLowerCase();
+  const tcQuery = cleanText(args && args.timeControl, 40).toLowerCase();
+  const dateFromMs = args && args.dateFrom ? Date.parse(String(args.dateFrom)) : NaN;
+  const dateToMs = args && args.dateTo ? Date.parse(String(args.dateTo)) + (24 * 60 * 60 * 1000 - 1) : NaN;
   const library = getLibrary(context);
   const rawGames = getGames(context);
   let rows = rawGames.map((game, index) => {
@@ -690,6 +914,8 @@ export function getRecentGames(args = {}, context = {}) {
     const review = getReviewBody(reviewItem);
     const headers = review.headers || {};
     const title = cleanText(game.title, 160) || `${cleanText(game.white || headers.White, 80) || 'White'} vs ${cleanText(game.black || headers.Black, 80) || 'Black'}`;
+    const rawDate = cleanText(headers.Date || game.date, 32);
+    const headerMs = /^\d{4}[.\-/]\d{2}[.\-/]\d{2}/.test(rawDate) ? Date.parse(rawDate.replace(/\./g, '-')) : NaN;
     return {
       id: String(game.key || game.id || game.externalId || `game-${index + 1}`),
       title,
@@ -699,8 +925,9 @@ export function getRecentGames(args = {}, context = {}) {
       outcome: cleanText(game.outcome || '', 16),
       result: cleanText(game.result, 12),
       color: cleanText(game.userColor, 4),
+      eco: cleanText(game.eco || headers.ECO || (review.opening && review.opening.eco), 12),
       opening: cleanText(game.opening || (review.opening && review.opening.name) || headers.Opening, 120),
-      playedAt: Number(game.playedAt) || 0,
+      playedAt: Number(game.playedAt) || (Number.isFinite(headerMs) ? headerMs : 0),
       dateLabel: cleanText(game.dateLabel, 40),
       timeControl: cleanText(game.timeControlLabel || game.timeControl, 40),
       source: cleanText(game.providerName || game.provider || game.importSource, 40) || 'PGN',
@@ -713,6 +940,8 @@ export function getRecentGames(args = {}, context = {}) {
     rows = library.map((item, index) => {
       const review = getReviewBody(item);
       const headers = review.headers || {};
+      const rawDate = cleanText(headers.Date, 32);
+      const headerMs = /^\d{4}[.\-/]\d{2}[.\-/]\d{2}/.test(rawDate) ? Date.parse(rawDate.replace(/\./g, '-')) : NaN;
       return {
         id: String(item.id ?? `review-${index + 1}`),
         title: reviewTitle(item),
@@ -722,8 +951,9 @@ export function getRecentGames(args = {}, context = {}) {
         outcome: cleanText(item.outcome || '', 16),
         result: cleanText(headers.Result, 12),
         color: cleanText(item.userColor, 4),
+        eco: cleanText(headers.ECO || (review.opening && review.opening.eco), 12),
         opening: cleanText(headers.Opening || (review.opening && review.opening.name), 120),
-        playedAt: Number(item.playedAt) || 0,
+        playedAt: Number(item.playedAt) || (Number.isFinite(headerMs) ? headerMs : 0),
         dateLabel: cleanText(headers.Date, 40),
         timeControl: cleanText(headers.TimeControl, 40),
         source: cleanText(item.importSource || item.provider, 40) || 'PGN',
@@ -739,6 +969,27 @@ export function getRecentGames(args = {}, context = {}) {
   else if (filter === 'won') rows = rows.filter((game) => game.outcome === 'win' || (game.result === '1-0' && game.color === 'w') || (game.result === '0-1' && game.color === 'b'));
   else if (filter === 'lost') rows = rows.filter((game) => game.outcome === 'loss' || (game.result === '0-1' && game.color === 'w') || (game.result === '1-0' && game.color === 'b'));
   else if (filter === 'draw') rows = rows.filter((game) => game.outcome === 'draw' || game.result === '1/2-1/2' || game.result === '½-½');
+  if (opponentQuery) {
+    rows = rows.filter((game) => `${game.opponent} ${game.white} ${game.black}`.toLowerCase().includes(opponentQuery));
+  }
+  if (openingQuery) {
+    rows = rows.filter((game) => game.opening.toLowerCase().includes(openingQuery));
+  }
+  if (ecoQuery) {
+    rows = rows.filter((game) => String(game.eco || '').toUpperCase().startsWith(ecoQuery));
+  }
+  if (colorQuery === 'w' || colorQuery === 'b') {
+    rows = rows.filter((game) => game.color === colorQuery);
+  }
+  if (tcQuery) {
+    rows = rows.filter((game) => game.timeControl.toLowerCase().includes(tcQuery));
+  }
+  if (Number.isFinite(dateFromMs)) {
+    rows = rows.filter((game) => game.playedAt >= dateFromMs);
+  }
+  if (Number.isFinite(dateToMs)) {
+    rows = rows.filter((game) => game.playedAt > 0 && game.playedAt <= dateToMs);
+  }
   const total = rows.length;
   rows = rows.slice(0, limit);
   return {
@@ -778,6 +1029,26 @@ export function getGameReview(args = {}, context = {}) {
   const white = Number(summaries.w && summaries.w.accuracy);
   const black = Number(summaries.b && summaries.b.accuracy);
   const settings = review.analysisSettings || {};
+  const wantedPly = Number.isInteger(Number(args && args.ply)) && args.ply !== undefined && args.ply !== null ? Number(args.ply) : null;
+  const wantedMoveNum = Number.isInteger(Number(args && args.moveNumber)) && Number(args.moveNumber) > 0 ? Number(args.moveNumber) : null;
+  const clsFilter = cleanText(args && args.classificationFilter, 24).toLowerCase();
+  const moveLimit = clampInteger(args && args.includeMovesLimit, 8, 1, 20);
+  let filteredRecords = records.map((rec, idx) => ({ rec, idx }));
+  if (wantedPly !== null) {
+    filteredRecords = filteredRecords.filter(({ rec, idx }) => (Number.isFinite(Number(rec.ply)) ? Number(rec.ply) : idx) === wantedPly);
+  } else if (wantedMoveNum !== null) {
+    filteredRecords = filteredRecords.filter(({ rec, idx }) => (Number.isFinite(Number(rec.moveNumber)) ? Number(rec.moveNumber) : Math.floor(idx / 2) + 1) === wantedMoveNum);
+  } else if (clsFilter && clsFilter !== 'all') {
+    if (clsFilter === 'critical') {
+      filteredRecords = filteredRecords
+        .filter(({ rec }) => ERROR_KEYS.has(cleanText(rec && rec.classification && rec.classification.type, 24).toLowerCase()))
+        .sort((a, b) => Number((b.rec.classification && b.rec.classification.winDrop) || 0) - Number((a.rec.classification && a.rec.classification.winDrop) || 0));
+    } else {
+      filteredRecords = filteredRecords.filter(({ rec }) => cleanText(rec && rec.classification && rec.classification.type, 24).toLowerCase() === clsFilter);
+    }
+  }
+  const shouldIncludeMoves = wantedPly !== null || wantedMoveNum !== null || Boolean(clsFilter) || (args && args.includeMovesLimit !== undefined);
+  const moves = shouldIncludeMoves ? filteredRecords.slice(0, moveLimit).map(({ rec, idx }) => formatDetailedMove(rec, idx)) : [];
   return {
     found: true,
     id: String(item.id ?? ''),
@@ -795,6 +1066,7 @@ export function getGameReview(args = {}, context = {}) {
     summaries,
     classificationCounts: counts,
     keyMistakes: mistakes,
+    moves,
     analysisSettings: {
       depth: Number.isFinite(Number(settings.depth)) ? Number(settings.depth) : null,
       multiPv: Number.isFinite(Number(settings.multiPv)) ? Number(settings.multiPv) : null,
@@ -1172,6 +1444,305 @@ export function highlightBoardPlan(args = {}, context = {}) {
   return { action: 'highlight_board_plan', ...payload };
 }
 
+/* ── New browser-native site-coverage tools ───────────────────────────────── */
+
+export async function inspectPositionTactics(args = {}, context = {}) {
+  const fen = cleanText(args && args.fen, 160);
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch (_error) {
+    return { ok: false, code: 'invalid_arguments', error: 'Provide a valid chess position in FEN.' };
+  }
+  const boardFacts = buildBoardFactsForTool(fen);
+  const legalVerbose = chess.moves({ verbose: true });
+  const result = {
+    fen: chess.fen(),
+    ...boardFacts,
+    sampleLegalMoves: legalVerbose.map((m) => m.san).slice(0, 40),
+    forcingMoves: {
+      checks: legalVerbose.filter((m) => m.san.includes('+') || m.san.includes('#')).map((m) => m.san).slice(0, 15),
+      captures: legalVerbose.filter((m) => Boolean(m.captured)).map((m) => m.san).slice(0, 15),
+      promotions: legalVerbose.filter((m) => Boolean(m.promotion)).map((m) => m.san).slice(0, 10)
+    },
+    syzygy: null,
+    candidateEvaluation: null
+  };
+
+  const pieceCount = countPiecesFromFen ? countPiecesFromFen(chess.fen()) : 32;
+  const shouldProbeSyzygy = args.probeSyzygy !== false && pieceCount <= MAX_SYZYGY_PIECES;
+  if (shouldProbeSyzygy) {
+    const syzygyFn = typeof (context && context.probeSyzygy) === 'function' ? context.probeSyzygy : probeSyzygyPosition;
+    if (typeof syzygyFn === 'function') {
+      try {
+        const tb = await syzygyFn(chess.fen(), { signal: context.signal });
+        result.syzygy = tb && typeof tb === 'object'
+          ? { available: true, category: tb.category || null, dtz: tb.dtz ?? null, dtm: tb.dtm ?? null, bestMoves: Array.isArray(tb.moves) ? tb.moves.slice(0, 5).map((m) => ({ uci: m.uci, san: m.san || null, category: m.category || null })) : [] }
+          : { available: false, reason: 'unavailable' };
+      } catch (_error) {
+        result.syzygy = { available: false, reason: 'offline' };
+      }
+    } else {
+      result.syzygy = { available: false, reason: 'unavailable' };
+    }
+  }
+
+  const candidateMove = cleanText(args && args.candidateMove, 16);
+  if (candidateMove) {
+    const sim = new Chess(chess.fen());
+    let played = null;
+    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(candidateMove)) {
+      const lower = candidateMove.toLowerCase();
+      try {
+        played = sim.move({ from: lower.slice(0, 2), to: lower.slice(2, 4), ...(lower[4] ? { promotion: lower[4] } : {}) });
+      } catch (_error) { played = null; }
+    }
+    if (!played) {
+      try { played = sim.move(candidateMove, { strict: false }); } catch (_error) { played = null; }
+    }
+    if (!played) {
+      result.candidateEvaluation = { legal: false, move: candidateMove, error: `"${candidateMove}" is not a legal move in this position.` };
+    } else {
+      const uci = `${played.from}${played.to}${played.promotion || ''}`;
+      const evaluator = context && (typeof context.runStockfishEval === 'function'
+        ? context.runStockfishEval
+        : context.engine && typeof context.engine.analyze === 'function' ? context.engine.analyze : null);
+      let classification = null;
+      if (evaluator && typeof classifyMove === 'function') {
+        try {
+          const [before, after] = await Promise.all([
+            evaluator({ fen: chess.fen(), depth: 12, multiPv: 2 }, { signal: context.signal }),
+            evaluator({ fen: sim.fen(), depth: 12, multiPv: 1 }, { signal: context.signal })
+          ]);
+          const rec = {
+            ply: 20,
+            moveNumber: Number(chess.fen().split(/\s+/)[5]) || 1,
+            color: played.color,
+            san: played.san,
+            uci,
+            prevFen: chess.fen(),
+            fen: sim.fen()
+          };
+          classification = classifyMove(rec, 20, [rec], before, after);
+        } catch (_error) {
+          classification = null;
+        }
+      }
+      result.candidateEvaluation = {
+        legal: true,
+        san: played.san,
+        uci,
+        givesCheck: sim.isCheck(),
+        givesCheckmate: sim.isCheckmate(),
+        fenAfter: sim.fen(),
+        classification: classification ? {
+          type: classification.type || null,
+          winDrop: classification.winDrop ?? null,
+          beforeCp: classification.beforeCp ?? null,
+          afterCp: classification.afterCp ?? null,
+          bestMove: classification.bestMove || classification.bestMoveUci || null
+        } : null
+      };
+    }
+  }
+  return result;
+}
+
+export function getChessDnaProfile(args = {}, context = {}) {
+  const library = getLibrary(context);
+  const report = buildDnaReport(library);
+  const identified = identifiedPlayerGames(library);
+  const clockPressure = timePressureReport(identified);
+  const openingMistakes = openingMistakeStats(identified);
+  const trend = accuracyTrend(identified);
+  return {
+    games: report.games,
+    identifiedGames: report.identifiedGames,
+    scoredGames: report.scoredGames,
+    labelSource: report.labelSource,
+    commonControl: report.commonControl,
+    dimensions: (report.dimensions || []).map((dim) => ({
+      id: dim.id,
+      label: dim.label,
+      score: dim.score,
+      band: dim.band,
+      confidence: dim.confidence,
+      sample: dim.sample,
+      detail: dim.detail,
+      trend: dim.trend || null
+    })),
+    clockPressure,
+    openingMistakes,
+    accuracyTrend: {
+      latest: trend.latest,
+      trend: trend.trend,
+      delta: trend.delta,
+      samplesCount: trend.samples.length
+    }
+  };
+}
+
+export function getDailyPlanSummary(args = {}, context = {}) {
+  const library = getLibrary(context);
+  const games = getGames(context);
+  const progress = (context && (context.progress || context.trainingProgress)) || {};
+  const openingProgress = (context && context.openingProgress) || {};
+  const openingDrillProgress = (context && context.openingDrillProgress) || readOpeningDrillProgress();
+  const drills = openingDrillsFromLibrary(library);
+  const drillSummary = drillQueue(drills, openingDrillProgress);
+  const studyDue = dueStudyCards(openingProgress);
+  const plan = buildDailyPlan({
+    library,
+    drills: drillSummary,
+    study: { dueCount: studyDue.length, lineCount: Object.keys(openingProgress || {}).length }
+  });
+  const dashboard = computeDashboardAnalytics({
+    library,
+    games,
+    progress,
+    accountSync: context && context.accountSync ? context.accountSync : { accounts: asArray(context && context.accounts) },
+    openingProgress,
+    openingDrillProgress
+  });
+  return {
+    streak: currentStreak(progress && progress.daily),
+    plan,
+    overview: dashboard.overview,
+    phaseAccuracy: dashboard.phaseAccuracy,
+    recentAccuracyTrend: dashboard.accuracyTrend.slice(-6)
+  };
+}
+
+export function getEndgameProgress(args = {}, context = {}) {
+  const progress = (context && (context.progress || context.trainingProgress)) || {};
+  const solvedMap = progress.solved || {};
+  const stats = computeEndgameTypeStats(ENDGAME_TRAINER_BANK, solvedMap, STARTER_CONVERSION_SET, ENDGAME_MATERIAL_DB);
+  const expandedSolved = EXPANDED_ENDGAME_COURSES.filter((c) => Boolean(solvedMap[c.id])).length;
+  const weakest = [...stats].sort((a, b) => a.masteryPct - b.masteryPct || b.total - a.total)[0] || null;
+  return {
+    categories: stats,
+    totals: {
+      drills: stats.reduce((s, c) => s + c.total, 0),
+      solved: stats.reduce((s, c) => s + c.solved, 0),
+      expandedCourses: EXPANDED_ENDGAME_COURSES.length,
+      expandedCoursesSolved: expandedSolved
+    },
+    weakestCategory: weakest ? { id: weakest.id, label: weakest.label, masteryPct: weakest.masteryPct, total: weakest.total } : null
+  };
+}
+
+export function getBlunderAndSrsQueues(args = {}, context = {}) {
+  const library = getLibrary(context);
+  const progress = (context && (context.progress || context.trainingProgress)) || {};
+  const repeatMap = (context && context.blunderRepeat) || readBlunderRepeat();
+  const candidates = trainingCandidates(library, 'critical');
+  const blunderSummary = blunderRepeatSummary(candidates, repeatMap);
+
+  const openingDrillProgress = (context && context.openingDrillProgress) || readOpeningDrillProgress();
+  const openingDrills = openingDrillsFromLibrary(library);
+  const openingQueue = drillQueue(openingDrills, openingDrillProgress);
+
+  const listudyProgress = (context && context.listudyProgress) || readListudyProgress();
+  const customDecks = (context && Array.isArray(context.listudyDecks)) ? context.listudyDecks : readCustomListudyDecks();
+  const allDecks = [...STARTER_LISTUDY_DECKS, ...EXPANDED_LISTUDY_DECKS, ...customDecks];
+  let listudyDue = 0;
+  let listudyTotal = 0;
+  let listudyMastered = 0;
+  const deckDue = [];
+  for (const deck of allDecks) {
+    const s = summarizeDeckSrs(deck, listudyProgress);
+    listudyDue += s.due;
+    listudyTotal += s.total;
+    listudyMastered += s.mastered;
+    if (s.due > 0) deckDue.push({ id: deck.id, title: deck.title, eco: deck.eco || '', due: s.due, total: s.total });
+  }
+
+  return {
+    blunderFix: blunderSummary,
+    openingDrills: {
+      total: openingDrills.length,
+      due: openingQueue.dueCount,
+      fresh: openingQueue.freshCount,
+      scheduled: openingQueue.scheduledCount
+    },
+    listudySrs: {
+      decks: allDecks.length,
+      totalCards: listudyTotal,
+      dueCards: listudyDue,
+      masteredCards: listudyMastered,
+      topDueDecks: deckDue.slice(0, 5)
+    },
+    puzzles: {
+      rating: Number.isFinite(Number(progress.rating)) ? Number(progress.rating) : null,
+      attempts: Number(progress.attempts) || 0,
+      correct: Number(progress.correct) || 0,
+      solvedCount: Object.keys(progress.solved || {}).length,
+      woodpeckerCycle: Number(progress.woodpeckerCycle) || 1,
+      woodpeckerCyclesCompleted: Number(progress.woodpeckerCyclesCompleted) || 0
+    }
+  };
+}
+
+export function searchOpeningDatabase(args = {}) {
+  const query = cleanText(args && args.query, 160).toLowerCase();
+  const eco = cleanText(args && args.eco, 12).toUpperCase();
+  const limit = clampInteger(args && args.limit, 6, 1, 10);
+  const matches = [];
+  let totalMatching = 0;
+  for (const row of ECO_CATALOG) {
+    const rowEco = String(row && row[0] ? row[0] : '').toUpperCase();
+    const rowName = String(row && row[1] ? row[1] : '');
+    const rowMoves = String(row && row[2] ? row[2] : '');
+    const rowFenKey = String(row && row[3] ? row[3] : '');
+    if (eco && !rowEco.startsWith(eco)) continue;
+    if (query && !`${rowEco} ${rowName} ${rowMoves} ${rowFenKey}`.toLowerCase().includes(query)) continue;
+    totalMatching += 1;
+    if (matches.length < limit) {
+      const fen = normalizeEcoFenKey(rowFenKey);
+      const note = CURATED_MOVE_NOTES.get(rowMoves) || null;
+      matches.push({
+        eco: rowEco,
+        name: rowName,
+        moves: rowMoves,
+        fen: fen || null,
+        curatedNote: note ? { headline: note.headline, explanation: note.explanation } : null
+      });
+    }
+  }
+  return {
+    catalogSize: ECO_CATALOG.length,
+    totalMatching,
+    matches
+  };
+}
+
+export function queryTrainingPuzzles(args = {}) {
+  const theme = cleanText(args && args.theme, 40) || 'mix';
+  const minRating = Number.isFinite(Number(args && args.minRating)) ? Number(args.minRating) : 0;
+  const maxRating = Number.isFinite(Number(args && args.maxRating)) ? Number(args.maxRating) : 3500;
+  const limit = clampInteger(args && args.limit, 5, 1, 10);
+  const includeSolution = Boolean(args && args.includeSolution);
+  const res = queryOfflinePuzzleDatabase({ theme, minRating, maxRating, count: limit });
+  return {
+    source: res.source,
+    theme: res.theme,
+    catalogSize: res.catalogSize,
+    totalMatching: res.totalMatching,
+    puzzles: (res.puzzles || []).map((entry) => {
+      const p = entry.puzzle || {};
+      const sideToMove = String(p.fen || '').split(/\s+/)[1] === 'b' ? 'Black' : 'White';
+      return {
+        id: p.id,
+        rating: p.rating,
+        themes: p.themes || [],
+        fen: p.fen,
+        sideToMove,
+        ...(includeSolution ? { solutionUci: p.solution || [] } : {})
+      };
+    })
+  };
+}
+
 export const TOOL_HANDLERS = Object.freeze({
   get_player_overview: getPlayerOverview,
   get_recent_games: getRecentGames,
@@ -1182,7 +1753,14 @@ export const TOOL_HANDLERS = Object.freeze({
   navigate_workspace: navigateWorkspace,
   open_position_in_analysis: openPositionInAnalysis,
   launch_targeted_practice: launchTargetedPractice,
-  highlight_board_plan: highlightBoardPlan
+  highlight_board_plan: highlightBoardPlan,
+  inspect_position_tactics: inspectPositionTactics,
+  get_chess_dna_profile: getChessDnaProfile,
+  get_daily_plan_summary: getDailyPlanSummary,
+  get_endgame_progress: getEndgameProgress,
+  get_blunder_and_srs_queues: getBlunderAndSrsQueues,
+  search_opening_database: searchOpeningDatabase,
+  query_training_puzzles: queryTrainingPuzzles
 });
 
 // Attach handlers onto the metadata after definitions exist, then freeze it.

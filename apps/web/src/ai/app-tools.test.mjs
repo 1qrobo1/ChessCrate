@@ -120,10 +120,12 @@ const fixture = {
   }
 };
 
-test('tool catalog exposes 5 read tools, 5 safe action tools, handlers, and OpenAI/Gemini schemas', () => {
-  assert.equal(APP_TOOLS.length, 10);
+test('tool catalog exposes 12 read tools, 5 safe action tools, handlers, and OpenAI/Gemini schema parity', () => {
+  assert.equal(APP_TOOLS.length, 17);
   assert.deepEqual(APP_TOOLS.filter((tool) => tool.kind === 'read').map((tool) => tool.name), [
-    'get_player_overview', 'get_recent_games', 'get_game_review', 'get_weakness_profile', 'get_active_board_context'
+    'get_player_overview', 'get_recent_games', 'get_game_review', 'get_weakness_profile', 'get_active_board_context',
+    'inspect_position_tactics', 'get_chess_dna_profile', 'get_daily_plan_summary', 'get_endgame_progress',
+    'get_blunder_and_srs_queues', 'search_opening_database', 'query_training_puzzles'
   ]);
   assert.deepEqual(APP_TOOLS.filter((tool) => tool.kind === 'action').map((tool) => tool.name), [
     'run_stockfish_eval', 'navigate_workspace', 'open_position_in_analysis', 'launch_targeted_practice', 'highlight_board_plan'
@@ -133,21 +135,26 @@ test('tool catalog exposes 5 read tools, 5 safe action tools, handlers, and Open
     assert.equal(typeof tool.handler, 'function', `${tool.name} metadata exposes handler`);
   }
   const openai = getOpenAIToolSchemas();
-  assert.equal(openai.length, 10);
+  assert.equal(openai.length, 17);
   assert.equal(openai[0].type, 'function');
   assert.ok(openai.find((entry) => entry.function.name === 'run_stockfish_eval').function.parameters.required.includes('fen'));
+  assert.ok(openai.find((entry) => entry.function.name === 'inspect_position_tactics').function.parameters.required.includes('fen'));
 
   const gemini = getGeminiToolSchemas();
   assert.equal(gemini.length, 1);
-  assert.equal(gemini[0].functionDeclarations.length, 10);
+  assert.equal(gemini[0].functionDeclarations.length, 17);
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     assert.equal(Object.prototype.hasOwnProperty.call(node, 'additionalProperties'), false, 'Gemini schema omits additionalProperties');
     Object.values(node).forEach(walk);
   };
   walk(gemini);
-  assert.equal(getToolSchemas('gemini')[0].functionDeclarations.length, 10);
-  assert.equal(getToolSchemas('raw').length, 10);
+  assert.deepEqual(
+    openai.map((entry) => entry.function.name).sort(),
+    gemini[0].functionDeclarations.map((entry) => entry.name).sort()
+  );
+  assert.equal(getToolSchemas('gemini')[0].functionDeclarations.length, 17);
+  assert.equal(getToolSchemas('raw').length, 17);
   assert.equal(getToolSchemas('openai')[0].type, 'function');
 });
 
@@ -583,8 +590,119 @@ test('registry stays browser-only with no server API or network calls in source'
   assert.doesNotMatch(source, /https?:\/\/api\./);
   const curated = Object.keys(TOOL_HANDLERS).sort();
   assert.deepEqual(curated, [
-    'get_active_board_context', 'get_game_review', 'get_player_overview', 'get_recent_games',
-    'get_weakness_profile', 'highlight_board_plan', 'launch_targeted_practice', 'navigate_workspace',
-    'open_position_in_analysis', 'run_stockfish_eval'
+    'get_active_board_context', 'get_blunder_and_srs_queues', 'get_chess_dna_profile',
+    'get_daily_plan_summary', 'get_endgame_progress', 'get_game_review',
+    'get_player_overview', 'get_recent_games', 'get_weakness_profile',
+    'highlight_board_plan', 'inspect_position_tactics', 'launch_targeted_practice',
+    'navigate_workspace', 'open_position_in_analysis', 'query_training_puzzles',
+    'run_stockfish_eval', 'search_opening_database'
   ]);
+});
+
+test('upgraded get_game_review, get_recent_games, get_active_board_context, and launch_targeted_practice work end-to-end', async () => {
+  const detailed = await executeAppTool('get_game_review', {
+    gameId: '101',
+    classificationFilter: 'critical',
+    includeMovesLimit: 5
+  }, fixture);
+  assert.equal(detailed.ok, true);
+  assert.equal(detailed.data.moves.length, 4);
+  assert.deepEqual(detailed.data.moves[0].pv, ['Nf3', 'Nc6']);
+  assert.equal(typeof detailed.data.moves[0].evalBefore, 'number');
+
+  const byOpp = getRecentGames({ opponent: 'patient_queen', color: 'w', opening: 'Italian', timeControl: 'rapid' }, fixture);
+  assert.equal(byOpp.count, 1);
+  assert.equal(byOpp.games[0].black, 'patient_queen');
+
+  const active = getActiveBoardContext({}, { activeBoard: { fen: '4k3/8/8/2p5/3Q4/4P3/8/4K3 w - - 0 20' } });
+  assert.equal(active.available, true);
+  assert.equal(active.boardFacts.sideToMove, 'White');
+  assert.ok(active.boardFacts.hangingPieces.some((p) => p.square === 'd4' && p.reason === 'lesser-attacker'));
+
+  const launched = [];
+  const prac = await executeAppTool('launch_targeted_practice', { target: 'blunder-fix', theme: 'fork', count: 12 }, {
+    launchPractice: (payload) => launched.push(payload)
+  });
+  assert.equal(prac.ok, true);
+  assert.equal(prac.data.path, '/audit');
+  assert.equal(prac.data.count, 12);
+  assert.equal(launched[0].count, 12);
+});
+
+test('new browser-native tools cover tactics/Syzygy, DNA, daily plan, endgames, blunder/SRS queues, ECO openings, and puzzles', async () => {
+  // 1. inspect_position_tactics: lesser-attacker + offline Syzygy fallback + candidateMove classification
+  const tacticsFen = '4k3/8/8/2p5/3Q4/4P3/8/4K3 w - - 0 20';
+  const tac = await executeAppTool('inspect_position_tactics', {
+    fen: tacticsFen,
+    probeSyzygy: true,
+    candidateMove: 'Qd5'
+  }, {
+    probeSyzygy: async () => { throw new Error('offline'); },
+    runStockfishEval: async ({ fen }) => ({
+      rawCp: fen.includes('3Q4') ? 600 : 580,
+      bestMoveUci: 'd4d5',
+      bestMove: 'Qd5',
+      depth: 12
+    })
+  });
+  assert.equal(tac.ok, true);
+  assert.ok(tac.data.hangingPieces.some((p) => p.square === 'd4' && p.reason === 'lesser-attacker'));
+  assert.deepEqual(tac.data.syzygy, { available: false, reason: 'offline' });
+  assert.equal(tac.data.candidateEvaluation.legal, true);
+  assert.equal(tac.data.candidateEvaluation.san, 'Qd5');
+  assert.ok(tac.data.candidateEvaluation.classification?.type);
+
+  // 2. get_chess_dna_profile
+  const dna = await executeAppTool('get_chess_dna_profile', {}, fixture);
+  assert.equal(dna.ok, true);
+  assert.equal(dna.data.dimensions.length, 5);
+  assert.ok('clockPressure' in dna.data);
+  assert.ok('openingMistakes' in dna.data);
+
+  // 3. get_daily_plan_summary
+  const daily = await executeAppTool('get_daily_plan_summary', {}, fixture);
+  assert.equal(daily.ok, true);
+  assert.ok(Array.isArray(daily.data.plan) && daily.data.plan.length >= 4);
+  assert.ok(daily.data.phaseAccuracy);
+
+  // 4. get_endgame_progress
+  const eg = await executeAppTool('get_endgame_progress', {}, fixture);
+  assert.equal(eg.ok, true);
+  assert.equal(eg.data.categories.length, 5);
+  assert.ok(eg.data.totals.drills > 2300);
+
+  // 5. get_blunder_and_srs_queues
+  const queues = await executeAppTool('get_blunder_and_srs_queues', {}, fixture);
+  assert.equal(queues.ok, true);
+  assert.ok(queues.data.blunderFix.total >= 1);
+  assert.ok(queues.data.listudySrs.decks >= 5);
+
+  // 6. search_opening_database
+  const eco = await executeAppTool('search_opening_database', { query: 'Caro-Kann', limit: 3 }, fixture);
+  assert.equal(eco.ok, true);
+  assert.ok(eco.data.catalogSize > 3000);
+  assert.equal(eco.data.matches.length, 3);
+  assert.ok(eco.data.matches[0].fen && eco.data.matches[0].fen.split(' ').length === 6);
+
+  // 7. query_training_puzzles (no spoiler by default, optional includeSolution)
+  const puzzles = await executeAppTool('query_training_puzzles', { theme: 'fork', limit: 3 }, fixture);
+  assert.equal(puzzles.ok, true);
+  assert.equal(puzzles.data.puzzles.length, 3);
+  assert.equal(puzzles.data.puzzles[0].solutionUci, undefined);
+  const withSol = await executeAppTool('query_training_puzzles', { theme: 'fork', limit: 2, includeSolution: true }, fixture);
+  assert.ok(Array.isArray(withSol.data.puzzles[0].solutionUci) && withSol.data.puzzles[0].solutionUci.length > 0);
+});
+
+test('occ:open-analysis and occ:board-plan-highlight event listeners are wired and coach forwards count', () => {
+  const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const mainSrc = readFileSync(path.join(webRoot, 'main.jsx'), 'utf8');
+  const analysisSrc = readFileSync(path.join(webRoot, 'pages/analysis-board.jsx'), 'utf8');
+  const coachSrc = readFileSync(path.join(webRoot, 'pages/coach.jsx'), 'utf8');
+  assert.match(mainSrc, /addEventListener\('occ:open-analysis'/);
+  assert.match(mainSrc, /addEventListener\('occ:board-plan-highlight'/);
+  assert.match(mainSrc, /boardPlan=\{boardPlan\}/);
+  assert.match(analysisSrc, /addEventListener\('occ:board-plan-highlight'/);
+  assert.match(coachSrc, /\['theme', 'opening', 'eco', 'fen', 'count'\]/);
+  assert.doesNotMatch(coachSrc, /import \{[^}]*\baskCoach\b/);
+  assert.match(coachSrc, /selectedPly = null/);
 });

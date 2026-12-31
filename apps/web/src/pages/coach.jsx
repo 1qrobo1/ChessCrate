@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzePosition, askCoach, listOllamaModels } from '../api/client.js';
+import { analyzePosition, listOllamaModels } from '../api/client.js';
 import {
   executeAppTool,
   getGeminiToolSchemas,
@@ -818,7 +818,15 @@ export function SettingsPage({
   );
 }
 
-const COACH_SYSTEM_PROMPT = 'You are ChessCrate Coach, a concise, practical chess coach inside a browser-only chess workspace. Use the available tools to read the player’s saved chess data and to perform safe navigation, analysis, practice, or board-highlight actions. Never claim to delete games, wipe saved data, or change API keys. Keep answers short, specific, and grounded in the data you read.';
+const COACH_SYSTEM_PROMPT = [
+  'You are ChessCrate Coach, a concise, practical chess coach inside a browser-only chess workspace. Never guess evaluations, best moves, piece locations, or stats — always call the appropriate tool first:',
+  '- Game history & reviews: `get_player_overview`, `get_recent_games` (supports opponent/opening/eco/color/timeControl/date filters), `get_game_review` (supports ply, moveNumber, classificationFilter, includeMovesLimit with PV/alternatives/evals/threats/motifs/Syzygy/clock).',
+  '- Positions & verification: `get_active_board_context`, `inspect_position_tactics` (material, hanging & lesser-attacker threats, draw/castling flags, optional Syzygy TB probe, optional candidateMove check), `run_stockfish_eval`.',
+  '- Strengths, plans & queues: `get_chess_dna_profile`, `get_weakness_profile`, `get_daily_plan_summary`, `get_blunder_and_srs_queues`, `get_endgame_progress`.',
+  '- Databases: `search_opening_database` (ECO catalog + curated notes), `query_training_puzzles` (offline Lichess CC0 bank).',
+  '- Safe actions: `navigate_workspace`, `open_position_in_analysis`, `launch_targeted_practice`, `highlight_board_plan`.',
+  'Never claim to delete games, wipe saved data, or change API keys. Keep answers short, specific, and strictly grounded in tool output.'
+].join('\n');
 
 const COACH_TOOL_COPY = Object.freeze({
   get_player_overview: { pending: 'Checking your recent games…', done: 'Player overview checked', failed: 'Player overview unavailable' },
@@ -827,6 +835,13 @@ const COACH_TOOL_COPY = Object.freeze({
   get_weakness_profile: { pending: 'Finding recurring patterns…', done: 'Recurring patterns checked', failed: 'Patterns unavailable' },
   get_active_board_context: { pending: 'Reading the active position…', done: 'Active position checked', failed: 'Position unavailable' },
   run_stockfish_eval: { pending: 'Verifying line with Stockfish 19…', done: 'Line verified with Stockfish 19', failed: 'Line check unavailable' },
+  inspect_position_tactics: { pending: 'Checking board tactics & safety…', done: 'Position tactics checked', failed: 'Position check unavailable' },
+  get_chess_dna_profile: { pending: 'Reading your Chess DNA…', done: 'Chess DNA checked', failed: 'Chess DNA unavailable' },
+  get_daily_plan_summary: { pending: 'Checking today’s plan…', done: 'Daily plan checked', failed: 'Daily plan unavailable' },
+  get_endgame_progress: { pending: 'Checking endgame progress…', done: 'Endgame progress checked', failed: 'Endgame progress unavailable' },
+  get_blunder_and_srs_queues: { pending: 'Checking due training queues…', done: 'Training queues checked', failed: 'Queues unavailable' },
+  search_opening_database: { pending: 'Searching ECO openings…', done: 'Opening database checked', failed: 'Opening search unavailable' },
+  query_training_puzzles: { pending: 'Finding training puzzles…', done: 'Puzzles queried', failed: 'Puzzle query unavailable' },
   navigate_workspace: { pending: 'Opening workspace…', done: 'Workspace opened', failed: 'Workspace unavailable' },
   open_position_in_analysis: { pending: 'Opening position in Analysis…', done: 'Position opened in Analysis', failed: 'Analysis unavailable' },
   launch_targeted_practice: { pending: 'Setting up targeted practice…', done: 'Targeted practice ready', failed: 'Practice unavailable' },
@@ -849,6 +864,13 @@ function friendlyCoachToolSummary(name, raw) {
   if (name === 'get_weakness_profile') return `${data.top?.label || 'Recurring patterns'} checked.`;
   if (name === 'get_active_board_context') return data.available ? 'Active position read.' : 'No board position is open.';
   if (name === 'run_stockfish_eval') return `Stockfish 19 depth ${Number(data.depth) || 0}.`;
+  if (name === 'inspect_position_tactics') return `${data.sideToMove || 'Side'} · ${Number(data.legalMoveCount) || 0} legal · ${(data.hangingPieces || []).length} hanging.`;
+  if (name === 'get_chess_dna_profile') return `${Number(data.scoredGames) || 0} scored game(s) checked.`;
+  if (name === 'get_daily_plan_summary') return `${(data.plan || []).filter((item) => item.available).length} task(s) ready today.`;
+  if (name === 'get_endgame_progress') return `${Number(data.totals?.solved) || 0}/${Number(data.totals?.drills) || 0} endgame drills solved.`;
+  if (name === 'get_blunder_and_srs_queues') return `${Number(data.blunderFix?.due) || 0} blunder(s) · ${Number(data.listudySrs?.dueCards) || 0} SRS card(s) due.`;
+  if (name === 'search_opening_database') return `${(data.matches || []).length} ECO line(s) found.`;
+  if (name === 'query_training_puzzles') return `${(data.puzzles || []).length} puzzle(s) returned.`;
   if (name === 'navigate_workspace') return 'Workspace opened.';
   if (name === 'open_position_in_analysis') return 'Position opened in Analysis.';
   if (name === 'launch_targeted_practice') return 'Practice activity ready.';
@@ -866,8 +888,10 @@ function coachNavigate(path) {
 
 function buildPracticeQuery(payload) {
   const params = new URLSearchParams();
-  for (const key of ['theme', 'opening', 'eco', 'fen']) {
-    if (payload?.[key]) params.set(key, String(payload[key]));
+  for (const key of ['theme', 'opening', 'eco', 'fen', 'count']) {
+    if (payload?.[key] !== undefined && payload?.[key] !== null && payload?.[key] !== '') {
+      params.set(key, String(payload[key]));
+    }
   }
   return params.toString();
 }
@@ -921,13 +945,22 @@ function selectLocalCoachTools(question, activeReview) {
     if (!calls.some((entry) => entry.name === name)) calls.push({ name, args });
   };
   if (/biggest|mistake|blunder|accuracy|review|move/.test(lower)) add('get_game_review', {});
-  if (/opening|repertoire|line/.test(lower)) add('get_weakness_profile', {});
+  if (/dna|strength|weakness|pillar|clock/.test(lower)) add('get_chess_dna_profile', {});
+  if (/today|daily|study|plan|queue|srs|due/.test(lower)) {
+    add('get_daily_plan_summary', {});
+    add('get_blunder_and_srs_queues', {});
+  }
+  if (/endgame/.test(lower)) add('get_endgame_progress', {});
+  if (/opening|repertoire|line|eco/.test(lower)) add('get_weakness_profile', {});
   if (/train|next|priority|improve|practice|weak/.test(lower)) add('get_weakness_profile', {});
   if (/my|recent|game|overview|profile|rating|account|history|progress/.test(lower)) add('get_player_overview', {});
   if (/recent|game|overview|rating|account|history/.test(lower)) add('get_recent_games', { limit: 5 });
   if (/position|fen|board|threat|plan|move/.test(lower) || activeReview) add('get_active_board_context', {});
   const fenMatch = String(question || '').match(/(?:[rnbqkpRNBQKP1-8]+\/){7}[rnbqkpRNBQKP1-8]+\s+[wb]\s+\S+\s+\S+(?:\s+\d+\s+\d+)?/);
-  if (fenMatch) add('run_stockfish_eval', { fen: fenMatch[0], depth: 10, multiPv: 1 });
+  if (fenMatch) {
+    add('inspect_position_tactics', { fen: fenMatch[0] });
+    add('run_stockfish_eval', { fen: fenMatch[0], depth: 10, multiPv: 1 });
+  }
   return calls.slice(0, 4);
 }
 
@@ -1134,7 +1167,7 @@ async function callLocalCoachWithTools({ prompt, activeReview, toolContext, onSt
   return { reply: reply || 'Here is what I found in your saved chess data.', toolCalls: collected, provider: 'local' };
 }
 
-export function CoachPage({ review, library, games = [], aiSettings, onAIFeatureRequest, onEnableLocalCoach, onOpenSettings, onBackToReview }) {
+export function CoachPage({ review, selectedPly = null, library, games = [], aiSettings, onAIFeatureRequest, onEnableLocalCoach, onOpenSettings, onBackToReview }) {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -1184,7 +1217,10 @@ export function CoachPage({ review, library, games = [], aiSettings, onAIFeature
     } catch (_error) { accounts = []; }
     const progress = readTrainingProgress();
     const records = Array.isArray(activeReview?.records) ? activeReview.records : [];
-    const lastRecord = records.length ? records[records.length - 1] : null;
+    const safePly = !selectedGameId && Number.isInteger(selectedPly) && selectedPly >= 0 && selectedPly < records.length
+      ? selectedPly
+      : (records.length ? records.length - 1 : -1);
+    const activeRecord = safePly >= 0 ? records[safePly] : null;
     const username = resolvedLibrary.find((item) => item?.username)?.username || accounts[0]?.username || '';
     return {
       library: resolvedLibrary,
@@ -1193,13 +1229,14 @@ export function CoachPage({ review, library, games = [], aiSettings, onAIFeature
       accounts,
       profile: { username },
       activeBoard: activeReview ? {
-        fen: lastRecord?.fen || lastRecord?.prevFen || '',
+        fen: activeRecord?.fen || activeRecord?.prevFen || '',
         pgn: activeReview.pgn || '',
-        playedMove: lastRecord ? { san: lastRecord.san, uci: lastRecord.uci, moveNumber: lastRecord.moveNumber, color: lastRecord.color } : '',
+        playedMove: activeRecord ? { san: activeRecord.san, uci: activeRecord.uci, moveNumber: activeRecord.moveNumber, color: activeRecord.color } : '',
         title: activeTitle || '',
         opening: activeReview.opening?.name || activeReview.headers?.Opening || '',
-        engineLine: lastRecord?.classification?.bestMove || lastRecord?.engineBefore?.bestMove || '',
-        record: lastRecord
+        engineLine: activeRecord?.classification?.bestMove || activeRecord?.engineBefore?.bestMove || '',
+        selectedPly: safePly >= 0 ? safePly : null,
+        record: activeRecord
       } : null,
       navigate: (path) => coachNavigate(path),
       openInAnalysis: (handoff) => {
