@@ -23,6 +23,8 @@ import {
 import { BAND_LABELS } from '../state/dna.js';
 import { readAISettings } from '../state/library.js';
 import { AiExplainButton } from '../components/AiExplainButton.jsx';
+import { ShareCardButton } from '../components/ShareCardButton.jsx';
+import { renderChessDnaCard } from '../utils/share-cards.js';
 import { useAdaptiveCramped } from '../components/ui/adaptive-disclosure.jsx';
 import { BentoCard,
   EmptyState,
@@ -575,6 +577,32 @@ export function DnaPage({ library = EMPTY_LIBRARY, games = EMPTY_GAMES, progress
       title="Chess DNA"
       actions={
         <div className="button-row" style={{ flexWrap: 'wrap', gap: 10 }}>
+          {profile && (
+            <ShareCardButton
+              renderCard={() => {
+                const scored = (profile.weakestFirst || []).filter((p) => Number.isFinite(p?.elo));
+                const focusNext = scored[0]?.displayLabel || '';
+                const strongest = scored.length > 0 ? scored[scored.length - 1]?.displayLabel || '' : '';
+                return renderChessDnaCard({
+                  playerName: displayName,
+                  estimatedElo: profile.estimatedElo ?? profile.baselineElo ?? null,
+                  gamesAnalyzed: profile.reviewedGames || profile.totalGames || 0,
+                  strongest,
+                  focusNext,
+                  pillars: (profile.pillars || []).map((p) => ({
+                    id: p.id,
+                    label: p.displayLabel || p.label || p.id,
+                    score: p.score ?? null,
+                    elo: p.elo ?? null,
+                    band: p.band || 'steady'
+                  }))
+                });
+              }}
+              label="Share DNA Card"
+              testId="share-dna-card"
+              title="Copy or share your Chess DNA profile card"
+            />
+          )}
           {profile && (
             <AiExplainButton
               aiSettings={resolvedAi}

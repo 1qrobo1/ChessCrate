@@ -45,6 +45,9 @@ import {
 } from '../state/training.js';
 import { playPuzzleResultFeedback } from '../utils/audio.js';
 import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { InlineFeedbackStrip } from './InlineFeedbackStrip.jsx';
+import { ShareCardButton } from './ShareCardButton.jsx';
+import { renderTrainingMilestoneCard } from '../utils/share-cards.js';
 import {
   analysisPositionPath,
   navigateToPath,
@@ -729,10 +732,40 @@ export function BlunderFixHub({ library = [], games = [], connectedProfile = nul
                   >
                     Next Blunder <ArrowRight size={14} aria-hidden="true" />
                   </button>
-                  <button type="button" className="ghost compact" data-testid="blunder-back-to-grid" onClick={hideDrill}>
+                  {fixedCount > 0 && (
+                    <ShareCardButton
+                      renderCard={() => renderTrainingMilestoneCard({
+                        kind: 'blunder-fix',
+                        title: 'Blunder Fix Session',
+                        subtitle: 'Turning past mistakes into clean conversions',
+                        primaryStatLabel: 'Fixed',
+                        primaryStatValue: `${fixedCount}/${gridItems.length}`,
+                        secondaryStatLabel: 'Rate',
+                        secondaryStatValue: `${gridItems.length ? Math.round((fixedCount / gridItems.length) * 100) : 0}%`,
+                        syzygyVerified: false
+                      })}
+                      label="Share Milestone"
+                      testId="share-blunder-card"
+                      title="Copy or share your Blunder Fix progress card"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="ghost compact"
+                    data-testid="blunder-back-to-grid"
+                    onClick={hideDrill}
+                  >
                     <Grid size={14} aria-hidden="true" /> Back to Grid
                   </button>
                 </div>
+                {fixedCount > 0 && (
+                  <InlineFeedbackStrip
+                    surface="audit"
+                    prompt="Drills feeling useful?"
+                    testId="feedback-pulse-audit"
+                    context={{ surface: 'blunder-fix', fixedCount }}
+                  />
+                )}
               </RailSection>
             }
           />

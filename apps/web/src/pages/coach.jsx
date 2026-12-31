@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { InlineFeedbackStrip } from '../components/InlineFeedbackStrip.jsx';
 import { analyzePosition, listOllamaModels } from '../api/client.js';
 import {
   executeAppTool,
@@ -1270,6 +1271,7 @@ export function CoachPage({ review, selectedPly = null, library, games = [], aiS
     try {
       const toolContext = buildToolContext();
       const provider = String(latestConfig.provider || 'local').toLowerCase();
+      let usedProvider = provider;
       let data;
       try {
         if (provider === 'cloud') {
@@ -1289,6 +1291,7 @@ export function CoachPage({ review, selectedPly = null, library, games = [], aiS
         if (providerError?.name === 'AbortError' || controller.signal.aborted) throw providerError;
         // Keep the coach useful when a local model or cloud key is unavailable:
         // fall back to the built-in tool-driven coach instead of dead-ending.
+        usedProvider = 'local';
         data = await callLocalCoachWithTools({ prompt, activeReview, toolContext, onStatus, signal: controller.signal });
       }
       if (!controller.signal.aborted && generation === requestGeneration.current) {
@@ -1296,7 +1299,8 @@ export function CoachPage({ review, selectedPly = null, library, games = [], aiS
         setMessages((items) => [...items.slice(-49), {
           role: 'coach',
           text: data.reply || 'The coach returned an empty response.',
-          toolCalls
+          toolCalls,
+          provider: data.provider || usedProvider
         }]);
       }
     } catch (error) {
@@ -1394,6 +1398,18 @@ export function CoachPage({ review, selectedPly = null, library, games = [], aiS
                         ))}
                       </ul>
                     </details>
+                  )}
+                  {message.role === 'coach' && (
+                    <InlineFeedbackStrip
+                      surface="coach"
+                      iconOnly
+                      ignoreCooldown
+                      testId={`feedback-pulse-coach-${index}`}
+                      context={{
+                        provider: message.provider || config.provider || 'local',
+                        toolsUsed: Array.isArray(message.toolCalls) ? message.toolCalls.map((t) => t.name).slice(0, 8) : []
+                      }}
+                    />
                   )}
                 </div>
               ))}

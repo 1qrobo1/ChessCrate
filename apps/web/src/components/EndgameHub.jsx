@@ -25,6 +25,9 @@ import { EndgameDrills } from './hubs/EndgameDrills.jsx';
 import { EndgameGroupMenu } from './hubs/EndgameGroupMenu.jsx';
 import { useUrlTab } from './hubs/useUrlTab.js';
 import { ExplainMoreButton } from './ui/ExplainMoreButton.jsx';
+import { InlineFeedbackStrip } from './InlineFeedbackStrip.jsx';
+import { ShareCardButton } from './ShareCardButton.jsx';
+import { renderTrainingMilestoneCard } from '../utils/share-cards.js';
 import { VideoLessonBand } from './EmbeddedVideoLesson.jsx';
 import { BentoCard, BoardFrame, BoardPageLayout, BoardWorkspace, EmptyState, FilterBar, MetricTile, RailSection } from './ui/Primitives.jsx';
 import './hubs/hubs.css';
@@ -144,6 +147,7 @@ export function EndgameHub({
   const [thinking, setThinking] = useState(false);
   const [statusNote, setStatusNote] = useState('');
   const [gameOverText, setGameOverText] = useState('');
+  const [syzygyUsed, setSyzygyUsed] = useState(false);
   const [boardRev, setBoardRev] = useState(0);
   const abortRef = useRef(null);
 
@@ -164,6 +168,7 @@ export function EndgameHub({
     setShowLineInMaia(false);
     setStatusNote(`${activeStudy.promptLabel} against ${maiaLevel.label}. ${activeStudy.goal || activeStudy.keyIdea || ''}`);
     setGameOverText('');
+    setSyzygyUsed(false);
     setBoardRev((value) => value + 1);
   }, [activeStudy?.id]);
 
@@ -220,6 +225,7 @@ export function EndgameHub({
     setShowLineInMaia(false);
     setStatusNote(`${pick.promptLabel}: ${pick.title}. ${pick.goal || pick.keyIdea || ''}`);
     setGameOverText('');
+    setSyzygyUsed(false);
     setBoardRev((value) => value + 1);
   };
 
@@ -260,6 +266,7 @@ export function EndgameHub({
     const formatWithWdlNote = async (baseNote) => {
       const drop = await wdlDropPromise;
       if (controller.signal.aborted || !drop) return baseNote;
+      setSyzygyUsed(true);
       const hint = drop.bestUci ? ` Better was ${drop.bestUci}.` : '';
       return `${baseNote} · Tablebase alert: ${move.san} dropped ${drop.wdlBefore} → ${drop.wdlAfter}.${hint}`;
     };
@@ -267,6 +274,7 @@ export function EndgameHub({
     const pickFallbackMove = async () => {
       const tbReply = await pickSyzygyBestDefense(nextFen, { signal: controller.signal });
       if (tbReply?.uci) {
+        setSyzygyUsed(true);
         try {
           const playedTb = chess.move({
             from: tbReply.uci.slice(0, 2),
@@ -723,6 +731,21 @@ export function EndgameHub({
                       <strong>{gameOverText}</strong>
                     </div>
                     <div className="button-row">
+                      <ShareCardButton
+                        renderCard={() => renderTrainingMilestoneCard({
+                          kind: 'endgame',
+                          title: activeStudy?.title || 'Endgame Complete',
+                          subtitle: gameOverText,
+                          primaryStatLabel: 'Moves',
+                          primaryStatValue: String(moveHistory.length),
+                          secondaryStatLabel: 'Level',
+                          secondaryStatValue: maiaLevel.label,
+                          syzygyVerified: syzygyUsed
+                        })}
+                        label="Share Milestone"
+                        testId="share-endgame-card"
+                        title="Copy or share this endgame milestone card"
+                      />
                       <ExplainMoreButton
                         compact
                         aiSettings={aiSettings}
@@ -741,6 +764,16 @@ export function EndgameHub({
                         Play again
                       </button>
                     </div>
+                    <InlineFeedbackStrip
+                      surface="endgames"
+                      prompt="Grading & hints helpful?"
+                      testId="feedback-pulse-endgames"
+                      context={{
+                        drillId: activeStudy?.id || '',
+                        objective: activeStudy?.objective || '',
+                        syzygyUsed
+                      }}
+                    />
                   </>
                 )}
 

@@ -35,6 +35,9 @@ import { buildSideGameSummary } from '../state/game-rating.js';
 import { ReviewInsightsPanel } from './ReviewInsightsPanel.jsx';
 import { ReviewPracticeSession } from './ReviewPractice.jsx';
 import { AiExplainButton } from './AiExplainButton.jsx';
+import { InlineFeedbackStrip } from './InlineFeedbackStrip.jsx';
+import { ShareCardButton } from './ShareCardButton.jsx';
+import { renderGameReviewCard, renderMoveSpotlightCard } from '../utils/share-cards.js';
 import { buildKeyMomentAiPrompt, isAiExplainAvailable } from './ai-explain-utils.js';
 import { describeEvaluation, KEY_MOMENT_TYPES, MOVE_QUALITY_PRESENTATION, RETRYABLE_TYPES, shouldShowForcedSummaryRow } from './review-presentation.js';
 import { EngineStatus, useEngineHealth } from './shared.jsx';
@@ -780,6 +783,60 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
   const enginePvText = Array.isArray(activeRecord?.engineBefore?.pv)
     ? activeRecord.engineBefore.pv.join(' ')
     : (typeof activeRecord?.engineBefore?.pv === 'string' ? activeRecord.engineBefore.pv : '');
+  const buildReviewShareCard = () => {
+    const counts = records.reduce((acc, rec) => {
+      const t = rec?.classification?.type;
+      if (t) acc[t] = (acc[t] || 0) + 1;
+      return acc;
+    }, {});
+    const whiteAcc = summaryAccuracy(review, 'w');
+    const blackAcc = summaryAccuracy(review, 'b');
+    const whiteSummary = buildSideGameSummary(review, 'w');
+    const blackSummary = buildSideGameSummary(review, 'b');
+    const evalCurve = records.map((rec) => {
+      const ev = rec?.engineAfter || rec?.engineBefore;
+      if (!ev) return null;
+      if (Number.isFinite(ev.mate) && ev.mate !== 0) return ev.mate > 0 ? 1000 : -1000;
+      return Number.isFinite(ev.cp) ? ev.cp : null;
+    }).filter((v) => v !== null);
+    return renderGameReviewCard({
+      white: whiteName,
+      black: blackName,
+      whiteRating: headers.WhiteElo,
+      blackRating: headers.BlackElo,
+      result: gameResult || '*',
+      opening: openingLabel || '',
+      eco: ecoCode,
+      whiteAccuracy: Number.isFinite(whiteAcc) ? whiteAcc : null,
+      blackAccuracy: Number.isFinite(blackAcc) ? blackAcc : null,
+      whiteGameRating: whiteSummary?.rating ?? null,
+      blackGameRating: blackSummary?.rating ?? null,
+      counts,
+      evalCurve
+    });
+  };
+  const buildMomentShareCard = (moment, record, commentText) => renderMoveSpotlightCard({
+    fen: safeFen(record?.prevFen || record?.fen, START_FEN),
+    orientation: moment?.color || orientation,
+    uci: record?.uci || '',
+    san: moment?.san || record?.san || '',
+    moveNumber: moment?.moveNumber ?? record?.moveNumber,
+    color: moment?.color || record?.color || 'w',
+    classification: moment?.type || record?.classification?.type || 'best',
+    beforeCp: record?.engineBefore?.cp,
+    mateBefore: record?.engineBefore?.mate,
+    afterCp: record?.engineAfter?.cp,
+    mateAfter: record?.engineAfter?.mate,
+    note: commentText,
+    players: reviewTitle,
+    opening: openingLabel || ''
+  });
+  const whiteAccNum = summaryAccuracy(review, 'w');
+  const blackAccNum = summaryAccuracy(review, 'b');
+  const avgAccForPulse = [whiteAccNum, blackAccNum].filter(Number.isFinite);
+  const pulseAccuracy = avgAccForPulse.length
+    ? Math.round((avgAccForPulse.reduce((sum, v) => sum + v, 0) / avgAccForPulse.length) * 10) / 10
+    : null;
   const openPositionInAnalysis = () => navigateToPath(buildAnalysisPath({
     pgn: reviewPgn,
     fen: boardFen,
@@ -955,14 +1012,24 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
                       {commentText}
                       {deterministic?.followup ? ` ${deterministic.followup}` : ''}
                     </p>
-                    <AiExplainButton
-                      aiSettings={resolvedAi}
-                      prompt={buildKeyMomentAiPrompt(record, review, commentText)}
-                      review={review}
-                      label="Explain more with AI"
-                      testId={`ai-explain-more-summary-moment-${moment.index}`}
-                      compact
-                    />
+                    <div className="button-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <AiExplainButton
+                        aiSettings={resolvedAi}
+                        prompt={buildKeyMomentAiPrompt(record, review, commentText)}
+                        review={review}
+                        label="Explain more with AI"
+                        testId={`ai-explain-more-summary-moment-${moment.index}`}
+                        compact
+                      />
+                      <ShareCardButton
+                        renderCard={() => buildMomentShareCard(moment, record, commentText)}
+                        label="Share Move"
+                        testId={`share-move-card-${moment.index}`}
+                        title="Share this key moment as a PNG card"
+                        className="ghost compact"
+                        iconSize={12}
+                      />
+                    </div>
                   </div>
                 );
               })
@@ -980,6 +1047,12 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
             {mistakeCount > 0 && onPracticeBlunders && <button type="button" className="secondary review-practice-btn" data-testid="summary-practice-blunders" onClick={onPracticeBlunders}><Target size={14} aria-hidden="true" /> Practice ({mistakeCount})</button>}
           </div>
           <div className="review-summary-secondary-row">
+            <ShareCardButton
+              renderCard={buildReviewShareCard}
+              label="Share Card"
+              testId="share-review-card"
+              title="Copy or share this game review as a PNG card"
+            />
             <button type="button" className="secondary" data-testid="export-pgn" onClick={exportAnnotatedPgn} title="Download PGN with coach comments and move classifications"><Download size={14} aria-hidden="true" /> {pgnExportStatus || 'Export PGN'}</button>
             <button type="button" className="secondary" onClick={onNewGame}><RotateCcw size={14} /> New review</button>
           </div>
@@ -1005,6 +1078,18 @@ export function ReviewSummary({ review, records, defaultOrientation = null, onSt
               }))}
             />
           </div>
+          {records.length > 0 && (
+            <InlineFeedbackStrip
+              surface="review"
+              prompt="Review feel accurate?"
+              testId="feedback-pulse-review"
+              context={{
+                moveCount: records.length,
+                ...(pulseAccuracy !== null ? { accuracy: pulseAccuracy } : {}),
+                engineMode: review?.analysisSettings?.engineMode || 'local'
+              }}
+            />
+          )}
           {engineAvailable === false && engineWarming && <p className="review-engine-note" data-testid="engine-warming-note" role="status">Stockfish is warming up. {engineHint}</p>}
           {engineAvailable === false && !engineWarming && <p className="review-engine-note" data-testid="engine-offline-note" role="status">Stockfish is offline. {engineError || 'No ready engine worker.'} {engineHint}</p>}
           {engineAvailable === true && records.length === 0 && (engineBusy > 0 || engineQueue > 0) && <p className="review-engine-note" data-testid="engine-busy-note" role="status">Stockfish is busy{engineQueue > 0 ? ` · ${engineQueue} request${engineQueue === 1 ? '' : 's'} queued` : ''}. Your review will start when a worker is free.</p>}
