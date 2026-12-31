@@ -1044,14 +1044,43 @@ function opponentPreviousError(record, index, records) {
   return OPPONENT_ERROR_TYPES.includes(type);
 }
 
+function isMateAgainstPlayer(evaluation, whiteCp, color, fen = '') {
+  const sign = color === 'w' ? 1 : -1;
+  if (Number.isFinite(whiteCp) && sign * whiteCp <= -9000) return true;
+  const rawMate = evaluation?.mate;
+  if (rawMate !== undefined && rawMate !== null && Number.isFinite(Number(rawMate))) {
+    const mateValue = Number(rawMate);
+    if (mateValue === 0) {
+      const turn = fen ? (String(fen).split(/\s+/)[1] === 'b' ? 'b' : 'w') : color;
+      return turn === color;
+    }
+    return sign * mateValue < 0;
+  }
+  const score = String(evaluation?.score || '').trim();
+  const match = score.match(/^([+-]?)#?M\s*(-?\d+)$/i) || score.match(/^mate\s+([+-]?\d+)$/i);
+  if (match) {
+    const rawDist = Number(match.length === 3 ? match[2] : match[1]);
+    if (Number.isFinite(rawDist)) {
+      if (rawDist === 0) {
+        const turn = fen ? (String(fen).split(/\s+/)[1] === 'b' ? 'b' : 'w') : color;
+        return turn === color;
+      }
+      const rawMateValue = match[1] === '-' && rawDist > 0 ? -rawDist : rawDist;
+      const whiteMateValue = fen && fen.includes(' b ') ? -rawMateValue : rawMateValue;
+      return sign * whiteMateValue < 0;
+    }
+  }
+  return false;
+}
+
 // True when the played move walks into a forced mate: the position after the
 // move is a mate against the mover while the position before it was not. A mate
 // the mover delivers scores +10000 for the mover and never counts.
-function allowsMate(record, beforeCp, afterCp) {
+function allowsMate(record, beforeCp, afterCp, before = null, after = null) {
   if (!Number.isFinite(beforeCp) || !Number.isFinite(afterCp)) return false;
-  const beforePlayerCp = record.color === 'w' ? beforeCp : -beforeCp;
-  const afterPlayerCp = record.color === 'w' ? afterCp : -afterCp;
-  return beforePlayerCp > -9000 && afterPlayerCp <= -9000;
+  const beforeMated = isMateAgainstPlayer(before, beforeCp, record.color, record.prevFen);
+  const afterMated = isMateAgainstPlayer(after, afterCp, record.color, record.fen);
+  return !beforeMated && afterMated;
 }
 
 // A recapture is not a sacrifice: the previous move already captured on the
@@ -1641,12 +1670,15 @@ function brilliantEligible({
 // huge loss. The live engine reports mate 0 as +/-10000; this recovers the same
 // score from the FEN when a caller supplies a cached/zero evaluation. The
 // default classifyMove path deliberately does not call this (behaviour frozen).
-function deliveredMateWhiteCp(record) {
+function deliveredMateWhiteCp(record, after = null) {
   try {
     const board = new Chess(record.fen);
     if (!board.isCheckmate()) return null;
     return record.color === 'w' ? 10000 : -10000;
   } catch (_error) {
+    if (after && after.mate !== undefined && after.mate !== null && Number(after.mate) === 0) {
+      return record.color === 'w' ? 10000 : -10000;
+    }
     return null;
   }
 }
@@ -1768,9 +1800,9 @@ function greatEligible({
 
 // Chess.com-style Miss gate: missed forced mate, or missed decisive winning
 // opportunity / opponent error without hanging material or walking into mate.
-function missEligible({ record, index, records, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: precomputedMaterialLost }) {
+function missEligible({ record, index, records, before, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: precomputedMaterialLost }) {
   if (!resolved.miss || top) return false;
-  if (allowsMate(record, beforeCp, afterCp)) return false;
+  if (allowsMate(record, beforeCp, afterCp, before, after)) return false;
   const beforePlayerCp = record.color === 'w' ? beforeCp : -beforeCp;
   const afterPlayerCp = record.color === 'w' ? afterCp : -afterCp;
   // Missed forced mate (mover had forced mate and lost it without getting mated
@@ -1822,7 +1854,7 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   const ratingPolicy = resolveRatingAdjustedPolicy(playerElo, resolved);
   const slopeMultiplier = ratingPolicy.expectedPointsSlopeMultiplier;
   const beforeCp = normalizeScoreToWhite(before, record.prevFen);
-  const mateWhiteCp = deliveredMateWhiteCp(record);
+  const mateWhiteCp = deliveredMateWhiteCp(record, after);
   const afterCp = mateWhiteCp === null ? normalizeScoreToWhite(after, record.fen) : mateWhiteCp;
   const winBefore = expectedScore(beforeCp, record.color, slopeMultiplier);
   const winAfter = expectedScore(afterCp, record.color, slopeMultiplier);
@@ -1868,7 +1900,7 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
   // material-hanging blunders or walking into forced mate.
   const materialLostForGuard = hasRealPosition ? netMaterialLostThroughBestReply(record, after) : null;
   const hungMaterial = materialLostForGuard !== null && materialLostForGuard >= CLASSIFICATION_THRESHOLDS.blunderMaterialLossCp;
-  const walkedIntoMate = allowsMate(record, beforeCp, afterCp);
+  const walkedIntoMate = allowsMate(record, beforeCp, afterCp, before, after);
   const applySharpnessDamping = resolved.name === 'chesscom'
     && hasRealPosition
     && !walkedIntoMate
@@ -1901,7 +1933,7 @@ function classifyMoveWithProfile(record, index, records, before, after, profile 
       base = 'mistake';
     }
   }
-  if (base !== 'forced' && base !== 'book' && missEligible({ record, index, records, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: materialLostForGuard })) {
+  if (base !== 'forced' && base !== 'book' && missEligible({ record, index, records, before, beforeCp, afterCp, winBefore, winAfter, winDrop, top, after, resolved, materialLost: materialLostForGuard })) {
     base = 'miss';
   } else if (base === 'best' && greatEligible({
     record, index, records, before, after, beforeCp, afterCp, winBefore, winAfter, top, resolved,
@@ -2105,7 +2137,7 @@ function classifyMove(record, index, records, before, after, profile) {
   // A move that walks into a forced mate is a Blunder on its own, regardless of
   // the material balance. A position that was already getting mated does not
   // gain a new mistake by staying mated.
-  const mateAllowed = allowsMate(record, beforeCp, afterCp);
+  const mateAllowed = allowsMate(record, beforeCp, afterCp, before, after);
   // Miss: the opponent's previous move was an error (an opportunity existed),
   // a decisive win was available via best play (winBefore is the win% under the
   // engine's top line), the played move was not the top move, and the win%

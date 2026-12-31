@@ -63,5 +63,5 @@ export const KEY_MOMENTS = Object.freeze({
   minSwingWinPercent: 5,
   // ...or when its classification is one of these types (notable moments
   // qualify even without a measurable swing).
-  notableTypes: Object.freeze(['brilliant', 'mistake', 'blunder'])
+  notableTypes: Object.freeze(['brilliant', 'great', 'miss', 'mistake', 'blunder'])
 });

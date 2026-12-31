@@ -4,12 +4,15 @@ import {
   parseUciInfoLine,
   finalizeUciSearch,
   formatPvAsSan,
+  terminalPositionEvaluation,
+  deriveForcedMoveEvaluation,
   reviewGameInClient,
   deepAnalyzeInClient,
   compareMaiaInClient,
   selectClientBotMove,
   buildReviewSummaries
 } from './client-engine-logic.js';
+import { classifyMoveWithProfile } from '@openchesscoach/core';
 
 test('parseUciInfoLine extracts depth, multipv, cp/mate, and pv moves', () => {
   const cpLine = parseUciInfoLine('info depth 18 seldepth 24 multipv 2 score cp -42 nodes 120000 pv e7e5 g1f3 b8c6');
@@ -522,6 +525,173 @@ test('P2-3 regression: ACPL is null when a side has no eligible non-book/non-for
     { color: 'w', san: 'Nf3', classification: { type: 'best', centipawnLoss: 12, winDrop: 0 } }
   ];
   assert.equal(buildReviewSummaries(withRealMove, {}).w.averageCentipawnLoss, '12.0');
+});
+
+test('Sprint 1: isTruePieceSacrifice escalates genuine piece sacrifices to Stage 2 MultiPV=3 and Stage 3 depth+4', async () => {
+  // Non-book direct bishop sacrifice via SetUp FEN so Stage 2 (full-depth MultiPV=3)
+  // and Stage 3 (depth+4 = 18) escalation both run directly from isTruePieceSacrifice.
+  const sacPrevFen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/P4N2/1PPP1PPP/RNBQK2R w KQkq - 0 5';
+  const sacAfterFen = 'r1bqk2r/pppp1Bpp/2n2n2/2b1p3/4P3/P4N2/1PPP1PPP/RNBQK2R b KQkq - 0 5';
+  const pgn = `[SetUp "1"]\n[FEN "${sacPrevFen}"]\n[WhiteElo "1500"]\n[BlackElo "1500"]\n\n5. Bxf7+ Kxf7 *`;
+  const calls = [];
+  const stubAnalyze = async (fen, depth, _onUpdate, _signal, multiPv) => {
+    calls.push({ fen, depth, multiPv });
+    const isSacPrev = fen.startsWith('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/P4N2/1PPP1PPP/RNBQK2R w');
+    const isSacAfter = fen.startsWith('r1bqk2r/pppp1Bpp/2n2n2/2b1p3/4P3/P4N2/1PPP1PPP/RNBQK2R b');
+    const rawCp = isSacPrev ? 180 : (isSacAfter ? 180 : 0);
+    const bestMoveUci = isSacPrev ? 'c4f7' : (isSacAfter ? 'e8f7' : 'e2e4');
+    return {
+      rawCp,
+      score: `${rawCp >= 0 ? '+' : ''}${(rawCp / 100).toFixed(1)}`,
+      bestMove: bestMoveUci,
+      bestMoveUci,
+      pv: [bestMoveUci],
+      alternatives: [
+        { rank: 1, rawCp, bestMoveUci, depth, pv: [bestMoveUci] },
+        ...(multiPv >= 2 ? [{ rank: 2, rawCp: rawCp - 15, bestMoveUci: 'd2d3', depth, pv: ['d2d3'] }] : []),
+        ...(multiPv >= 3 ? [{ rank: 3, rawCp: rawCp - 25, bestMoveUci: 'e1g1', depth, pv: ['e1g1'] }] : [])
+      ],
+      depth,
+      engineName: 'Stub Stockfish',
+      runtime: 'browser-worker'
+    };
+  };
+
+  const review = await reviewGameInClient(pgn, 14, stubAnalyze, {
+    concurrency: 2,
+    classifierProfile: 'chesscom',
+    fastMode: false,
+    enableSyzygy: false
+  });
+
+  assert.notEqual(review.records[0].classification.type, 'book');
+  const sacCalls = calls.filter((c) => c.fen === sacPrevFen);
+  assert.ok(
+    sacCalls.some((c) => c.depth === 14 && c.multiPv === 3),
+    `Expected Stage 2 full-depth MultiPV=3 for bishop sacrifice, got ${JSON.stringify(sacCalls)}`
+  );
+  assert.ok(
+    sacCalls.some((c) => c.depth === 18),
+    `Expected Stage 3 depth+4 (18) escalation for bishop sacrifice, got ${JSON.stringify(sacCalls)}`
+  );
+});
+
+test('Sprint 1: forced-move repetition cycle terminates immediately with neutral draw instead of deadlocking', async () => {
+  // Valid 4-position forced cycle: every ply has exactly 1 legal move (locked bishops + pawns).
+  const cyclePgn = '[SetUp "1"]\n[FEN "k1b5/1p1p4/1P1P4/8/8/4p1p1/4P1P1/5B1K w - - 0 1"]\n\n1. Kg1 Kb8 2. Kh1 Ka8 3. Kg1 Kb8 *';
+  let engineCalls = 0;
+  const stubAnalyze = async () => {
+    engineCalls += 1;
+    return { rawCp: 500, score: '+5.0', bestMoveUci: 'e2e4', depth: 12, alternatives: [] };
+  };
+
+  const review = await Promise.race([
+    reviewGameInClient(cyclePgn, 12, stubAnalyze, {
+      concurrency: 2,
+      classifierProfile: 'chesscom',
+      fastMode: true,
+      enableSyzygy: false
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Forced-move cycle deadlocked!')), 2000))
+  ]);
+
+  assert.equal(engineCalls, 0, 'Pure forced cycle should not hang or invoke Stockfish');
+  assert.equal(review.records.length, 6);
+  assert.equal(review.records[0].engineBefore.rawCp, 0);
+  assert.equal(review.records[0].engineBefore.score, '+0.0');
+  assert.equal(review.records[0].engineBefore.forcedCycle, true);
+});
+
+test('Sprint 1: terminalPositionEvaluation emits mate:0 and deriveForcedMoveEvaluation preserves mate-distance turn parity', () => {
+  // Fool's mate: White is checkmated on move 2 -> mate: 0, rawCp: -10000, score: '#M0'.
+  const whiteCheckmated = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+  const termW = terminalPositionEvaluation(whiteCheckmated, 14);
+  assert.equal(termW.rawCp, -10000);
+  assert.equal(termW.mate, 0);
+  assert.equal(termW.score, '#M0');
+
+  // Black forced move delivering mate into White checkmated child -> #M-1 (not '+100.0').
+  const blackForcedMate = deriveForcedMoveEvaluation(termW, 'd8h4', 14, 'rnb1kbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2');
+  assert.equal(blackForcedMate.mate, -1);
+  assert.equal(blackForcedMate.score, '#M-1');
+
+  // White forced move delivering mate into Black checkmated child -> #M1.
+  const blackCheckmated = 'rnbqkbnr/ppppp2p/5p2/6pQ/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 3';
+  const termB = terminalPositionEvaluation(blackCheckmated, 14);
+  assert.equal(termB.rawCp, 10000);
+  assert.equal(termB.mate, 0);
+  assert.equal(termB.score, '#M0');
+  const whiteForcedMate = deriveForcedMoveEvaluation(termB, 'd1h5', 14, 'rnbqkbnr/ppppp2p/5p2/6p1/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3');
+  assert.equal(whiteForcedMate.mate, 1);
+  assert.equal(whiteForcedMate.score, '#M1');
+
+  // Turn parity on #M2 child:
+  // If Black plays a forced move into White mates in 2 -> still #M2.
+  const afterWhiteM2 = { rawCp: 9800, mate: 2, score: '#M2', depth: 14, pv: ['e1e2'] };
+  const fromBlackTurn = deriveForcedMoveEvaluation(afterWhiteM2, 'a8a7', 14, 'k7/8/8/8/8/8/8/K7 b - - 0 1');
+  assert.equal(fromBlackTurn.mate, 2);
+  assert.equal(fromBlackTurn.score, '#M2');
+  // If White plays a forced move into White mates in 2 -> #M3.
+  const fromWhiteTurn = deriveForcedMoveEvaluation(afterWhiteM2, 'a1a2', 14, 'k7/8/8/8/8/8/8/K7 w - - 0 1');
+  assert.equal(fromWhiteTurn.mate, 3);
+  assert.equal(fromWhiteTurn.score, '#M3');
+
+  // finalizeUciSearch includes top-level mate field.
+  const finalized = finalizeUciSearch({
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    bestMoveUci: 'e2e4',
+    linesByPv: new Map([[1, { sideCp: 8800, mate: 12, depth: 18, bestMoveUci: 'e2e4', pv: ['e2e4'] }]]),
+    reachedDepth: 18,
+    requestedDepth: 18
+  });
+  assert.equal(finalized.mate, 12);
+  assert.equal(finalized.score, '#M12');
+});
+
+test('Sprint 1: long forced mate (M12, |rawCp|=8800 < 9000) is detected as walking into mate via explicit mate metadata', () => {
+  const rec = {
+    color: 'w',
+    san: 'Kh1',
+    uci: 'g1h1',
+    prevFen: '6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 40',
+    fen: '6k1/5ppp/8/8/8/8/5PPP/7K b - - 1 40'
+  };
+  const before = { rawCp: 0, mate: undefined, score: '0.0', bestMoveUci: 'g1f1', alternatives: [] };
+  const after = { rawCp: -8800, mate: -12, score: '#M-12', bestMoveUci: 'g7g5', alternatives: [] };
+  const cls = classifyMoveWithProfile(rec, 0, [rec], before, after, 'chesscom');
+  assert.equal(cls.type, 'blunder', 'Walking into M12 (rawCp -8800 with mate:-12) must be graded as blunder');
+});
+
+test('Sprint 1: post-book transposition back into an interior book FEN gets real Stockfish analysis instead of fake rawCp: 0', async () => {
+  // 1. e4 e5 2. Nf3 Nc6 3. Ng1 Nb8 4. Nf3 Nc6
+  // Interior book ply 2 prevFen == position after 1. e4 e5.
+  // After leaving book on 3. Ng1, 3...Nb8 transposes back to that exact normalized FEN at ply 6.
+  const pgn = '[WhiteElo "1500"]\n[BlackElo "1500"]\n\n1. e4 e5 2. Nf3 Nc6 3. Ng1 Nb8 4. Nf3 Nc6 *';
+  const stubAnalyze = async (fen, depth) => ({
+    rawCp: 145,
+    score: '+1.5',
+    bestMove: 'g1f3',
+    bestMoveUci: 'g1f3',
+    pv: ['g1f3'],
+    alternatives: [{ rank: 1, rawCp: 145, bestMoveUci: 'g1f3', depth, pv: ['g1f3'] }],
+    depth,
+    engineName: 'Stub Stockfish',
+    runtime: 'browser-worker'
+  });
+
+  const review = await reviewGameInClient(pgn, 12, stubAnalyze, {
+    concurrency: 2,
+    classifierProfile: 'chesscom',
+    fastMode: true,
+    enableSyzygy: false
+  });
+
+  // Early interior book ply (index 2: 2. Nf3) IS book-skipped.
+  assert.equal(review.records[2].engineBefore.bookSkipped, true);
+  // Post-book transposition at index 6 (4. Nf3) shares the exact normalized FEN
+  // with index 2, yet MUST get real Stockfish evaluation (NOT bookSkipped / 0).
+  assert.notEqual(review.records[6].engineBefore.bookSkipped, true);
+  assert.equal(review.records[6].engineBefore.rawCp, 145);
 });
 
 

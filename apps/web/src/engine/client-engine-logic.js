@@ -118,6 +118,7 @@ export function terminalPositionEvaluation(fen, searchDepth = 14) {
       const rawCp = board.turn() === 'w' ? -10000 : 10000;
       return {
         rawCp,
+        mate: 0,
         score: '#M0',
         bestMoveUci: '(none)',
         bestMove: '(none)',
@@ -187,6 +188,7 @@ export function finalizeUciSearch({
   const resolvedBest = bestMoveUci && bestMoveUci !== '(none)' ? bestMoveUci : (topLine.bestMoveUci || '');
   return {
     rawCp: whiteCp,
+    ...(mateWhite === undefined ? {} : { mate: mateWhite }),
     score: formatEvalScore(whiteCp, mateWhite, 1),
     bestMove: resolvedBest,
     bestMoveUci: resolvedBest,
@@ -235,12 +237,35 @@ function buildBookSkippedEvaluation(uci, depth) {
   };
 }
 
-function deriveForcedMoveEvaluation(afterEval, forcedUci, depth) {
+export function deriveForcedMoveEvaluation(afterEval, forcedUci, depth, parentFen = '') {
   if (!afterEval) return null;
   const rawCp = Number.isFinite(afterEval.rawCp) ? afterEval.rawCp : 0;
-  let mate = afterEval.mate;
-  if (Number.isFinite(mate) && mate !== 0) {
-    mate = mate > 0 ? mate + 1 : mate - 1;
+  let mate = (afterEval.mate !== undefined && afterEval.mate !== null && Number.isFinite(Number(afterEval.mate)))
+    ? Number(afterEval.mate)
+    : undefined;
+  if (mate === undefined && typeof afterEval.score === 'string') {
+    const match = afterEval.score.trim().match(/^([+-]?)#?M\s*(-?\d+)$/i);
+    if (match) {
+      const rawDist = Number(match[2]);
+      if (Number.isFinite(rawDist)) {
+        mate = match[1] === '-' && rawDist > 0 ? -rawDist : rawDist;
+      }
+    }
+  }
+  const turnToken = parentFen ? String(parentFen).split(/\s+/)[1] : '';
+  const parentTurn = turnToken === 'w' || turnToken === 'b' ? turnToken : '';
+  if (mate === 0) {
+    if (rawCp > 0) mate = 1;
+    else if (rawCp < 0) mate = -1;
+    else if (parentTurn === 'w') mate = 1;
+    else if (parentTurn === 'b') mate = -1;
+    else mate = undefined;
+  } else if (mate !== undefined && Number.isFinite(mate)) {
+    if (mate > 0) {
+      mate = parentTurn === 'b' ? mate : mate + 1;
+    } else if (mate < 0) {
+      mate = parentTurn === 'w' ? mate : mate - 1;
+    }
   }
   const pv = [forcedUci, ...(Array.isArray(afterEval.pv) ? afterEval.pv : [])];
   const reportedDepth = Number(afterEval.depth) || depth;
@@ -263,6 +288,7 @@ function deriveForcedMoveEvaluation(afterEval, forcedUci, depth) {
     consistentDepth: reportedDepth,
     multiPvCount: 1,
     forcedMoveDerived: true,
+    ...(afterEval.forcedCycle ? { forcedCycle: true } : {}),
     engineName: afterEval.engineName || 'Stockfish 19 (Browser)'
   };
 }
@@ -421,7 +447,7 @@ function isLikelyRecapture(record, index, records) {
 function isTruePieceSacrifice(record, after) {
   if (!record?.prevFen || !record?.uci || !after) return false;
   try {
-    return Boolean(classifySacrificeShape(record, after, { minMovedPieceCp: 300 })?.isSacrifice);
+    return Boolean(classifySacrificeShape(record, after, { minMovedPieceCp: 300 }));
   } catch (_error) {
     return false;
   }
@@ -721,22 +747,26 @@ export async function reviewGameInClient(
   });
   const initialResults = [];
 
-  // Precompute verified opening-book plies (strictly interior to curated theory,
-  // preserving full Stockfish evaluation on the last book ply + first out-of-book
-  // transition ply so `prev_opp_*` and transition evals stay 100% lossless).
+  // Precompute verified opening-book plies strictly within the contiguous
+  // opening prefix starting at ply 0 (preserving full Stockfish evaluation on
+  // the last book ply + first out-of-book transition ply so `prev_opp_*` and
+  // transition evals stay 100% lossless). Keyed by ply index rather than bare
+  // FEN so post-book transpositions back into an interior book FEN always
+  // receive real Stockfish analysis.
   const bookConfig = profile ? (CLASSIFICATION_PROFILES?.[profile]?.book || null) : null;
   const canSkipTheoryBook = Boolean(skipBookPlies) && (!bookConfig || bookConfig.requireTheory !== false);
   const bookPlyFlags = records.map((_, idx) => (
     canSkipTheoryBook ? Boolean(isBookMove(records, idx, 0, bookConfig)) : false
   ));
-  const bookSkippedFens = new Map(); // normalizedFen -> uci
+  const bookSkippedPlies = new Set(); // ply indices in the contiguous interior book prefix
+  const bookSkippedUciByPly = new Map(); // ply index -> uci
   let bookPliesSkipped = 0;
   for (let idx = 0; idx < records.length; idx += 1) {
-    const interiorBook = bookPlyFlags[idx]
-      && (idx === 0 || bookPlyFlags[idx - 1])
-      && (idx + 1 < records.length && bookPlyFlags[idx + 1]);
+    if (!bookPlyFlags[idx]) break;
+    const interiorBook = idx + 1 < records.length && bookPlyFlags[idx + 1];
     if (interiorBook) {
-      bookSkippedFens.set(normalizeTranspositionFen(records[idx].prevFen), records[idx].uci);
+      bookSkippedPlies.add(idx);
+      bookSkippedUciByPly.set(idx, records[idx].uci);
       bookPliesSkipped += 1;
     }
   }
@@ -749,8 +779,8 @@ export async function reviewGameInClient(
   if (skipForcedMoves) {
     for (let idx = 0; idx < records.length; idx += 1) {
       const rec = records[idx];
+      if (bookSkippedPlies.has(idx)) continue;
       const normPrev = normalizeTranspositionFen(rec.prevFen);
-      if (bookSkippedFens.has(normPrev)) continue;
       const onlyUci = getSingleLegalMoveUci(rec.prevFen);
       if (onlyUci && onlyUci === rec.uci) {
         forcedMoveByNormFen.set(normPrev, { nextFen: rec.fen, uci: onlyUci });
@@ -760,8 +790,28 @@ export async function reviewGameInClient(
   }
 
   const searchCache = new Map();
-  const cacheKey = (fen, searchDepth, multiPv) => `${normalizeTranspositionFen(fen)}|${searchDepth}|${multiPv}`;
-  const memoAnalyze = (fen, searchDepth, multiPv = 1, workerIndex = null) => {
+  const buildForcedCycleEvaluation = (uci, searchDepth) => {
+    const bestMoveUci = String(uci || '').trim() || '(none)';
+    const pv = bestMoveUci !== '(none)' ? [bestMoveUci] : [];
+    return {
+      rawCp: 0,
+      score: formatEvalScore(0, undefined, 1),
+      bestMove: bestMoveUci,
+      bestMoveUci,
+      pv,
+      alternatives: [],
+      depth: searchDepth,
+      consistentDepth: searchDepth,
+      multiPvCount: 0,
+      forcedMoveDerived: true,
+      forcedCycle: true,
+      engineName: 'Terminal'
+    };
+  };
+  const memoAnalyze = (fen, searchDepth, multiPv = 1, workerIndex = null, bookSkipUci = null) => {
+    if (bookSkipUci) {
+      return Promise.resolve(buildBookSkippedEvaluation(bookSkipUci, searchDepth));
+    }
     const normFen = normalizeTranspositionFen(fen);
     const key = `${normFen}|${searchDepth}|${multiPv}`;
     if (searchCache.has(key)) return searchCache.get(key);
@@ -771,16 +821,36 @@ export async function reviewGameInClient(
       searchCache.set(key, resolved);
       return resolved;
     }
-    if (bookSkippedFens.has(normFen)) {
-      const resolved = Promise.resolve(buildBookSkippedEvaluation(bookSkippedFens.get(normFen), searchDepth));
-      searchCache.set(key, resolved);
-      return resolved;
-    }
     if (forcedMoveByNormFen.has(normFen)) {
-      const forced = forcedMoveByNormFen.get(normFen);
+      // Walk any contiguous forced-move chain synchronously with a `visiting`
+      // Set so repetition cycles (A <-> B) resolve immediately to a neutral
+      // draw instead of deadlocking on a self-referencing cached Promise.
+      const chain = [];
+      const visiting = new Set();
+      let curFen = fen;
+      let curNorm = normFen;
+      while (forcedMoveByNormFen.has(curNorm)) {
+        if (visiting.has(curNorm)) {
+          let cycleEval = buildForcedCycleEvaluation(forcedMoveByNormFen.get(curNorm)?.uci, searchDepth);
+          for (let i = chain.length - 1; i >= 0; i -= 1) {
+            cycleEval = deriveForcedMoveEvaluation(cycleEval, chain[i].uci, searchDepth, chain[i].fen);
+          }
+          const resolved = Promise.resolve(cycleEval);
+          searchCache.set(key, resolved);
+          return resolved;
+        }
+        visiting.add(curNorm);
+        const forced = forcedMoveByNormFen.get(curNorm);
+        chain.push({ fen: curFen, normFen: curNorm, uci: forced.uci });
+        curFen = forced.nextFen;
+        curNorm = normalizeTranspositionFen(curFen);
+      }
       const derived = Promise.resolve().then(async () => {
-        const afterEval = await memoAnalyze(forced.nextFen, searchDepth, 1, workerIndex);
-        return deriveForcedMoveEvaluation(afterEval, forced.uci, searchDepth);
+        let curEval = await memoAnalyze(curFen, searchDepth, 1, workerIndex);
+        for (let i = chain.length - 1; i >= 0; i -= 1) {
+          curEval = deriveForcedMoveEvaluation(curEval, chain[i].uci, searchDepth, chain[i].fen);
+        }
+        return curEval;
       });
       searchCache.set(key, derived);
       return derived;
@@ -851,8 +921,9 @@ export async function reviewGameInClient(
     // positions) before contiguous chunk partitioning so all worker lanes share
     // real Stockfish work evenly.
     const pass1Tasks = allPass1Tasks.filter((task) => {
+      if (bookSkippedPlies.has(task.ply)) return false;
       const norm = normalizeTranspositionFen(task.fen);
-      return !bookSkippedFens.has(norm) && !forcedMoveByNormFen.has(norm);
+      return !forcedMoveByNormFen.has(norm);
     });
     const totalPositions = pass1Tasks.length;
     await runWorkQueue(pass1Tasks, concurrency, async (task, _idx, lane) => {
@@ -893,8 +964,8 @@ export async function reviewGameInClient(
     // Preliminary classification from Stage 1 1-PV results.
     for (let index = 0; index < records.length; index += 1) {
       const record = records[index];
-      const before = await memoAnalyze(record.prevFen, depth, 1);
-      const after = await memoAnalyze(record.fen, depth, 1);
+      const before = await memoAnalyze(record.prevFen, depth, 1, null, bookSkippedUciByPly.get(index) || null);
+      const after = await memoAnalyze(record.fen, depth, 1, null, bookSkippedUciByPly.get(index + 1) || null);
       const classification = classifyMove(record, index, records, before, after, profile);
       initialResults[index] = { before, after, classification };
       records[index] = { ...record, engineBefore: before, engineAfter: after, classification };
@@ -1129,7 +1200,7 @@ export async function reviewGameInClient(
         const beforeDepth = fenMaxDepth.get(record.prevFen) || verificationDepth;
         const afterDepth = fenMaxDepth.get(record.fen) || beforeDepth;
         const scheduledPv = pass2Map.get(`${record.prevFen}|${beforeDepth}`)?.multiPv || pass2BeforeMultiPv.get(index) || 1;
-        let before = await memoAnalyze(record.prevFen, beforeDepth, scheduledPv);
+        let before = await memoAnalyze(record.prevFen, beforeDepth, scheduledPv, null, bookSkippedUciByPly.get(index) || null);
         // Safety net: if deeper MultiPV=1 unexpectedly promoted a non-best move
         // to #1 best move, upgrade this single FEN to MultiPV=2 so great /
         // only-move / brilliant detection sees consistent-depth alternatives.
@@ -1139,7 +1210,7 @@ export async function reviewGameInClient(
         } else if (scheduledPv < searchMultiPv) {
           before = mergePass1AlternativesIfConsistent(before, initialResults[index]?.before);
         }
-        const after = await memoAnalyze(record.fen, afterDepth, 1);
+        const after = await memoAnalyze(record.fen, afterDepth, 1, null, bookSkippedUciByPly.get(index + 1) || null);
         verificationResults.set(index, { before, after, depth: Math.max(beforeDepth, afterDepth) });
       }
     }

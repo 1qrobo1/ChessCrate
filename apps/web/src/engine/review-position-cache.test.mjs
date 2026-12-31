@@ -212,3 +212,94 @@ test('100-game batch comparison proves substantial cache reuse with 100% classif
   // Substantial engine call savings (100 games = 1500 plies vs ~120 unique positions)
   assert.ok(cachedCalls < uncachedCalls * 0.2, `Expected >80% reduction, got ${cachedCalls} vs ${uncachedCalls}`);
 });
+
+test('Sprint 1: isCacheableEngineResult rejects NaN, Infinity, and empty rawCp values', async () => {
+  assert.equal(isCacheableEngineResult({ rawCp: NaN, depth: 12, engineName: 'SF19' }, 12), false);
+  assert.equal(isCacheableEngineResult({ rawCp: Infinity, depth: 12, engineName: 'SF19' }, 12), false);
+  assert.equal(isCacheableEngineResult({ rawCp: -Infinity, depth: 12, engineName: 'SF19' }, 12), false);
+  assert.equal(isCacheableEngineResult({ rawCp: 'NaN', depth: 12, engineName: 'SF19' }, 12), false);
+  assert.equal(isCacheableEngineResult({ rawCp: '', depth: 12, engineName: 'SF19' }, 12), false);
+  assert.equal(isCacheableEngineResult({ rawCp: false, depth: 12, engineName: 'SF19' }, 12), false);
+
+  const backing = createMemoryBacking();
+  const cache = createReviewPositionCache({ engineVersion: 'sf19-nan-test', storage: backing });
+  const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const stored = await cache.set({ fen, depth: 12, multiPv: 1 }, { rawCp: NaN, depth: 12, engineName: 'SF19' });
+  assert.equal(stored, false);
+  assert.equal(cache.stats().writes, 0);
+  assert.equal(backing.store.size, 0);
+});
+
+test('Sprint 1: transient openDb() failure preserves pendingWrites and flushes cleanly on retry', async () => {
+  const prevIdb = globalThis.indexedDB;
+  let openAttempts = 0;
+  const persisted = new Map();
+
+  globalThis.indexedDB = {
+    open() {
+      openAttempts += 1;
+      const req = {};
+      queueMicrotask(() => {
+        if (openAttempts === 1) {
+          req.onerror?.();
+          return;
+        }
+        req.result = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore() {},
+          transaction(_storeName, mode) {
+            const tx = {
+              oncomplete: null,
+              onerror: null,
+              onabort: null,
+              objectStore() {
+                return {
+                  count() {
+                    const countReq = { result: persisted.size, onsuccess: null, onerror: null };
+                    queueMicrotask(() => countReq.onsuccess?.());
+                    return countReq;
+                  },
+                  put(val, key) {
+                    persisted.set(key, val);
+                  },
+                  get(key) {
+                    const getReq = { result: persisted.get(key) || null, onsuccess: null, onerror: null };
+                    queueMicrotask(() => getReq.onsuccess?.());
+                    return getReq;
+                  }
+                };
+              }
+            };
+            if (mode === 'readwrite') queueMicrotask(() => tx.oncomplete?.());
+            return tx;
+          }
+        };
+        req.onsuccess?.();
+      });
+      return req;
+    }
+  };
+
+  try {
+    const cache = createReviewPositionCache({ engineVersion: 'sf19-idb-retry' });
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const entry = { rawCp: 42, depth: 12, bestMoveUci: 'e7e5', alternatives: [], engineName: 'SF19' };
+    await cache.set({ fen, depth: 12, multiPv: 1 }, entry);
+
+    // Wait for first flush (which hits transient openDb() failure)
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(openAttempts, 1);
+    assert.equal(persisted.size, 0);
+
+    // Second write triggers a retry flush that should persist BOTH entries
+    const fen2 = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1';
+    const entry2 = { rawCp: 35, depth: 12, bestMoveUci: 'd7d5', alternatives: [], engineName: 'SF19' };
+    await cache.set({ fen: fen2, depth: 12, multiPv: 1 }, entry2);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    assert.ok(openAttempts >= 2, 'Expected openDb() to be retried after transient failure');
+    assert.equal(persisted.size, 2, 'Both pendingWrites must be retained and flushed after recovery');
+  } finally {
+    globalThis.indexedDB = prevIdb;
+  }
+});

@@ -193,7 +193,7 @@ test('phaseGrades wires ranges and per-side grades together', () => {
 
 // --- Key moments ----------------------------------------------------------
 
-test('key moments rank by win swing and cap at the documented limit', () => {
+test('key moments rank by win swing, reserve brilliant slots, and cap at the documented limit', () => {
   const records = [
     ply(0, { winDrop: 4.9 }),
     ply(1, { winDrop: 20 }),
@@ -207,9 +207,10 @@ test('key moments rank by win swing and cap at the documented limit', () => {
   ];
   const moments = deriveKeyMoments(records);
   assert.equal(KEY_MOMENTS.limit, 6);
-  assert.deepEqual(moments.map((moment) => moment.index), [2, 7, 1, 8, 6, 4]);
+  assert.deepEqual(moments.map((moment) => moment.index), [2, 7, 1, 8, 6, 5]);
   assert.equal(moments[0].swing, 40);
   assert.equal(moments[0].type, 'mistake');
+  assert.equal(moments[5].type, 'brilliant');
 });
 
 test('quiet small swings are not key moments', () => {
@@ -236,6 +237,52 @@ test('equal swings keep ply order', () => {
 
 test('empty records yield no key moments', () => {
   assert.deepEqual(deriveKeyMoments([]), []);
+});
+
+test('Sprint 1: deriveKeyMoments filters garbage-time decidedState swings without mate flip', () => {
+  const records = [
+    {
+      ...ply(0, { color: 'w', classification: { type: 'mistake', winDrop: 35, decidedState: 'winning', beforeCp: 800, afterCp: 400 } }),
+      engineBefore: { rawCp: 800 },
+      engineAfter: { rawCp: 400 }
+    },
+    {
+      ...ply(1, { color: 'b', classification: { type: 'blunder', winDrop: 28, decidedState: 'lost', beforeCp: -700, afterCp: -1100 } }),
+      engineBefore: { rawCp: -700 },
+      engineAfter: { rawCp: -1100 }
+    },
+    {
+      ...ply(2, { color: 'w', classification: { type: 'blunder', winDrop: 12, decidedState: 'winning', beforeCp: 9800, afterCp: 400 } }),
+      engineBefore: { rawCp: 9800, mate: 2 },
+      engineAfter: { rawCp: 400 }
+    },
+    ply(3, { color: 'b', classification: { type: 'mistake', winDrop: 15, decidedState: 'contested' } })
+  ];
+  const moments = deriveKeyMoments(records);
+  assert.deepEqual(moments.map((m) => m.index), [3, 2]);
+});
+
+test('Sprint 1: deriveKeyMoments includes miss and great and retains brilliant even with 0% winDrop', () => {
+  const records = [
+    ply(0, { color: 'w', winDrop: 0, type: 'miss' }),
+    ply(1, { color: 'b', winDrop: 0, type: 'great' }),
+    ply(2, { color: 'w', winDrop: 0, type: 'brilliant' }),
+    ply(3, { color: 'w', winDrop: 25, type: 'blunder' }),
+    ply(4, { color: 'b', winDrop: 22, type: 'mistake' }),
+    ply(5, { color: 'w', winDrop: 18, type: 'blunder' }),
+    ply(6, { color: 'b', winDrop: 16, type: 'mistake' }),
+    ply(7, { color: 'w', winDrop: 14, type: 'mistake' })
+  ];
+  const moments = deriveKeyMoments(records);
+  assert.equal(moments.length, 6);
+  assert.ok(moments.some((m) => m.type === 'brilliant' && m.index === 2));
+
+  // With room in the list, 'miss' and 'great' both qualify even at 0% winDrop.
+  const shortMoments = deriveKeyMoments([
+    ply(0, { color: 'w', winDrop: 0, type: 'miss' }),
+    ply(1, { color: 'b', winDrop: 0, type: 'great' })
+  ]);
+  assert.deepEqual(shortMoments.map((m) => m.type), ['miss', 'great']);
 });
 
 // --- Move-icon classifications: Opening, Middlegame, Endgame, Tactics, Overall ---

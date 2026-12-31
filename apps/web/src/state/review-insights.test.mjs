@@ -132,3 +132,52 @@ test('P2-2 regression: phase fallback ply uses the full records index after filt
   assert.equal(opening.w.quality, 'best', 'only the move at full index 0 belongs to the opening');
   assert.equal(opening.w.delta, Math.round((98 - 74) * 0.45));
 });
+
+test('Sprint 1: opening/middlegame/endgame boundaries are mutually exclusive and endgame score is present', () => {
+  const fullBoard = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const lowEndgameBoard = '4k3/8/8/8/8/8/4R3/4K3 w - - 0 34';
+  const records = [];
+  // Moves 1..10 (opening): White 98% accuracy
+  // Moves 11..12 (middlegame ONLY — must NOT bleed into opening): White 20% accuracy
+  // Moves 13..31 (middlegame): White 80% accuracy
+  // Moves 32..34 (endgame): White 90% accuracy, Black 65% accuracy
+  for (let moveNum = 1; moveNum <= 34; moveNum += 1) {
+    const isEndgame = moveNum >= 32;
+    const fen = isEndgame ? lowEndgameBoard : fullBoard;
+    const wAcc = moveNum <= 10 ? 98 : (moveNum <= 12 ? 20 : (moveNum <= 31 ? 80 : 90));
+    const bAcc = moveNum <= 10 ? 90 : (moveNum <= 31 ? 75 : 65);
+    records.push({
+      ply: (moveNum - 1) * 2,
+      moveNumber: moveNum,
+      color: 'w',
+      san: 'e4',
+      prevFen: fen,
+      fen,
+      classification: { type: 'best', accuracy: wAcc, winDrop: 0 }
+    });
+    records.push({
+      ply: (moveNum - 1) * 2 + 1,
+      moveNumber: moveNum,
+      color: 'b',
+      san: 'e5',
+      prevFen: fen,
+      fen,
+      classification: { type: 'best', accuracy: bAcc, winDrop: 0 }
+    });
+  }
+
+  const insights = buildGameInsights({ headers: { WhiteElo: '1400', BlackElo: '1400' }, records }, 'w');
+  // Opening accuracy must reflect ONLY moves 1..10 (98%), NOT polluted by moves 11..12 (20%).
+  assert.equal(insights.coachReview.phaseScores.w.opening, 98);
+  // Middlegame accuracy averages 2 moves @ 20 + 19 moves @ 80 = 1560 / 21 = 74.3.
+  assert.equal(insights.coachReview.phaseScores.w.middlegame, 74.3);
+  // Endgame score is wired for both sides.
+  assert.equal(insights.coachReview.phaseScores.w.endgame, 90);
+  assert.equal(insights.coachReview.phaseScores.b.endgame, 65);
+  assert.equal(insights.coachReview.phaseScores.w.pillars.endgame?.quality, 'best');
+  assert.equal(insights.coachReview.phaseScores.b.pillars.endgame?.quality, 'good');
+  // Verify whereYouStand opening verdict reflects clean 98% opening (no move 11..12 drag).
+  const openStand = insights.whereYouStand.find((r) => r.id === 'opening');
+  assert.equal(openStand.tone, 'good');
+  assert.ok(openStand.norm > 0.8, `Expected opening norm > 0.8 without move 11-12 bleed, got ${openStand.norm}`);
+});

@@ -167,6 +167,7 @@ function scoreSideForGame(records, color, clocks, tc) {
   const own = ownEntries.map(({ record }) => record);
   const opening = ownEntries.filter(({ record, plyIndex }) => phaseOfRecord(record, plyIndex) === 'opening').map(({ record }) => record);
   const middlegame = ownEntries.filter(({ record, plyIndex }) => phaseOfRecord(record, plyIndex) === 'middlegame').map(({ record }) => record);
+  const endgame = ownEntries.filter(({ record, plyIndex }) => phaseOfRecord(record, plyIndex) === 'endgame').map(({ record }) => record);
   const tacticsMoves = own.filter((r) => /[x+#]/.test(String(r.san || '')) || ['brilliant', 'great', 'miss'].includes(r.classification?.type));
   const blunders = own.filter((r) => r.classification?.type === 'blunder').length;
   const mistakes = own.filter((r) => r.classification?.type === 'mistake').length;
@@ -174,6 +175,7 @@ function scoreSideForGame(records, color, clocks, tc) {
   const acc = avgAccuracy(own) ?? 72;
   const openAcc = avgAccuracy(opening);
   const midAcc = avgAccuracy(middlegame);
+  const endAcc = avgAccuracy(endgame);
 
   const tacticScore = tacticsMoves.length
     ? (tacticsMoves.filter((r) => GOOD_TYPES.has(r.classification?.type)).length / tacticsMoves.length) * 100
@@ -210,11 +212,14 @@ function scoreSideForGame(records, color, clocks, tc) {
     acc,
     openAcc,
     midAcc,
+    endAcc,
     blunders,
     mistakes,
     stamp: stampFromAccuracy(acc, blunders),
     pillars: {
       opening: openAcc !== null ? { quality: qualityFromScore(openAcc), delta: Math.round((openAcc - 74) * 0.45) } : null,
+      middlegame: midAcc !== null ? { quality: qualityFromScore(midAcc), delta: Math.round((midAcc - 74) * 0.45) } : null,
+      endgame: endAcc !== null ? { quality: qualityFromScore(endAcc), delta: Math.round((endAcc - 74) * 0.45) } : null,
       tactics: tacticScore !== null ? { quality: qualityFromScore(tacticScore), delta: Math.round((tacticScore - 72) * 0.4) } : null,
       conversion: convScore !== null ? { quality: qualityFromScore(convScore), delta: Math.round((convScore - 70) * 0.35) } : null,
       blunders: blunderScore !== null ? { quality: qualityFromScore(blunderScore), delta: Math.round((blunderScore - 75) * 0.4) } : null,
@@ -253,8 +258,8 @@ export function buildGameInsights(review, focusColor = 'w') {
     : 50;
 
   // 2. Chess Principles (Opening + Middlegame) derived from actual FENs & moves
-  const openingRecords = own.filter((r) => (r.moveNumber || 1) <= 12);
-  const middleRecords = own.filter((r) => (r.moveNumber || 1) > 10 && (r.moveNumber || 1) <= 32);
+  const openingRecords = own.filter((r) => (r.moveNumber || 1) <= 10);
+  const middleRecords = own.filter((r) => (r.moveNumber || 1) > 10 && (r.moveNumber || 1) < 32);
   const move10Rec = records[Math.min(records.length - 1, 19)] || null;
   const move22Rec = records[Math.min(records.length - 1, 43)] || move10Rec;
   const openBoard = boardInfoFromFen(move10Rec?.fen, color);
@@ -464,6 +469,10 @@ export function buildGameInsights(review, focusColor = 'w') {
         ...blackSummary.stamp,
         quality: gameClassifications.overall.grades.b?.type || null,
         overallGrade: gameClassifications.overall.grades.b || null
+      },
+      phaseScores: {
+        w: { opening: whiteSummary.openAcc, middlegame: whiteSummary.midAcc, endgame: whiteSummary.endAcc, pillars: { opening: whiteSummary.pillars.opening, middlegame: whiteSummary.pillars.middlegame, endgame: whiteSummary.pillars.endgame } },
+        b: { opening: blackSummary.openAcc, middlegame: blackSummary.midAcc, endgame: blackSummary.endAcc, pillars: { opening: blackSummary.pillars.opening, middlegame: blackSummary.pillars.middlegame, endgame: blackSummary.pillars.endgame } }
       },
       rows: coachReviewRows
     },

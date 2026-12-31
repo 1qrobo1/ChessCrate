@@ -157,19 +157,62 @@ export function phaseGrades(records) {
   };
 }
 
+function evalMateSide(evaluation, fallbackCp, color, fen = '') {
+  const cp = Number.isFinite(evaluation?.rawCp) ? evaluation.rawCp : Number(fallbackCp);
+  if (Number.isFinite(cp)) {
+    if (cp >= 9000) return 'w';
+    if (cp <= -9000) return 'b';
+  }
+  const rawMate = evaluation?.mate;
+  if (rawMate !== undefined && rawMate !== null && Number.isFinite(Number(rawMate))) {
+    const mateValue = Number(rawMate);
+    if (mateValue === 0) {
+      const turn = fen ? (String(fen).split(/\s+/)[1] === 'b' ? 'b' : 'w') : color;
+      return turn === 'w' ? 'b' : 'w';
+    }
+    return mateValue > 0 ? 'w' : 'b';
+  }
+  const score = String(evaluation?.score || '').trim();
+  const match = score.match(/^([+-]?)#?M\s*(-?\d+)$/i);
+  if (match) {
+    const rawDist = Number(match[2]);
+    if (Number.isFinite(rawDist)) {
+      if (rawDist === 0) {
+        const turn = fen ? (String(fen).split(/\s+/)[1] === 'b' ? 'b' : 'w') : color;
+        return turn === 'w' ? 'b' : 'w';
+      }
+      const mateValue = match[1] === '-' && rawDist > 0 ? -rawDist : rawDist;
+      return mateValue > 0 ? 'w' : 'b';
+    }
+  }
+  return null;
+}
+
+function hasMateFlip(record) {
+  const color = record?.color === 'b' ? 'b' : 'w';
+  const beforeMate = evalMateSide(record?.engineBefore, record?.classification?.beforeCp, color, record?.prevFen);
+  const afterMate = evalMateSide(record?.engineAfter, record?.classification?.afterCp, color, record?.fen);
+  return beforeMate !== afterMate;
+}
+
 // Key moments: the review's biggest win-chance swings plus notable
-// brilliances/mistakes/blunders — one shared list for the summary's Key
-// moments panel and the coach bar's Next button. A ply qualifies when its
-// classification is one of KEY_MOMENTS.notableTypes or its win-chance swing
-// (the mover's win-percent loss) reaches KEY_MOMENTS.minSwingWinPercent
-// points. Ranked largest swing first (ties keep ply order), capped at
-// KEY_MOMENTS.limit.
+// brilliances/greats/misses/mistakes/blunders — one shared list for the
+// summary's Key moments panel and the coach bar's Next button. A ply qualifies
+// when its classification is one of KEY_MOMENTS.notableTypes or its win-chance
+// swing (the mover's win-percent loss) reaches KEY_MOMENTS.minSwingWinPercent
+// points. Garbage-time swings in already-decisive positions without a mate flip
+// are filtered out so real turning points stay visible, and 'brilliant' moves
+// reserve slots even at 0% win-drop. Ranked largest swing first (ties keep
+// ply order), capped at KEY_MOMENTS.limit.
 export function deriveKeyMoments(records) {
   const list = Array.isArray(records) ? records : [];
   const moments = [];
   list.forEach((record, index) => {
     if (isForcedRecord(record)) return;
     const type = record?.classification?.type || null;
+    const decidedState = record?.classification?.decidedState;
+    const isDecisive = decidedState === 'winning' || decidedState === 'lost';
+    if (type !== 'brilliant' && isDecisive && !hasMateFlip(record)) return;
     const rawSwing = Number(record?.classification?.winDrop);
     const swing = Number.isFinite(rawSwing) ? rawSwing : null;
     const notable = KEY_MOMENTS.notableTypes.includes(type);
@@ -183,8 +226,13 @@ export function deriveKeyMoments(records) {
       swing
     });
   });
-  moments.sort((left, right) => (right.swing ?? -1) - (left.swing ?? -1) || left.index - right.index);
-  return moments.slice(0, KEY_MOMENTS.limit);
+  const bySwingDesc = (left, right) => (right.swing ?? -1) - (left.swing ?? -1) || left.index - right.index;
+  moments.sort(bySwingDesc);
+  if (moments.length <= KEY_MOMENTS.limit) return moments;
+  const brilliants = moments.filter((moment) => moment.type === 'brilliant').slice(0, KEY_MOMENTS.limit);
+  const remainingSlots = Math.max(0, KEY_MOMENTS.limit - brilliants.length);
+  const others = moments.filter((moment) => moment.type !== 'brilliant').slice(0, remainingSlots);
+  return [...brilliants, ...others].sort(bySwingDesc);
 }
 
 const ICON_LABELS = Object.freeze({

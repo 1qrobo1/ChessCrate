@@ -49,6 +49,8 @@ export function isCacheableEngineResult(result, requestedDepth) {
   if (!Number.isFinite(reportedDepth) || !Number.isFinite(targetDepth)) return false;
   if (reportedDepth < targetDepth) return false;
   if (result.rawCp === undefined || result.rawCp === null) return false;
+  if (typeof result.rawCp === 'boolean' || (typeof result.rawCp === 'string' && result.rawCp.trim() === '')) return false;
+  if (!Number.isFinite(Number(result.rawCp))) return false;
   return true;
 }
 
@@ -102,8 +104,12 @@ function createBrowserIndexedDbAdapter(dbName = DEFAULT_DB_NAME, storeName = DEF
             }
             resolve(db);
           };
-          req.onerror = () => resolve(null);
+          req.onerror = () => {
+            dbPromise = null;
+            resolve(null);
+          };
         } catch (_err) {
+          dbPromise = null;
           resolve(null);
         }
       });
@@ -114,24 +120,28 @@ function createBrowserIndexedDbAdapter(dbName = DEFAULT_DB_NAME, storeName = DEF
   const flushPendingWrites = async () => {
     flushTimer = null;
     if (pendingWrites.size === 0) return;
-    const batch = [...pendingWrites.entries()];
-    pendingWrites.clear();
     const db = await openDb();
     if (!db) return;
-    await new Promise((resolve) => {
+    const batch = [...pendingWrites.entries()];
+    const flushed = await new Promise((resolve) => {
       try {
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
         for (const [k, v] of batch) {
           store.put(v, k);
         }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
       } catch (_err) {
-        resolve();
+        resolve(false);
       }
     });
+    if (flushed) {
+      for (const [k, v] of batch) {
+        if (pendingWrites.get(k) === v) pendingWrites.delete(k);
+      }
+    }
   };
 
   const scheduleFlush = () => {
@@ -152,8 +162,12 @@ function createBrowserIndexedDbAdapter(dbName = DEFAULT_DB_NAME, storeName = DEF
           const tx = db.transaction(storeName, 'readonly');
           const req = tx.objectStore(storeName).get(key);
           req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
+          req.onerror = () => {
+            dbPromise = null;
+            resolve(null);
+          };
         } catch (_err) {
+          dbPromise = null;
           resolve(null);
         }
       });
